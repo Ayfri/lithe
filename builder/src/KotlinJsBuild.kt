@@ -20,8 +20,8 @@ import java.nio.file.Path
  *
  * The dev build keeps its klibs in [work] and writes one file per Kotlin module with a persistent incremental cache, so each library is linked once and
  * left alone after: with the compiler kept loaded, a Kotlin edit on the `hello` example takes about 1 s of build (median of 12 builds), see
- * docs/dev-server.md. The [release] build links the whole program to one file without the dead code, and reuses every klib and link of the shared cache
- * whose inputs are unchanged.
+ * docs/dev-server.md. The [release] build links the whole program to one file without the dead code, minifies it with [Esbuild], and reuses every step of
+ * the shared cache whose inputs are unchanged.
  *
  * The toolchain does neither: it starts a new JVM for every build and links one file per source file, which the compiler 2.4.21 emits with broken relative
  * imports for the Compose runtime, so the output of a module that uses Compose does not load in a browser.
@@ -72,8 +72,13 @@ class KotlinJsBuild(
 			klibs.add(folder.resolve("${module.name}.klib"))
 			keys += key
 		}
-		val key = contentKey { add(keys, libraries, outputName) }
-		output = timed("link js") { cache.folder("link-${app.name}", key) { link(klibs, libraries, it) } } ?: return false
+		val linkKey = contentKey { add(keys, libraries, outputName) }
+		val linked = timed("link js") { cache.folder("link-${app.name}", linkKey) { link(klibs, libraries, it) } } ?: return false
+		val esbuild = Esbuild(cache)
+		val minifyKey = contentKey { add(linkKey, esbuild.key) }
+		output = timed("minify") {
+			cache.folder("minify-${app.name}", minifyKey) { esbuild.minify(linked.resolve("$outputName.mjs"), it.resolve("$outputName.mjs")) }
+		} ?: return false
 		return true
 	}
 

@@ -139,7 +139,7 @@ class SiteBuild(
 		}
 		val css = render.resolve("app.css").readText()
 		if (css.isNotEmpty()) dist.resolve("app.css").writeText(css)
-		script.toFile().walk().filter { it.isFile && it.extension in setOf("mjs", "map") }.forEach { it.copyTo(dist.resolve(it.name).toFile()) }
+		Files.copy(script.resolve("app.mjs"), dist.resolve("app.mjs"))
 
 		val links = (if (css.isEmpty()) "" else "<link rel=\"stylesheet\" href=\"app.css\">\n") + "<script type=\"module\" src=\"app.mjs\"></script>\n"
 		val head = template.indexOf("</head>")

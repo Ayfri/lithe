@@ -34,11 +34,25 @@ An app that renders to a static site is a `kmp/lib` module with the `jvm` and `j
 |--------------|----------------------------------------------------------------------------|
 | `index.html` | The page with the app rendered at build time, and the links of the two files below. |
 | `app.css`    | The scoped styles of every component, only when a component has a style block. |
-| `app.mjs`    | The client, which hydrates the page. Linked with dead code removal, not minified. |
+| `app.mjs`    | The client, which hydrates the page. Linked with dead code removal and [minified](#minification). |
 
 The other files of `resources/` are copied next to them. The libraries, and the Compose compiler plugin for a module that [uses Compose](runtime.md#compose),
 come from the toolchain cache, so the module is built once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe`
 file of the module and of the modules it depends on to Kotlin, in `build/lithe/<module>/generated`, and prints the warnings of the Lithe compiler.
+
+### Minification
+
+[esbuild](https://esbuild.github.io) 0.28.2 minifies the linked client. The first site build downloads its native binary (about 4.8 MB) from the npm registry
+into the build cache and checks it against the registry checksum, so neither Node nor Bun is needed. What happens to the client:
+
+- The polyfills of the ES2015 link are removed, because every Baseline browser has those functions. A polyfill the build doesn't know fails it, so a needed
+  one is never dropped silently.
+- `--bundle` tree shakes and `--minify --target=es2022` minifies.
+- `--mangle-props=_k\$$` shortens the members Kotlin renames. Its numbered fields (`_1`) keep their names, which costs 0.7 KB (Brotli) on `todo`: the pattern
+  that matches them also renames data keys like `address_line_1`, and a component reading such a key from JSON would break.
+
+esbuild is chosen over SWC for its speed, for about 2 KB of difference in output size on a Kotlin/JS site. A site ships no source map. The
+[dev server](dev-server.md) doesn't minify.
 
 ### Build cache
 
@@ -50,6 +64,8 @@ Builds keep their intermediate outputs in `build/lithe-cache`, addressed by a ha
 | `jvm-<module>`       | The sources of the module, its settings, anything it is compiled against, or the code of the builder. |
 | `js-<module>`        | Same as above.                                                                                       |
 | `link-<app>`         | One of the compiled modules or libraries.                                                            |
+| `minify-<app>`       | The link, or the version or flags of esbuild.                                                        |
+| `esbuild`            | The pinned version of esbuild.                                                                       |
 
 Static rendering always runs, because the app can read files or the clock while it renders. Each step keeps its 8 latest outputs, and deleting the folder is
 always safe. The [dev server](dev-server.md) only shares the `dependencies-<app>` step, it compiles and links incrementally in its own folder.
@@ -59,12 +75,13 @@ always safe. The [dev server](dev-server.md) only shares the `dependencies-<app>
 Measured on 2026-11-26 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21. Each row is the median of 10 site builds in one
 warm JVM, after 2 warm-up builds, with an edit to the app before each one.
 
-| Example  | Total    | Release link | Static rendering | Compiling the app (JVM + JS) |
-|----------|---------:|-------------:|-----------------:|-----------------------------:|
-| `markup` | 3,618 ms |     2,759 ms |           216 ms |                       509 ms |
-| `todo`   | 4,457 ms |     2,898 ms |           330 ms |                     1,061 ms |
+| Example  | Total    | Release link | Minification | Static rendering | Compiling the app (JVM + JS) |
+|----------|---------:|-------------:|-------------:|-----------------:|-----------------------------:|
+| `markup` | 3,506 ms |     2,652 ms |        87 ms |           222 ms |                       464 ms |
+| `todo`   | 4,580 ms |     2,887 ms |       105 ms |           335 ms |                     1,132 ms |
 
-A `cli` run starts a new JVM, which compiles everything cold: a build of `markup` with an empty cache takes 25.7 s to 26.1 s (3 runs).
+A `cli` run starts a new JVM, which compiles everything cold: a build of `markup` with an empty cache takes 27.4 s to 28.1 s (3 runs), of which about 1.4 s
+download and run esbuild.
 
 ## End to end tests
 

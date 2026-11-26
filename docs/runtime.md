@@ -175,7 +175,7 @@ fun composeCounter(element: web.dom.Element, mountLithe: (web.dom.Element) -> ()
 	}
 ```
 
-Compose is most of the download of such a site: the example's client is 209.7 KB (Brotli) as the site build writes it, against 34.4 KB for `todo`.
+Compose is most of the download of such a site: the example's client is 128.4 KB (Brotli), against 20.8 KB for `todo`.
 
 What isn't possible yet:
 
@@ -192,19 +192,19 @@ Lithe targets Baseline early 2025 without polyfills. The runtime uses `queueMicr
 [webstatus.dev](https://webstatus.dev).
 
 The toolchain links `js/app` modules into ES modules with ES2015 classes, one `.mjs` file per Kotlin file, with an entry `hello.mjs`. The link step has no
-setting in `module.yaml`: `settings.kotlin.freeCompilerArgs` only reaches the compile step, and the output is not minified. The link output is under
+setting in `module.yaml`: `settings.kotlin.freeCompilerArgs` only reaches the compile step, and the toolchain doesn't minify the output. The link output is under
 `build/artifacts/CompiledWebArtifact/<module>js<variant>/kotlin-output` and only the release variant links (`./kotlin build -m hello -v release`).
 With the compiler 2.4.21, `hello` gives 55 modules whose imports all resolve. A module that uses Compose gives broken ones: 19 import lines inside the
 Compose runtime modules point to files named `...mjs` or `.mjs` (for example `composer/gapbuffer/SlotTable.mjs` imports `./...mjs` for
 `composeRuntimeError`), and the browser stops at the first missing module. The exporting files exist (`Composer.mjs`), only the path is wrong. The bug is in
 the per-file output of the compiler, not in the toolchain: linking the same klibs per file through the compiler directly gives the same broken imports, and
 linking one file per Kotlin module gives none. [Site builds](development.md#static-sites) and the [dev server](dev-server.md) link through the compiler
-directly.
+directly, and site builds [minify](development.md#minification) the result.
 
 ## Decisions
 
 - **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 205 ms to hydrate on a
-  CPU slowed 4 times, against 20.2 KB and 61 ms for this runtime (see [Performance](#performance)).
+  CPU slowed 4 times, against 20.8 KB and 60 ms for this runtime (see [Performance](#performance)).
 - **A component runs once.** Only the lambdas that read state run again, so there is no re-rendering to memoize against. A plain `val` that reads state
   keeps its first value, which the compiler reports.
 - **Context parameter over a global.** `Ui` is a context parameter: components stay plain functions, and the JVM renders several pages at once.
@@ -218,18 +218,18 @@ directly.
 ## Performance
 
 Measured on 2026-11-26 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21, headless Chrome, on the page of `examples/todo`
-and the same page written with Svelte 5.59.2. Every client is minified and served with Brotli. The Lithe client goes through the prototype pipeline of
-[Bundle size](#bundle-size). The Compose client is the previous design of the runtime, kept as a reference. Each load uses a fresh browser context, the
-builds take turns, and every build passes the same behavior checks. Values are medians.
+and the same page written with Svelte 5.59.2. Every client is minified and served with Brotli, the Lithe one as the site build writes it. The Compose client
+is the Compose version of the runtime, minified more aggressively and kept as a reference. Each load uses a fresh browser context, the builds take turns, and
+every build passes the same behavior checks. Values are medians.
 
 | Build   | Brotli     | CPU | Hydrate | Navigation to hydrated | Click to DOM | Navigation to hydrated, slow 4G |
 |---------|-----------:|----:|--------:|-----------------------:|-------------:|--------------------------------:|
-| Lithe   |  20,169 B  | 1x  | 10.0 ms |                67.2 ms |       2.2 ms |                        475.8 ms |
-| Svelte  |  21,988 B  | 1x  |  7.7 ms |                65.7 ms |       2.0 ms |                        480.2 ms |
-| Compose | 119,700 B  | 1x  | 40.1 ms |               106.7 ms |      13.4 ms |                       1010.2 ms |
-| Lithe   |  20,169 B  | 4x  | 61.1 ms |               121.7 ms |      16.5 ms |                        584.0 ms |
-| Svelte  |  21,988 B  | 4x  | 44.4 ms |               109.5 ms |      15.5 ms |                        570.3 ms |
-| Compose | 119,700 B  | 4x  | 205.2 ms |              432.4 ms |      71.7 ms |                       1200.2 ms |
+| Lithe   |  20,758 B  | 1x  | 10.3 ms |                66.1 ms |       2.3 ms |                        481.6 ms |
+| Svelte  |  21,988 B  | 1x  |  7.2 ms |                63.4 ms |       2.0 ms |                        481.2 ms |
+| Compose | 119,700 B  | 1x  | 36.3 ms |                97.8 ms |      12.1 ms |                       1013.4 ms |
+| Lithe   |  20,758 B  | 4x  | 60.3 ms |               125.9 ms |      15.1 ms |                        578.8 ms |
+| Svelte  |  21,988 B  | 4x  | 41.5 ms |               103.7 ms |      13.9 ms |                        561.7 ms |
+| Compose | 119,700 B  | 4x  | 197.9 ms |              424.2 ms |      69.3 ms |                       1200.3 ms |
 
 40 loads on localhost, 15 on Chrome's slow 4G preset (150 ms round trip, 1.6 Mbit/s).
 
@@ -246,13 +246,12 @@ $b = [IO.File]::ReadAllBytes($js); $ms = [IO.MemoryStream]::new()
 $z = [IO.Compression.BrotliStream]::new($ms, [IO.Compression.CompressionLevel]::SmallestSize, $true); $z.Write($b, 0, $b.Length); $z.Dispose(); $ms.Length
 ```
 
-A [site build](development.md#static-sites) links the whole program into one file with dead code removal and no minification. Measured on 2026-11-26 with
-Kotlin 2.4.21, on the smallest example (`examples/features/markup`) and on `examples/todo`:
+A [site build](development.md#static-sites) links the whole program into one file with dead code removal, then [minifies](development.md#minification) it.
+Measured on 2026-11-26 with Kotlin 2.4.21 and esbuild 0.28.2, on the smallest example (`examples/features/markup`) and on `examples/todo`:
 
-| `app.mjs`                                        | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
-|--------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As the site build writes it                      |    130,148 | 24,733 | 20,591 |  257,688 | 42,520 | 34,430 |
-| Minified with esbuild                            |     52,436 | 15,633 | 14,010 |  102,610 | 27,352 | 23,686 |
-| Polyfills stripped, tree shaken, minified and mangled | 36,547 | 13,123 | 11,704 |   70,534 | 22,837 | 20,169 |
-
-The last row comes from a prototype pipeline that the build doesn't run. Its todo output passes the behavior checks in a browser.
+| `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
+|-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
+| As linked                                           |    130,148 | 24,733 | 20,591 |  257,688 | 42,520 | 34,430 |
+| `esbuild --minify` alone                            |     52,436 | 15,633 | 14,010 |  102,610 | 27,352 | 23,686 |
+| **As the site build writes it**                     |     39,565 | 13,558 | 12,099 |   76,178 | 23,566 | 20,758 |
+| Same, with the numbered fields renamed too (unsafe) |     36,526 | 13,129 | 11,685 |   70,450 | 22,756 | 20,096 |
