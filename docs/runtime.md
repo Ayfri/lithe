@@ -163,46 +163,52 @@ Compose and Lithe share a page because both write plain DOM. A module that uses 
 [site builds](development.md#static-sites) and the [dev server](dev-server.md) then run the Compose compiler plugin on it. Compose is opt-in: a site with no
 such module ships none of it.
 
+The `runtime-compose` module joins the two. It depends on the runtime and Compose HTML, and a module that lists it enables Compose:
+
 ```yaml
-dependencies@js:
-  - org.jetbrains.compose.html:html-core:1.12.1
+dependencies:
+  - ../../../runtime
+  - ../../../runtime-compose
 
 settings:
   compose: enabled
 ```
 
+Its package is `io.github.ayfri.lithe.compose`, browser code that static rendering leaves out:
+
+- `composeInto(element) { }` composes into an element and returns the function that disposes the composition, so a `@this` block that ends with it cleans up
+  with the element.
+- `Lithe { }` is a composable that mounts a component in a `div` of its own, which takes the attributes given as `Lithe({ classes("card") }) { }`. The
+  component is disposed when the `div` leaves the composition.
+
 `examples/features/compose` shows both directions:
 
-- **A component mounts a composition** with `@this`, which static rendering leaves out. The cleanup lambda disposes it with the element.
-- **A composable mounts a component** with `hydrate`, into an element it owns, from the `ref` of its attributes, and disposes it in `onDispose`.
-
 ```html
-<div @this={ element ->
-	val composition = widgets.composeCounter(element) { host -> io.github.ayfri.lithe.hydrate(host) { Badge() }::dispose }
-	{ composition.dispose() }
-}></div>
+<script kotlin>
+	import io.github.ayfri.lithe.compose.composeInto
+</script>
+
+<div @this={ element -> composeInto(element) { widgets.Counter { Badge() } } }></div>
 ```
 
 ```kotlin
-fun composeCounter(element: web.dom.Element, mountLithe: (web.dom.Element) -> () -> Unit): Composition =
-	renderComposable(element.unsafeCast<org.w3c.dom.Element>()) {
-		Div({
-			ref { host ->
-				val dispose = mountLithe(host.unsafeCast<web.dom.Element>())
-				onDispose { dispose() }
-			}
-		})
-	}
+@Composable
+fun Counter(nested: context(Ui) () -> Unit) {
+	var shown by remember { mutableStateOf(true) }
+	Button({ onClick { shown = !shown } }) { Text("Toggle") }
+	if (shown) Lithe({ id("nested") }, nested)
+}
 ```
 
-Compose is most of the download of such a site: the example's client is 128.4 KB (Brotli), against 20.8 KB for `todo`.
+Compose is most of the download of such a site: the example's client is 128.7 KB (Brotli), against 20.9 KB for `todo`.
 
 What isn't possible yet:
 
 - Sharing state: Compose `mutableStateOf` doesn't update Lithe markup, and a Lithe `state` doesn't recompose a composable, because each tracks only its own
-  reads. Values cross through parameters, callbacks or a new mount.
+  reads. `Lithe { }` keeps the content of its first composition. Values cross through callbacks, `key(value) { Lithe { } }`, which mounts a new component, or
+  a Lithe `state` that the composable writes.
 - Calling a component from a `.kt` file of a module that the toolchain also builds, because only Lithe builds generate the Kotlin of a component. The
-  example passes the mount as a lambda from the `.lithe` file.
+  example passes it as a lambda from the `.lithe` file.
 - Using `.lithe` files in a Gradle project such as a Kobweb app, because there is no Gradle plugin and the runtime isn't published. The tests cover
   Compose HTML, which Kobweb is built on, not Kobweb itself.
 
@@ -224,7 +230,7 @@ directly, and site builds [minify](development.md#minification) the result.
 ## Decisions
 
 - **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 206 ms to hydrate on a
-  CPU slowed 4 times, against 20.8 KB and 61 ms for this runtime (see [Performance](#performance)).
+  CPU slowed 4 times, against 20.9 KB and 61 ms for this runtime (see [Performance](#performance)).
 - **A component runs once.** Only the lambdas that read state run again, so there is no re-rendering to memoize against. A plain `val` that reads state
   keeps its first value, which the compiler reports.
 - **Context parameter over a global.** `Ui` is a context parameter: components stay plain functions, and the JVM renders several pages at once.
@@ -232,8 +238,8 @@ directly, and site builds [minify](development.md#minification) the result.
 - **No hydration markers.** The server writes the HTML a person would write, the client matches it by walking the tree. Markers would add bytes to every
   page.
 - **Property event handlers.** See `on` above. Listener modifiers (`once`, `passive`) will switch to `addEventListener` with an `AbortSignal`.
-- **Compose stays usable.** Lithe nodes are plain DOM nodes and `hydrate` takes any element, so the two mount each other without an adapter library, see
-  [Compose](#compose).
+- **Compose stays usable, outside the runtime.** Lithe nodes are plain DOM nodes and `hydrate` takes any element, so `runtime-compose` is two short
+  functions, and the runtime has no Compose dependency, see [Compose](#compose).
 
 ## Performance
 
@@ -271,7 +277,7 @@ Measured on 2026-11-26 with Kotlin 2.4.21 and esbuild 0.28.2, on the smallest ex
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |    130,204 | 24,752 | 20,609 |  258,236 | 42,709 | 34,522 |
-| `esbuild --minify` alone                            |     52,477 | 15,644 | 14,041 |  102,847 | 27,443 | 23,793 |
-| **As the site build writes it**                     |     39,606 | 13,575 | 12,112 |   76,416 | 23,645 | 20,808 |
-| Same, with the numbered fields renamed too (unsafe) |     36,553 | 13,135 | 11,692 |   70,664 | 22,852 | 20,238 |
+| As linked                                           |    130,204 | 24,756 | 20,614 |  258,386 | 42,759 | 34,600 |
+| `esbuild --minify` alone                            |     52,477 | 15,646 | 14,035 |  102,905 | 27,467 | 23,796 |
+| **As the site build writes it**                     |     39,606 | 13,577 | 12,108 |   76,474 | 23,668 | 20,860 |
+| Same, with the numbered fields renamed too (unsafe) |     36,553 | 13,137 | 11,702 |   70,722 | 22,873 | 20,243 |

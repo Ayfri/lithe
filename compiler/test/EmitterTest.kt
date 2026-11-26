@@ -242,6 +242,9 @@ class EmitterTest {
 		)
 		assertContains(component.js, "import org.jetbrains.compose.web.renderComposable")
 		assertFalse("renderComposable" in component.jvm)
+		val adapter = compiled("<script kotlin>\nimport io.github.ayfri.lithe.compose.composeInto\n</script>\n<div @this={ e -> composeInto(e) {} }></div>")
+		assertContains(adapter.js, "import io.github.ayfri.lithe.compose.composeInto")
+		assertFalse("composeInto" in adapter.jvm)
 	}
 
 	@Test

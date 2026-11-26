@@ -1,9 +1,8 @@
 <script kotlin>
+	import io.github.ayfri.lithe.compose.composeInto
+
 	var count by state(0)
 </script>
 
 <button id="lithe" type="button" @click={count++}>Lithe {count}</button>
-<div id="island" @this={ element ->
-	val composition = widgets.composeCounter(element) { host -> io.github.ayfri.lithe.hydrate(host) { Badge() }::dispose }
-	{ composition.dispose() }
-}></div>
+<div id="island" @this={ element -> composeInto(element) { widgets.Counter { Badge() } } }></div>

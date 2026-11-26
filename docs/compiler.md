@@ -96,8 +96,8 @@ The JVM output leaves out what only runs in the browser:
 
 - `mount` and `effect` statements, element listeners, `@this` and the listeners of bindings.
 - Every statement of the script that uses a browser API, directly or through another statement left out: a name imported from `web.*`, `js.*`,
-  `org.w3c.*`, `kotlinx.browser.*`, `kotlinx.dom.*`, `kotlin.js.*`, `seskar.*` or `org.jetbrains.compose.web.*`, a global of Kotlin/JS (`console`, `js`, `Date`, `Promise`, `JSON`, `jsTypeOf`,
-  `undefined`) or a fully qualified `web.` name. Those imports are left out too. A star import of such a package is an error, because the names it brings
+  `org.w3c.*`, `kotlinx.browser.*`, `kotlinx.dom.*`, `kotlin.js.*`, `seskar.*`, `org.jetbrains.compose.web.*` or `io.github.ayfri.lithe.compose.*`, a
+  global of Kotlin/JS (`console`, `js`, `Date`, `Promise`, `JSON`, `jsTypeOf`, `undefined`) or a fully qualified `web.` name. Those imports are left out too. A star import of such a package is an error, because the names it brings
   are unknown.
 - The body of a component event handler that uses a browser API: the prop keeps an empty lambda.
 

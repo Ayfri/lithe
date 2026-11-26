@@ -6,6 +6,7 @@ platform-specific code in `src@jvm/` or `src@js/`. `kotlin.module-template.yaml`
 | Module           | Product              | Content                                                                    |
 |------------------|----------------------|----------------------------------------------------------------------------|
 | `runtime`        | Multiplatform library (JVM + JS) | What generated components call: reactive state, the node API, bindings and effects, `renderToString` on the JVM and `hydrate` on JS. Exposes `kotlin-browser` on JS. |
+| `runtime-compose` | Multiplatform library (JVM + JS) | Mounts compositions and components inside each other, for sites that use Compose HTML. Its code is JS only. |
 | `compiler`       | JVM library          | Parses and checks `.lithe` files and compiles them to Kotlin and CSS, dependency-free. |
 | `builder`        | JVM library          | Compiles modules in process with the Kotlin Build Tools API and builds static sites. |
 | `cli`            | JVM app              | Builds the static site of an app module.                                   |

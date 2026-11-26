@@ -7,10 +7,7 @@ apply:
 
 dependencies:
   - ../../../runtime
-
-# Compose HTML only exists in the browser.
-dependencies@js:
-  - org.jetbrains.compose.html:html-core:1.12.1
+  - ../../../runtime-compose
 
 settings:
   compose: enabled
