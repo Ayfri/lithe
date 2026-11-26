@@ -1,4 +1,5 @@
 modules:
   - compiler
+  - devserver
   - examples/hello
   - runtime

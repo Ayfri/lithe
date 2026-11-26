@@ -7,6 +7,7 @@ platform-specific code in `src@jvm/` or `src@js/`.
 |------------------|----------------------|----------------------------------------------------------------------------|
 | `runtime`        | Multiplatform library (JVM + JS) | The node API (`Element`, `Text`, `StaticHtml`), `renderToString` on the JVM and `hydrate` on JS. Exposes the Compose runtime. |
 | `compiler`       | JVM library          | Turns `.lithe` files into Kotlin sources.                                  |
+| `devserver`      | JVM app              | Serves an app during development, rebuilds it through the toolchain and pushes reload events to the browser. |
 | `examples/hello` | Kotlin/JS app        | A counter hydrating HTML pre-rendered by `renderToString`.                 |
 
 ## Versions

@@ -5,3 +5,4 @@
 - [Runtime](runtime.md): the node API, server rendering and hydration.
 - [Project layout](project-layout.md): the modules and what each one holds.
 - [Development](development.md): building, testing and running the examples.
+- [Dev server](dev-server.md): serving an app with live reload while editing.

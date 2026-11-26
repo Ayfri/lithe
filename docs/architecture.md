@@ -72,4 +72,5 @@ without recompiling Kotlin.
 ### Hot reload
 
 Compose Hot Reload only works on the JVM desktop target, so Lithe needs its own mechanism for the browser. Template-only edits can be patched without a Kotlin
-recompile; edits to Kotlin code inside a component still go through an incremental Kotlin/JS compilation.
+recompile; edits to Kotlin code inside a component still go through an incremental Kotlin/JS compilation. The [dev server](dev-server.md) runs that rebuild
+and pushes reload events to the browser.
