@@ -19,7 +19,8 @@ import kotlin.io.path.writeText
 
 /**
  * Builds the static site of the app module [moduleDir] into [dist]: the root component `src/App.lithe` rendered into `resources/index.html`, the scoped
- * styles in `app.css` and the client that hydrates the page in `app.mjs`. The other files of `resources` are copied as they are.
+ * styles in `app.css` and the client that hydrates the page in `app.mjs`, unless nothing in the page can change. The other files of `resources` are copied
+ * as they are.
  *
  * The components of every module are compiled to Kotlin, once for the JVM that renders the page and once for the browser.
  */
@@ -47,7 +48,10 @@ class SiteBuild(
 
 		val generated = work.resolve("generated")
 		generated.toFile().deleteRecursively()
-		val components = timed("compile lithe") { components() } ?: return false
+		val kotlin = modules.flatMap { it.sources("jvm") + it.sources("js") }.distinct().associateWith { it.readText() }
+		val components = timed("compile lithe") { components(kotlin) } ?: return false
+		/** A page where nothing can change has no client, which also saves most of the build. */
+		val static = isStatic(components, kotlin.values.flatMapTo(HashSet(), ::functions))
 		val jvmSources = HashMap<KotlinModule, MutableList<Path>>()
 		val jsSources = HashMap<KotlinModule, MutableList<Path>>()
 		fun write(sources: MutableMap<KotlinModule, MutableList<Path>>, module: KotlinModule, path: String, code: String) {
@@ -69,6 +73,12 @@ class SiteBuild(
 		val render = work.resolve("render")
 		render.createDirectories()
 		val classpath = KotlinJvmBuild(modules, toolchain, mavenCache, jvmSources).use { it.classpath() } ?: return false
+		if (static) {
+			timed("render") { render(classpath, render, template) }
+			contextOf<StringBuilder>().appendLine("The page is static: nothing in it can change, so it ships no JavaScript.")
+			page(render, script = null)
+			return true
+		}
 
 		/** The render is a process of its own, so it runs while this one compiles and links the client. */
 		val messages = StringBuilder()
@@ -87,12 +97,26 @@ class SiteBuild(
 
 	private data class Component(val module: KotlinModule, val source: LitheSource, val compiled: CompiledComponent)
 
-	/** Compiles every `.lithe` file of the modules, or null with every error in the build log. */
+	/** Whether every component `App` renders, directly or not, is a `.lithe` one that needs no browser. */
+	private fun isStatic(components: List<Component>, kotlinFunctions: Set<String>): Boolean {
+		val named = components.groupBy { it.source.componentName }
+		val pending = arrayListOf("App")
+		val seen = HashSet<String>()
+		while (pending.isNotEmpty()) {
+			val name = pending.removeLast()
+			if (!seen.add(name)) continue
+			/** A name a Kotlin function also takes could call it instead. */
+			if (name in kotlinFunctions) return false
+			/** Two components of the name in different packages both have to be inert. */
+			for (component in named[name] ?: return false) pending += component.compiled.inert ?: return false
+		}
+		return true
+	}
+
+	/** Compiles every `.lithe` file of the modules, or null with every error in the build log. [kotlin] is the code of every Kotlin file. */
 	context(log: StringBuilder)
-	private fun components(): List<Component>? {
-		val jvm = modules.flatMap { it.sources("jvm") }
-		val kotlin = (jvm + modules.flatMap { it.sources("js") }).distinct().associateWith { it.readText() }
-		val constants = jvm.flatMap { constants(kotlin.getValue(it)) }.toSet()
+	private fun components(kotlin: Map<Path, String>): List<Component>? {
+		val constants = modules.flatMap { it.sources("jvm") }.flatMap { constants(kotlin.getValue(it)) }.toSet()
 		val states = kotlin.values.fold(StateDeclarations()) { found, code -> found + stateDeclarations(code) }
 		var failed = false
 		val components = modules.flatMap { module ->
@@ -144,7 +168,8 @@ class SiteBuild(
 		log.append(messages)
 	}
 
-	private fun page(render: Path, script: Path) {
+	/** Writes [dist], [script] is the folder of the linked client, null for a static page. */
+	private fun page(render: Path, script: Path?) {
 		dist.toFile().deleteRecursively()
 		dist.createDirectories()
 		val resources = app.dir.resolve("resources")
@@ -155,9 +180,10 @@ class SiteBuild(
 		}
 		val css = render.resolve("app.css").readText()
 		if (css.isNotEmpty()) dist.resolve("app.css").writeText(css)
-		Files.copy(script.resolve("app.mjs"), dist.resolve("app.mjs"))
+		if (script != null) Files.copy(script.resolve("app.mjs"), dist.resolve("app.mjs"))
 
-		val links = (if (css.isEmpty()) "" else "<link rel=\"stylesheet\" href=\"app.css\">\n") + "<script type=\"module\" src=\"app.mjs\"></script>\n"
+		val links = (if (css.isEmpty()) "" else "<link rel=\"stylesheet\" href=\"app.css\">\n") +
+			(if (script == null) "" else "<script type=\"module\" src=\"app.mjs\"></script>\n")
 		val template = render.resolve("template.html").readText()
 		val end = template.indexOf("</head>")
 		/** The placeholder is only replaced after the head, whose elements can hold any text. */
@@ -183,6 +209,11 @@ private val CONSTANT = Regex("\\bconst\\s+val\\s+([A-Za-z_]\\w*)")
 
 /** The names of the `const val` declarations of a Kotlin file. */
 private fun constants(code: String) = CONSTANT.findAll(code).map { it.groupValues[1] }.toList()
+
+private val FUNCTION = Regex("\\bfun\\s+(?:<[^>]*>\\s*)?(?:[\\w.]+\\.)?([A-Za-z_]\\w*)\\s*\\(")
+
+/** The names of the functions a Kotlin file declares. */
+private fun functions(code: String) = FUNCTION.findAll(code).map { it.groupValues[1] }.toList()
 
 private fun files(dir: Path): List<Path> =
 	if (dir.exists()) Files.walk(dir).use { files -> files.filter { Files.isRegularFile(it) }.sorted().toList() } else emptyList()

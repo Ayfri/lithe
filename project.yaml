@@ -17,6 +17,7 @@ modules:
   - examples/features/markup
   - examples/features/shared
   - examples/features/state
+  - examples/features/static
   - examples/features/styles
   - examples/features/templates
   - examples/hello

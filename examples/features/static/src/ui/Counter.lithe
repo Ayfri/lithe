@@ -1,0 +1,6 @@
+<!-- No page renders it, so its state doesn't make the site ship a client -->
+<script kotlin>
+	var count by state(0)
+</script>
+
+<button type="button" @click={count++}>{count}</button>

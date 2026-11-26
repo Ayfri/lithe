@@ -8,9 +8,9 @@ class CompileOptions(val constants: Set<String> = emptySet(), val module: String
 
 /**
  * The Kotlin of a component: [js] runs in the browser, [jvm] renders it at build time. [stylesheet] names the constant of [jvm] that holds the CSS,
- * null without a style block.
+ * null without a style block. [inert] is null for a component that needs the browser, and otherwise names the components it renders, see [inertUses].
  */
-class CompiledComponent(val js: String, val jvm: String, val stylesheet: String?)
+class CompiledComponent(val js: String, val jvm: String, val stylesheet: String?, val inert: Set<String>?)
 
 /** [component] is null when [diagnostics] holds an error, warnings alone don't stop the compilation. */
 class CompileResult(val diagnostics: List<Diagnostic>, val component: CompiledComponent?)
@@ -39,5 +39,6 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 		Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics).emit()
 	}
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
-	return CompileResult(diagnostics.list, CompiledComponent(js, jvm, stylesheet?.let { stylesName(source) }))
+	val inert = inertUses(file, script, stylesheet)
+	return CompileResult(diagnostics.list, CompiledComponent(js, jvm, stylesheet?.let { stylesName(source) }, inert))
 }

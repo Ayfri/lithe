@@ -31,6 +31,9 @@ internal class Emitter(
 	/** The delegated names in scope, which `@if` redeclares with the type its condition checks. */
 	private var delegated = names.delegated
 
+	/** The script `val`s that never change, so the markup that only reads them is written once. */
+	private val constants = Constants.declared(script)
+
 	/** The outermost elements of the markup, which carry the custom properties of the style block. */
 	private val roots: MutableSet<ElementNode> = Collections.newSetFromMap(IdentityHashMap())
 
@@ -150,6 +153,9 @@ internal class Emitter(
 		}
 	}
 
+	/** Whether [name] is a constant of the script that no name of the markup shadows. */
+	private fun isScriptConstant(name: String) = name in constants && name !in locals
+
 	/** Adjacent texts and expressions are one text node. */
 	private fun text(run: List<Node>) {
 		if (run.all { it is TextNode }) {
@@ -159,7 +165,8 @@ internal class Emitter(
 		val single = run.singleOrNull()
 		val value = if (single is ExprNode) textOf(single.expr)
 		else run.joinToString("", "\"", "\"") { if (it is TextNode) escapeKotlin(it.value) else "\${${textOf((it as ExprNode).expr)}}" }
-		writer.line("${use("Text")} { $value }")
+		val constant = run.all { it !is ExprNode || Constants.isConstant(it.expr.code, ::isScriptConstant) }
+		writer.line(if (constant) "${use("Text")}($value)" else "${use("Text")} { $value }")
 	}
 
 	private fun node(node: Node) {
@@ -533,7 +540,8 @@ internal class Emitter(
 		fun write(name: String, value: String, dynamic: Boolean, converts: Boolean = false) {
 			lines += when {
 				spread -> "put(${literal(name)}, ${if (converts) "${use("attributeValue")}($value)" else value})"
-				converts -> "${use("attrValue")}(${literal(name)}) { $value }"
+				converts && dynamic -> "${use("attrValue")}(${literal(name)}) { $value }"
+				converts -> "attr(${literal(name)}, ${use("attributeValue")}($value))"
 				dynamic -> "attr(${literal(name)}) { $value }"
 				else -> "attr(${literal(name)}, $value)"
 			}
@@ -543,6 +551,7 @@ internal class Emitter(
 		var styleWritten = declarations.isEmpty()
 		for (attribute in element.attributes) {
 			val name = attribute.name
+			val dynamic = !Constants.isConstant(attribute, ::isScriptConstant)
 			when {
 				attribute is SpreadAttr -> lines += "putAll(${code(attribute.expr)})"
 				attribute is BindAttr -> if (platform == Platform.Jvm && element.tag != "textarea") {
@@ -552,14 +561,14 @@ internal class Emitter(
 				name == "class" && !classWritten && !spread -> {
 					classWritten = true
 					if (attribute is StaticAttr) write(name, literal("${attribute.value.orEmpty()} $scope".trim()), dynamic = false)
-					else write(name, "${use("spaced")}(${value(attribute)}, ${literal(scope!!)})", dynamic = true)
+					else write(name, "${use("spaced")}(${value(attribute)}, ${literal(scope!!)})", dynamic)
 				}
 				name == "style" && !styleWritten && !spread -> {
 					styleWritten = true
 					write(name, "${use("joinStyles")}(${(listOf(value(attribute)) + declarations).joinToString()})", dynamic = true)
 				}
-				attribute is ExprAttr && !(name.startsWith("aria-") || name.startsWith("data-")) -> write(name, code(attribute.expr), dynamic = true, converts = true)
-				else -> write(name, value(attribute), dynamic = attribute !is StaticAttr)
+				attribute is ExprAttr && !(name.startsWith("aria-") || name.startsWith("data-")) -> write(name, code(attribute.expr), dynamic, converts = true)
+				else -> write(name, value(attribute), dynamic)
 			}
 		}
 		/** A spread map may set `class` and `style` too, so they are merged with what it holds. */

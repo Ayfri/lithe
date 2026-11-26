@@ -59,11 +59,12 @@ document.addEventListener('readystatechange', () => {
 
 /**
  * One example of `examples/`: builds it, compares the generated page and stylesheet with the files in `goldens/`, then runs [test] on the page in headless
- * Chrome after checking that hydration adopted the server DOM. An example that is not [styled] must not generate a stylesheet at all.
+ * Chrome after checking that hydration adopted the server DOM. An example that is not [styled] must not generate a stylesheet at all, and only an [inert]
+ * one, where nothing can change, ships no client.
  * [hydrationChanges] are the changes the page's own code makes while it hydrates, [replacedNodes] the server nodes it removes, and [hydratedText] the
  * text of the page when that code changes it.
  */
-abstract class ExampleTest(private val module: String, private val styled: Boolean = false) {
+abstract class ExampleTest(private val module: String, private val styled: Boolean = false, private val inert: Boolean = false) {
 	private val name = module.substringAfterLast('/')
 
 	protected fun page(
@@ -77,6 +78,8 @@ abstract class ExampleTest(private val module: String, private val styled: Boole
 		val css = site.dist.resolve("app.css")
 		assertEquals(styled, css.exists(), "app.css is generated for styled examples only")
 		assertEquals(styled, "app.css" in index, "the page links a stylesheet in styled examples only")
+		assertEquals(!inert, site.dist.resolve("app.mjs").exists(), "app.mjs is built for pages that can change only")
+		assertEquals(!inert, "app.mjs" in index, "the page loads a client only when it can change")
 		val outputs = listOfNotNull("$name.html" to appContent(index), if (styled) "$name.css" to css.readText() else null)
 		golden(outputs)
 
