@@ -1,11 +1,11 @@
-<script compose>
+<script kotlin>
 	prop val items: List<String>
 	prop val header: @Markup () -> Unit
 	prop val row: @Markup (String) -> Unit
 </script>
 
 <table>
-	<tr>@header</tr>
+	<tr>@header()</tr>
 	@for (item in items, key = item) {
 		<tr>@row(item)</tr>
 	}

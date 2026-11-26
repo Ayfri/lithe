@@ -1,0 +1,5 @@
+<script kotlin>
+	prop val title: String
+</script>
+
+<p class="note">{title}</p>

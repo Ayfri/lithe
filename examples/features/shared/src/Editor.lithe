@@ -1,0 +1,7 @@
+<script kotlin>
+	prop val form: Form
+	prop var value: String
+</script>
+
+<input id="editor" aria-label="Editor" value={form::name}>
+<input id="bound" aria-label="Bound" {::value}>

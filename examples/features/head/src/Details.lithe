@@ -1,0 +1,10 @@
+<script kotlin>
+	prop val count: Int
+</script>
+
+@head {
+	<title>Details of {count}</title>
+	<meta property="og:title" content="Details">
+}
+
+<p id="open">open</p>

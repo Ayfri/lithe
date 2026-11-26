@@ -148,7 +148,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		val span = Span(start, pos)
 		val css = text.substring(contentSpan.start, contentSpan.end)
 		return when {
-			name == "script" && attributes.any { it is StaticAttr && it.name == "compose" && it.value == null } -> {
+			name == "script" && attributes.any { it is StaticAttr && it.name == "kotlin" && it.value == null } -> {
 				scriptBlock(attributes, contentSpan, span)
 				null
 			}
@@ -163,9 +163,9 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 
 	private fun scriptBlock(attributes: List<Attribute>, content: Span, span: Span) {
 		when {
-			nesting > 0 -> error(span, "`<script compose>` goes at the top level of the file")
-			script != null -> error(span, "only one `<script compose>` block is allowed")
-			attributes.size > 1 -> error(span, "`<script compose>` takes no other attribute")
+			nesting > 0 -> error(span, "`<script kotlin>` goes at the top level of the file")
+			script != null -> error(span, "only one `<script kotlin>` block is allowed")
+			attributes.size > 1 -> error(span, "`<script kotlin>` takes no other attribute")
 			else -> script = ScriptParser(text, scanner, diagnostics).parse(content)
 		}
 	}
@@ -189,13 +189,16 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 	/** The content of a raw text element, which is never parsed, up to its end tag which is consumed. */
 	private fun rawContent(tag: String, tagStart: Int): Span {
 		val start = pos
-		val end = Regex("</${Regex.escape(tag)}(?=[\\s>])", RegexOption.IGNORE_CASE).find(text, start)
+		/** What ends the element in HTML, so the content can be written into the page as it is. */
+		val end = Regex("</${Regex.escape(tag)}(?=[\\s/>])", RegexOption.IGNORE_CASE).find(text, start)
 		if (end == null) {
 			error(Span(tagStart, tagStart + tag.length + 1), "`<$tag>` is never closed")
 			pos = text.length
 			return Span(start, text.length)
 		}
-		pos = text.indexOf('>', end.range.first).let { if (it < 0) text.length else it + 1 }
+		pos = end.range.last + 1
+		skipWhitespace()
+		expect('>')
 		return Span(start, end.range.first)
 	}
 
@@ -228,7 +231,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		else -> plainAttribute()
 	}
 
-	/** `{name}` or `{*expr}`. */
+	/** `{name}`, `{*expr}`, or `{::name}` and `{receiver::name}`, short for `name={...}`. */
 	private fun shorthand(): Attribute? {
 		val start = pos
 		val end = scanner.closing(pos)
@@ -239,22 +242,21 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		return when {
 			inner.code.startsWith('*') -> SpreadAttr(kotlin(Span(inner.span.start + 1, inner.span.end)), span)
 			IDENTIFIER.matches(inner.code) -> ExprAttr(inner.code, inner, span)
-			else -> error(span, "a braced attribute is a plain name or `*expr`, write `name={expr}` for an expression").let { null }
+			REFERENCE.matches(inner.code) -> ExprAttr(inner.code.substringAfter("::").trim(), inner, span)
+			else -> error(span, "a braced attribute is a plain name, `::name` or `*expr`, write `name={expr}` for an expression").let { null }
 		}
 	}
 
-	/** `@raw`, `@this={}`, `@style={}`, `@@prop={}` and `@event={}`. */
+	/** `@raw`, `@ref={}`, `@mount={}` and `@event={}`. */
 	private fun directive(): Attribute? {
 		val start = pos
 		pos++
-		val bind = peek() == '@'
-		if (bind) pos++
 		val nameStart = pos
 		while (isIdentifierPart(peek()) || peek() == '-') pos++
 		val name = text.substring(nameStart, pos)
 		when {
 			name.isEmpty() -> return error(Span(start, pos), "expected an attribute name after `@`").let { null }
-			!bind && name == "raw" && peek() != '=' -> return RawAttr(Span(start, pos))
+			name == "raw" && peek() != '=' -> return RawAttr(Span(start, pos))
 			peek() != '=' -> return error(Span(start, pos), "`${text.substring(start, pos)}` needs a value, write `={...}`").let { null }
 		}
 		pos++
@@ -266,17 +268,16 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		pos = end + 1
 		val inner = Span(open + 1, end)
 		val span = Span(start, pos)
-		if (bind) return BindAttr(name, kotlin(inner), span)
-		if (name == "style") return StyleAttr(styleEntries(inner), span)
 		val head = scanner.lambdaParams(inner)
 		val params = head?.let { kotlin(Span(it.start, it.end - 2)) }
 		val body = kotlin(Span(head?.end ?: inner.start, inner.end))
-		return if (name == "this") ThisAttr(params, body, span) else EventAttr(name, params, body, span)
-	}
-
-	private fun styleEntries(inner: Span) = scanner.splitTopLevel(inner, ',').filter { it.start < it.end }.map {
-		val code = text.substring(it.start, it.end)
-		if (IDENTIFIER.matches(code)) StyleEntry.Shorthand(code, code.replace(UPPERCASE) { match -> "-" + match.value.lowercase() }) else StyleEntry.Expr(Kotlin(code, it))
+		return when (name) {
+			"ref" -> if (params == null) ThisAttr(null, body, span)
+			else error(span, "`@ref` takes the variable that holds the element, write `@mount={ }` to run code with it").let { null }
+			/** The element is `it` unless the block names it. */
+			"mount" -> ThisAttr(params ?: Kotlin("it", body.span), body, span)
+			else -> EventAttr(name, params, body, span)
+		}
 	}
 
 	private fun plainAttribute(): Attribute? {
@@ -299,9 +300,10 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		if (peek() == '{') {
 			val end = scanner.closing(pos)
 			if (end < 0) return abort().let { null }
-			val expr = kotlin(Span(pos + 1, end))
+			val inner = Span(pos + 1, end)
+			val items = scanner.listItems(inner).map { kotlin(it) }
 			pos = end + 1
-			return ExprAttr(name, expr, Span(start, pos))
+			return if (items.size > 1) ListAttr(name, items, Span(start, pos)) else ExprAttr(name, items.singleOrNull() ?: kotlin(inner), Span(start, pos))
 		}
 		val quote = peek().takeIf { it == '"' || it == '\'' }
 		val quoteStart = pos
@@ -318,7 +320,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		}
 	}
 
-	/** The parts of an attribute value up to the first character where [isEnd] holds: `{expr}`, `$name`, `${a, b}` and literal text. */
+	/** The parts of an attribute value up to the first character where [isEnd] holds: `{expr}` and literal text. */
 	private fun valueParts(isEnd: (Char) -> Boolean): List<ValuePart> {
 		val parts = ArrayList<ValuePart>()
 		val literal = StringBuilder()
@@ -329,24 +331,15 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		while (!atEnd && !isEnd(peek())) {
 			val char = peek()
 			when {
-				char == '{' || char == '$' && peek(1) == '{' -> {
-					val open = if (char == '{') pos else pos + 1
-					val end = scanner.closing(open)
+				char == '{' -> {
+					val end = scanner.closing(pos)
 					if (end < 0) {
 						abort()
 						break
 					}
 					flush()
-					val inner = Span(open + 1, end)
-					parts += if (char == '{') ValuePart.Expr(kotlin(inner))
-					else ValuePart.ExprList(scanner.splitTopLevel(inner, ',').filter { it.start < it.end }.map { kotlin(it) })
+					parts += ValuePart.Expr(kotlin(Span(pos + 1, end)))
 					pos = end + 1
-				}
-				char == '$' && isIdentifierStart(peek(1)) -> {
-					flush()
-					val end = scanner.identifierEnd(pos + 1)
-					parts += ValuePart.Variable(text.substring(pos + 1, end), Span(pos, end))
-					pos = end
 				}
 				char == '&' -> literal.append(reference())
 				else -> {
@@ -368,10 +361,15 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		return when {
 			name == "if" -> ifBlock(start)
 			name == "for" -> forBlock(start)
+			name == "key" -> keyBlock(start)
+			name == "when" -> whenBlock(start)
+			name == "val" -> valDeclaration(start)
+			name == "fun" -> funBlock(start)
 			name == "await" -> awaitBlock(start)
 			name == "html" && peek() == '(' -> HtmlNode(kotlin(parens()), Span(start, pos))
-			name == "else" || name == "then" || name == "catch" -> {
-				error(Span(start, pos), "`@$name` has no ${if (name == "else") "`@if`" else "`@await`"} before it")
+			name == "else" || name == "pending" || name == "catch" -> {
+				val opener = if (name == "else") "`@if` before it, and a `@for` only takes `@else { }`" else "`@await` before it"
+				error(Span(start, pos), "`@$name` has no $opener")
 				null
 			}
 			name == "raw" && opensBlock() -> rawBlock(start)
@@ -439,14 +437,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			branches += braceBody().let { Branch(condition, it.children, Span(branchStart, pos)) }
 			if (aborted || condition == null) break
 			val save = pos
-			skipWhitespace()
-			branchStart = pos
-			if (!startsWith("@else") || isIdentifierPart(peek(5))) {
-				pos = save
-				break
-			}
-			pos += 5
-			skipWhitespace()
+			branchStart = elseKeyword() ?: break
 			if (startsWith("if") && !isIdentifierPart(peek(2))) {
 				pos += 2
 				condition = kotlin(headParens("if"))
@@ -459,6 +450,100 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		return IfNode(branches, Span(start, pos))
 	}
 
+	/** Moves past an `@else` that follows optional whitespace and gives where it starts, or stays and gives null. */
+	private fun elseKeyword(): Int? {
+		val save = pos
+		skipWhitespace()
+		val at = pos
+		if (!startsWith("@else") || isIdentifierPart(peek(5))) {
+			pos = save
+			return null
+		}
+		pos += 5
+		skipWhitespace()
+		return at
+	}
+
+	private fun keyBlock(start: Int): Node {
+		val value = kotlin(headParens("key"))
+		return KeyNode(value, braceBody().children, Span(start, pos))
+	}
+
+	/** `@when (subject) { condition -> { } }`, the subject is optional and the conditions are the ones of a Kotlin `when`. */
+	private fun whenBlock(start: Int): Node {
+		skipWhitespace()
+		val subject = if (peek() == '(') kotlin(parens()) else null
+		skipWhitespace()
+		val open = pos
+		val branches = ArrayList<WhenBranch>()
+		if (!expect('{')) return WhenNode(subject, branches, Span(start, pos))
+		while (true) {
+			skipWhitespace()
+			if (atEnd) {
+				if (!aborted) error(Span(open, open + 1), "`{` is never closed")
+				break
+			}
+			if (peek() == '}') {
+				pos++
+				break
+			}
+			val branchStart = pos
+			val arrow = scanner.arrow(pos)
+			if (arrow < 0) {
+				error(Span(pos, pos), "a branch of `@when` is written `condition -> { }`")
+				abort()
+				break
+			}
+			val condition = kotlin(Span(pos, arrow))
+			pos = arrow + 2
+			branches += WhenBranch(condition, braceBody().children, Span(branchStart, pos))
+		}
+		return WhenNode(subject, branches, Span(start, pos))
+	}
+
+	/** `@fun name(a: Type, b: Type = default) { }`, which takes the whitespace after it since it renders nothing where it is written. */
+	private fun funBlock(start: Int): Node? {
+		skipWhitespace()
+		val name = text.substring(pos, scanner.identifierEnd(pos))
+		pos += name.length
+		skipWhitespace()
+		if (name.isEmpty() || peek() != '(') {
+			error(Span(start, pos), "local markup is written `@fun name(value: Type) { }`")
+			return null
+		}
+		val params = scanner.listItems(parens()).mapNotNull(::parameter)
+		val children = braceBody().children
+		val end = pos
+		skipWhitespace()
+		return FunNode(name, params, children, Span(start, end))
+	}
+
+	private fun parameter(span: Span): Parameter? {
+		val head = PARAMETER.matchAt(text, span.start)?.takeIf { it.range.last < span.end }
+		if (head == null) {
+			error(span, "a parameter of `@fun` needs a type, write `name: Type`")
+			return null
+		}
+		val parts = scanner.splitTopLevel(Span(head.range.last + 1, span.end), '=')
+		return Parameter(head.groupValues[1], kotlin(parts[0]), parts.getOrNull(1)?.let { kotlin(Span(it.start, span.end)) })
+	}
+
+	/** `@val name: Type = value`, which takes the rest of its line and the whitespace after it, so it leaves no text behind. */
+	private fun valDeclaration(start: Int): Node? {
+		val line = Span(pos, scanner.lineEnd(pos))
+		pos = line.end
+		skipWhitespace()
+		val parts = scanner.splitTopLevel(line, '=')
+		val head = VAL_HEAD.matchEntire(text.substring(parts[0].start, parts[0].end))
+		if (head == null || parts.size < 2 || parts[1].start >= line.end) {
+			error(Span(start, line.end), "a local value is written `@val name = value`, or `@val name: Type = value`")
+			return null
+		}
+		if (CONTINUATION.matchAt(text, pos) != null) error(Span(pos, pos + 1), "the value of `@val` continues on the next line, wrap it in parentheses")
+		val type = head.groups[2]?.let { kotlin(Span(parts[0].start + it.range.first, parts[0].start + it.range.last + 1)) }
+		return ValNode(head.groupValues[1], type, kotlin(Span(parts[1].start, line.end)), Span(start, line.end))
+	}
+
 	private fun forBlock(start: Int): Node {
 		val parts = scanner.splitTopLevel(headParens("for"), ',')
 		var key: Kotlin? = null
@@ -467,39 +552,38 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			if (match != null && match.range.last < part.end) key = kotlin(Span(match.range.last + 1, part.end))
 			else error(part, "only `key = ...` can follow the loop header")
 		}
-		return ForNode(kotlin(parts[0]), key, braceBody().children, Span(start, pos))
+		val children = braceBody().children
+		val end = pos
+		val empty = if (elseKeyword() != null && peek() == '{') braceBody().children else emptyList<Node>().also { pos = end }
+		return ForNode(kotlin(parts[0]), key, children, empty, Span(start, pos))
 	}
 
 	private fun awaitBlock(start: Int): Node {
-		val value = kotlin(headParens("await"))
-		val first = braceBody(withParams = true)
-		var pending: List<Node>? = first.children
-		var then: Fill? = null
-		var catch: Fill? = null
-		if (first.params != null) {
-			then = Fill("then", first.params, first.children, Span(first.start, pos))
-			pending = null
-		}
+		val header = kotlin(headParens("await"))
+		val children = braceBody().children
+		var pending: List<Node>? = null
+		var catch: Catch? = null
 		while (!aborted) {
 			val save = pos
 			skipWhitespace()
-			val name = listOf("then", "catch").firstOrNull { startsWith("@$it") && !isIdentifierPart(peek(it.length + 1)) }
+			val name = listOf("pending", "catch").firstOrNull { startsWith("@$it") && !isIdentifierPart(peek(it.length + 1)) }
 			if (name == null) {
 				pos = save
 				break
 			}
 			val at = pos
 			pos += name.length + 1
-			val fill = fill(name, at)
-			if (name == "then") {
-				if (then != null) error(fill.span, "duplicate `@then`")
-				then = fill
+			if (name == "pending") {
+				if (pending != null) error(Span(at, pos), "duplicate `@pending`")
+				pending = braceBody().children
 			} else {
-				if (catch != null) error(fill.span, "duplicate `@catch`")
-				catch = fill
+				if (catch != null) error(Span(at, pos), "duplicate `@catch`")
+				val parameter = kotlin(headParens("catch"))
+				if (!aborted && !IDENTIFIER.matches(parameter.code)) error(parameter.span, "`@catch` takes the name of the error, write `@catch (e) { }`")
+				catch = Catch(parameter.code, braceBody().children, Span(at, pos))
 			}
 		}
-		return AwaitNode(value, pending, then, catch, Span(start, pos))
+		return AwaitNode(header, children, pending, catch, Span(start, pos))
 	}
 
 	/** `@raw { }` counts braces and nothing else, so the content may hold strings with unbalanced braces only when they are escaped by the author. */
@@ -521,7 +605,11 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 	private companion object {
 		val END_TAG = Regex("</([A-Za-z][A-Za-z0-9_.-]*)")
 		val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
-		val UPPERCASE = Regex("[A-Z]")
+		val REFERENCE = Regex("(?:[A-Za-z_]\\w*\\s*)?::\\s*[A-Za-z_]\\w*")
+		val PARAMETER = Regex("([A-Za-z_]\\w*)\\s*:")
 		val KEY = Regex("key\\s*=(?!=)")
+		val VAL_HEAD = Regex("([A-Za-z_]\\w*)\\s*(?::\\s*([\\s\\S]+?))?")
+		/** What can only go on from the line before, markup never starts like this. */
+		val CONTINUATION = Regex("\\.[A-Za-z_]|\\?[.:]|&&|\\|\\|")
 	}
 }

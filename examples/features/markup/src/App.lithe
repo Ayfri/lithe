@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	val name = "Lithe"
 	val missing: String? = null
 	val price = 30.0

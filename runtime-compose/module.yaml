@@ -1,0 +1,16 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, js]
+
+apply:
+  - ../kotlin.module-template.yaml
+
+dependencies:
+  - ../runtime: exported
+
+# Compose HTML only exists in the browser, the JVM side of this module is empty so that a site module can list it.
+dependencies@js:
+  - org.jetbrains.compose.html:html-core:1.12.1: exported
+
+settings:
+  compose: enabled

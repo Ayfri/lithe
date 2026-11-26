@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	import model.Todo
 	import model.initialTodos
 	import model.toggle
@@ -26,10 +26,12 @@
 		input?.focus()
 	}
 
-	effect(todos.size) {
-		val count = todos.size
+	val total by derived { todos.size }
+
+	effect {
+		val count = total
 		document.title = "$count todos"
-		{ document.documentElement.setAttribute("data-previous-count", "$count") }
+		onDispose { document.documentElement.setAttribute("data-previous-count", "$count") }
 	}
 
 	mount {
@@ -44,13 +46,13 @@
 </header>
 
 <Card title="Tasks">
-	<form @submit={e -> e.preventDefault(); add()}>
-		<input id="draft" @this={input} @@value={draft} aria-label="New task" placeholder="What next?" autocomplete="off">
+	<form @submit={it.preventDefault(); add()}>
+		<input id="draft" @ref={input} value={::draft} aria-label="New task" placeholder="What next?" autocomplete="off">
 		<button id="add" type="submit" disabled={draft.isBlank()}>Add</button>
 	</form>
 
 	<p>
-		<label><input id="show-done" type="checkbox" @@checked={showDone}> Show done</label>
+		<label><input id="show-done" type="checkbox" checked={::showDone}> Show done</label>
 		<button id="reverse" type="button" @click={todos = todos.reversed()}>Reverse</button>
 		<button id="complete" type="button" @click={todos = todos.map { it.copy(done = true) }}>Complete all</button>
 	</p>
@@ -73,7 +75,7 @@
 <div class="bar" aria-hidden={true}><span></span></div>
 <p id="percent">{progress * 100}% done</p>
 
-<Stepper @@value={step} />
+<Stepper value={::step} />
 <p id="step">Step is {step}</p>
 
 <button id="ticker" type="button" aria-pressed={showTicker} @click={showTicker = !showTicker}>Ticker</button>
@@ -88,8 +90,8 @@
 
 <pre @raw>val x = { "@literal" }</pre>
 <article>@html("<em>trusted</em> HTML")</article>
-<textarea id="notes" @@value={draft}></textarea>
-<footer {*mapOf("data-count" to "${todos.size}", "hidden" to null)} class="foot" @style={"border-top-width" to "${todos.size}px"}>
+<textarea id="notes" value={::draft}></textarea>
+<footer {*mapOf("data-count" to "${todos.size}", "hidden" to null)} class="foot" style={"border-top-width" to "${todos.size}px"}>
 	Footer
 </footer>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite"}</script>

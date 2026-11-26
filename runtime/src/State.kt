@@ -5,7 +5,7 @@ import kotlin.reflect.KProperty
 /** A reactive variable: `var count by state(0)` in a component, or a top-level declaration for state shared between components. */
 fun <T> state(initial: T): State<T> = State(initial)
 
-/** An element reference, filled by `@this={variable}` in the browser: `var canvas by ref<HTMLCanvasElement>()`. */
+/** An element reference, filled by `@ref={variable}` in the browser: `var canvas by ref<HTMLCanvasElement>()`. */
 fun <T> ref(): State<T?> = State(null)
 
 /** A value computed from state: `val doubled by derived { count * 2 }`. */

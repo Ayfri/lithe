@@ -2,6 +2,9 @@ package io.github.ayfri.lithe
 
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -85,6 +88,14 @@ class RenderToStringTest {
 		assertFailsWith<IllegalArgumentException> { renderToString { Element("style") { Text("a{}</STYLE><script>x</script>") } } }
 		assertFailsWith<IllegalArgumentException> { renderToString { Element("script") { Text("</script") } } }
 		assertFailsWith<IllegalArgumentException> { renderToString { RawElement("script") { "</script>" } } }
+		assertFailsWith<IllegalArgumentException> {
+			renderToString {
+				Element("script") {
+					Text("</scr")
+					Text("ipt>")
+				}
+			}
+		}
 	}
 
 	@Test
@@ -101,6 +112,73 @@ class RenderToStringTest {
 		for (name in listOf("", "x onload=alert(1)", "x><script>", "a=b", "a/b", "a\"b", "a'b", "a<b", "a\tb", "a\u0000b")) {
 			assertFailsWith<IllegalArgumentException>(name) { renderToString { Element("p", { attributes { mapOf(name to "v") } }) } }
 		}
+	}
+
+	@Test
+	fun collectsHeadElementsApartFromTheBody() {
+		val page = renderPage {
+			Head {
+				Element("title") { Text { "a < b" } }
+				RawElement("script", { attr("type", "application/ld+json") }) { "{\"a\": \"<b>\"}" }
+			}
+			Element("p") { Text("body") }
+		}
+		assertEquals("<p>body</p>", page.body)
+		assertEquals("<title>a &lt; b</title>\n<script type=\"application/ld+json\">{\"a\": \"<b>\"}</script>\n", page.head)
+	}
+
+	/** The cases of Svelte's `head-title-*` samples, and the same rule for the meta elements of one name. */
+	@Test
+	fun theLatestHeadBlockWinsAndAPageHasOneTitle() {
+		val page = renderPage {
+			Head {
+				Element("title") { Text("page") }
+				Element("meta", { attr("name", "description"); attr("content", "page") })
+				Element("meta", { attr("name", "author"); attr("content", "page") })
+				Element("link", { attr("rel", "preload"); attr("href", "a") })
+			}
+			Head {
+				Choose({ 0 }) { Element("title") { Text("first") } }
+				Each({ listOf(1) }) { Element("title") { Text("each") } }
+				Element("title") { Text("second") }
+				Element("meta", { attr("property", "og:image"); attr("content", "1") })
+				Element("meta", { attr("property", "og:image"); attr("content", "2") })
+				Element("meta", { attr("name", "description"); attr("content", "child") })
+				Element("link", { attr("rel", "preload"); attr("href", "a") })
+			}
+		}
+		assertEquals(
+			listOf(
+				"<meta name=\"author\" content=\"page\">",
+				"<link rel=\"preload\" href=\"a\">",
+				"<title>second</title>",
+				"<meta property=\"og:image\" content=\"1\">",
+				"<meta property=\"og:image\" content=\"2\">",
+				"<meta name=\"description\" content=\"child\">",
+				"<link rel=\"preload\" href=\"a\">",
+			),
+			page.head.trimEnd().lines(),
+		)
+	}
+
+	@Test
+	fun removesFromTheTemplateWhatTheHeadReplaces() {
+		val page = renderPage {
+			Head {
+				Element("title") { Text("new") }
+				Element("meta", { attr("name", "description"); attr("content", "new") })
+				Element("link", { attr("rel", "canonical"); attr("href", "new") })
+			}
+		}
+		val template = "<head><!-- <title>kept</title> --><script>let a = \"<title>\"</script><TITLE lang=en>old</TITLE>" +
+			"<meta charset=\"utf-8\"><meta content=\"a > b\" name='description'><meta name=viewport content=x><link rel=icon href=i>" +
+			"<link href=old rel=canonical></head><body><svg><title>icon</title></svg></body>"
+		assertEquals(
+			"<head><!-- <title>kept</title> --><script>let a = \"<title>\"</script>" +
+				"<meta charset=\"utf-8\"><meta name=viewport content=x><link rel=icon href=i></head><body><svg><title>icon</title></svg></body>",
+			page.removeReplaced(template),
+		)
+		assertEquals(template, renderPage { Element("p") }.removeReplaced(template))
 	}
 
 	@Test
@@ -133,6 +211,26 @@ class RenderToStringTest {
 			}
 		}
 		assertEquals("<p>2</p><ul><li>a4</li><li>b4</li></ul><p>big</p>", html)
+	}
+
+	@Test
+	fun aKeyRendersItsContentOnce() {
+		assertEquals("<p>a</p>", renderToString { Key({ 1 }) { Element("p") { Text("a") } } })
+	}
+
+	@Test
+	fun awaitWaitsForTheValueAndMarksItsContent() {
+		val html = renderToString {
+			Element("p") {
+				Text("a")
+				Await({ 1 }) { value -> Text { "${value()}" } }
+				/** A loader that resumes later, from another thread. */
+				Await({ suspendCoroutine { continuation -> thread { continuation.resume("later") } } }, pending = { Text("pending") }) { value -> Text(value) }
+				Await<String>({ error("broken") }, catch = { failure -> Text { failure().message.orEmpty() } }) { value -> Text(value) }
+			}
+		}
+		assertEquals("<p>a<!--[-->1<!--]--><!--[-->later<!--]--><!--[-->broken<!--]--></p>", html)
+		assertEquals("lost", assertFailsWith<IllegalStateException> { renderToString { Await<Int>({ error("lost") }) {} } }.message)
 	}
 
 	@Test

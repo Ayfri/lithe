@@ -16,20 +16,23 @@ A component function runs once. What can change is a lambda, which the browser r
 - `prop(accessor, default)` and `bindable(accessor, onChange)` are the locals of props. A prop is a `() -> T` accessor, so a component follows what its
   parent passes. A bound `prop var` writes through the callback and reads the parent's value back. Without a binding a write stays local until the value
   the parent passes changes.
-- `mount { }` (JS) runs a block once the component is in the page. `effect(keys) { }` (JS) runs it after the first render and again whenever a key
-  changes, `keys` being a lambda that returns the list of keys. A lambda without parameters returned by the block runs as cleanup, before the next run and
-  when the component leaves.
+- `mount { }` (JS) runs a block once the component is in the page. `effect { }` (JS) runs it after the first render and again whenever something it read
+  changes.
+- `untracked { }` runs a block without following what it reads, so a change of those values doesn't run the effect again.
+- `onDispose { }` registers a cleanup: it runs when the component, the `mount` block or the element of a `@mount` block leaves the page, and in an
+  `effect` also before the next run. Called outside of all of them, it throws.
 
-Effects, derived values and cleanups belong to the scope that created them: the component tree, a branch of an `@if`, or an item of a `@for`. Leaving the
-page disposes the scope, which stops its effects and runs its cleanups.
+Effects, derived values and cleanups belong to the scope that created them: the component tree, a branch of an `@if`, the content of a `@key`, or an item
+of a `@for`. Leaving the page disposes the scope, which stops its effects and runs its cleanups. A derived value that something outside of the scope still
+reads goes on following its sources, which is what a top-level `derived` needs: the first component that reads it creates it.
 
 State writes are applied in a microtask, so the writes of one handler update the DOM once, before the next paint. Effects run in the order they were
 created, so a block runs before what it contains: a branch that disappears is removed before its content reads state that no longer holds. `mount` and
 `effect` blocks run after the DOM updates of the same pass. A block that throws doesn't stop the others, the first failure is thrown at the end of the
 pass. An effect that keeps writing the state it reads fails after 1000 rounds.
 
-State shared between components is a `state` declared at the top level of a Kotlin file. The JVM renders pages on the same declarations, so a shared state
-written during static rendering is visible to the other renders of the process.
+State shared between components is a `state` or a `derived` declared in a Kotlin file, at the top level, in an `object` or in a class. The JVM renders
+pages on the same declarations, so a shared state written during static rendering is visible to the other renders of the process.
 
 ## Node API
 
@@ -58,9 +61,14 @@ fun Counter() {
 - `StaticHtml(html)` builds a subtree that never changes. `html` holds exactly one top-level element. A static run of markup with several siblings is
   several `StaticHtml` calls and one `Text` per static text.
 - `Choose(branch, content)` builds the content of the branch `branch` returns, nothing for a negative one, and rebuilds when the number changes.
+- `Key(value, content)` builds `content` again from scratch each time `value` returns something that doesn't equal the last one. Static rendering builds it
+  once without reading `value`. It can't be used inside `Head`.
 - `Each(items, key, content)` builds `content` once per item, which it reads through an accessor. With a `key`, reordering moves the nodes of an item, and
   a new value for the same key updates the item in place. Without a key an item is identified by its position. Two items with the same key are an error.
 - `loopItems(x)` gives the list `Each` takes from what a `for` loop accepts: an `Iterable`, a `Map`, an array, a `Sequence` or a `CharSequence`.
+- `Await(load, pending, catch, content)` builds `content` with the value the suspend lambda `load` returns, which it reads through an accessor, `pending`
+  while it loads and `catch` when it throws, see [Await](#await). It can't be used inside `Head`.
+- `Head(content)` builds elements of the document `<head>`, see [Head](#head).
 
 `@Markup` marks the type of a prop that receives markup. The compiler gives each of its parameters as an accessor.
 
@@ -73,18 +81,20 @@ fun Counter() {
 - `attrValue(name) { value }` takes any value: `null` and `false` remove the attribute, `true` makes it bare, anything else is its `textOf`.
 - `attributes { map }` writes every attribute of an element that spreads a map, and removes the names that left it.
 - `textOf(value)` renders `null` as nothing and prints numbers like JavaScript on both platforms (`30.0` is `30`), so the server and the browser agree.
-  `spaced`, `normalizeSpaces`, `styleEntry` and `joinStyles` build space-separated lists and `style` values.
-- `"even" on condition` is the string when the condition holds and `""` otherwise, for space-separated attribute values.
+  `spaced` builds the value of a list (`null` and blank entries dropped, single spaces), `styleEntry` and `joinStyles` build `style` values.
+- `"even" on condition` is the string when the condition holds and `""` otherwise, for the entries of a list.
 - `on(type, listener)` assigns the `on<type>` property of the element (`onclick`). `onEvent<E>(type) { event -> }` (JS) passes the event. Listeners are
   absent from the server output.
 - `bindValue({ value }) { }` and `bindChecked({ checked }) { }` (JS) bind a control both ways: the property follows the state, the `input` or `change` event
   writes it back.
 - `thisRef { }` (JS) sets a reference when the element is built, before any `mount` of the same pass runs, and clears it when the element leaves.
-  `setup { element -> }` runs once the element is in the page, and runs the cleanup it returns when the element leaves.
+  `setup { element -> }` runs once the element is in the page, and its `onDispose` blocks run when the element leaves.
 
 ## Server rendering
 
-`renderToString(content)` (JVM) runs `content` and writes the HTML as it goes:
+`renderPage(content)` (JVM) runs `content` and writes the HTML as it goes. It returns the `body`, the `head` (the elements of the `Head` blocks, one per
+line) and `removeReplaced(template)`, which takes out of a page template the head elements that `head` sets too. `renderToString(content)` is the body
+alone.
 
 - Text escapes `&` and `<`, attribute values (always double-quoted) escape `&` and `"`. `appendEscaped` is public so that a compiler producing `StaticHtml`
   strings writes the same bytes.
@@ -96,7 +106,7 @@ fun Counter() {
 - An attribute name, which a spread map can take from data, can't be empty or hold whitespace, a control character, `"`, `'`, `<`, `>`, `/` or `=`:
   rendering fails with an `IllegalArgumentException`, since the name would start more markup.
 - `pre`, `textarea` and `listing` get one extra newline when their content starts with one, because the parser drops the first newline after the start tag.
-- There is no whitespace and no hydration marker between nodes.
+- There is no whitespace between nodes, and the only hydration markers are the comments `<!--[-->` and `<!--]-->` around the content of an `Await`.
 
 Every value is computed once with the state it reads at that moment, and nothing subscribes to anything: no effect, `mount` or listener runs. Concurrent
 renders are independent.
@@ -126,7 +136,8 @@ before those anchors.
 
 Mismatch policy: structure is always repaired, state-driven text and attributes are rewritten. Two things are not repaired: attributes present only in the
 server HTML, and the content of a static chunk when another chunk with the same tag sits at the same position. Both mean that the server and the client
-rendered different pages.
+rendered different pages. Since an element is adopted by its tag, a list that is shorter in the server HTML lets a row take the following element of the
+same tag, which then keeps the attributes the server gave it.
 
 ### HTML that parses back to the same tree
 
@@ -137,52 +148,84 @@ Hydration relies on the browser parsing the server HTML into the tree that was r
 - The children of `<noscript>` and `<template>` are `StaticHtml`, their content is not part of the DOM tree.
 - Dynamic SVG isn't possible yet because elements need `createElementNS`. Static SVG works through `StaticHtml`.
 
+## Await
+
+`Await` runs its loader with the coroutine support of the standard library, so the runtime needs no coroutine library.
+
+- On the JVM, the render waits for the loader, which may resume on another thread, then writes `content` or `catch` between the two marker comments. A
+  failure without `catch` is thrown by the render.
+- In the browser, the loader runs in an effect, so what it reads before its first suspension makes it run again. Each run drops the results of the ones
+  before it. A failure without `catch` is reported like an uncaught error.
+- While hydrating, the nodes between the markers are left as they are and the loader starts once hydration is over. The first block to show, content,
+  `pending` after a change, or `catch`, removes them and builds its own nodes. Adopting them instead would keep the attributes the server wrote on elements
+  whose data changed since the build.
+
+## Head
+
+`Head(content)` builds the elements of `content` for the `<head>` of the page, the [`@head` block](syntax.md#head) of a component. Each call is a block,
+numbered in the order it runs. A component calls it before building its markup, so the block of a component comes before those of the components it
+contains. Among the elements with the same key (the `title`, a `meta` by `name`, `property` or `http-equiv`, the canonical `link`), those of the highest
+block stay, and a single title.
+
+- On the JVM, `renderPage` returns the elements that stay in `head`. A [site build](development.md#static-sites) writes them at the end of the template's
+  `<head>`, without the template's own elements of the same keys.
+- In the browser, each block builds its elements apart from the page and puts the winning ones in `document.head`. There is no marker: while hydrating,
+  the server elements of a key are replaced by the client ones, and an element without a key takes over the server element equal to it, so a script
+  doesn't run twice. The elements the page has for a key that a block first sets after hydration come back once no block sets it. A key set during static
+  rendering has none to bring back, since the site build removed it from the template.
+
 ## Compose
 
 Compose and Lithe share a page because both write plain DOM. A module that uses Compose enables it in its `module.yaml` and lists the libraries it needs, and
 [site builds](development.md#static-sites) and the [dev server](dev-server.md) then run the Compose compiler plugin on it. Compose is opt-in: a site with no
 such module ships none of it.
 
+The `runtime-compose` module joins the two. It depends on the runtime and Compose HTML, and a module that lists it enables Compose:
+
 ```yaml
-dependencies@js:
-  - org.jetbrains.compose.html:html-core:1.12.1
+dependencies:
+  - ../../../runtime
+  - ../../../runtime-compose
 
 settings:
   compose: enabled
 ```
 
+Its package is `io.github.ayfri.lithe.compose`, browser code that static rendering leaves out:
+
+- `composeInto(element) { }` composes into an element until the Lithe block that calls it is disposed, so in a `@mount` block the composition goes with the
+  element. It only works inside a component, a `mount`, an `effect` or a `@mount` block.
+- `Lithe { }` is a composable that mounts a component in a `div` of its own, which takes the attributes given as `Lithe({ classes("card") }) { }`. The
+  component is disposed when the `div` leaves the composition.
+
 `examples/features/compose` shows both directions:
 
-- **A component mounts a composition** with `@this`, which static rendering leaves out. The cleanup lambda disposes it with the element.
-- **A composable mounts a component** with `hydrate`, into an element it owns, from the `ref` of its attributes, and disposes it in `onDispose`.
-
 ```html
-<div @this={ element ->
-	val composition = widgets.composeCounter(element) { host -> io.github.ayfri.lithe.hydrate(host) { Badge() }::dispose }
-	{ composition.dispose() }
-}></div>
+<script kotlin>
+	import io.github.ayfri.lithe.compose.composeInto
+</script>
+
+<div @mount={ composeInto(it) { widgets.Counter { Badge() } } }></div>
 ```
 
 ```kotlin
-fun composeCounter(element: web.dom.Element, mountLithe: (web.dom.Element) -> () -> Unit): Composition =
-	renderComposable(element.unsafeCast<org.w3c.dom.Element>()) {
-		Div({
-			ref { host ->
-				val dispose = mountLithe(host.unsafeCast<web.dom.Element>())
-				onDispose { dispose() }
-			}
-		})
-	}
+@Composable
+fun Counter(nested: context(Ui) () -> Unit) {
+	var shown by remember { mutableStateOf(true) }
+	Button({ onClick { shown = !shown } }) { Text("Toggle") }
+	if (shown) Lithe({ id("nested") }, nested)
+}
 ```
 
-Compose is most of the download of such a site: the example's client is 128.4 KB (Brotli), against 20.8 KB for `todo`.
+Compose is most of the download of such a site: the example's client is 129.0 KB (Brotli), against 21.1 KB for `todo`.
 
 What isn't possible yet:
 
 - Sharing state: Compose `mutableStateOf` doesn't update Lithe markup, and a Lithe `state` doesn't recompose a composable, because each tracks only its own
-  reads. Values cross through parameters, callbacks or a new mount.
+  reads. `Lithe { }` keeps the content of its first composition. Values cross through callbacks, `key(value) { Lithe { } }`, which mounts a new component, or
+  a Lithe `state` that the composable writes.
 - Calling a component from a `.kt` file of a module that the toolchain also builds, because only Lithe builds generate the Kotlin of a component. The
-  example passes the mount as a lambda from the `.lithe` file.
+  example passes it as a lambda from the `.lithe` file.
 - Using `.lithe` files in a Gradle project such as a Kobweb app, because there is no Gradle plugin and the runtime isn't published. The tests cover
   Compose HTML, which Kobweb is built on, not Kobweb itself.
 
@@ -203,8 +246,8 @@ directly, and site builds [minify](development.md#minification) the result.
 
 ## Decisions
 
-- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 205 ms to hydrate on a
-  CPU slowed 4 times, against 20.8 KB and 60 ms for this runtime (see [Performance](#performance)).
+- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 206 ms to hydrate on a
+  CPU slowed 4 times, against 20.9 KB and 61 ms for this runtime (see [Performance](#performance)).
 - **A component runs once.** Only the lambdas that read state run again, so there is no re-rendering to memoize against. A plain `val` that reads state
   keeps its first value, which the compiler reports.
 - **Context parameter over a global.** `Ui` is a context parameter: components stay plain functions, and the JVM renders several pages at once.
@@ -212,8 +255,8 @@ directly, and site builds [minify](development.md#minification) the result.
 - **No hydration markers.** The server writes the HTML a person would write, the client matches it by walking the tree. Markers would add bytes to every
   page.
 - **Property event handlers.** See `on` above. Listener modifiers (`once`, `passive`) will switch to `addEventListener` with an `AbortSignal`.
-- **Compose stays usable.** Lithe nodes are plain DOM nodes and `hydrate` takes any element, so the two mount each other without an adapter library, see
-  [Compose](#compose).
+- **Compose stays usable, outside the runtime.** Lithe nodes are plain DOM nodes and `hydrate` takes any element, so `runtime-compose` is two short
+  functions, and the runtime has no Compose dependency, see [Compose](#compose).
 
 ## Performance
 
@@ -224,12 +267,12 @@ every build passes the same behavior checks. Values are medians.
 
 | Build   | Brotli     | CPU | Hydrate | Navigation to hydrated | Click to DOM | Navigation to hydrated, slow 4G |
 |---------|-----------:|----:|--------:|-----------------------:|-------------:|--------------------------------:|
-| Lithe   |  20,758 B  | 1x  | 10.3 ms |                66.1 ms |       2.3 ms |                        481.6 ms |
-| Svelte  |  21,988 B  | 1x  |  7.2 ms |                63.4 ms |       2.0 ms |                        481.2 ms |
-| Compose | 119,700 B  | 1x  | 36.3 ms |                97.8 ms |      12.1 ms |                       1013.4 ms |
-| Lithe   |  20,758 B  | 4x  | 60.3 ms |               125.9 ms |      15.1 ms |                        578.8 ms |
-| Svelte  |  21,988 B  | 4x  | 41.5 ms |               103.7 ms |      13.9 ms |                        561.7 ms |
-| Compose | 119,700 B  | 4x  | 197.9 ms |              424.2 ms |      69.3 ms |                       1200.3 ms |
+| Lithe   |  20,808 B  | 1x  |  9.5 ms |                64.4 ms |       2.2 ms |                        477.7 ms |
+| Svelte  |  21,988 B  | 1x  |  6.8 ms |                61.4 ms |       1.9 ms |                        479.8 ms |
+| Compose | 119,700 B  | 1x  | 37.2 ms |               100.6 ms |      12.1 ms |                       1005.7 ms |
+| Lithe   |  20,808 B  | 4x  | 60.8 ms |               125.9 ms |      15.8 ms |                        581.1 ms |
+| Svelte  |  21,988 B  | 4x  | 42.8 ms |               107.4 ms |      15.3 ms |                        562.6 ms |
+| Compose | 119,700 B  | 4x  | 205.8 ms |              442.7 ms |      70.7 ms |                       1198.8 ms |
 
 40 loads on localhost, 15 on Chrome's slow 4G preset (150 ms round trip, 1.6 Mbit/s).
 
@@ -251,7 +294,7 @@ Measured on 2026-11-26 with Kotlin 2.4.21 and esbuild 0.28.2, on the smallest ex
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |    130,148 | 24,733 | 20,591 |  257,688 | 42,520 | 34,430 |
-| `esbuild --minify` alone                            |     52,436 | 15,633 | 14,010 |  102,610 | 27,352 | 23,686 |
-| **As the site build writes it**                     |     39,565 | 13,558 | 12,099 |   76,178 | 23,566 | 20,758 |
-| Same, with the numbered fields renamed too (unsafe) |     36,526 | 13,129 | 11,685 |   70,450 | 22,756 | 20,096 |
+| As linked                                           |    131,453 | 25,079 | 20,888 |  259,505 | 43,141 | 34,813 |
+| `esbuild --minify` alone                            |     52,723 | 15,774 | 14,055 |  104,085 | 27,727 | 23,849 |
+| **As the site build writes it**                     |     40,085 | 13,863 | 12,289 |   77,012 | 23,946 | 21,078 |
+| Same, with the numbered fields renamed too (unsafe) |     36,978 | 13,380 | 11,858 |   71,258 | 23,169 | 20,447 |

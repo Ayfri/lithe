@@ -24,7 +24,7 @@ Counter.lithe ──(lithe compiler)──> Counter.kt for the JVM + Counter.kt 
 
 Components run on Lithe's own [runtime](runtime.md): reactive signals in the style of Svelte and Solid, where a component runs once and each dynamic part
 of the page updates on its own. Components don't run on the Compose runtime, which recomposes whole functions and needs its machinery on the client: on
-`examples/todo`, the Compose version of the client is 119.7 KB (Brotli) against 20.8 KB, and hydrates 3 to 4 times slower
+`examples/todo`, the Compose version of the client is 119.7 KB (Brotli) against 20.9 KB, and hydrates 3 to 4 times slower
 ([measurements](runtime.md#performance)). Compose Multiplatform UI isn't an option either, because it draws on a canvas through Skia and Wasm: the page has
 no real HTML, and the download is several megabytes.
 
@@ -64,7 +64,7 @@ is rendered at build time only and never hydrated. There is no setting for it, t
 
 ### Browser-only code
 
-DOM event handlers, `mount`, `effect`, `@this` and element refs use browser types (`PointerEvent`, `window`, `HTMLCanvasElement`), which have no JVM
+DOM event handlers, `mount`, `effect`, `@mount` and element refs use browser types (`PointerEvent`, `window`, `HTMLCanvasElement`), which have no JVM
 equivalent: the typed DOM wrappers of `kotlin-browser` are published for JS and Wasm only. The compiler therefore writes two outputs per component. The JS
 output holds everything and uses the wrappers' types. The JVM output used for static rendering leaves those parts out, since they never run on the server,
 along with every script statement that uses a browser API, which the compiler [finds on its own](compiler.md#browser-only-code) rather than asking for a

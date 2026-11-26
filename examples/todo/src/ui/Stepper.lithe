@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	prop var value: Int = 0
 	prop val step: Int = 1
 
@@ -6,9 +6,9 @@
 	val label by derived { "Value $value" }
 </script>
 
-<div class="stepper" data-clicks={clicks} @this={ element ->
+<div class="stepper" data-clicks={clicks} @mount={ element ->
 	element.setAttribute("data-ready", element.localName)
-	{ element.setAttribute("data-ready", "gone") }
+	onDispose { element.setAttribute("data-ready", "gone") }
 }>
 	<button class="less" type="button" @click={value -= step; clicks++}>-</button>
 	<output>{label}</output>

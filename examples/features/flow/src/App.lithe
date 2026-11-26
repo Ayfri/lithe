@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	var items by state(listOf(1, 2, 3, 4))
 	var level by state(0)
 	var next by state(5)
@@ -32,7 +32,7 @@ after</p>
 	<li class="tail">tail</li>
 </ul>
 
-<input id="order" aria-label="Order" @@value={order}>
+<input id="order" aria-label="Order" value={::order}>
 <ol id="ordered">
 	@for (id in order.split(" ").mapNotNull { it.toIntOrNull() }, key = id) {
 		@if (id % 3 == 0) {

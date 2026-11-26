@@ -1,11 +1,11 @@
-<script compose>
+<script kotlin>
 	prop val title: String
 	prop val children: @Markup () -> Unit
 </script>
 
 <section class="card">
 	<h2>{title}</h2>
-	@children
+	@children()
 </section>
 
 <style>

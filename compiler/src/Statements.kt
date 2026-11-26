@@ -1,9 +1,12 @@
 package io.github.ayfri.lithe.compiler
 
-/** A top-level statement of `<script compose>`, [declares] holds the names it declares. */
+/** A top-level statement of `<script kotlin>`, [declares] holds the names it declares. */
 class Statement(val code: Kotlin, val declares: List<String>) {
-	/** True for a call of [function] with a block: `mount { }` or `effect(key) { }`. */
-	fun calls(function: String) = Regex("$function\\s*[({]").matchesAt(stripPrefix(code.code), 0)
+	/** The code without the comments and annotations in front of it. */
+	val declaration get() = stripPrefix(code.code)
+
+	/** True for a call of [function] with a block: `mount { }`. */
+	fun calls(function: String) = Regex("$function\\s*\\{").matchesAt(declaration, 0)
 }
 
 /** Splits the script into statements where Kotlin ends them: at a new line, unless one of the two lines shows that the statement goes on. */
@@ -30,27 +33,6 @@ internal class Statements(private val text: String, private val scanner: KotlinS
 			text,
 			line.start
 		) || OPEN_END.containsMatchIn(before.replace(TRAILING_COMMENT, ""))
-	}
-
-	/**
-	 * The cleanup lambda of a `mount`, `effect` or `@this` block sits on its own line, which Kotlin reads as a lambda passed to the line before. The `;`
-	 * this inserts keeps it a value: [code] is the block's code and [body] the span of what is inside its braces.
-	 */
-	fun separateCleanup(code: Kotlin, body: Span): String {
-		val lines = scanner.splitTopLevel(body, '\n')
-			.filter { it.start < it.end && stripPrefix(text.substring(it.start, it.end)).isNotEmpty() }
-		val last = lines.lastOrNull() ?: return code.code
-		if (lines.size < 2 || text[last.start] != '{') return code.code
-		val offset = last.start - code.span.start
-		return code.code.take(offset) + ";" + code.code.substring(offset)
-	}
-
-	/** [separateCleanup] for a `mount` or `effect` statement, whose block is the lambda that ends it. */
-	fun separateCleanup(statement: Statement): String {
-		val span = statement.code.span
-		val open = (span.start until span.end).firstOrNull { text[it] == '{' && scanner.closing(it) == span.end - 1 }
-			?: return statement.code.code
-		return separateCleanup(statement.code, scanner.trim(Span(open + 1, span.end - 1)))
 	}
 
 	private companion object {

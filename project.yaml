@@ -4,14 +4,20 @@ modules:
   - compiler
   - devserver
   - e2e
+  - examples/features/await
   - examples/features/bindings
+  - examples/features/blocks
   - examples/features/components
   - examples/features/compose
   - examples/features/effects
   - examples/features/flow
+  - examples/features/head
   - examples/features/markup
+  - examples/features/shared
   - examples/features/state
   - examples/features/styles
+  - examples/features/templates
   - examples/hello
   - examples/todo
   - runtime
+  - runtime-compose

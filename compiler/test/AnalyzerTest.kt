@@ -15,17 +15,19 @@ class AnalyzerTest {
 
 	@Test
 	fun renderOfAnUndeclaredPropCatchesTextThatLooksLikeOne() {
-		assertEquals("1:13: `@ayfri` renders a prop and this component declares none named `ayfri`, to write the text use `{\"@\"}` or `@raw`", errors("<p>Twitter: @ayfri</p>").single())
-		assertEquals(emptyList(), errors("<script compose>\nprop val children: @Markup () -> Unit\n</script>\n<p>@children</p>"))
-		assertEquals(1, errors("<p>@children</p>").size)
+		assertEquals("<p>'Twitter: @ayfri'</p>", markup("<p>Twitter: @ayfri</p>"))
+		assertEquals("1:4: `@ayfri(...)` renders a prop or a `@fun`, and none is named `ayfri` here", errors("<p>@ayfri()</p>").single())
+		val declared = "<script kotlin>\nprop val children: @Markup () -> Unit\n</script>\n"
+		assertEquals(emptyList(), errors("$declared<p>@children()</p>"))
+		assertEquals("4:4: `@children` renders markup with parentheses, write `@children()`", errors("$declared<p>@children</p>").single())
 	}
 
 	@Test
 	fun duplicatePropsAndGeneratedCallbacksCollide() {
-		assertEquals(listOf("3:1: duplicate prop `a`"), errors("<script compose>\nprop val a: Int\nprop val a: Int\n</script>"))
+		assertEquals(listOf("3:1: duplicate prop `a`"), errors("<script kotlin>\nprop val a: Int\nprop val a: Int\n</script>"))
 		assertEquals(
 			listOf("3:1: `onAChange` is the change callback generated for `prop var a`"),
-			errors("<script compose>\nprop var a: Int\nprop val onAChange: () -> Unit\n</script>"),
+			errors("<script kotlin>\nprop var a: Int\nprop val onAChange: () -> Unit\n</script>"),
 		)
 	}
 
@@ -33,6 +35,12 @@ class AnalyzerTest {
 	fun duplicateAttributesAreReportedAtTheSecondOne() {
 		assertEquals(listOf("1:13: duplicate attribute `id`"), errors("<div id=\"a\" id=\"b\"></div>"))
 		assertEquals(emptyList(), errors("<div {*a} {*b}></div>"))
+	}
+
+	@Test
+	fun aChildrenPropCannotTakeTheNameOfTheKeyBlock() {
+		assertEquals(1, errors("<script kotlin>\nprop val key: @Markup () -> Unit\n</script>").size)
+		assertEquals(emptyList(), errors("<script kotlin>\nprop val key: String\n</script>\n<p>{key}</p>"))
 	}
 
 	@Test
@@ -75,7 +83,7 @@ class AnalyzerTest {
 		)) assertEquals(1, errors(markup).size, markup)
 		assertEquals(emptyList(), errors("<ul><li><ul><li></li></ul></li></ul>"))
 		assertEquals(emptyList(), errors("<table>@if (a) { <tr><td>x</td></tr> }</table>"))
-		assertEquals(emptyList(), errors("<script compose>\nprop val cell: @Markup () -> Unit\n</script>\n<table><tr>@cell</tr></table>"))
+		assertEquals(emptyList(), errors("<script kotlin>\nprop val cell: @Markup () -> Unit\n</script>\n<table><tr>@cell()</tr></table>"))
 		assertEquals(emptyList(), errors("<tr><td>root rows are fine, a parent places them</td></tr>"))
 		assertEquals(emptyList(), errors("<table><Rows><tr></tr></Rows></table>"))
 	}
@@ -96,12 +104,12 @@ class AnalyzerTest {
 	@Test
 	fun bindingsOnlyWorkWhereTheRuntimeBindsThem() {
 		for (markup in listOf(
-			"<select @@value={a}></select>", "<input @@checked={a}>", "<input type=\"checkbox\" @@value={a}>", "<div @@value={a}></div>",
-			"<input @@value={a} value=\"x\">", "<textarea @@value={a}>x</textarea>",
-		)) assertEquals(1, errors(markup).size, markup)
-		assertEquals(1, errors("<input type=\"radio\" @@checked={b}>").size)
+			"<select value={::a}></select>", "<input checked={::a}>", "<input type=\"checkbox\" value={::a}>", "<div value={::a}></div>",
+			"<input value={::a} value=\"x\">", "<textarea value={::a}>x</textarea>",
+		)) assertEquals(1, errors(STATES + markup).size, markup)
+		assertEquals(1, errors("$STATES<input type=\"radio\" checked={::b}>").size)
 		assertEquals(1, errors("<div @my-event={f()}></div>").size)
-		assertEquals(emptyList(), errors("<textarea @@value={a}></textarea><input type=\"checkbox\" @@checked={b}><input type=\"number\" @@value={c}>"))
+		assertEquals(emptyList(), errors("$STATES<textarea value={::a}></textarea><input type=\"checkbox\" checked={::b}><input type=\"number\" value={::c}>"))
 	}
 
 	@Test
@@ -112,28 +120,68 @@ class AnalyzerTest {
 
 	@Test
 	fun componentAttributesAreProps() {
-		val messages = errors("<B {*a} @this={x} @style={c} data-x=\"1\" disabled @click={f()}></B>")
+		val messages = errors("<B {*a} @ref={x} @mount={c()} data-x=\"1\" disabled @click={f()}></B>")
 		assertEquals(4, messages.size)
-		assertEquals(emptyList(), errors("<B disabled {x} y=\"{z}\" @@v={w} @select={e -> f(e)} />"))
+		assertEquals(emptyList(), errors("$STATES<B disabled {x} y=\"{z}\" style={s} class={a, b} v={::a} @select={f(it)} />"))
+	}
+
+	@Test
+	fun headHoldsMetadataAtTheTopLevelOfTheMarkup() {
+		val valid = """
+			@head {
+				<!-- a comment -->
+				<title>{a} - b</title>
+				<meta name="description" content={a}>
+				<link rel="canonical" href={a}>
+				<link rel="preload" href="/a.woff2" as="font" crossorigin>
+				<script type="application/ld+json">{"a": 1}</script>
+				<style>p { color: red }</style>
+				@if (a != "") { <meta property="og:title" content="{a}!"> }
+				@for (item in items) { <meta property="og:image" content={item}> }
+			}
+		"""
+		assertEquals(emptyList(), errors(valid))
+		for (invalid in listOf(
+			"<div>@head { <title>x</title> }</div>",
+			"@if (a) { @head { <title>x</title> } }",
+			"@head { <div></div> }",
+			"@head { text }",
+			"@head { {a} }",
+			"@head { <B /> }",
+			"@head { <title>@if (a) { x }</title> }",
+			"@head { <meta name={a} content=\"x\"> }",
+			"@head { <meta {*attributes}> }",
+			"@head { <title @click={f()}>x</title> }",
+			"@head { <link rel=\"preload\" href={a}> }",
+			"@head { <meta content={a}> }",
+			"@head { <meta charset=\"utf-8\"> }",
+			"@head { <base href=\"/\"> }",
+		)) assertEquals(1, errors(invalid).size, invalid)
 	}
 
 	@Test
 	fun unsupportedFeaturesNameTheMissingPiece() {
-		assertEquals(
-			listOf("1:1: `@await` isn't possible yet because the compiler doesn't emit it before phase 2"),
-			errors("@await (x) { <p></p> }"),
-		)
-		assertEquals(1, errors("@head { <title>x</title> }").size)
-		assertEquals(1, errors("<input @@foo={a}>").size)
-		assertEquals(1, errors("<input @@value={a} @input={b}>").size)
-		assertEquals(1, errors("<input type=\"checkbox\" @@checked={a} @change={b}>").size)
-		assertEquals(emptyList(), errors("<input @@value={a} @change={b}>"))
+		assertEquals(emptyList(), errors("@await (x) { <p></p> }"))
+		for (invalid in listOf("<textarea>@await (x) { y }</textarea>", "@head { @await (x) { <title>y</title> } }")) {
+			assertEquals(1, errors(invalid).size, invalid)
+		}
+		for (name in listOf("key", "await", "pending", "catch")) {
+			assertEquals(1, errors("<script kotlin>\nprop val $name: @Markup () -> Unit\n</script>").size, name)
+		}
+		assertEquals(1, errors("$STATES<input foo={::a}>").size)
+		assertEquals(1, errors("$STATES<input value={::a} @input={b}>").size)
+		assertEquals(1, errors("$STATES<input type=\"checkbox\" checked={::a} @change={b}>").size)
+		assertEquals(emptyList(), errors("$STATES<input value={::a} @change={b}>"))
 		assertEquals(1, errors("<div>a @html(x)</div>").size)
 		assertEquals(emptyList(), errors("<div>\n\t@html(x)\n</div>"))
 	}
 
 	@Test
-	fun thisAndEventParametersOnElementsAreValid() {
-		assertEquals(emptyList(), errors("<canvas @this={c} @input={e -> f(e)}></canvas>"))
+	fun refMountAndEventParametersOnElementsAreValid() {
+		assertEquals(emptyList(), errors("<canvas @ref={c} @mount={f(it)} @input={e -> f(e)}></canvas>"))
+	}
+
+	private companion object {
+		const val STATES = "<script kotlin>\nvar a by state(\"\")\nvar b by state(false)\nvar c by state(\"\")\n</script>\n"
 	}
 }

@@ -21,11 +21,11 @@ fun attributeValue(value: Any?): String? = when (value) {
 	else -> textOf(value)
 }
 
-/** The entries of a `${a, b}` list: `null` and blank ones are dropped, the others joined with single spaces. */
-fun spaced(vararg entries: Any?): String = entries.map(::textOf).filter { it.isNotBlank() }.joinToString(" ")
-
-/** The value of an attribute that uses `$name` or `${...}`: no leading, trailing or doubled spaces. */
-fun normalizeSpaces(value: String): String = value.split(WHITESPACE).filter { it.isNotEmpty() }.joinToString(" ")
+/**
+ * The entries of a list, `class={a, b}` in markup or `${a, b}` in CSS: `null` and blank ones are dropped and the words of the others are joined with
+ * single spaces.
+ */
+fun spaced(vararg entries: Any?): String = entries.flatMap { textOf(it).split(WHITESPACE) }.filter { it.isNotEmpty() }.joinToString(" ")
 
 private val WHITESPACE = Regex("\\s+")
 
@@ -34,7 +34,7 @@ fun styleEntry(property: String, value: Any?): String? = value?.let { "$property
 
 fun styleEntry(property: Pair<String, Any?>): String? = styleEntry(property.first, property.second)
 
-/** A map spreads its entries: `@style={styles}` looks like the shorthand of a property, the type tells them apart. */
+/** A map spreads its entries: `style={styles}` looks like the shorthand of a property, the type tells them apart. */
 fun styleEntry(@Suppress("UNUSED_PARAMETER") name: String, styles: Map<String, Any?>): String? = styleEntry(styles)
 
 fun styleEntry(styles: Map<String, Any?>): String? = joinStyles(*styles.map { (property, value) -> styleEntry(property, value) }.toTypedArray())

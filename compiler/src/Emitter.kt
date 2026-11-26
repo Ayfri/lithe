@@ -15,7 +15,6 @@ internal class Emitter(
 	private val source: LitheSource,
 	private val file: LitheFile,
 	private val script: List<Statement>,
-	private val statements: Statements,
 	private val scanner: KotlinScanner,
 	private val browser: BrowserCode,
 	private val names: ReactiveNames,
@@ -34,6 +33,14 @@ internal class Emitter(
 
 	/** The outermost elements of the markup, which carry the custom properties of the style block. */
 	private val roots: MutableSet<ElementNode> = Collections.newSetFromMap(IdentityHashMap())
+
+	/** Inside `@head`, where every element is built on its own and no style applies. */
+	private var inHead = false
+
+	/** The lists of the `@for` blocks with an `@else` and the values of `val` conditions and subjects, numbered so that two can share a scope. */
+	private var lists = 0
+	private var ifs = 0
+	private var whens = 0
 
 	fun emit(): String {
 		if (stylesheet?.variables?.isNotEmpty() == true) findRoots(file.markup)
@@ -104,37 +111,31 @@ internal class Emitter(
 		for (statement in script) {
 			if (platform == Platform.Jvm && statement !in browser.kept) continue
 			code(statement.code)
-			writer.line(scriptLine(statement))
+			writer.line(statement.code.code)
 		}
-		nodes(file.markup)
+		val (heads, markup) = file.markup.partition { it is HeadNode }
+		/** Before the markup, so a block runs before the ones of the components it contains, which then win over it. */
+		for (head in heads) head(head as HeadNode)
+		nodes(markup)
 	}
 
-	private fun scriptLine(statement: Statement): String {
-		if (platform == Platform.Jvm) return statement.code.code
-		val effect = statement.calls("effect")
-		if (!effect && !statement.calls("mount")) return statement.code.code
-		val separated = statements.separateCleanup(statement)
-		return if (effect) lazyKeys(statement, separated) else separated
-	}
-
-	/** The keys of `effect(a, b) { }` are read again on every change, so they go in a lambda: `effect({ listOf<Any?>(a, b) }) { }`. */
-	private fun lazyKeys(statement: Statement, code: String): String {
-		val match = EFFECT.find(code) ?: return code
-		val open = match.range.last
-		if (code[open] == '{') return code.substring(0, open) + "({ emptyList() }) " + code.substring(open)
-		val absolute = statement.code.span.start + open
-		val close = open + scanner.closing(absolute) - absolute
-		return code.substring(0, open) + "({ listOf<Any?>(${code.substring(open + 1, close)}) })" + code.substring(close + 1)
+	private fun head(node: HeadNode) {
+		inHead = true
+		writer.block("${use("Head")} {") { nodes(node.children) }
+		inHead = false
 	}
 
 	private fun findRoots(nodes: List<Node>) {
 		for (node in nodes) {
+			if (node is HeadNode) continue
 			if (node !is ElementNode) node.withChildren { it.also(::findRoots) }
 			else if (node.tag !in UNRENDERED) roots += node
 		}
 	}
 
-	private fun nodes(list: List<Node>) {
+	/** The names a `@val` of the list declares go out of scope with it. */
+	private fun nodes(written: List<Node>) = withLocals(emptyList()) {
+		val list = hoisted(written)
 		var index = 0
 		while (index < list.size) {
 			val node = list[index]
@@ -167,23 +168,44 @@ internal class Emitter(
 			is ComponentNode -> component(node)
 			is CommentNode -> writer.line("${use("Comment")}(${literal(node.text)})")
 			is IfNode -> conditional(node)
+			is WhenNode -> choose(node)
 			is ForNode -> loop(node)
+			is KeyNode -> key(node)
+			is AwaitNode -> await(node)
+			is ValNode -> declare(node)
+			is VariableNode -> variable(node)
+			is FunNode -> function(node)
 			is RenderNode -> render(node)
-			is TextNode, is ExprNode, is HtmlNode, is AwaitNode, is HeadNode -> error("handled before: $node")
+			is TextNode, is ExprNode, is HtmlNode, is HeadNode -> error("handled before: $node")
 		}
 	}
 
 	/** `Choose` picks the branch, and only a change of branch rebuilds the content. */
 	private fun conditional(node: IfNode) {
-		val conditions = node.branches.mapNotNull { it.condition }
+		/** `val name = expr` conditions hold when the value isn't null, which the branch reads as `name`. */
+		val bindings = node.branches.map { branch -> branch.condition?.let { condition -> VAL_BINDING.find(condition.code)?.let { condition to it } } }
+		val conditions = node.branches.mapIndexed { index, branch -> branch.condition?.takeIf { bindings[index] == null } }
 		val narrowings = node.branches.indices.map { index ->
-			val before = conditions.take(index).flatMap { Narrowing.whenFalse(it.code, delegated) }
-			before + node.branches[index].condition?.let { Narrowing.whenTrue(it.code, delegated) }.orEmpty()
+			val before = conditions.take(index).filterNotNull().flatMap { Narrowing.whenFalse(it.code, delegated) }
+			before + conditions[index]?.let { Narrowing.whenTrue(it.code, delegated) }.orEmpty()
+		}
+		val values = bindings.mapIndexed { index, binding ->
+			binding ?: return@mapIndexed null
+			val (condition, match) = binding
+			val offset = match.range.last + 1
+			val expr = Kotlin(condition.code.substring(offset), Span(condition.span.start + offset, condition.span.end))
+			val used = used(expr.span)
+			val value = "__if${ifs++}"
+			/** The value is computed outside the conditions, so it narrows again what the conditions before it checked. */
+			shared(value, narrowings[index].filter { it.name in used }.distinctBy { it.name }, expr)
+			val (name, type) = match.destructured
+			Bound(name, type, value)
 		}
 		/** The conditions run on local copies, which Kotlin can smart cast from one check to the next. */
 		val copies = narrowings.flatten().map { it.name }.distinct()
 		val select = node.branches.indices.joinToString(" else ") { index ->
-			node.branches[index].condition?.let { "if (${code(it)}) $index" } ?: "$index"
+			val condition = values[index]?.let { "${it.value} != null" } ?: conditions[index]?.let(::code)
+			condition?.let { "if ($it) $index" } ?: "$index"
 		} + if (node.branches.last().condition != null) " else -1" else ""
 		writer.line("${use("Choose")}({")
 		writer.indented {
@@ -193,20 +215,77 @@ internal class Emitter(
 		val single = node.branches.size == 1
 		writer.line(if (single) "}) {" else "}) { __branch ->")
 		writer.indented {
-			if (single) branch(node.branches.single(), narrowings.single())
+			if (single) branch(node.branches.single(), narrowings.single(), values.single())
 			else writer.block("when (__branch) {") {
-				for ((index, branch) in node.branches.withIndex()) writer.block("$index -> {") { branch(branch, narrowings[index]) }
+				for ((index, branch) in node.branches.withIndex()) writer.block("$index -> {") { branch(branch, narrowings[index], values[index]) }
 			}
 		}
 		writer.line("}")
 	}
 
-	private fun branch(branch: Branch, narrowings: List<Narrowing>) {
-		val used = scanner.references(branch.span).mapTo(HashSet()) { source.content.substring(it.start, it.end) }
-		for (narrowing in narrowings.filter { it.name in used }.distinctBy { it.name }) {
+	/** A value that the test of a block and its branches read, computed once: a `derived` on the JVM computes at each read, so it is `lazy` there. */
+	private fun shared(name: String, narrowed: List<Narrowing>, expr: Kotlin) {
+		val delegate = if (platform == Platform.Jvm) "lazy" else use("derived").also { use("getValue") }
+		val head = "val $name by $delegate {"
+		if (narrowed.isEmpty()) writer.line("$head ${code(expr)} }")
+		else writer.block(head) {
+			for (narrowing in narrowed) writer.line("val ${identifier(narrowing.name)} = ${narrowing.value}")
+			writer.line(code(expr))
+		}
+	}
+
+	private fun branch(branch: Branch, narrowings: List<Narrowing>, bound: Bound?) = withLocals(listOfNotNull(bound?.name)) {
+		val used = used(branch.span)
+		for (narrowing in narrowings.filter { it.name in used && it.name != bound?.name }.distinctBy { it.name }) {
 			writer.line("val ${identifier(narrowing.name)} by ${use("derived")} { ${narrowing.value} }")
 		}
+		if (bound != null && bound.name in used) writer.line("val ${identifier(bound.name)}${bound.type} by ${use("derived")} { ${bound.value}!! }")
 		nodes(branch.children)
+	}
+
+	private fun used(span: Span) = scanner.references(span).mapTo(HashSet()) { source.content.substring(it.start, it.end) }
+
+	/** A `Choose` over the index of the branch a Kotlin `when` picks. A branch redeclares the subject it uses with the type its condition checks. */
+	private fun choose(node: WhenNode) {
+		val subject = node.subject
+		val declared = subject?.let { VAL_BINDING.find(it.code) }
+		val name = declared?.groupValues?.get(1) ?: subject?.code?.takeIf { IDENTIFIER.matches(it) }
+		/** What a declared subject holds, which the branches read again, so it is shared with them. */
+		val value = declared?.let {
+			val offset = it.range.last + 1
+			val expr = Kotlin(subject.code.substring(offset), Span(subject.span.start + offset, subject.span.end))
+			"__when${whens++}".also { value -> shared(value, emptyList(), expr) }
+		}
+		val head = if (value == null) subject?.let(::code) else declared.value + value
+		writer.line("${use("Choose")}({")
+		writer.indented {
+			/** A local copy of a delegated name, which Kotlin can smart cast in the guard of a branch. */
+			if (declared == null && name != null && name in delegated) writer.line("val ${identifier(name)} = ${identifier(name)}")
+			writer.block("when${head?.let { " ($it)" }.orEmpty()} {") {
+				for ((index, branch) in node.branches.withIndex()) writer.line("${code(branch.condition)} -> $index")
+				if (node.branches.none { it.condition.code == "else" }) writer.line("else -> -1")
+			}
+		}
+		writer.line("}) { __branch ->")
+		writer.indented {
+			writer.block("when (__branch) {") {
+				for ((index, branch) in node.branches.withIndex()) writer.block("$index -> {") {
+					val type = IS_BRANCH.find(branch.condition.code)?.groupValues?.get(1)
+					val notNull = node.branches.take(index).any { it.condition.code == "null" } && branch.condition.code != "null"
+					withLocals(listOfNotNull(declared?.groupValues?.get(1))) {
+						if (name != null && name in used(branch.span) && (declared != null || type != null || notNull)) {
+							val read = value ?: name
+							val narrowed = if (type != null) "$read as $type" else if (notNull) "$read!!" else read
+							val declaredType = if (type == null) declared?.groupValues?.get(2).orEmpty() else ""
+							use("getValue")
+							writer.line("val ${identifier(name)}$declaredType by ${use("derived")} { $narrowed }")
+						}
+						nodes(branch.children)
+					}
+				}
+			}
+		}
+		writer.line("}")
 	}
 
 	private fun loop(node: ForNode) {
@@ -214,13 +293,13 @@ internal class Emitter(
 		val (pattern, type) = match.destructured
 		val start = node.header.span.start + match.range.last + 1
 		val items = Kotlin(node.header.code.substring(match.range.last + 1), Span(start, node.header.span.end))
-		val itemsCode = code(items)
+		val itemsCode = "${use("loopItems")}(${code(items)})"
 		val loopNames = IDENTIFIER.findAll(pattern).map { it.value }.filterNot { it == "_" }.toList()
-		withLocals(loopNames) {
+		fun rows(list: String) = withLocals(loopNames) {
 			val key = node.key?.let { ", { $pattern$type -> ${code(it)} }" }.orEmpty()
 			val destructured = pattern.startsWith('(')
 			val parameter = if (destructured) "__item" else "__${loopNames.firstOrNull() ?: "item"}"
-			writer.line("${use("Each")}({ ${use("loopItems")}($itemsCode) }$key) { $parameter ->")
+			writer.line("${use("Each")}({ $list }$key) { $parameter ->")
 			writer.indented {
 				if (destructured) destructure(pattern, parameter)
 				else if (loopNames.isNotEmpty()) {
@@ -231,6 +310,151 @@ internal class Emitter(
 			}
 			writer.line("}")
 		}
+		if (node.empty.isEmpty()) return rows(itemsCode)
+
+		val list = "__list${lists++}"
+		/** The test and the rows share the list. Static rendering reads it once, since a derived value would run the expression at each read. */
+		if (platform == Platform.Jvm) writer.line("val $list = $itemsCode")
+		else {
+			use("getValue")
+			writer.line("val $list by ${use("derived")} { $itemsCode }")
+		}
+		writer.block("${use("Choose")}({ if ($list.isEmpty()) 1 else 0 }) { __branch ->") {
+			writer.block("if (__branch == 0) {", "} else {") { rows(list) }
+			writer.indented { nodes(node.empty) }
+			writer.line("}")
+		}
+	}
+
+	private fun key(node: KeyNode) = writer.block("${use("Key")}({ ${whole(code(node.value))} }) {") { nodes(node.children) }
+
+	/** Parentheses keep an expression of several lines whole inside a lambda. */
+	private fun whole(code: String) = if ('\n' in code.trimEnd()) "($code)" else code
+
+	private fun await(node: AwaitNode) {
+		val binding = VAL_BINDING.find(node.header.code)
+		val offset = binding?.let { it.range.last + 1 } ?: 0
+		val loader = Kotlin(node.header.code.substring(offset), Span(node.header.span.start + offset, node.header.span.end))
+		writer.line("${use("Await")}(")
+		writer.indented {
+			writer.line("{ ${whole(code(loader))} },")
+			node.pending?.let { pending -> writer.block("pending = {", "},") { nodes(pending) } }
+			node.catch?.let { catch ->
+				writer.block("catch = { __error ->", "},") {
+					withLocals(listOf(catch.name)) {
+						if (catch.name in used(catch.span)) declare(catch.name, "", "__error")
+						nodes(catch.children)
+					}
+				}
+			}
+		}
+		val (name, type) = binding?.destructured?.toList().orEmpty().let { it.getOrNull(0) to it.getOrNull(1).orEmpty() }
+		writer.block(") { __value ->") {
+			withLocals(listOfNotNull(name)) {
+				if (name != null) declare(name, type, "__value")
+				nodes(node.children)
+			}
+		}
+	}
+
+	/** A delegate of an accessor the runtime gives. */
+	private fun declare(name: String, type: String, accessor: String) {
+		use("getValue")
+		writer.line("val ${identifier(name)}$type by $accessor")
+	}
+
+	/** Visible to the rest of its list, [nodes] restores the names around it. */
+	private fun declare(node: ValNode) {
+		val type = node.type?.let { ": ${code(it)}" }.orEmpty()
+		val value = code(node.value)
+		use("getValue")
+		writer.line("val ${identifier(node.name)}$type by ${use("derived")} { $value }")
+		locals = locals + node.name
+		delegated = delegated + node.name
+	}
+
+	/** A `@fun` renders from anywhere in its block and Kotlin only sees what is declared above, so each one goes as early as what it reads allows. */
+	private fun hoisted(list: List<Node>): List<Node> {
+		val functions = list.filterIsInstance<FunNode>()
+		if (functions.isEmpty()) return list
+		val result = list.filterTo(ArrayList()) { it !is FunNode }
+		val placed = HashSet<String>()
+		fun place(function: FunNode) {
+			if (!placed.add(function.name)) return
+			val called = functions.filter { it !== function && calls(function, it.name) }
+			called.forEach(::place)
+			val read = used(function.span)
+			var index = result.indexOfLast { it in called || it is ValNode && it.span.start < function.span.start && it.name in read } + 1
+			/** Functions that don't call each other keep the order they are written in. */
+			while (index < result.size && result[index] is FunNode) index++
+			result.add(index, function)
+		}
+		functions.forEach(::place)
+		for ((index, function) in result.withIndex()) {
+			if (function !is FunNode) continue
+			val above = result.subList(0, index).firstOrNull { calls(it, function.name) } ?: continue
+			val reason = if (above is FunNode) "`@fun ${above.name}` and `@fun ${function.name}` can't render each other because Kotlin local functions only see the ones above them"
+			else "`@${function.name}` renders here, above a `@val` that `@fun ${function.name}` needs, move the `@val` up"
+			diagnostics.error(above.span, reason)
+		}
+		return result
+	}
+
+	/** Whether [node] or its content renders the `@fun` called [name], or passes it as `::name`. */
+	private fun calls(node: Node, name: String): Boolean {
+		fun refers(fragment: Kotlin) = Regex("::\\s*$name\\b").containsMatchIn(fragment.code)
+		fun passes(attributes: List<Attribute>) = attributes.any {
+			when (it) {
+				is ExprAttr -> refers(it.expr)
+				is ListAttr -> it.items.any(::refers)
+				else -> false
+			}
+		}
+		val own = when (node) {
+			is RenderNode -> node.name == name || node.args?.let(::refers) == true
+			is VariableNode -> node.name == name || passes(node.attributes)
+			is ElementNode -> passes(node.attributes)
+			is ComponentNode -> passes(node.attributes)
+			else -> false
+		}
+		if (own) return true
+		var inside = false
+		node.withChildren { children -> children.also { inside = inside || it.any { child -> calls(child, name) } } }
+		return inside
+	}
+
+	/** A local function whose parameters are accessors, like the ones of a children prop, so `::name` can fill one. */
+	private fun function(node: FunNode) {
+		/** Visible to itself and to the rest of its list. */
+		locals = locals + node.name
+		delegated = delegated - node.name
+		val name = identifier(node.name)
+		fun body() = withLocals(node.params.map { it.name }) {
+			for (param in node.params) {
+				use("getValue")
+				writer.line("val ${identifier(param.name)}: ${markupType(param.type.code)} by ${identifier(param.name)}")
+			}
+			nodes(node.children)
+		}
+		if (node.params.isEmpty()) return writer.block("fun $name() {") { body() }
+		writer.block("fun $name(", ") {") {
+			for (param in node.params) {
+				val default = param.default?.let { " = { ${code(it)} }" }.orEmpty()
+				writer.line("${identifier(param.name)}: () -> ${markupType(code(param.type))}$default,")
+			}
+		}
+		writer.indented { body() }
+		writer.line("}")
+	}
+
+	/** A delegated name can hold another function later, which `Key` then calls in place of the last one. */
+	private fun variable(node: VariableNode) {
+		val start = node.span.start + 1
+		/** The tag name is code like any other, so static rendering checks it too. */
+		val name = identifier(code(Kotlin(node.name, Span(start, start + node.name.length))))
+		fun call() = if (node.attributes.isEmpty()) writer.line("$name()")
+		else writer.block("$name(", ")") { for (attribute in node.attributes) argument(attribute, named = false) }
+		if (node.name in delegated) writer.block("${use("Key")}({ $name }) {") { call() } else call()
 	}
 
 	/** Declares the names of a `(a, b)` pattern, each one reads its component of what [accessor] returns. */
@@ -244,7 +468,9 @@ internal class Emitter(
 	/** Markup receives accessors: `@row(user)` is `row({ user })`. */
 	private fun render(node: RenderNode) {
 		referenced += node.name
-		val nullable = file.props.first { it.name == node.name }.type.code.trimEnd().endsWith('?')
+		/** A `@fun` or another local of the same name hides the prop, and only a prop can be null. */
+		val prop = file.props.firstOrNull { it.name == node.name }?.takeIf { it.name !in locals }
+		val nullable = prop?.type?.code?.trimEnd()?.endsWith('?') == true
 		val call = identifier(node.name) + if (nullable) "?.invoke" else ""
 		val args = node.args?.let { arguments ->
 			code(arguments)
@@ -260,7 +486,7 @@ internal class Emitter(
 	}
 
 	private fun element(element: ElementNode) {
-		if (element.isStatic() && element !in roots) {
+		if (!inHead && element.isStatic() && element !in roots) {
 			writer.line("${use("StaticHtml")}(${literal(scoped(element).toHtml())})")
 			return
 		}
@@ -306,7 +532,7 @@ internal class Emitter(
 
 	/** The attribute calls of an element, in source order: a constant one is written once, a [dynamic] one follows the state it reads. */
 	private fun attributeLines(element: ElementNode): List<String> {
-		val scope = stylesheet?.takeIf { it.scopes(element) }?.scope
+		val scope = stylesheet?.takeIf { !inHead && it.scopes(element) }?.scope
 		val spread = element.attributes.any { it is SpreadAttr }
 		val declarations = styleDeclarations(element)
 		val lines = ArrayList<String>()
@@ -328,7 +554,7 @@ internal class Emitter(
 				attribute is BindAttr -> if (platform == Platform.Jvm && element.tag != "textarea") {
 					write(attribute.property, code(attribute.target), dynamic = true, converts = true)
 				}
-				attribute !is StaticAttr && attribute !is ExprAttr && attribute !is InterpolatedAttr -> Unit
+				attribute !is StaticAttr && attribute !is ExprAttr && attribute !is InterpolatedAttr && attribute !is ListAttr -> Unit
 				name == "class" && !classWritten && !spread -> {
 					classWritten = true
 					if (attribute is StaticAttr) write(name, literal("${attribute.value.orEmpty()} $scope".trim()), dynamic = false)
@@ -357,26 +583,18 @@ internal class Emitter(
 		is StaticAttr -> literal(attribute.value.orEmpty())
 		is ExprAttr -> "${use("textOrNull")}(${code(attribute.expr)})"
 		is InterpolatedAttr -> interpolation(attribute.parts)
+		is ListAttr -> spaced(attribute.items)
 		else -> error("not an attribute with a value: $attribute")
 	}
 
-	private fun interpolation(parts: List<ValuePart>): String {
-		val single = parts.singleOrNull()
-		if (single is ValuePart.Variable) return textOf(Kotlin(single.name, single.span))
-		if (single is ValuePart.ExprList && single.items.size == 1) return textOf(single.items.single())
-		val template = parts.joinToString("", "\"", "\"") { part ->
-			when (part) {
-				is ValuePart.Literal -> escapeKotlin(part.text)
-				is ValuePart.Expr -> "\${${textOf(part.expr)}}"
-				is ValuePart.Variable -> "\${${textOf(Kotlin(part.name, part.span))}}"
-				is ValuePart.ExprList -> "\${${spaced(part.items)}}"
-			}
+	private fun interpolation(parts: List<ValuePart>) = parts.joinToString("", "\"", "\"") { part ->
+		when (part) {
+			is ValuePart.Literal -> escapeKotlin(part.text)
+			is ValuePart.Expr -> "\${${textOf(part.expr)}}"
 		}
-		val lists = parts.any { it is ValuePart.Variable || it is ValuePart.ExprList }
-		return if (lists) "${use("normalizeSpaces")}($template)" else template
 	}
 
-	/** The `styleEntry` calls of `@style` and of the custom properties of the style block. */
+	/** The `styleEntry` calls of `style={...}` and of the custom properties of the style block. */
 	private fun styleDeclarations(element: ElementNode): List<String> {
 		val declarations = ArrayList<String>()
 		for (attribute in element.attributes.filterIsInstance<StyleAttr>()) {
@@ -406,7 +624,8 @@ internal class Emitter(
 	private fun listeners(element: ElementNode) {
 		val type = DomTypes.element(element.tag)
 		for (attribute in element.attributes.filterIsInstance<EventAttr>()) {
-			val params = attribute.params?.code?.removeSurrounding("(", ")")?.trim()
+			/** A body that reads `it` reads the event, which takes the listener that gives it. */
+			val params = attribute.params?.code?.removeSurrounding("(", ")")?.trim() ?: "it".takeIf { it in used(attribute.body.span) }
 			val body = code(attribute.body)
 			if (params == null) writer.block("on(${literal(attribute.event)}) {") { writer.line(body) }
 			else writer.block("${use("onEvent")}<${DomTypes.event(attribute.event)}>(${literal(attribute.event)}) { $params ->") {
@@ -424,22 +643,33 @@ internal class Emitter(
 			val params = attribute.params
 			if (params == null) writer.line("${use("thisRef")}<$type> { ${code(attribute.body)} = it }")
 			else {
-				code(attribute.body)
-				writer.block("${use("setup")}<$type> { ${params.code.removeSurrounding("(", ")")} ->") {
-					writer.line(statements.separateCleanup(attribute.body, attribute.body.span))
-				}
+				val body = code(attribute.body)
+				writer.block("${use("setup")}<$type> { ${params.code.removeSurrounding("(", ")")} ->") { writer.line(body) }
 			}
 		}
 	}
 
+	/** A `@fun` between the tags is declared around the call, which passes its reference as the prop of its name. */
 	private fun component(component: ComponentNode) {
-		val content = component.children.takeIf { children -> children.any { it !is CommentNode } }
-		if (component.attributes.isEmpty() && component.fills.isEmpty() && content == null) {
+		val functions = component.children.filterIsInstance<FunNode>()
+		if (functions.isEmpty()) call(component, component.children, functions)
+		else writer.block("run {") {
+			withLocals(emptyList()) {
+				for (function in hoisted(functions)) function(function as FunNode)
+				call(component, component.children - functions.toSet(), functions)
+			}
+		}
+	}
+
+	private fun call(component: ComponentNode, children: List<Node>, functions: List<FunNode>) {
+		val content = children.takeIf { nodes -> nodes.any { it !is CommentNode } }
+		if (component.attributes.isEmpty() && component.fills.isEmpty() && functions.isEmpty() && content == null) {
 			writer.line("${component.name}()")
 			return
 		}
 		writer.block("${component.name}(", ")") {
 			for (attribute in component.attributes) argument(attribute)
+			for (function in functions) writer.line("${identifier(function.name)} = { ::${identifier(function.name)} },")
 			for (fill in component.fills) {
 				val pattern = fill.params?.code?.trim().orEmpty()
 				val declared = IDENTIFIER.findAll(pattern).map { it.value }.filterNot { it == "_" }.toList()
@@ -462,14 +692,17 @@ internal class Emitter(
 		}
 	}
 
-	private fun argument(attribute: Attribute) {
+	/** One argument of a call: [named] after its attribute for a component, passed by position to a variable. */
+	private fun argument(attribute: Attribute, named: Boolean = true) {
+		fun prefix(name: String) = if (named) "${identifier(name)} = " else ""
 		when (attribute) {
-			is StaticAttr -> writer.line("${identifier(attribute.name)} = { ${attribute.value?.let(::literal) ?: "true"} },")
-			is ExprAttr -> writer.line("${identifier(attribute.name)} = { ${code(attribute.expr)} },")
-			is InterpolatedAttr -> writer.line("${identifier(attribute.name)} = { ${interpolation(attribute.parts)} },")
+			is StaticAttr -> writer.line("${prefix(attribute.name)}{ ${attribute.value?.let(::literal) ?: "true"} },")
+			is ExprAttr -> writer.line("${prefix(attribute.name)}{ ${code(attribute.expr)} },")
+			is InterpolatedAttr -> writer.line("${prefix(attribute.name)}{ ${interpolation(attribute.parts)} },")
+			is ListAttr -> writer.line("${prefix(attribute.name)}{ ${spaced(attribute.items)} },")
 			is EventAttr -> {
 				val params = attribute.params?.code
-				val head = "${identifier(attribute.event)} = { {${params?.let { " $it ->" }.orEmpty()}"
+				val head = "${prefix(attribute.event)}{ {${params?.let { " $it ->" }.orEmpty()}"
 				withLocals(params?.let { IDENTIFIER.findAll(it).map { match -> match.value }.toList() }.orEmpty()) {
 					/** A handler that needs the browser stays a prop of the static output, without its body. */
 					if (platform == Platform.Jvm && browser.cause(attribute.body.span, locals) != null) writer.line("$head} },")
@@ -518,24 +751,25 @@ internal class Emitter(
 		delegated = outerDelegated
 	}
 
+	/** The [name] a `val` condition declares, its `: Type` or nothing, and the shared [value] it holds when that isn't null. */
+	private class Bound(val name: String, val type: String, val value: String)
+
 	private companion object {
 		const val RUNTIME = "io.github.ayfri.lithe"
-		const val SUPPRESSED = "\"USELESS_CAST\", \"UNCHECKED_CAST\", \"UNCHECKED_CAST_TO_EXTERNAL_INTERFACE\", \"UNUSED_VARIABLE\", \"NAME_SHADOWING\""
+		const val SUPPRESSED = "\"USELESS_CAST\", \"UNCHECKED_CAST\", \"UNCHECKED_CAST_TO_EXTERNAL_INTERFACE\", \"UNUSED_VARIABLE\", \"NAME_SHADOWING\", " +
+			"\"REDUNDANT_ELSE_IN_WHEN\""
 
 		/** Elements that render nothing, so they never need the custom properties of the style block. */
 		val UNRENDERED = setOf("base", "link", "meta", "noscript", "script", "style", "template")
 
 		/** The runtime names a component can write in its own Kotlin. */
-		val RUNTIME_NAMES = listOf("state", "derived", "ref", "on")
+		val RUNTIME_NAMES = listOf("state", "derived", "ref", "on", "untracked", "onDispose")
 		val BROWSER_NAMES = listOf("mount", "effect")
 		val IDENTIFIER = Regex("[A-Za-z_]\\w*")
-
-		/** `item in`, `item: Type in` or `(a, b) in`, the rest of the header is the items. */
-		val LOOP_HEADER = Regex("^\\s*(\\([^)]*\\)|[A-Za-z_]\\w*)(\\s*:[^)]*?)?\\s+in\\s+")
 		val NAMED_ARGUMENT = Regex("^\\s*[A-Za-z_]\\w*\\s*=(?!=)")
 
-		/** The call of an effect statement, up to its `(` or `{`. */
-		val EFFECT = Regex("\\beffect\\s*[({]")
+		/** A branch that checks one type, with or without a guard: `is Circle`, `is List<*> if x`. */
+		val IS_BRANCH = Regex("^is\\s+([\\w.]+(?:<[^,]*>)?\\??)\\s*(?:if\\b[\\s\\S]*)?$")
 	}
 }
 

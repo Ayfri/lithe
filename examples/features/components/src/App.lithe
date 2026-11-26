@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	import ui.Badge
 	import ui.DataTable
 	import ui.Panel
@@ -9,7 +9,7 @@
 </script>
 
 <Badge label="default" />
-<Badge label="custom $tone" tone={tone} strong />
+<Badge label="custom {tone}" tone={tone} strong />
 <Badge label="object" tone="warn" count={users.size} />
 
 <Panel title="Users" @select={name -> selected = name}>

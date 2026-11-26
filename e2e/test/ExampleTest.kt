@@ -23,6 +23,7 @@ const consoleError = console.error;
 console.error = (...args) => { __errors.push(args.join(' ')); consoleError(...args) };
 document.addEventListener('readystatechange', () => {
 	if (document.readyState !== 'interactive') return;
+	window.__head = [...document.head.children];
 	const root = document.getElementById('app');
 	const nodes = [];
 	const walk = node => { for (const child of node.childNodes) { nodes.push(child); walk(child) } };

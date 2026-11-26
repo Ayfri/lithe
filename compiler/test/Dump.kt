@@ -10,8 +10,15 @@ fun dump(node: Node): String = when (node) {
 	is ElementNode -> "<${node.tag}${node.attributes.joinToString("") { " " + dump(it) }}${if (node.rawText) " raw" else ""}>${dump(node.children)}</${node.tag}>"
 	is ComponentNode -> "<${node.name}${node.attributes.joinToString("") { " " + dump(it) }}>${dump(node.children)}${node.fills.joinToString("") { dump(it) }}</${node.name}>"
 	is IfNode -> node.branches.joinToString("") { "@${if (it.condition == null) "else" else "if(${it.condition.code})"}{${dump(it.children)}}" }
-	is ForNode -> "@for(${node.header.code};${node.key?.code.orEmpty()}){${dump(node.children)}}"
-	is AwaitNode -> "@await(${node.value.code}){${node.pending?.let { dump(it) } ?: "-"}}${node.then?.let { dump(it) }.orEmpty()}${node.catch?.let { dump(it) }.orEmpty()}"
+	is ForNode -> "@for(${node.header.code};${node.key?.code.orEmpty()}){${dump(node.children)}}" +
+		if (node.empty.isEmpty()) "" else "@else{${dump(node.empty)}}"
+	is KeyNode -> "@key(${node.value.code}){${dump(node.children)}}"
+	is FunNode -> "@fun ${node.name}(${node.params.joinToString("|") { "${it.name};${it.type.code};${it.default?.code.orEmpty()}" }}){${dump(node.children)}}"
+	is WhenNode -> "@when(${node.subject?.code.orEmpty()}){${node.branches.joinToString("") { "${it.condition.code}->{${dump(it.children)}}" }}}"
+	is ValNode -> "@val(${node.name};${node.type?.code.orEmpty()};${node.value.code})"
+	is VariableNode -> "<=${node.name}${node.attributes.joinToString("") { " " + dump(it) }}>"
+	is AwaitNode -> "@await(${node.header.code}){${dump(node.children)}}" + node.pending?.let { "@pending{${dump(it)}}" }.orEmpty() +
+		node.catch?.let { "@catch(${it.name}){${dump(it.children)}}" }.orEmpty()
 	is HtmlNode -> "@html(${node.expr.code})"
 	is HeadNode -> "@head{${dump(node.children)}}"
 	is RenderNode -> "@${node.name}${node.args?.let { "(${it.code})" }.orEmpty()}"
@@ -26,15 +33,14 @@ fun dump(attribute: Attribute): String = when (attribute) {
 		when (it) {
 			is ValuePart.Literal -> it.text
 			is ValuePart.Expr -> "{${it.expr.code}}"
-			is ValuePart.Variable -> "$" + it.name
-			is ValuePart.ExprList -> "$" + it.items.joinToString("|", "{", "}") { item -> item.code }
 		}
 	} + "\""
+	is ListAttr -> "${attribute.name}=" + attribute.items.joinToString("|", "{", "}") { it.code }
 	is SpreadAttr -> "{*${attribute.expr.code}}"
 	is EventAttr -> "@${attribute.event}(${attribute.params?.code.orEmpty()}){${attribute.body.code}}"
-	is BindAttr -> "@@${attribute.property}={${attribute.target.code}}"
-	is ThisAttr -> "@this(${attribute.params?.code.orEmpty()}){${attribute.body.code}}"
-	is StyleAttr -> "@style[" + attribute.entries.joinToString("|") {
+	is BindAttr -> "${attribute.property}<->${attribute.target.code}"
+	is ThisAttr -> "${attribute.name}(${attribute.params?.code.orEmpty()}){${attribute.body.code}}"
+	is StyleAttr -> "style[" + attribute.entries.joinToString("|") {
 		when (it) {
 			is StyleEntry.Shorthand -> "${it.ident}>${it.kebab}"
 			is StyleEntry.Expr -> it.expr.code

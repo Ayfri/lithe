@@ -1,10 +1,10 @@
 # `.lithe` syntax
 
 A `.lithe` file is one component. Its name comes from the file name (`Counter.lithe` is the `Counter` component) and its package from its folder under
-`src/`, like a Kotlin file (`src/ui/Counter.lithe` is `ui.Counter`). The file holds an optional `<script compose>` block with Kotlin code, the markup, and an
+`src/`, like a Kotlin file (`src/ui/Counter.lithe` is `ui.Counter`). The file holds an optional `<script kotlin>` block with Kotlin code, the markup, and an
 optional `<style>` block.
 
-Only `<script compose>` holds the component's Kotlin. Any other `<script>` is part of the markup and is written to the page as-is, its content is never
+Only `<script kotlin>` holds the component's Kotlin. Any other `<script>` is part of the markup and is written to the page as-is, its content is never
 parsed, so JSON-LD and third-party scripts need no escaping:
 
 ```html
@@ -12,11 +12,11 @@ parsed, so JSON-LD and third-party scripts need no escaping:
 <script async src="https://stats.example.com/s.js"></script>
 ```
 
-A tag starting with an uppercase letter is a component, a lowercase one is an HTML element. Components of the same package need no import, others are
-imported in `<script compose>` like any Kotlin declaration.
+A tag starting with an uppercase letter is a component, a lowercase one is an HTML element, or calls a [variable](#components-in-variables) when HTML has
+no element of that name. Components of the same package need no import, others are imported in `<script kotlin>` like any Kotlin declaration.
 
 ```html
-<script compose>
+<script kotlin>
 	prop val start: Int = 0
 	prop val step: Int = 1
 
@@ -47,7 +47,7 @@ fun Counter(start: (() -> Int)? = null, step: (() -> Int)? = null) {
 
 ## Script
 
-The `<script compose>` block is Kotlin. Its top-level statements become the body of the component function, in order, and run once.
+The `<script kotlin>` block is Kotlin. Its top-level statements become the body of the component function, in order, and run once.
 
 ### Props
 
@@ -60,16 +60,16 @@ prop val size: Size = Size.Md
 prop val select: (event: SelectEvent) -> Any? = {}
 ```
 
-A `prop var` is bindable: the component can assign it, and a parent can bind it with `@@` (see [two-way binding](#two-way-binding)). It compiles to a
-value and a change callback. Without a binding, an assignment stays inside the component until the parent passes another value.
+A `prop var` is bindable: the component can assign it, and a parent can bind it with `prop={::variable}` (see [two-way binding](#two-way-binding)). It
+compiles to a value and a change callback. Without a binding, an assignment stays inside the component until the parent passes another value.
 
 ```html
 <!-- Slider.lithe -->
-<script compose>
+<script kotlin>
 	prop var value: Int = 0
 </script>
 
-<input type="range" @@value={value}>
+<input type="range" value={::value}>
 ```
 
 ```kotlin
@@ -91,15 +91,26 @@ val doubled by derived { count * 2 }
 val label by derived { describe(count) }
 ```
 
-State shared between components or files is a `state` declared at the top level of any Kotlin file.
+`state` and `derived` work in any `.kt` file too, at the top level or in a class or an `object`, which is how components share state:
+
+```kotlin
+// Settings.kt
+import io.github.ayfri.lithe.derived
+import io.github.ayfri.lithe.state
+
+object Settings {
+	var volume by state(30)
+	val muted by derived { volume == 0 }
+}
+```
 
 ### Effects
 
-`mount { }` runs once in the browser, after the component is hydrated or created. `effect(keys) { }` runs in the browser after the first render and again
-whenever one of its keys changes. Neither runs during static rendering, so code that needs the DOM or browser APIs goes there.
+`mount { }` runs once in the browser, after the component is hydrated or created. `effect { }` runs in the browser after the first render, and again each
+time a state, derived value or prop it read changes. Neither runs during static rendering, so code that needs the DOM or browser APIs goes there.
 
-Cleanup follows one rule everywhere (`mount`, `effect`, `@this`): when the last expression of the block is a lambda without parameters, it runs as cleanup,
-when the component leaves the page for `mount`, and before the next run or on leave for `effect`.
+`onDispose { }` registers a cleanup, in `mount`, `effect` and [`@mount`](#element-references): it runs when the component or the element leaves the page,
+and in an effect also before its next run.
 
 ```kotlin
 import web.dom.document
@@ -107,26 +118,34 @@ import web.resize.ResizeObserver
 import web.timers.clearTimeout
 import web.timers.setTimeout
 
+prop val pageSize: Int
+
+var query by state("")
 var width by state(0)
 var results by state(emptyList<Result>())
 
 mount {
 	val observer = ResizeObserver { entries, _ -> width = entries[0].contentRect.width.toInt() }
 	observer.observe(document.body)
-	{ observer.disconnect() }
+	onDispose { observer.disconnect() }
 }
 
-effect(query) {
-	val timer = setTimeout({ results = search(query) }, 200)
-	{ clearTimeout(timer) }
+effect {
+	val text = query // the effect runs again when `query` changes
+	val limit = untracked { pageSize } // and not when `pageSize` does
+	val timer = setTimeout({ results = search(text, limit) }, 200)
+	onDispose { clearTimeout(timer) }
 }
 ```
+
+An effect follows what it reads while it runs. A value only read in a callback that runs later, like the one of a timer, doesn't make it run again, and
+the compiler warns about it. `untracked { }` reads a value without following it.
 
 ### Browser APIs and static rendering
 
 Browser APIs come from [`kotlin-browser`](https://github.com/JetBrains/kotlin-wrappers) (`web.*` packages) and are imported like any Kotlin declaration.
-Static rendering has no browser, so the compiler leaves out of it `mount`, `effect`, element listeners, `@this`, and every statement of the script that uses a
-browser API, directly or through another statement left out. Nothing needs to be marked. Markup that needs one of these at build time is a compile error:
+Static rendering has no browser, so the compiler leaves out of it `mount`, `effect`, `onDispose`, element listeners, `@ref`, `@mount`, and every statement
+of the script that uses a browser API, directly or through another statement left out. Nothing needs to be marked. Markup that needs one of these at build time is a compile error:
 
 ```kotlin
 import web.storage.localStorage
@@ -136,7 +155,7 @@ fun save() = localStorage.setItem("draft", draft) // browser only, call it from 
 
 ### Declarations outside the component
 
-The `<script compose>` block only holds the component body, plus `import` lines at its top. Classes, helper functions and constants shared by every instance go
+The `<script kotlin>` block only holds the component body, plus `import` lines at its top. Classes, helper functions and constants shared by every instance go
 in regular `.kt` files next to the component.
 
 ```kotlin
@@ -193,44 +212,56 @@ in an element with the `@raw` attribute. Their content is written as text, escap
 
 ### Attribute shorthand
 
-`{name}` alone in a tag is short for `name={name}`.
+`{name}` alone in a tag is short for `name={name}`, and `{::name}` for `name={::name}`, which is how a [binding](#two-way-binding) of a variable named
+like the attribute is written. `{form::name}` is `name={form::name}`.
 
 ```html
-<img {src} {alt}>
+<script kotlin>
+	prop val src: String
+
+	var value by state("")
+</script>
+
+<img {src}>
 <!-- same as -->
-<img src={src} alt={alt}>
+<img src={src}>
+
+<input {::value}>
+<!-- same as -->
+<input value={::value}>
 ```
 
-### Space-separated lists
+### Lists of values
 
-Inside any attribute value, `$name` inserts a variable and `${...}` holds a comma-separated list of Kotlin expressions, converted with `toString()`. `null` and blank
-entries are dropped and the rest is joined with single spaces, next to the static text of the value. A single entry is just its value. The same rule
-applies in style blocks. The infix function `on` from the runtime turns a name into a blank string when its condition is
-false, which makes conditional classes short:
+A quoted value is written as it is, with its `{expr}` parts: `class="btn {variant}"`. A list, `name={a, b, c}`, takes Kotlin expressions separated by commas
+on any attribute: `null` and blank entries are dropped and the rest is joined with single spaces, so it is the form for conditional entries. The infix
+function `on` from the runtime turns a name into a blank string when its condition is false:
 
 ```kotlin
 infix fun String.on(condition: Boolean): String = if (condition) this else ""
 ```
 
 ```html
-<button class="btn $variant ${"active" on active, "disabled" on !enabled, size.cssClass}">Save</button>
-<a rel="noopener ${"nofollow" on external}" href={url}>Docs</a>
+<button class="btn {variant}">Save</button>
+<button class={"btn", variant, "active" on active, "disabled" on !enabled, size.cssClass}>Save</button>
+<a rel={"noopener", "nofollow" on external} href={url}>Docs</a>
 ```
 
-With `variant = "primary"`, `active = true`, `enabled = true` and `size.cssClass = "lg"`, the button renders `class="btn primary active lg"`. The final value never has leading,
-trailing or doubled spaces.
+With `variant = "primary"`, `active = true`, `enabled = true` and `size.cssClass = "lg"`, the second button renders `class="btn primary active lg"`. A list
+never has leading, trailing or doubled spaces. A single expression in braces follows the rules of [values](#values) instead.
 
 ### Inline style
 
-`@style={...}` builds the `style` attribute from `"property" to value` pairs. A bare identifier is a property named after it, camelCase turned into
+`style={...}` builds the `style` attribute from `"property" to value` pairs. A bare identifier is a property named after it, camelCase turned into
 kebab-case (`fontSize` is `font-size`). A `null` value leaves the property out. A `Map<String, String?>` works too.
 
 ```html
-<div @style={color, fontSize, "background" to "red", "--gap" to "${gap}px"}>...</div>
-<div @style={styles}>...</div>
+<div style={color, fontSize, "background" to "red", "--gap" to "${gap}px"}>...</div>
+<div style={styles}>...</div>
 ```
 
-With `color = "#333"`, `fontSize = "14px"` and `gap = 8`, the first `div` renders `style="color:#333;font-size:14px;background:red;--gap:8px"`.
+With `color = "#333"`, `fontSize = "14px"` and `gap = 8`, the first `div` renders `style="color:#333;font-size:14px;background:red;--gap:8px"`. CSS text goes
+in quotes: `style="color: red"`, `style="{css}"`.
 
 ### Spread
 
@@ -238,7 +269,7 @@ With `color = "#333"`, `fontSize = "14px"` and `gap = 8`, the first `div` render
 override its entries.
 
 ```html
-<script compose>
+<script kotlin>
 	prop val extra: Map<String, String?> = emptyMap()
 </script>
 
@@ -247,24 +278,24 @@ override its entries.
 
 ### Events
 
-`@event={...}` attaches a listener. The content is one or more Kotlin statements, or a lambda when the event object is needed.
+`@event={...}` attaches a listener. The content is one or more Kotlin statements, where `it` is the event. `@event={e -> ...}` names it.
 
 ```html
 <button @click={count++}>+</button>
-<input @input={e -> name = e.target.value.trim()}>
-<form @submit={e -> e.preventDefault(); save()}>
+<input @input={name = it.target.value.trim()}>
+<form @submit={it.preventDefault(); save()}>
 ```
 
 Events have no modifiers: `preventDefault()`, `stopPropagation()` and the like are called on the event object, so the handler shows everything it does.
 
 The event object is typed per event and element: `@click` gives a `PointerEvent`, `@input` on an `<input>` gives an `InputEvent` whose target is an
-`HTMLInputElement`, so `e.target.value` is a typed `String`. `currentTarget` has the type of the element on every element, `target` on `<input>`,
+`HTMLInputElement`, so `it.target.value` is a typed `String`. `currentTarget` has the type of the element on every element, `target` on `<input>`,
 `<textarea>` and `<select>`, which have no element children. The handler's result is ignored, so a handler can be any expression.
 
 A component declares its own events as function props, and `@name={...}` on a component passes the `name` prop:
 
 ```html
-<script compose>
+<script kotlin>
 	prop val select: (event: SelectEvent) -> Any? = {}
 </script>
 
@@ -272,15 +303,15 @@ A component declares its own events as function props, and `@name={...}` on a co
 ```
 
 ```html
-<Item @select={e -> selected = e.id} />
+<Item @select={selected = it.id} />
 ```
 
 ### Element references
 
-`@this={variable}` stores the DOM element in a `ref` variable, available in `mount` and in event handlers. It is `null` during static rendering.
+`@ref={variable}` stores the DOM element in a `ref` variable, available in `mount` and in event handlers. It is `null` during static rendering.
 
 ```html
-<script compose>
+<script kotlin>
 	import web.html.HTMLCanvasElement
 
 	var canvas by ref<HTMLCanvasElement>()
@@ -290,38 +321,52 @@ A component declares its own events as function props, and `@name={...}` on a co
 	}
 </script>
 
-<canvas @this={canvas} width="300" height="150"></canvas>
+<canvas @ref={canvas} width="300" height="150"></canvas>
 ```
 
-`@this={ element -> ... }` runs a lambda with the element once it is in the page, in the browser only. Its last expression can be a lambda without
-parameters, which runs as cleanup when the element leaves the page. It covers per-element setup without declaring a variable. A value starting with
-`parameter ->` is a setup lambda, any other value is a `ref` variable.
+`@mount={ ... }` runs Kotlin code with the element once it is in the page, in the browser only, and `it` is the element. It covers per-element setup without
+declaring a variable, and `onDispose` inside it runs when the element leaves the page. `@mount={ element -> ... }` names the element. Both go on elements.
 
 ```html
-<div @this={ element ->
+<div @mount={
 	val observer = ResizeObserver { entries, _ -> width = entries[0].contentRect.width.toInt() }
-	observer.observe(element)
-	{ observer.disconnect() }
+	observer.observe(it)
+	onDispose { observer.disconnect() }
 }>...</div>
 ```
 
 ### Two-way binding
 
-`@@prop={variable}` binds a property to a state variable in both directions: the element shows the variable, and user input writes back to it. On an element,
-`@@value` binds the `String` of a text input or `<textarea>` and `@@checked` the `Boolean` of a checkbox.
+A property reference as a value binds both ways: the element shows the variable, and user input writes back to it. On an element, `value={::name}` binds
+the `String` of a text input or `<textarea>` and `checked={::accepted}` the `Boolean` of a checkbox.
 
 ```html
-<script compose>
-	var name by state("")
+<script kotlin>
+	class Form {
+		var name by state("")
+	}
+
 	var accepted by state(false)
+	var volume by state(30)
+	val form = Form()
 </script>
 
-<input @@value={name}>
-<input type="checkbox" @@checked={accepted}>
-<p>Hello {name}</p>
+<input value={form::name}>
+<input type="checkbox" checked={::accepted}>
+<Slider value={::volume} />
+<p>Hello {form.name}</p>
 ```
 
-On a component, `@@prop={variable}` binds one of its `prop var`: `<Slider @@value={volume} />`.
+On a component, `prop={::variable}` binds one of its `prop var`.
+
+Only what the markup can follow is bound:
+
+- `::name` is a prop var, or a `var ... by state()` of the script or of the top level of a `.kt` file.
+- `receiver::name` is a `var name by state()` of a class or an `object`. The compiler has to see which one from the receiver: an `object`, or a prop, a loop
+  variable, a `@val` or a script `val` declared with its type or built by calling the class (`val form = Form()`).
+
+An element that gets any other reference as `value` or `checked` is a compile error. A component receives it as the value it is, so `sortBy={User::name}`
+passes the reference.
 
 ### Raw HTML
 
@@ -346,36 +391,128 @@ Blocks start with `@`, take a Kotlin expression in parentheses, and use Kotlin b
 
 @for (item in items, key = item.id) {
 	<li>{item.name}</li>
+} @else {
+	<li>Nothing yet</li>
 }
 
-@await (loadUser(id)) {
-	<p>Loading...</p>
-} @then { user ->
-	<p>{user.name}</p>
-} @catch { e ->
-	<p>Error: {e.message}</p>
+@key (user.id) {
+	<ProfileForm {user} />
 }
 ```
 
 `@for` accepts what a Kotlin `for` loop does for lists, ranges, maps, arrays, sequences and strings. `key` identifies each item, so reordering a list moves
-its DOM nodes instead of rebuilding them, and two items can't share a key. Without a key an item is identified by its position.
+its DOM nodes instead of rebuilding them, and two items can't share a key. Without a key an item is identified by its position. The `@else` block of a
+`@for` shows while there is no item. It takes no condition.
+
+`@key (value)` builds its content again from scratch each time the value changes, compared with `equals`: new elements, new component state, and effects
+that start over. Use it when a component must forget what it holds, like a form that moves to another user.
 
 Inside `@if (user != null)` or `@if (shape is Circle)`, joined with `&&` or not, the checked name has its narrowed type, and so does the `@else` of
-`x == null` and `x !is T`. Other checks (`user.avatar != null`) don't narrow a prop or a `by` variable: declare a `val` derived from it instead.
+`x == null` and `x !is T`.
 
-The first block of `@await` shows while the value loads, `@then` receives the value, `@catch` the error, and both are optional. A block that takes a
-parameter right after `@await` is the `@then` block, for the short form without a loading state:
+Other checks (`user.avatar != null`) don't narrow anything, so `@if (val name = expr)` names the value they are about: the block shows when it isn't
+`null`, and `name` is that value inside it, with its non-null type. It follows what it reads, and works in an `@else if` too.
 
 ```html
-@await (loadUser(id)) { user ->
-	<p>{user.name}</p>
+@if (val avatar = user.avatar) {
+	<img src={avatar}>
+} @else if (val circle = shape as? Circle) {
+	<p>Radius {circle.radius}</p>
 }
 ```
 
-During static rendering, the build waits for the value and writes the `@then` or `@catch` content into the HTML, so the data is in the page for crawlers
-and the loading state only shows when the value loads in the browser.
+`@when` picks one block like a Kotlin `when`. Each branch is a Kotlin condition, `->` and a block of markup, and nothing shows when no branch matches:
+
+```html
+@when (account) {
+	is Member -> { <p>Hi {account.name}</p> }
+	is Guest if account.visits > 1 -> { <p>Welcome back</p> }
+	else -> { <a href="/login">Log in</a> }
+}
+```
+
+The subject is optional (`@when { count > 9 -> { ... } }`), and can declare a name (`@when (val account = session.account)`). In an `is` branch the subject
+has the checked type, and after a `null ->` branch it isn't null, when the subject is a name.
 
 Blocks follow one rule: parentheses hold Kotlin (`@if (x)`, `@row(user)`, `@html(text)`), braces hold markup.
+
+### Loading values
+
+`@await (val name = expression)` runs an expression that can call `suspend` functions, and its first block shows the result. `@pending { }` shows while it
+loads, and `@catch (e) { }` when it throws, both optional. Without a value to name, the expression stands alone: `@await (save(draft)) { Saved }`.
+
+```html
+@await (val user = loadUser(id)) {
+	<p>{user.name}</p>
+} @pending {
+	<p>Loading...</p>
+} @catch (e) {
+	<p>Error: {e.message}</p>
+}
+```
+
+The expression runs again when something it read before its first suspension changes, here `id`: the `@pending` block takes the place of the content, or
+the content stays until the new value arrives when there is none. The result of an older run that arrives late is ignored.
+
+During static rendering, the build waits for the value and writes the first block into the HTML, or the `@catch` block when it throws, so the data is in
+the page for crawlers. Without `@catch` the build fails. The expression runs on the JVM there, so it can't use a browser API: a loader that differs between
+the two platforms is declared once in `src@jvm` and once in `src@js`.
+
+In the browser, a page that was rendered statically keeps what the build wrote while the expression runs again, then builds the block with the new value in
+its place. Until then that part of the page is plain HTML: it has no events and no bindings, and the focus or the scroll position inside it don't survive
+the replacement. An `@await` inside another one starts again once the outer one has built its block. `@pending` only shows for content the browser creates. When the expression throws and there is no `@catch`, what shows stays and the error is
+reported in the console.
+
+`@await` isn't possible inside `<textarea>`, `<title>` and `@head`.
+
+### Local values
+
+`@val name = value` names a value inside the markup, for what follows it in the same block, nested blocks included. It follows what it reads, like
+`by derived { }` in the script.
+
+```html
+@for (line in lines, key = line.id) {
+	@val total = line.price * line.quantity
+	<li class={"line", "large" on (total > 100)}>{line.name}: {total}</li>
+}
+```
+
+It declares one name, with an optional type (`@val total: Int = ...`). The value ends with its line, unless a bracket or a string is still open, so a
+longer one goes in parentheses.
+
+### Local markup
+
+`@fun name(parameter: Type) { ... }` names a piece of markup that takes parameters, and `@name(...)` renders it. It writes nothing where it is declared.
+
+```html
+@fun price(amount: Int, currency: String = "EUR") {
+	<span class="price">{amount} {currency}</span>
+}
+
+@for (line in lines, key = line.id) {
+	<li>{line.name} @price(line.amount)</li>
+}
+<p>Total: @price(total, currency = "USD")</p>
+```
+
+- Every parameter has a type, and can have a default value. The markup follows the arguments, like with children props.
+- It sees what is around it: props, the script, and the `@val` declared before it in the same block or in an enclosing one.
+- The whole block that declares it can render it, nested blocks included, before or after the declaration. It can render itself, which is how a tree is
+  written. Two of them can't render each other.
+- A tag can call it too (`<price amount={total} />`), see [components in variables](#components-in-variables).
+- `::name` passes it to a component as a `@Markup` prop: `<Table row={::row} />`.
+- Declared directly between a component's tags, it fills the prop of that name, and takes no default value:
+
+```html
+<Table items={users}>
+	@fun header() {
+		<th>Name</th>
+	}
+	@fun row(user: User) {
+		<td>{user.name}</td>
+	}
+</Table>
+```
 
 ## Children
 
@@ -396,7 +533,8 @@ The content between a component's tags is its default children. A lambda with pa
 } </List>
 ```
 
-`@name { ... }` inside a component's tags fills the children prop called `name`, so a component can take several of them.
+`@name { ... }` inside a component's tags fills the children prop called `name`, so a component can take several of them. A [`@fun`](#local-markup) there
+does the same with typed parameters.
 
 ```html
 <Table items={users}>
@@ -411,32 +549,61 @@ The content between a component's tags is its default children. A lambda with pa
 
 ### Rendering children
 
-Children are props with a `@Markup` function type, the default ones are called `children`. `@children` renders them, `@name(args)` renders a named one
-with its arguments. The markup follows the arguments: when a value passed to `@row(user)` changes, what reads `user` updates.
+Children are props with a `@Markup` function type, the default ones are called `children`. `@children()` renders them, `@name(args)` renders a named one
+with its arguments, and the parentheses are required. The markup follows the arguments: when a value passed to `@row(user)` changes, what reads `user`
+updates.
 
 ```html
-<script compose>
+<script kotlin>
 	prop val items: List<User>
 	prop val header: @Markup () -> Unit
 	prop val row: @Markup (User) -> Unit
 </script>
 
 <table>
-	<tr>@header</tr>
+	<tr>@header()</tr>
 	@for (user in items, key = user.id) {
 		<tr>@row(user)</tr>
 	}
 </table>
 ```
 
-## Head
+## Components in variables
 
-`@head { }` holds elements for the page's `<head>`: title, meta tags, canonical link, OpenGraph. Any component can use it, static rendering moves its
-content into the page's `<head>`. When several components set the same `<title>`, or a `<meta>` with the same `name` or `property`, the most deeply
-nested component wins. Values that read state update in the browser when the state changes.
+A lowercase tag that names something the file declares or imports calls what it holds: a prop, a declaration of the script, a loop variable, a parameter of a
+children block, a `@val` or a `@fun`. Names of HTML elements are the exception.
 
 ```html
-<script compose>
+<script kotlin>
+	prop val user: User
+
+	var editing by state(false)
+
+	fun profile(user: () -> User) = Profile(user = user)
+	fun editor(user: () -> User) = Editor(user = user)
+
+	val view by derived { if (editing) ::editor else ::profile }
+</script>
+
+<button @click={editing = !editing}>Edit</button>
+<view {user} />
+```
+
+- The attributes are passed in the order they are written, and their names aren't passed: `<view {user} />` calls `view({ user })`. Each argument is an
+  accessor, like a prop of a component, so what receives it follows the value. A `@Markup` prop is such a function too.
+- A component can't be referenced directly (`::Profile`) because it takes a context parameter, so the variable holds a function or a lambda that calls it.
+- When the name is a prop, a `by` declaration, a loop variable or a `@val`, its content is built again each time it holds another function.
+- The tag takes no content, spread, `@ref` or `@mount`. A `::name` is passed as the reference it is, without binding.
+- A tag named like an HTML element is always that element: `<canvas>` or `<header>` write HTML even when a variable has the name, so a variable used as
+  a tag needs another one. Tags inside `@head`, `<svg>`, `<math>`, `<template>` and `<noscript>` are always elements too.
+
+## Head
+
+`@head { }` holds elements for the page's `<head>`: title, meta tags, canonical link, OpenGraph, JSON-LD. Any component can use it, static rendering
+moves its content into the page's `<head>`, and values that read state update in the browser when the state changes.
+
+```html
+<script kotlin>
 	prop val post: Post
 </script>
 
@@ -449,6 +616,20 @@ nested component wins. Values that read state update in the browser when the sta
 <article>...</article>
 ```
 
+- `@head` goes at the top level of the markup, outside every element and block. A condition goes inside it.
+- It holds `<title>`, `<meta>`, `<link>`, `<script>` and `<style>`, in `@if` and `@for` blocks if needed, with `@val`. Those elements take text and attributes, no
+  event, binding or spread. The component's `<style>` block doesn't apply to them. `<base>` and `<meta charset>` go in `resources/index.html`, because the
+  browser reads them before the rest of the head.
+- These elements replace one another: the `<title>`, a `<meta>` with the same `name`, `property` or `http-equiv`, and the canonical `<link>`. Their
+  `name`, `property`, `http-equiv` and `rel` are constant.
+- When several components set the same one, the most deeply nested component wins, and between two components that don't contain each other, the last
+  rendered one. The one component that wins keeps all its elements, so it can list several `og:image`, but a page has a single title. When it leaves, the
+  one it replaced comes back.
+- The element of the page's template comes back too once no component sets its key, unless static rendering set that key: the build then takes the
+  template's element out of the page, and bringing it back isn't possible yet because the browser never receives it.
+- Every other element is added as it is. It can't hold Kotlin values, which isn't possible yet because the browser finds the server element by its
+  content.
+
 ## Style
 
 The `<style>` block is CSS scoped to the component: its selectors only match elements written in this component's markup, not the ones of child
@@ -457,10 +638,10 @@ components. The compiler scopes selectors at build time and writes the CSS to a 
 ### Kotlin values in CSS
 
 `$name` and `${expr}` insert Kotlin values in a style block, like in a Kotlin string template. The value is converted with `toString()`, together with the
-text glued to it (`${progress * 100}%` is one value).
+text glued to it (`${progress * 100}%` is one value). Several expressions in one `${a, b}` are joined with spaces, without the `null` and blank ones.
 
 ```html
-<script compose>
+<script kotlin>
 	prop val accent: Color
 	var progress by state(0.3)
 </script>
@@ -524,7 +705,8 @@ applies to the whole page, and it goes to the same static stylesheet.
 
 ## The `@` sign
 
-- Inside a tag: `@this={...}` is an element reference, `@this={ element -> ... }` an element setup lambda, `@raw` marks literal content, any other
-  `@event={...}` is an event, `@@prop={...}` a two-way binding, `@style={...}` the inline style.
-- In content: `@if`, `@else`, `@for`, `@await`, `@then`, `@catch`, `@html`, `@raw` and `@head` are blocks, any other `@name` renders the children prop `name`, and `@name { ... }`
-  between a component's tags fills it.
+- Inside a tag: `@ref={...}` is an element reference, `@mount={...}` runs with the element once it is in the page, `@raw` marks literal content, and any
+  other `@event={...}` is an event.
+- In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@pending`, `@catch`, `@html`, `@raw` and `@head` are blocks, `@val` declares a local value,
+  `@fun` local markup, `@name(...)` renders the children prop or the `@fun` called `name`, and `@name { ... }` between a component's tags fills a children
+  prop. Any other `@name` is text. A children prop can't be called `key`.

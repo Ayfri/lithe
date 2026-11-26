@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	var name by state("Ada")
 	var bio by state("First line")
 	var accepted by state(true)
@@ -7,10 +7,10 @@
 	var rating by state(1)
 </script>
 
-<input id="name" aria-label="Name" @@value={name}>
-<textarea id="bio" aria-label="Bio" @@value={bio}></textarea>
-<label><input id="accept" type="checkbox" @@checked={accepted}> Accept</label>
-<input id="volume" aria-label="Volume" @@value={volume} type="range" min="0" max="100" step="5">
+<input id="name" aria-label="Name" value={::name}>
+<textarea id="bio" aria-label="Bio" value={::bio}></textarea>
+<label><input id="accept" type="checkbox" checked={::accepted}> Accept</label>
+<input id="volume" aria-label="Volume" value={::volume} type="range" min="0" max="100" step="5">
 <p id="summary">{name} | {bio} | {accepted} | {volume}</p>
 
 <input id="plain" aria-label="Plain" value={plain}>
@@ -21,6 +21,6 @@
 	plain = "reset"
 }>Reset</button>
 
-<Rating @@value={rating} />
+<Rating value={::rating} />
 <button id="max" type="button" @click={rating = 5}>Max</button>
 <p id="rating">Rating {rating}</p>

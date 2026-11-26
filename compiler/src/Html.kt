@@ -1,5 +1,14 @@
 package io.github.ayfri.lithe.compiler
 
+/** The elements of the HTML standard, with the roots of SVG and MathML. A tag with one of these names is an element, whatever the component declares. */
+internal val HTML_ELEMENTS = (
+	"a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col colgroup data datalist dd del " +
+		"details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins " +
+		"kbd label legend li link main map mark math menu meta meter nav noscript object ol optgroup option output p picture pre progress q rp rt ruby s " +
+		"samp script search section select selectedcontent slot small source span strong style sub summary sup svg table tbody td template textarea " +
+		"tfoot th thead time title tr track u ul var video wbr"
+	).split(' ').toSet()
+
 /** The element sets of the runtime's HTML writer: the compiler writes static HTML that must equal what the runtime would print. */
 internal val VOID_ELEMENTS = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
 internal val RAW_TEXT_ELEMENTS = setOf("script", "style")
@@ -44,10 +53,8 @@ private fun StringBuilder.writeElement(element: ElementNode) {
 
 	val contentStart = length
 	for (child in element.children) when (child) {
-		is TextNode -> if (tag in RAW_TEXT_ELEMENTS) {
-			require(!child.value.contains("</$tag", ignoreCase = true)) { "The content of <$tag> can't contain its own end tag." }
-			append(child.value)
-		} else appendEscaped(child.value, attribute = false)
+		/** The parser ends a raw text element at its end tag, so its text never holds one. */
+		is TextNode -> if (tag in RAW_TEXT_ELEMENTS) append(child.value) else appendEscaped(child.value, attribute = false)
 		is CommentNode -> append("<!--").append(child.text).append("-->")
 		is ElementNode -> writeElement(child)
 		else -> error("toHtml needs a static element")

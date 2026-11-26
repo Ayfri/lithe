@@ -1,0 +1,22 @@
+<script kotlin>
+	var count by state(0)
+	var details by state(false)
+</script>
+
+@head {
+	<title>Count {count}</title>
+	<meta name="description" content="Counted {count} times">
+	<meta name="author" content="App">
+	<link rel="canonical" href="https://example.com/head">
+	<script type="application/ld+json">{"@type": "WebPage"}</script>
+	@if (count % 2 == 1) {
+		<meta name="robots" content="noindex">
+	}
+}
+
+<Section />
+<button id="count" type="button" @click={count++}>Count</button>
+<button id="details" type="button" @click={details = !details}>Details</button>
+@if (details) {
+	<Details count={count} />
+}

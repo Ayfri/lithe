@@ -1,0 +1,105 @@
+<script kotlin>
+	import model.Circle
+	import model.Shape
+	import model.Square
+	import ui.Table
+
+	var size by state(1)
+	var shape by state<Shape?>(null)
+	var value by state("typed")
+	var echo by state("")
+	var runs by state(0)
+	var names by state(listOf("Ada", "Grace"))
+
+	effect {
+		if (value != "typed") untracked { runs += size }
+	}
+</script>
+
+<button id="shape" type="button" @click={
+	shape = when (shape) {
+		null -> Circle(size)
+		is Circle -> Square(size)
+		else -> null
+	}
+}>Shape</button>
+<button id="size" type="button" @click={
+	size++
+	if (shape is Circle) shape = Circle(size)
+}>Size</button>
+<button id="add" type="button" @click={names = names + "n${names.size}"}>Add</button>
+
+@when (shape) {
+	null -> { <p id="when">none</p> }
+	is Circle if shape.radius > 2 -> { <p id="when">big circle {shape.radius}</p> }
+	is Circle -> { <p id="when">circle {shape.radius}</p> }
+	else -> { <p id="when">area {shape.area}</p> }
+}
+
+@when (val count = names.size) {
+	2 -> { <p id="count">pair</p> }
+	else -> { <p id="count">{count} names</p> }
+}
+
+@when {
+	size > 2 -> { <p id="large">large</p> }
+}
+
+@if (val circle = shape as? Circle) {
+	<p id="if">radius {circle.radius}</p>
+} @else if (val square: Square = shape as? Square) {
+	<p id="if">side {square.side}</p>
+} @else {
+	<p id="if">no shape</p>
+}
+
+@if (shape == null) {
+	<p id="area">nothing</p>
+} @else if (val area = shape.area.takeIf { it > 3 }) {
+	<p id="area">over three: {area}</p>
+} @else {
+	<p id="area">small</p>
+}
+
+<input id="value" aria-label="Value" {::value}>
+<input id="echo" aria-label="Echo" @input={echo = it.target.value.uppercase()}>
+<p id="typed">{value} {echo}</p>
+<p id="runs">{runs}</p>
+
+@val prefix = "#"
+
+<div id="chips">
+	@for (name in names, key = name) {
+		@chip(name)
+	}
+	@chip("size $size", tone = "ok")
+	<chip label={value} tone="tag" />
+</div>
+
+@fun chip(label: String, tone: String = "info") {
+	<span class={"chip", tone}>{prefix}{label}</span>
+}
+
+@fun countdown(from: Int) {
+	<i>{from}</i>
+	@if (from > 0) {
+		@countdown(from - 1)
+	}
+}
+
+<p id="countdown">@countdown(size)</p>
+
+<Table id="referenced" items={names} row={::cell} />
+
+@fun cell(name: String) {
+	<td>{name.uppercase()}</td>
+}
+
+<Table id="filled" items={names}>
+	@fun header() {
+		<th>Names ({names.size})</th>
+	}
+	@fun row(name: String) {
+		<td>{name} {size}</td>
+	}
+</Table>

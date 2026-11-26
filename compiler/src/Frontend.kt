@@ -3,9 +3,9 @@ package io.github.ayfri.lithe.compiler
 /** The result of the front end: the tree, and the errors of every phase in source order. The tree is only usable when [diagnostics] is empty. */
 class ParseResult(val file: LitheFile, val diagnostics: List<Diagnostic>)
 
-/** Parses [source], checks it and collapses its whitespace. */
-fun parse(source: LitheSource): ParseResult {
+/** Parses [source], checks it and collapses its whitespace. [states] is what the Kotlin of the build declares, for the bindings. */
+fun parse(source: LitheSource, states: StateDeclarations = StateDeclarations()): ParseResult {
 	val diagnostics = Diagnostics(source)
-	val file = Analyzer(source, diagnostics).analyze(MarkupParser(source, diagnostics).parse())
+	val file = Analyzer(source, diagnostics, states).analyze(MarkupParser(source, diagnostics).parse())
 	return ParseResult(file.copy(markup = collapse(file.markup, WhitespaceContext.Block)), diagnostics.list)
 }

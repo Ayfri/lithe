@@ -34,7 +34,83 @@ internal class ReactiveNames(
 			val name = declaration.groupValues[1]
 			diagnostics.warning(statement.code.span, "`$name` is computed once and doesn't follow `$read`, write `val $name by derived { ... }`")
 		}
+
+		for (statement in statements) {
+			for (reference in scanner.references(statement.code.span)) {
+				if (name(reference) != "effect") continue
+				val open = (reference.end until text.length).firstOrNull { !text[it].isWhitespace() } ?: continue
+				if (text[open] == '{') effect(Span(open + 1, scanner.closing(open)), diagnostics)
+			}
+		}
 	}
+
+	/** An effect follows what it reads while it runs, so a value it only reads in a callback never makes it run again. */
+	private fun effect(body: Span, diagnostics: Diagnostics) {
+		val blocks = scanner.braces(body).map { Span(it, scanner.closing(it)) to callee(it) }
+		val onPurpose = blocks.filter { it.second in READS_ON_PURPOSE }.map { it.first }
+		val later = blocks.filter { (_, callee) -> callee != null && callee !in SYNCHRONOUS }.map { it.first }
+		val references = scanner.references(body)
+		/** A value the effect assigns is one it drives, reading it to compute the next one isn't meant to run the effect again. */
+		val written = references.filter(::isWrite).mapTo(HashSet(), ::name)
+		val reads = references.filter { reference ->
+			val name = name(reference)
+			name in delegated && name !in written && onPurpose.none { reference.start in it.start..it.end }
+		}
+		val followed = reads.filter { read -> later.none { read.start in it.start..it.end } }.mapTo(HashSet(), ::name)
+		for (read in reads.filter { name(it) !in followed }.distinctBy(::name)) {
+			val name = name(read)
+			diagnostics.warning(
+				read,
+				"`$name` is only read in a callback that runs later, so the effect doesn't run again when it changes, read it in the effect: `val current = $name`",
+			)
+		}
+	}
+
+	/** The name of what takes the lambda that opens at [brace], `""` for a lambda kept as a value, or null for the braces of a block. */
+	private fun callee(brace: Int): String? {
+		var end = previous(brace)
+		return when (text[end]) {
+			')' -> {
+				var depth = 0
+				while (end > 0) {
+					if (text[end] == ')') depth++ else if (text[end] == '(' && --depth == 0) break
+					end--
+				}
+				wordEndingAt(previous(end)).takeIf { it !in CONDITIONS }
+			}
+			'(', ',' -> {
+				var depth = if (text[end] == '(') 1 else 0
+				while (depth == 0 || text[end] != '(') {
+					end--
+					if (end <= 0) break
+					if (text[end] == ')') depth++ else if (text[end] == '(') {
+						if (depth == 0) break
+						depth--
+					}
+				}
+				wordEndingAt(previous(end))
+			}
+			'=' -> ""
+			else -> wordEndingAt(end).takeIf { it.isNotEmpty() && it !in BLOCK_KEYWORDS }
+		}
+	}
+
+	private fun previous(index: Int): Int {
+		var end = index - 1
+		while (end > 0 && text[end].isWhitespace()) end--
+		return end
+	}
+
+	private fun wordEndingAt(end: Int): String {
+		var start = end + 1
+		while (start > 0 && KotlinScanner.isIdentifierPart(text[start - 1])) start--
+		return text.substring(start, end + 1)
+	}
+
+	/** An assignment, `+=` and `++` included, which doesn't need the effect to run again. */
+	private fun isWrite(reference: Span) = WRITE.matchesAt(text, reference.end)
+
+	private fun name(reference: Span) = text.substring(reference.start, reference.end)
 
 	private fun reads(span: Span, names: Set<String>) = scanner.references(span).map { text.substring(it.start, it.end) }.firstOrNull { it in names }
 
@@ -44,5 +120,17 @@ internal class ReactiveNames(
 		val DELEGATED = Regex("^[^{=]*\\b(?:val|var)\\s+[^={]*?\\sby\\b")
 		val PLAIN_VAL = Regex("^\\s*(?:(?:private|internal)\\s+)?val\\s+([A-Za-z_]\\w*)\\s*(?::[^=]*)?=")
 		val FUNCTION = Regex("^\\s*(?:(?:private|internal|inline|suspend|operator|infix)\\s+)*fun\\b")
+		val WRITE = Regex("\\s*(?:=(?!=)|[-+*/%]=|\\+\\+|--)")
+		val CONDITIONS = setOf("if", "for", "while", "when", "catch")
+		val BLOCK_KEYWORDS = setOf("else", "try", "finally", "do", "when")
+		val READS_ON_PURPOSE = setOf("untracked", "onDispose")
+
+		/** The functions of the standard library that call their lambda before they return. */
+		val SYNCHRONOUS = (
+			"let run with apply also takeIf takeUnless repeat use forEach forEachIndexed onEach map mapIndexed mapNotNull flatMap filter filterNot " +
+				"filterIndexed any all none count find findLast first firstOrNull last lastOrNull single singleOrNull indexOfFirst indexOfLast sumOf maxOf " +
+				"minOf maxByOrNull minByOrNull maxOfOrNull minOfOrNull sortedBy sortedByDescending distinctBy groupBy associate associateBy associateWith " +
+				"partition fold reduce takeWhile dropWhile getOrElse getOrPut joinToString buildString buildList buildMap buildSet runCatching"
+			).split(' ').toSet()
 	}
 }

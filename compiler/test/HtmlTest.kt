@@ -49,6 +49,7 @@ class HtmlTest {
 			"<textarea>\n\ny</textarea>",
 			"<script type=\"module\">if (a < b && \"</div>\") { x() }</script>",
 			"<div><style>a > b { color: red }</style></div>",
+			"<script>let tags = \"</scripts>\"</script>",
 			"<ul><li>a</li><li>b &amp; c</li></ul>",
 		)
 		for (html in corpus) {
@@ -71,11 +72,5 @@ class HtmlTest {
 		assertFalse(parsedElement("<p class=\"a {b}\">x</p>").isStatic())
 		assertFalse(parsedElement("<p><b @click={x}>y</b></p>").isStatic())
 		assertTrue(parsedElement("<p>a<!-- c --><b>y</b></p>").isStatic())
-	}
-
-	@Test
-	fun scriptContentCannotHoldItsOwnEndTag() {
-		val script = ElementNode("script", emptyList(), listOf(TextNode("a </scripts> b", span)), true, span)
-		kotlin.runCatching { script.toHtml() }.let { assertTrue(it.exceptionOrNull() is IllegalArgumentException) }
 	}
 }

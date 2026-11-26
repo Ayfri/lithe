@@ -19,6 +19,46 @@ class KotlinScanner(private val text: String, private val diagnostics: Diagnosti
 		return parts + trim(Span(start, span.end))
 	}
 
+	/** The end of the line [from] is on, or of a later one while brackets or a string are open. */
+	fun lineEnd(from: Int): Int = walk(from, text.length) { index, depth -> depth == 0 && text[index] == '\n' }.let { if (it < 0) text.length else it }
+
+	/** The index of the first `->` from [from] that is outside brackets and strings, or -1. */
+	fun arrow(from: Int): Int = walk(from, text.length) { index, depth -> depth == 0 && text.startsWith("->", index) }.coerceAtLeast(-1)
+
+	/** The indexes of the `{` of the code of [span], the ones of strings and comments left out. */
+	fun braces(span: Span): List<Int> {
+		val braces = ArrayList<Int>()
+		walk(span.start, span.end) { index, _ ->
+			if (text[index] == '{') braces += index
+			false
+		}
+		return braces
+	}
+
+	/**
+	 * The entries of a list of expressions: [span] split at the commas outside brackets, strings and type arguments, where a `<` right after a name opens
+	 * the latter. A `<` that never closes is a comparison, and every comma splits.
+	 */
+	fun listItems(span: Span): List<Span> {
+		val parts = ArrayList<Span>()
+		var start = span.start
+		var typeDepth = 0
+		walk(span.start, span.end) { index, depth ->
+			val char = text[index]
+			when {
+				char == '<' && index > span.start && isIdentifierPart(text[index - 1]) && text.getOrNull(index + 1)?.let { it != '=' && !it.isWhitespace() } == true -> typeDepth++
+				char == '>' && typeDepth > 0 && text[index - 1] != '-' -> typeDepth--
+				char == ',' && depth == 0 && typeDepth == 0 -> {
+					parts += trim(Span(start, index))
+					start = index + 1
+				}
+			}
+			false
+		}
+		if (typeDepth > 0) return splitTopLevel(span, ',').filter { it.start < it.end }
+		return (parts + trim(Span(start, span.end))).filter { it.start < it.end }
+	}
+
 	/** The head of a lambda at the start of [span], parameters and `->` included, or null: `user ->`, `a, b ->`, `(a, b) ->`, `_ ->`. */
 	fun lambdaParams(span: Span): Span? {
 		val match = LAMBDA_HEAD.matchAt(text, span.start) ?: return null

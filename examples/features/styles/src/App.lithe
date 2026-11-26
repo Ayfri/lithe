@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	var progress by state(0.25)
 	var color by state("rgb(10, 20, 30)")
 	var fontSize by state<String?>("20px")
@@ -8,9 +8,9 @@
 </script>
 
 <div id="bar" class="bar"><span></span></div>
-<p id="scoped" class="text $size ${"active" on active, "idle" on !active}">scoped</p>
-<p id="inline" @style={color, fontSize, "margin-left" to "${(progress * 40).toInt()}px"}>inline</p>
-<p id="map" @style={styles}>map</p>
+<p id="scoped" class={"text", size, "active" on active, "idle" on !active}>scoped</p>
+<p id="inline" style={color, fontSize, "margin-left" to "${(progress * 40).toInt()}px"}>inline</p>
+<p id="map" style={styles}>map</p>
 <div class="wrap"><Plain /></div>
 <button id="next" type="button" @click={
 	progress += 0.25

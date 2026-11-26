@@ -12,7 +12,10 @@ abstract class Ui internal constructor() {
 	internal abstract fun comment(text: String)
 	internal abstract fun staticHtml(html: String)
 	internal abstract fun choose(branch: () -> Int, content: (Int) -> Unit)
+	internal abstract fun key(value: () -> Any?, content: () -> Unit)
 	internal abstract fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit)
+	internal abstract fun <T> await(load: suspend () -> T, pending: (() -> Unit)?, catch: ((() -> Throwable) -> Unit)?, content: (() -> T) -> Unit)
+	internal abstract fun head(content: context(Ui) () -> Unit)
 }
 
 /** The attributes and listeners of one element. */
@@ -61,9 +64,26 @@ fun StaticHtml(html: String) = ui.staticHtml(html)
 context(ui: Ui)
 fun Choose(branch: () -> Int, content: (Int) -> Unit) = ui.choose(branch, content)
 
+/** [content], built again from scratch each time [value] returns something that doesn't equal the last one. */
+context(ui: Ui)
+fun Key(value: () -> Any?, content: () -> Unit) = ui.key(value, content)
+
 /**
  * [content] once per item, which it reads through an accessor. [key] identifies an item, so reordering moves its nodes instead of rebuilding them.
  * Without a key an item is identified by its position.
  */
 context(ui: Ui)
 fun <T> Each(items: () -> List<T>, key: ((T) -> Any?)? = null, content: (() -> T) -> Unit) = ui.each(items, key, content)
+
+/**
+ * [content] with the value [load] returns, which it reads through an accessor, [pending] while it loads and [catch] when it throws. The browser calls
+ * [load] again when what it read before its first suspension changes, and shows [pending] meanwhile, or keeps the content when there is none. Static
+ * rendering waits for it, and throws what it throws when there is no [catch].
+ */
+context(ui: Ui)
+fun <T> Await(
+	load: suspend () -> T,
+	pending: (() -> Unit)? = null,
+	catch: ((() -> Throwable) -> Unit)? = null,
+	content: (() -> T) -> Unit,
+) = ui.await(load, pending, catch, content)

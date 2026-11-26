@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	import web.dom.document
 	import web.timers.clearInterval
 	import web.timers.setInterval
@@ -7,7 +7,7 @@
 
 	mount {
 		val interval = setInterval({ seconds++ }, 20)
-		{
+		onDispose {
 			clearInterval(interval)
 			document.documentElement.setAttribute("data-ticker", "stopped")
 		}

@@ -23,7 +23,7 @@ internal class ReactiveContext {
 	var detached = false
 	val queue = ArrayList<Effect>()
 
-	/** The `mount`, `effect` and `@this` blocks that run once the queued effects ran. */
+	/** The `mount`, `effect` and `@mount` blocks that run once the queued effects ran. */
 	val after = ArrayList<() -> Unit>()
 	var scheduled = false
 	var nextId = 0
@@ -53,6 +53,9 @@ sealed class Signal<T> {
 
 	/** Brings the value up to date. */
 	internal open fun refresh() {}
+
+	/** Called when a reaction stops reading this value. */
+	internal open fun release() {}
 }
 
 /** A reactive variable, `var count by state(0)`. Writing a value equal to the current one changes nothing. */
@@ -79,9 +82,13 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 	override val sources = ArrayList<Signal<*>>()
 	/** The result of the last computation, a [Failure] when it threw. */
 	private var current: Any? = Unset
+	private var orphaned = false
 
 	init {
-		reactive.owner?.adopt(::dispose)
+		reactive.owner?.adopt {
+			orphaned = true
+			release()
+		}
 	}
 
 	override val value: T
@@ -117,7 +124,12 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 		for (observer in observers) observer.invalidate(CHECK)
 	}
 
-	private fun dispose() {
+	/**
+	 * Lets go of the sources once the scope that created the value left and nothing reads it. While something does, it keeps following them: a top-level
+	 * `derived` of a `.kt` file is created by whatever reads it first, which may leave long before the others.
+	 */
+	override fun release() {
+		if (!orphaned || observers.isNotEmpty()) return
 		unsubscribe()
 		status = DIRTY
 	}
@@ -135,7 +147,10 @@ internal interface Reaction {
 }
 
 private fun Reaction.unsubscribe() {
-	for (source in sources) source.observers.remove(this)
+	for (source in sources) {
+		source.observers.remove(this)
+		source.release()
+	}
 	sources.clear()
 }
 
@@ -197,8 +212,13 @@ internal open class Scope {
 	}
 }
 
-/** Runs [block] now and again whenever what it read changes. Each run first disposes what the previous one created. */
-internal class Effect(private val block: () -> Unit) : Scope(), Reaction {
+/**
+ * Runs [block] now and again whenever what it read changes. Each run first disposes what the previous one created. A [deferred] one runs, the first time
+ * too, once the page is up to date, so its block sees the elements of the new state.
+ */
+internal class Effect(private val deferred: Boolean, private val block: () -> Unit) : Scope(), Reaction {
+	constructor(block: () -> Unit) : this(false, block)
+
 	private val id = reactive.nextId++
 	override var status = DIRTY
 	override val sources = ArrayList<Signal<*>>()
@@ -206,7 +226,13 @@ internal class Effect(private val block: () -> Unit) : Scope(), Reaction {
 
 	init {
 		reactive.owner?.adopt(::dispose)
-		update()
+		start()
+	}
+
+	private fun start() {
+		if (!deferred) return update()
+		reactive.after.add { if (!disposed) update() }
+		requestFlush()
 	}
 
 	override fun invalidate(status: Int) {
@@ -236,7 +262,7 @@ internal class Effect(private val block: () -> Unit) : Scope(), Reaction {
 	fun settle() {
 		queued = false
 		if (disposed) return
-		if (sourcesChanged()) update() else status = CLEAN
+		if (sourcesChanged()) start() else status = CLEAN
 	}
 
 	override fun dispose() {
@@ -297,22 +323,17 @@ private inline fun attempt(failure: Throwable?, block: () -> Unit): Throwable? =
 	failure ?: error
 }
 
-/** Runs [block] once the pending effects ran, in a scope of the current one: a lambda without parameters it returns runs when that scope goes. */
-internal fun afterRender(block: () -> Any?) {
+/** Runs [block] once the pending effects ran, in a scope of its own inside the current one. */
+internal fun afterRender(block: () -> Unit) {
 	val scope = Scope()
 	val context = reactive
 	context.owner?.adopt(scope::dispose)
-	context.after.add {
-		if (!scope.disposed) {
-			val cleanup = scope.run(block)
-			if (cleanup is Function0<*>) scope.adopt { cleanup() }
-		}
-	}
+	context.after.add { if (!scope.disposed) scope.run(block) }
 	requestFlush()
 }
 
-/** Runs [block] without subscribing the running reaction to what it reads. */
-internal inline fun <T> untracked(block: () -> T): T {
+/** Runs [block] without following what it reads: in an `effect`, a change of those values doesn't run it again. */
+fun <T> untracked(block: () -> T): T {
 	val context = reactive
 	val previous = context.tracking
 	context.tracking = null
@@ -323,7 +344,10 @@ internal inline fun <T> untracked(block: () -> T): T {
 	}
 }
 
-/** Registers [dispose] to run when the current scope is disposed or runs again. */
-internal fun onDispose(dispose: () -> Unit) {
-	reactive.owner?.adopt(dispose)
+/**
+ * Runs [cleanup] when what is running goes: a component or a `mount` block when it leaves the page, an `effect` also before its next run, a `@mount`
+ * block with its element.
+ */
+fun onDispose(cleanup: () -> Unit) {
+	checkNotNull(reactive.owner) { "`onDispose` only works in `mount`, `effect`, `@mount` or the body of a component." }.adopt(cleanup)
 }

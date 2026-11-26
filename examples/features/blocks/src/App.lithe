@@ -1,0 +1,59 @@
+<script kotlin>
+	var user by state("ada")
+	var tab by state(0)
+	var label by state("view")
+	var page by state("a")
+	var items by state(listOf(1, 2, 3))
+
+	fun counter(title: () -> String) = Counter(id = { "variable" }, title = title)
+	fun note(title: () -> String) = Note(title = title)
+
+	/** Two tabs share `counter`, which keeps its state between them. */
+	val view by derived { if (tab < 2) ::counter else ::note }
+	val pages = mapOf("a" to { Note(title = { "page a" }) }, "b" to { Note(title = { "page b" }) })
+</script>
+
+@head {
+	@val heading = "$user - blocks"
+	<title>{heading}</title>
+}
+
+<button id="user" type="button" @click={user = if (user == "ada") "grace" else "ada"}>User</button>
+<button id="tab" type="button" @click={tab = (tab + 1) % 3}>Tab</button>
+<button id="rename" type="button" @click={label += "!"}>Rename</button>
+<button id="page" type="button" @click={page = if (page == "a") "b" else "a"}>Page</button>
+<button id="add" type="button" @click={items = items + (items.size + 1)}>Add</button>
+<button id="clear" type="button" @click={items = emptyList()}>Clear</button>
+
+@key (user) {
+	<Counter id="keyed" title="user {user}" />
+}
+
+<view title={label} />
+
+@val current = pages.getValue(page)
+<current />
+
+<ul id="list">
+	@for (item in items, key = item) {
+		@val double = item * 2
+		<li data-item={item}>{item} doubled {double}</li>
+	} @else {
+		<li>nothing for {user}</li>
+	}
+</ul>
+
+@val total = items.sum()
+@if (total > 6) {
+	<p id="total">big {total}</p>
+} @else {
+	<p id="total">small {total}</p>
+}
+
+<table>
+	@for ((index, name) in items.map { "n$it" }.withIndex().toList()) {
+		<tr><td>{index} {name}</td></tr>
+	} @else {
+		<tr><td>no row</td></tr>
+	}
+</table>
