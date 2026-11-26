@@ -18,10 +18,11 @@ class CompileResult(val diagnostics: List<Diagnostic>, val component: CompiledCo
 /** Compiles a `.lithe` file to the Kotlin of both platforms. */
 fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): CompileResult {
 	val parsed = parse(source, options.states)
-	if (parsed.diagnostics.isNotEmpty()) return CompileResult(parsed.diagnostics, null)
+	if (parsed.diagnostics.any { !it.warning }) return CompileResult(parsed.diagnostics, null)
 
 	val file = parsed.file
 	val diagnostics = Diagnostics(source)
+	parsed.diagnostics.forEach(diagnostics::add)
 	val scanner = KotlinScanner(source.content, diagnostics)
 	val script = parsed.script
 	val browser = BrowserCode(source.content, scanner, file.imports, script, diagnostics)
@@ -31,6 +32,7 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	}
 	val names = ReactiveNames(source.content, scanner, file.props, script)
 	names.warnings(diagnostics)
+	lint(source, file, script, diagnostics)
 	val stylesheet = if (file.styles.isEmpty()) null
 	else StyleCompiler(source.content, scanner, diagnostics, options.constants, scopeClass("${options.module}/${source.id}")).compile(file.styles)
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)

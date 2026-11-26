@@ -33,8 +33,14 @@ Every error is a `Diagnostic`, printed as `path:line:column: message`. Lines and
 parser reports an error where it happens and goes on, so one run reports several errors, in source order. The only exception is a Kotlin fragment that never
 closes (`{` without its `}`): the parse stops there, because nothing after it can be trusted.
 
-A warning is printed with `warning:` before its message and doesn't stop the compilation. Two exist:
+A warning is printed with `warning:` before its message and doesn't stop the compilation:
 
+- A prop, or a script `val`, `var` or `fun`, whose name appears nowhere else in the file is never used. The check reads the whole text, so a name in a comment
+  or a string counts, and a destructuring or an `operator fun` is never reported.
+- A `var` by `state` that nothing assigns, increments, binds (`::name`) or fills with `@ref` never changes, so a `val` without `state` is enough.
+- `@name` on an element that has no `on<name>` property never runs (`@focusout`, `@onClick`). Elements with a `-` in their tag can define their own and are
+  not reported.
+- An `<img>` without `alt` says nothing to screen readers and search engines, `alt=""` marks a decorative image.
 - A plain `val` of the script computed from a prop, a `by` declaration or a function that reads one keeps its first value, so the compiler suggests
   `by derived { }`. A value that is a lambda is not reported, since it reads when it is called.
 - A prop or a `by` variable that an `effect` block only reads in a callback never makes the effect run again, so the compiler suggests reading it in the

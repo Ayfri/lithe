@@ -1,8 +1,8 @@
 package io.github.ayfri.lithe.compiler
 
 /**
- * The result of the front end: the tree, the statements of the script, and the errors of every phase in source order. The tree is only usable when
- * [diagnostics] is empty.
+ * The result of the front end: the tree, the statements of the script, and the errors and warnings of every phase in source order. The tree is only
+ * usable when [diagnostics] holds no error.
  */
 class ParseResult(val file: LitheFile, val diagnostics: List<Diagnostic>, val script: List<Statement>)
 

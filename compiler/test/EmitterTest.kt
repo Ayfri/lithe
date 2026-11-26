@@ -7,13 +7,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class EmitterTest {
+	/** The diagnostics but the ones about unused declarations, which the snippets here are full of, see [LintsTest]. */
+	private val CompileResult.checked get() = diagnostics.filterNot { "never used" in it.message || "never assigned" in it.message }
+
 	private fun compiled(text: String, options: CompileOptions = CompileOptions()): CompiledComponent {
 		val result = compile(LitheSource("src/ui/A.lithe", text.trimIndent()), options)
-		assertEquals(emptyList(), result.diagnostics.map { it.toString() })
+		assertEquals(emptyList(), result.checked.map { it.toString() })
 		return result.component!!
 	}
 
-	private fun errors(text: String) = compile(LitheSource("src/A.lithe", text.trimIndent())).diagnostics.map { it.toString() }
+	private fun errors(text: String) = compile(LitheSource("src/A.lithe", text.trimIndent())).checked.map { it.toString() }
 
 	@Test
 	fun propsBecomeAccessorsAndBindablePropsAlsoTakeACallback() {
@@ -213,7 +216,7 @@ class EmitterTest {
 			</script>
 
 			@if (val avatar = user.avatar) {
-				<img src={avatar}>
+				<img src={avatar} alt="">
 			} @else if (val circle: Circle = shape as? Circle) {
 				<p>{circle.radius}</p>
 			} @else {
@@ -529,7 +532,7 @@ class EmitterTest {
 				"src/A.lithe:5:2: warning: `doubled` is computed once and doesn't follow `count`, write `val doubled by derived { ... }`",
 				"src/A.lithe:6:2: warning: `title` is computed once and doesn't follow `describe`, write `val title by derived { ... }`",
 			),
-			result.diagnostics.map { it.toString() },
+			result.checked.map { it.toString() },
 		)
 		assertEquals(true, result.component != null)
 	}
@@ -538,7 +541,7 @@ class EmitterTest {
 	fun anEffectThatOnlyReadsAValueInACallbackWarns() {
 		fun warnings(effect: String) = compile(
 			LitheSource("src/A.lithe", "<script kotlin>\nvar query by state(\"\")\nvar count by state(0)\neffect {\n$effect\n}\n</script>"),
-		).diagnostics.map { it.message.substringBefore(" is only") }
+		).checked.map { it.message.substringBefore(" is only") }
 
 		for (late in listOf(
 			"setTimeout({ search(query) }, 200)", "setInterval({\n\tcount = count + 1\n\tlog(query)\n}, 10)", "val observer = ResizeObserver { _, _ -> log(query) }",

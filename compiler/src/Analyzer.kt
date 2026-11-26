@@ -306,10 +306,19 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			diagnostics.error(element.span, "`<$tag>` has no `value` attribute, $instead")
 		}
 		for (event in element.attributes.filterIsInstance<EventAttr>()) {
-			if ('-' in event.event) {
-				diagnostics.error(event.span, "`@${event.event}` isn't possible yet because custom events need `addEventListener`, which the runtime doesn't use")
+			val name = event.event
+			if ('-' in name) {
+				diagnostics.error(event.span, "`@$name` isn't possible yet because custom events need `addEventListener`, which the runtime doesn't use")
+			} else if ('-' !in tag && !DomTypes.hears(name)) {
+				/** A custom element can define the property, so this is only a warning. */
+				val meant = name.lowercase().removePrefix("on").takeIf(DomTypes::hears)?.let { ", write `@$it`" }.orEmpty()
+				diagnostics.warning(event.span, "`@$name` never runs on `<$tag>` because elements have no `on$name` property$meant")
 			}
 		}
+		if (tag == "img" && element.attributes.none { it.name == "alt" || it is SpreadAttr }) diagnostics.warning(
+			element.span,
+			"`<img>` without `alt` says nothing to screen readers and search engines, `alt=\"\"` marks a decorative image",
+		)
 
 		val children = if (tag == "table") insertTbody(element.children) else element.children
 		val inner = place.copy(ancestors = place.ancestors + tag, parent = tag, top = false)
