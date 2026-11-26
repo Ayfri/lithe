@@ -3,6 +3,7 @@ package io.github.ayfri.lithe.e2e
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import kotlin.concurrent.write
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.readText
@@ -58,12 +59,12 @@ document.addEventListener('readystatechange', () => {
 /**
  * One example of `examples/`: builds it, compares the generated page and stylesheet with the files in `goldens/`, then runs [test] on the page in headless
  * Chrome after checking that hydration adopted the server DOM. An example that is not [styled] must not generate a stylesheet at all.
- * [hydrationChanges] are the changes the page's own code makes while it hydrates.
+ * [hydrationChanges] are the changes the page's own code makes while it hydrates, and [hydratedText] the text of the page when that code changes it.
  */
 abstract class ExampleTest(private val module: String, private val styled: Boolean = false) {
 	private val name = module.substringAfterLast('/')
 
-	protected fun page(hydrationChanges: List<String> = emptyList(), test: Page.() -> Unit) {
+	protected fun page(hydrationChanges: List<String> = emptyList(), hydratedText: String = "", test: Page.() -> Unit) {
 		val site = Site.of(module)
 		val index = site.dist.resolve("index.html").readText()
 		val css = site.dist.resolve("app.css")
@@ -73,19 +74,21 @@ abstract class ExampleTest(private val module: String, private val styled: Boole
 		golden(outputs)
 
 		assumeTrue(Chrome.executable != null, "No Chrome found, set CHROME to its path")
-		site.serve { url ->
-			Chrome.shared.page().use { page ->
-				page.beforeEveryLoad(HARNESS)
-				page.navigate(url)
-				val hydration = page.eval("__hydration()") as kotlinx.serialization.json.JsonObject
-				fun list(key: String) = (hydration.getValue(key) as JsonArray).map { it.jsonPrimitive.content }
-				assertEquals(hydrationChanges.sorted(), list("changes").sorted(), "hydration changed the server DOM")
-				assertEquals(emptyList(), list("detached"), "hydration dropped server nodes")
-				assertEquals("", hydration.getValue("text").jsonPrimitive.content, "hydration changed the text of the page")
-				page.test()
-				assertEquals(emptyList(), (page.eval("__errors") as JsonArray).map { it.jsonPrimitive.content }, "the page reported errors")
-				Metrics.record(name, site, page, url)
-			}
+		quiet.write { browse(site, hydrationChanges, hydratedText, test) }
+	}
+
+	private fun browse(site: Site, hydrationChanges: List<String>, hydratedText: String, test: Page.() -> Unit) = site.serve { url ->
+		Chrome.shared.page().use { page ->
+			page.beforeEveryLoad(HARNESS)
+			page.navigate(url)
+			val hydration = page.eval("__hydration()") as kotlinx.serialization.json.JsonObject
+			fun list(key: String) = (hydration.getValue(key) as JsonArray).map { it.jsonPrimitive.content }
+			assertEquals(hydrationChanges.sorted(), list("changes").sorted(), "hydration changed the server DOM")
+			assertEquals(emptyList(), list("detached"), "hydration dropped server nodes")
+			assertEquals(hydratedText, hydration.getValue("text").jsonPrimitive.content, "hydration changed the text of the page")
+			page.test()
+			assertEquals(emptyList(), (page.eval("__errors") as JsonArray).map { it.jsonPrimitive.content }, "the page reported errors")
+			Metrics.record(name, site, page, url)
 		}
 	}
 

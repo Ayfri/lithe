@@ -6,3 +6,12 @@ apply:
 test-dependencies:
   - ../builder
   - org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0
+
+settings:
+  jvm:
+    test:
+      # Examples build in parallel, one test class each.
+      systemProperties:
+        junit.jupiter.execution.parallel.enabled: "true"
+        junit.jupiter.execution.parallel.mode.default: same_thread
+        junit.jupiter.execution.parallel.mode.classes.default: concurrent

@@ -1,6 +1,6 @@
 <script compose>
 	prop val items: List<String>
-	prop val children: @Composable (String) -> Unit
+	prop val children: @Markup (String) -> Unit
 </script>
 
 <ol id="listing">

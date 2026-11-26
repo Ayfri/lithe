@@ -7,6 +7,3 @@ apply:
 
 dependencies:
   - ../../runtime
-
-settings:
-  compose: enabled

@@ -1,32 +1,16 @@
 package io.github.ayfri.lithe
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Composition
-import androidx.compose.runtime.Recomposer
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Runnable
-import kotlin.coroutines.CoroutineContext
-
 /**
- * Renders [content] to the HTML string the browser parses back into the DOM that `hydrate` adopts.
- *
- * The output has no whitespace, listeners or hydration markers. `SideEffect` and `DisposableEffect` run on the server, `LaunchedEffect` does not.
+ * Renders [content] to the HTML string the browser parses back into the DOM that `hydrate` adopts. The output has no whitespace, listeners or hydration
+ * markers. Concurrent renders are independent.
  */
-fun renderToString(content: @Composable () -> Unit): String {
-	val root = HtmlElement("")
-	val recomposer = Recomposer(NoDispatch)
-	val composition = Composition(HtmlApplier(root), recomposer)
+fun renderToString(content: context(Ui) () -> Unit): String {
+	val context = reactive
+	val detached = context.detached
+	context.detached = true
 	try {
-		composition.setContent(content)
-		return buildString { for (child in root.children) child.writeTo(this) }
+		return buildString { content(HtmlUi(this)) }
 	} finally {
-		/** `dispose` clears the applier, so the tree is serialized first. */
-		composition.dispose()
-		recomposer.cancel()
+		context.detached = detached
 	}
-}
-
-/** Coroutines launched by effects never start on the server, `LaunchedEffect` is browser work. */
-private object NoDispatch : CoroutineDispatcher() {
-	override fun dispatch(context: CoroutineContext, block: Runnable) {}
 }

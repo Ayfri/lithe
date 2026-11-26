@@ -1,0 +1,11 @@
+<script compose>
+	import web.dom.document
+
+	var clicks by state(0)
+
+	mount {
+		{ document.body.setAttribute("data-badge", "disposed") }
+	}
+</script>
+
+<button class="badge" type="button" @click={clicks++}>Nested Lithe {clicks}</button>

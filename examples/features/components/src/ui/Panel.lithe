@@ -1,8 +1,8 @@
 <script compose>
 	prop val title: String
 	prop val select: (name: String) -> Any? = {}
-	prop val children: (@Composable () -> Unit)? = null
-	prop val footer: (@Composable () -> Unit)? = null
+	prop val children: (@Markup () -> Unit)? = null
+	prop val footer: (@Markup () -> Unit)? = null
 </script>
 
 <section>

@@ -34,11 +34,54 @@ An app that renders to a static site is a `kmp/lib` module with the `jvm` and `j
 |--------------|----------------------------------------------------------------------------|
 | `index.html` | The page with the app rendered at build time, and the links of the two files below. |
 | `app.css`    | The scoped styles of every component, only when a component has a style block. |
-| `app.mjs`    | The client, which hydrates the page. Linked with dead code removal, not minified. |
+| `app.mjs`    | The client, which hydrates the page. Linked with dead code removal and [minified](#minification). |
 
-The other files of `resources/` are copied next to them. The libraries and the Compose compiler plugin come from the toolchain cache, so the module is built
-once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe` file of the module and of the modules it depends on to
-Kotlin, in `build/lithe/<module>/generated`.
+The other files of `resources/` are copied next to them. The libraries, and the Compose compiler plugin for a module that [uses Compose](runtime.md#compose),
+come from the toolchain cache, so the module is built once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe`
+file of the module and of the modules it depends on to Kotlin, in `build/lithe/<module>/generated`, and prints the warnings of the Lithe compiler.
+
+### Minification
+
+[esbuild](https://esbuild.github.io) 0.28.2 minifies the linked client. The first site build downloads its native binary (about 4.8 MB) from the npm registry
+into the build cache and checks it against the registry checksum, so neither Node nor Bun is needed. What happens to the client:
+
+- The polyfills of the ES2015 link are removed, because every Baseline browser has those functions. A polyfill the build doesn't know fails it, so a needed
+  one is never dropped silently.
+- `--bundle` tree shakes and `--minify --target=es2022` minifies.
+- `--mangle-props=_k\$$` shortens the members Kotlin renames. Its numbered fields (`_1`) keep their names, which costs 0.7 KB (Brotli) on `todo`: the pattern
+  that matches them also renames data keys like `address_line_1`, and a component reading such a key from JSON would break.
+
+esbuild is chosen over SWC for its speed, for about 2 KB of difference in output size on a Kotlin/JS site. A site ships no source map. The
+[dev server](dev-server.md) doesn't minify.
+
+### Build cache
+
+Builds keep their intermediate outputs in `build/lithe-cache`, addressed by a hash of their inputs, and share them between the apps of the project:
+
+| Step                 | Reused until one of these changes                                                                    |
+|----------------------|------------------------------------------------------------------------------------------------------|
+| `dependencies-<app>` | The wrapper, `project.yaml`, a version catalog, a `module.yaml` or a template.                       |
+| `jvm-<module>`       | The sources of the module, its settings, anything it is compiled against, or the code of the builder. |
+| `js-<module>`        | Same as above.                                                                                       |
+| `link-<app>`         | One of the compiled modules or libraries.                                                            |
+| `minify-<app>`       | The link, or the version or flags of esbuild.                                                        |
+| `esbuild`            | The pinned version of esbuild.                                                                       |
+
+Static rendering always runs, because the app can read files or the clock while it renders. Each step keeps its 8 latest outputs, and deleting the folder is
+always safe. The [dev server](dev-server.md) only shares the `dependencies-<app>` step, it compiles and links incrementally in its own folder.
+
+### Build time
+
+Measured on 2026-11-26 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21. Each row is the median of 10 site builds in one
+warm JVM, after 2 warm-up builds, with an edit to the app before each one.
+
+| Example  | Total    | Release link | Minification | Static rendering | Compiling the app (JVM + JS) |
+|----------|---------:|-------------:|-------------:|-----------------:|-----------------------------:|
+| `markup` | 3,506 ms |     2,652 ms |        87 ms |           222 ms |                       464 ms |
+| `todo`   | 4,580 ms |     2,887 ms |       105 ms |           335 ms |                     1,132 ms |
+
+A `cli` run starts a new JVM, which compiles everything cold: a build of `markup` with an empty cache takes 27.4 s to 28.1 s (3 runs), of which about 1.4 s
+download and run esbuild.
 
 ## End to end tests
 
@@ -47,13 +90,19 @@ page in a headless Chrome:
 
 - The page hydrates without changing the server DOM: the server nodes stay in the page, with the same text and attributes.
 - The interactions of each feature update the page, and the page reports no error.
+- A keyed list follows 400 seeded random inserts, removals and reorders, and keeps the node of every item that stays.
+- A server page altered on the way (missing, extra or different nodes and texts, within what [hydration](runtime.md#hydration) repairs) ends up with the
+  same DOM as an untouched one.
 - A component without style generates no stylesheet.
 
 The tests are skipped when no Chrome is found, `CHROME` sets its path. A missing golden is written and fails its test, so it gets reviewed; with
 `UPDATE_GOLDENS` set, every golden is rewritten. Each run writes the build time, the file sizes and the time from the end of parsing to a hydrated page of
 every example to `build/lithe/e2e-metrics.md`.
 
-Building the examples takes several minutes, `./kotlin test -m e2e --include-classes='*FlowTest'` runs one of them.
+The examples build in parallel, and a page is only tested and measured while none builds. An example whose inputs are unchanged since the last run reuses the
+[build cache](#build-cache): on the machine above, with every example but `compose`, a run takes 48 s to 51 s with an empty cache (3 runs) and a median
+of 9.2 s when nothing changed (8.8 s to 9.4 s, 10 runs).
+`./kotlin test -m e2e --include-classes='*FlowTest'` runs one example.
 
 ## Tests on Kotlin/JS
 

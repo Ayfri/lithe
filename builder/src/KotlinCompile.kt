@@ -12,6 +12,8 @@ import org.jetbrains.kotlin.buildtools.api.arguments.CompilerPluginOption
 import org.jetbrains.kotlin.buildtools.api.arguments.ExperimentalCompilerArgument
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.readLines
+import kotlin.io.path.writeLines
 
 /**
  * The compiler of one platform, loaded in this JVM through the Kotlin Build Tools API. [modules] come dependencies first, the app last. The toolchain is
@@ -23,6 +25,7 @@ abstract class KotlinCompile(
 	private val mavenCache: Path,
 ) : AutoCloseable {
 	protected val app = modules.last()
+	protected val cache = toolchain.cache
 
 	protected val toolchains = KotlinToolchains.loadImplementation(KotlinToolchains::class.java.classLoader)
 	private val session = toolchains.createBuildSession()
@@ -34,15 +37,36 @@ abstract class KotlinCompile(
 	 * The libraries of the app with the file [extension], from `show dependencies` with the extra [arguments]. `compose: enabled` makes the toolchain
 	 * depend on the Compose resources library, which brings Compose UI, foundation and skiko, and nothing uses them unless a module has a
 	 * `composeResources` folder, so [resources] and everything below it is left out.
+	 *
+	 * Starting the toolchain takes seconds, so the answer is cached until the wrapper, the project file, a module file or a template changes. Each app has
+	 * its own folder: in a shared one, which only keeps the latest outputs, apps building side by side delete each other's.
 	 */
 	context(_: StringBuilder)
-	protected fun resolve(extension: String, resources: String, vararg arguments: String): List<Path> {
-		val tree = timed("resolve $extension") { toolchain.run("show", "dependencies", "--module=${app.name}", *arguments) }
-		check(tree.ok) { "Cannot resolve the dependencies of ${app.name}:\n${tree.log}" }
+	protected fun resolve(extension: String, resources: String, vararg arguments: String): List<Path> = timed("resolve $extension") {
 		val excluded = if (modules.any { Files.isDirectory(it.dir.resolve("composeResources")) }) emptySet() else setOf(resources)
-		val libraries = librariesOf(tree.log, mavenCache, extension, excluded)
-		check(libraries.isNotEmpty()) { "No $extension of ${app.name} found in $mavenCache, pass --toolchain-cache" }
-		return libraries
+		val key = contentKey {
+			add(extension, excluded, mavenCache, arguments.toList())
+			val projectFiles = PROJECT_FILES.map(toolchain.workDir::resolve).filter(Files::isRegularFile)
+			for (file in listOf(toolchain.wrapper) + projectFiles + modules.flatMap { it.settings }) file(file)
+		}
+		fun read(folder: Path) = folder.resolve(LIBRARY_LIST).readLines().map(Path::of)
+		val folder = cache.folder("dependencies-${app.name}", key, valid = { read(it).all(Files::isRegularFile) }) { folder ->
+			val tree = toolchain.run("show", "dependencies", "--module=${app.name}", *arguments)
+			check(tree.ok) { "Cannot resolve the dependencies of ${app.name}:\n${tree.log}" }
+			val libraries = librariesOf(tree.log, mavenCache, extension, excluded)
+			check(libraries.isNotEmpty()) { "No $extension of ${app.name} found in $mavenCache, pass --toolchain-cache" }
+			folder.resolve(LIBRARY_LIST).writeLines(libraries.map(Path::toString))
+			true
+		}
+		read(folder!!)
+	}
+
+	/** The key of one compilation: this builder, the compiler, the module with its sources, and everything it is compiled against. */
+	protected fun compileKey(platform: String, module: KotlinModule, generated: List<Path>, upstream: List<String>, libraries: List<Path>) = contentKey {
+		add(BUILDER, toolchains.getCompilerVersion(), platform, module.name, upstream, libraries)
+		for (file in module.settings) file(file)
+		for (source in module.sources(platform)) file(source, module.dir.relativize(source))
+		for (source in generated) file(source)
 	}
 
 	/** The toolchain downloads the plugin with the first compile of a module that uses Compose. */
@@ -75,5 +99,17 @@ abstract class KotlinCompile(
 		override fun debug(msg: String) {}
 
 		override fun lifecycle(msg: String) {}
+	}
+
+	private companion object {
+		/** Files of the project directory, next to the wrapper, that change what the toolchain resolves. */
+		val PROJECT_FILES = listOf("project.yaml", "libs.versions.toml", "gradle/libs.versions.toml")
+		const val LIBRARY_LIST = "libraries.txt"
+
+		/** A hash of the code of the builder, so it never reuses what another version of it wrote. */
+		val BUILDER: String by lazy {
+			val code = Path.of(KotlinCompile::class.java.protectionDomain.codeSource.location.toURI()).toFile()
+			contentKey { for (file in code.walk().filter { it.isFile }.sortedBy { it.path }) file(file.toPath()) }
+		}
 	}
 }

@@ -1,52 +1,53 @@
 package io.github.ayfri.lithe
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableDoubleState
-import androidx.compose.runtime.MutableFloatState
-import androidx.compose.runtime.MutableIntState
-import androidx.compose.runtime.MutableLongState
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import kotlin.reflect.KProperty
 
-/** Reactive state remembered across recompositions: `var count by state(0)`. Numbers use the unboxed state types. */
-@Composable
-fun <T> state(initial: T): MutableState<T> = remember { mutableStateOf(initial) }
-
-@Composable
-fun state(initial: Int): MutableIntState = remember { mutableIntStateOf(initial) }
-
-@Composable
-fun state(initial: Long): MutableLongState = remember { mutableLongStateOf(initial) }
-
-@Composable
-fun state(initial: Float): MutableFloatState = remember { mutableFloatStateOf(initial) }
-
-@Composable
-fun state(initial: Double): MutableDoubleState = remember { mutableDoubleStateOf(initial) }
+/** A reactive variable: `var count by state(0)` in a component, or a top-level declaration for state shared between components. */
+fun <T> state(initial: T): State<T> = State(initial)
 
 /** An element reference, filled by `@this={variable}` in the browser: `var canvas by ref<HTMLCanvasElement>()`. */
-@Composable
-fun <T> ref(): MutableState<T?> = remember { mutableStateOf(null) }
+fun <T> ref(): State<T?> = State(null)
 
-/** The local variable of a `prop var`: reading gives the latest value, writing calls the change callback of the parent. */
-class Bindable<T> internal constructor(internal var current: T, internal var onChange: (T) -> Unit) {
-	operator fun getValue(owner: Any?, property: KProperty<*>): T = current
+/** A value computed from state: `val doubled by derived { count * 2 }`. */
+fun <T> derived(compute: () -> T): Derived<T> = Derived(compute)
 
-	/** Reads that follow in the same handler see the new value, the parent passes it back on the next recomposition. */
-	operator fun setValue(owner: Any?, property: KProperty<*>, value: T) {
-		current = value
-		onChange(value)
+/** Marks a prop that receives markup: `prop val row: @Markup (User) -> Unit`. The compiler turns each parameter into an accessor. */
+@Target(AnnotationTarget.TYPE)
+@Retention(AnnotationRetention.SOURCE)
+annotation class Markup
+
+/** Props are accessors, delegating reads them like a variable: `val label by label`. */
+@Suppress("NOTHING_TO_INLINE")
+inline operator fun <T> (() -> T).getValue(thisRef: Any?, property: KProperty<*>): T = invoke()
+
+/** The accessor of a prop with a default value, which is computed once unless it reads state. */
+fun <T> prop(value: (() -> T)?, default: () -> T): () -> T = value ?: Derived(default).let { fallback -> { fallback.value } }
+
+/**
+ * The local variable of a `prop var`. A bound one reads the parent's value and writes through its callback. Without a binding a write stays local until
+ * the value the parent passes changes.
+ */
+class Bindable<T> internal constructor(private val read: () -> T, private val change: (() -> (T) -> Unit)?) {
+	private var written: Pair<T, T>? = null
+	private val writes = State(0)
+
+	operator fun getValue(thisRef: Any?, property: KProperty<*>): T {
+		if (change != null) return read()
+		writes.value
+		val parent = read()
+		val (base, local) = written ?: return parent
+		if (base == parent) return local
+		written = null
+		return parent
+	}
+
+	operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+		if (change != null) change.invoke().invoke(value)
+		else {
+			written = untracked(read) to value
+			writes.value = untracked { writes.value } + 1
+		}
 	}
 }
 
-@Composable
-fun <T> bindable(value: T, onChange: (T) -> Unit): Bindable<T> = remember { Bindable(value, onChange) }.also {
-	it.current = value
-	it.onChange = onChange
-}
+fun <T> bindable(value: () -> T, onChange: (() -> (T) -> Unit)?) = Bindable(value, onChange)

@@ -1,9 +1,8 @@
 package io.github.ayfri.lithe.compiler
 
-import androidx.compose.runtime.Composable
 import io.github.ayfri.lithe.Element
 import io.github.ayfri.lithe.Text
-import io.github.ayfri.lithe.attr
+import io.github.ayfri.lithe.Ui
 import io.github.ayfri.lithe.renderToString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,7 +14,7 @@ import io.github.ayfri.lithe.appendEscaped as runtimeEscaped
 class HtmlTest {
 	private val span = Span(0, 0)
 
-	@Composable
+	context(_: Ui)
 	private fun Render(node: Node) {
 		when (node) {
 			is TextNode -> Text(node.value)

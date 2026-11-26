@@ -1,139 +1,241 @@
 # Runtime
 
-The `runtime` module is what generated components call. It holds the node API, state, bindings and effects, the JVM HTML writer used for static rendering and
-the Kotlin/JS DOM applier used for hydration. It exposes the Compose runtime (`remember`, `mutableStateOf`, effects, ...) and, on JS, the DOM types of
-[`kotlin-browser`](https://github.com/JetBrains/kotlin-wrappers), so a component module only depends on `runtime`.
+The `runtime` module is what generated components call: reactive state, the node API, bindings and effects, the JVM HTML writer used for static rendering
+and the Kotlin/JS DOM code used for hydration. Its only dependency is, on JS, [`kotlin-browser`](https://github.com/JetBrains/kotlin-wrappers), whose DOM
+types components use, so a component module only depends on `runtime`.
+
+## Reactivity
+
+A component function runs once. What can change is a lambda, which the browser runs again when the state it read changes.
+
+- `state(initial)` is a reactive variable, used as `var count by state(0)`. Writing a value equal to the current one does nothing.
+- `derived { }` is a value computed from state, `val doubled by derived { count * 2 }`. It computes when something reads it and one of its sources changed,
+  and its readers only run again when the result differs. A computation that throws throws to whatever reads the value, and runs again once one of its
+  sources changes.
+- `ref<T>()` holds an element reference.
+- `prop(accessor, default)` and `bindable(accessor, onChange)` are the locals of props. A prop is a `() -> T` accessor, so a component follows what its
+  parent passes. A bound `prop var` writes through the callback and reads the parent's value back. Without a binding a write stays local until the value
+  the parent passes changes.
+- `mount { }` (JS) runs a block once the component is in the page. `effect(keys) { }` (JS) runs it after the first render and again whenever a key
+  changes, `keys` being a lambda that returns the list of keys. A lambda without parameters returned by the block runs as cleanup, before the next run and
+  when the component leaves.
+
+Effects, derived values and cleanups belong to the scope that created them: the component tree, a branch of an `@if`, or an item of a `@for`. Leaving the
+page disposes the scope, which stops its effects and runs its cleanups.
+
+State writes are applied in a microtask, so the writes of one handler update the DOM once, before the next paint. Effects run in the order they were
+created, so a block runs before what it contains: a branch that disappears is removed before its content reads state that no longer holds. `mount` and
+`effect` blocks run after the DOM updates of the same pass. A block that throws doesn't stop the others, the first failure is thrown at the end of the
+pass. An effect that keeps writing the state it reads fails after 1000 rounds.
+
+State shared between components is a `state` declared at the top level of a Kotlin file. The JVM renders pages on the same declarations, so a shared state
+written during static rendering is visible to the other renders of the process.
 
 ## Node API
 
-Generated code emits nodes with a few composables and writes their attributes. They are `expect` declarations, each platform implements them over its own node
-type: the DOM nodes themselves in the browser and a small HTML tree on the JVM. There is no wrapper object per DOM node.
+Components receive the `Ui` they render into as a context parameter and call functions that build nodes in document order. This is what a component written
+by hand looks like (`examples/hello`):
 
 ```kotlin
-@Composable
+context(_: Ui)
 fun Counter() {
 	var count by state(0)
 	StaticHtml("<h1>Hello from Lithe</h1>")
 	Element("button", { attr("type", "button"); on("click") { count++ } }) {
-		Text("Count: ${textOf(count)}")
+		Text("Count: ")
+		Text { count.toString() }
 	}
-	if (count > 0) Element("p", { attr("class", if (count % 2 == 0) "even" else "odd") }) { Text("Clicked") }
+	Choose({ if (count > 0) 0 else -1 }) {
+		Element("p", { attr("class") { if (count % 2 == 0) "even" else "odd" } }) { Text("Clicked") }
+	}
 }
 ```
 
-- `Element(tag, attrs, content)` emits one element. `attrs` runs on every composition and must make the same calls in the same order, because each call is
-  memoized by its position and only writes to the DOM when its value changes.
-- `RawElement(tag, attrs, html)` emits an element whose content is `html`, unescaped, for `@html` and for `<script>` and `<style>` with dynamic attributes.
-- `Text(value)` emits one text node and `Comment(text)` one comment.
-- `StaticHtml(html)` emits a subtree that never changes. `html` holds exactly one top-level element, so one Compose node is always one DOM child. A static run of
-  markup with several siblings becomes several `StaticHtml` calls and one `Text` per static text.
+- `Element(tag, attrs, content)` builds one element.
+- `RawElement(tag, attrs, html)` builds an element whose content is `html`, unescaped, for `@html` and for `<script>` and `<style>` with dynamic
+  attributes.
+- `Text(value)` builds a text node that never changes, `Text { value }` one that follows the state it reads. `Comment(text)` builds a comment.
+- `StaticHtml(html)` builds a subtree that never changes. `html` holds exactly one top-level element. A static run of markup with several siblings is
+  several `StaticHtml` calls and one `Text` per static text.
+- `Choose(branch, content)` builds the content of the branch `branch` returns, nothing for a negative one, and rebuilds when the number changes.
+- `Each(items, key, content)` builds `content` once per item, which it reads through an accessor. With a `key`, reordering moves the nodes of an item, and
+  a new value for the same key updates the item in place. Without a key an item is identified by its position. Two items with the same key are an error.
+- `loopItems(x)` gives the list `Each` takes from what a `for` loop accepts: an `Iterable`, a `Map`, an array, a `Sequence` or a `CharSequence`.
+
+`@Markup` marks the type of a prop that receives markup. The compiler gives each of its parameters as an accessor.
 
 ## Attributes and listeners
 
-- `attr(name, value)` sets an attribute. `null` removes it and `""` renders a bare attribute (`<button disabled>`). On `<input>`, `value` and `checked` also
-  write the property, which is what the control shows once the user touched it.
-- `attrValue(name, value)` takes any value: `null` and `false` remove the attribute, `true` makes it bare, anything else is its `textOf`.
-- `attributes(map)` writes every attribute of an element that spreads a map, and removes the names that left it.
+- `attr(name, value)` sets an attribute that never changes. The server HTML has it, so the browser only writes it on an element it creates. `null` leaves it
+  out and `""` renders it bare (`<button disabled>`).
+- `attr(name) { value }` sets an attribute that follows the state it reads. On `<input>`, `value` and `checked` also write the property, which is what the
+  control shows once the user touched it.
+- `attrValue(name) { value }` takes any value: `null` and `false` remove the attribute, `true` makes it bare, anything else is its `textOf`.
+- `attributes { map }` writes every attribute of an element that spreads a map, and removes the names that left it.
 - `textOf(value)` renders `null` as nothing and prints numbers like JavaScript on both platforms (`30.0` is `30`), so the server and the browser agree.
   `spaced`, `normalizeSpaces`, `styleEntry` and `joinStyles` build space-separated lists and `style` values.
 - `"even" on condition` is the string when the condition holds and `""` otherwise, for space-separated attribute values.
-- `on(type, listener)` assigns the `on<type>` property of the element (`onclick`), so a new listener replaces the previous one with one property write.
-  `addEventListener` would need a removal on every recomposition because lambdas get a new identity. `onEvent<E>(type) { event -> }` (JS) passes the event.
-  Listeners are absent from the server output.
-- `bindValue(value) { }` and `bindChecked(checked) { }` (JS) bind a control both ways: the property follows the state, the `input` or `change` event writes it
-  back.
-
-## State and effects
-
-- `state(initial)` is `remember { mutableStateOf(initial) }`, with the unboxed state types for numbers. `ref<T>()` holds an element reference.
-- `bindable(value, onChange)` is the local of a `prop var`: it reads the latest value, and writing it calls `onChange`.
-- `mount { }` and `effect(keys) { }` (JS) are `DisposableEffect`s: a lambda without parameters returned by the block runs as cleanup.
-- `thisRef { }` (JS) sets a reference while the changes are applied, before any `mount` of the same composition runs, and clears it when the element leaves.
+- `on(type, listener)` assigns the `on<type>` property of the element (`onclick`). `onEvent<E>(type) { event -> }` (JS) passes the event. Listeners are
+  absent from the server output.
+- `bindValue({ value }) { }` and `bindChecked({ checked }) { }` (JS) bind a control both ways: the property follows the state, the `input` or `change` event
+  writes it back.
+- `thisRef { }` (JS) sets a reference when the element is built, before any `mount` of the same pass runs, and clears it when the element leaves.
   `setup { element -> }` runs once the element is in the page, and runs the cleanup it returns when the element leaves.
 
 ## Server rendering
 
-`renderToString(content)` (JVM) composes `content` against an HTML tree and prints it. The output is exactly what the composition emits:
+`renderToString(content)` (JVM) runs `content` and writes the HTML as it goes:
 
-- Text escapes `&` and `<`, attribute values (always double-quoted) escape `&` and `"`. `appendEscaped` is public so that a compiler producing `StaticHtml` strings
-  writes the same bytes.
-- Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`) are written `<br>`, without slash or end tag.
+- Text escapes `&` and `<`, attribute values (always double-quoted) escape `&` and `"`. `appendEscaped` is public so that a compiler producing `StaticHtml`
+  strings writes the same bytes.
+- Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`) are written `<br>`, without slash or
+  end tag.
 - A carriage return is written `&#13;`, since the parser turns a literal `\r\n` into `\n` and the text would no longer match its node.
-- `script` and `style` text is not escaped, so it can't contain its own end tag (`</script`, `</style`, any case): rendering fails with an `IllegalArgumentException`.
+- `script` and `style` text is not escaped, so it can't contain its own end tag (`</script`, `</style`, any case): rendering fails with an
+  `IllegalArgumentException`.
+- An attribute name, which a spread map can take from data, can't be empty or hold whitespace, a control character, `"`, `'`, `<`, `>`, `/` or `=`:
+  rendering fails with an `IllegalArgumentException`, since the name would start more markup.
 - `pre`, `textarea` and `listing` get one extra newline when their content starts with one, because the parser drops the first newline after the start tag.
-- There is no whitespace and no hydration marker between nodes, only what the composition emits.
+- There is no whitespace and no hydration marker between nodes.
 
-Composition is synchronous: `setContent` returns with the whole tree, state read during composition has its current value, no recomposer runs.
-`LaunchedEffect` never runs on the server, since coroutines launched by effects are never dispatched. `SideEffect` and `DisposableEffect` do run.
-Renders are independent, concurrent calls are safe.
+Every value is computed once with the state it reads at that moment, and nothing subscribes to anything: no effect, `mount` or listener runs. Concurrent
+renders are independent.
 
 ## Hydration
 
-`hydrate(root, content)` (JS) composes `content` against the children of `root`. A root without children is rendered from scratch, so the same call serves
-both cases. It returns a `Hydration` handle and can be called for several roots. `Hydration.dispose()` removes the composed nodes and stops recomposition and
-effects: it disposes the composition and cancels its recomposer.
+`hydrate(root, content)` (JS) runs `content` against the children of `root`. A root without children is rendered from scratch, so the same call serves both
+cases. It returns once the `mount` and `effect` blocks ran, with a `Hydration` handle, and can be called for several roots. `Hydration.dispose()` stops the
+effects, runs the cleanups and removes the nodes.
 
-The DOM applier walks the existing DOM in composition order. Compose runs the node factories of the initial composition in pre-order with the parent as the
-applier's current node, then enters the node, composes its children and leaves it. This order is pinned by `CompositionOrderTest`. The applier keeps a cursor on
-the next unclaimed child of the current parent:
+The DOM code walks the existing DOM in document order with a cursor on the next unclaimed child of the current parent:
 
-- An element is adopted when the cursor is an element with the same tag. Non-element nodes in front of it (whitespace, comments) are removed. Otherwise the element is
-  created and the cursor stays where it is.
-- A text node is adopted when the cursor is a text node. The parser merges adjacent texts (`Count: ` and `0` are one node in the HTML), so a longer node that starts
-  with the value is split with `Text.splitText`, the head is adopted and the remainder stays the cursor for the next text. When the content differs the node is adopted
-  whole and rewritten. An empty `Text` creates an empty text node, since the server writes nothing for it.
+- An element is adopted when the cursor is an element with the same tag. Non-element nodes in front of it (whitespace, comments) are removed. Otherwise the
+  element is created and the cursor stays where it is.
+- A text node is adopted when the cursor is a text node. The parser merges adjacent texts (`Count: ` and `0` are one node in the HTML), so a longer node
+  that starts with the value is split with `Text.splitText`, the head is adopted and the remainder stays the cursor for the next text. When the content
+  differs the node is adopted whole and rewritten. An empty `Text` creates an empty text node, since the server writes nothing for it.
 - A comment is adopted when the cursor is a comment.
-- A static node is adopted when the cursor is an element whose tag matches the start of the HTML, after the non-element nodes in front of it are removed too. Otherwise the HTML is parsed through a `<template>`, which parses
-  any context including table rows. The children of a static node are never walked or cleaned, and neither are those of a `RawElement`, which only writes its
-  content when it was not adopted.
-- When Compose leaves an element, the children from the cursor on are removed, and so are the leftovers of the root once the changes are applied, before any
-  effect runs, so the nodes a `mount` block adds stay. After that, one Compose node is one DOM child and recompositions create, move and remove nodes normally.
+- A static node is adopted when the cursor is an element whose tag matches the start of the HTML, after the non-element nodes in front of it are removed too.
+  Otherwise the HTML is parsed through a `<template>`, which parses any context including table rows. The children of a static node are never walked or
+  cleaned, and neither are those of a `RawElement`, which only writes its content when it was not adopted or when the value changes.
+- The children nothing claimed are removed when the cursor leaves an element, and those of the root before any effect runs, so the nodes a `mount` block
+  adds stay.
 
-Mismatch policy: structure is always repaired, state-driven text and attributes are rewritten by their update blocks. Two things are not repaired: attributes present only in
-the server HTML, and the content of a static chunk when another chunk with the same tag sits at the same position. Both mean that the server and the client composed
-different pages.
+A branch and the items of a loop are delimited by empty text nodes, which the browser adds while hydrating. Nodes created after hydration are inserted
+before those anchors.
+
+Mismatch policy: structure is always repaired, state-driven text and attributes are rewritten. Two things are not repaired: attributes present only in the
+server HTML, and the content of a static chunk when another chunk with the same tag sits at the same position. Both mean that the server and the client
+rendered different pages.
 
 ### HTML that parses back to the same tree
 
-Hydration relies on the browser parsing the server HTML into the tree that was composed. The compiler has to keep to markup where that holds:
+Hydration relies on the browser parsing the server HTML into the tree that was rendered. The compiler has to keep to markup where that holds:
 
 - A `<table>` holds its rows through a `<tbody>`, the parser inserts one otherwise.
 - A `<p>` is closed by a following block element, nested `<a>` and `<form>` elements are split by the parser.
 - The children of `<noscript>` and `<template>` are `StaticHtml`, their content is not part of the DOM tree.
 - Dynamic SVG isn't possible yet because elements need `createElementNS`. Static SVG works through `StaticHtml`.
 
-## Scheduling
+## Compose
 
-State writes are applied in a microtask: one global write observer schedules `Snapshot.sendApplyNotifications()` once, so the writes of one handler produce one
-notification. Recomposition runs on `requestAnimationFrame`: it runs before paint, merges several input events into one frame, gives `withFrameNanos` real frame
-times and sleeps in hidden tabs. Effects run on a three-line microtask dispatcher, which avoids the `postMessage` based `Dispatchers.Main` of kotlinx.coroutines.
-Because the dispatcher runs every continuation as a microtask, an effect that loops on `yield()` without suspending on a frame or a timer (`while (true) { yield() }`)
-never returns to the event loop and freezes the page.
+Compose and Lithe share a page because both write plain DOM. A module that uses Compose enables it in its `module.yaml` and lists the libraries it needs, and
+[site builds](development.md#static-sites) and the [dev server](dev-server.md) then run the Compose compiler plugin on it. Compose is opt-in: a site with no
+such module ships none of it.
+
+```yaml
+dependencies@js:
+  - org.jetbrains.compose.html:html-core:1.12.1
+
+settings:
+  compose: enabled
+```
+
+`examples/features/compose` shows both directions:
+
+- **A component mounts a composition** with `@this`, which static rendering leaves out. The cleanup lambda disposes it with the element.
+- **A composable mounts a component** with `hydrate`, into an element it owns, from the `ref` of its attributes, and disposes it in `onDispose`.
+
+```html
+<div @this={ element ->
+	val composition = widgets.composeCounter(element) { host -> io.github.ayfri.lithe.hydrate(host) { Badge() }::dispose }
+	{ composition.dispose() }
+}></div>
+```
+
+```kotlin
+fun composeCounter(element: web.dom.Element, mountLithe: (web.dom.Element) -> () -> Unit): Composition =
+	renderComposable(element.unsafeCast<org.w3c.dom.Element>()) {
+		Div({
+			ref { host ->
+				val dispose = mountLithe(host.unsafeCast<web.dom.Element>())
+				onDispose { dispose() }
+			}
+		})
+	}
+```
+
+Compose is most of the download of such a site: the example's client is 128.4 KB (Brotli), against 20.8 KB for `todo`.
+
+What isn't possible yet:
+
+- Sharing state: Compose `mutableStateOf` doesn't update Lithe markup, and a Lithe `state` doesn't recompose a composable, because each tracks only its own
+  reads. Values cross through parameters, callbacks or a new mount.
+- Calling a component from a `.kt` file of a module that the toolchain also builds, because only Lithe builds generate the Kotlin of a component. The
+  example passes the mount as a lambda from the `.lithe` file.
+- Using `.lithe` files in a Gradle project such as a Kobweb app, because there is no Gradle plugin and the runtime isn't published. The tests cover
+  Compose HTML, which Kobweb is built on, not Kobweb itself.
 
 ## Browser target
 
-Lithe targets Baseline early 2025 without polyfills. The runtime uses `queueMicrotask`, `requestAnimationFrame`, `<template>` and `Text.splitText`. Their status is on
+Lithe targets Baseline early 2025 without polyfills. The runtime uses `queueMicrotask`, `<template>` and `Text.splitText`. Their status is on
 [webstatus.dev](https://webstatus.dev).
 
-The toolchain links `js/app` modules into ES modules with ES2015 classes, one `.mjs` file per Kotlin file, with an entry `hello.mjs`. The link step has no setting in
-`module.yaml`: `settings.kotlin.freeCompilerArgs` only reaches the compile step, and the output is not minified. The link output is under
+The toolchain links `js/app` modules into ES modules with ES2015 classes, one `.mjs` file per Kotlin file, with an entry `hello.mjs`. The link step has no
+setting in `module.yaml`: `settings.kotlin.freeCompilerArgs` only reaches the compile step, and the toolchain doesn't minify the output. The link output is under
 `build/artifacts/CompiledWebArtifact/<module>js<variant>/kotlin-output` and only the release variant links (`./kotlin build -m hello -v release`).
-
-Loading that output as is isn't possible with the compiler 2.4.21, because 19 import lines inside the Compose runtime modules point to files named `...mjs` or `.mjs`
-(for example `composer/gapbuffer/SlotTable.mjs` imports `./...mjs` for `composeRuntimeError`), and the browser stops at the first missing module. The exporting files exist
-(`Composer.mjs`), only the path is wrong. Rewriting each broken import to the file that exports the symbol makes the page hydrate and run. The bug is in the per-file
-output of the compiler, not in the toolchain: linking the same klibs per file through the compiler directly gives the same broken imports, and linking one file per
-Kotlin module gives none. The [dev server](dev-server.md) links per module.
+With the compiler 2.4.21, `hello` gives 55 modules whose imports all resolve. A module that uses Compose gives broken ones: 19 import lines inside the
+Compose runtime modules point to files named `...mjs` or `.mjs` (for example `composer/gapbuffer/SlotTable.mjs` imports `./...mjs` for
+`composeRuntimeError`), and the browser stops at the first missing module. The exporting files exist (`Composer.mjs`), only the path is wrong. The bug is in
+the per-file output of the compiler, not in the toolchain: linking the same klibs per file through the compiler directly gives the same broken imports, and
+linking one file per Kotlin module gives none. [Site builds](development.md#static-sites) and the [dev server](dev-server.md) link through the compiler
+directly, and site builds [minify](development.md#minification) the result.
 
 ## Decisions
 
-- **`expect`/`actual` over a node interface.** An interface would dispatch every call and keep every member alive in the bundle, and would need a wrapper object per DOM
-  node. The common node API is a handful of declarations and each platform emits nodes with `ComposeNode`.
+- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 205 ms to hydrate on a
+  CPU slowed 4 times, against 20.8 KB and 60 ms for this runtime (see [Performance](#performance)).
+- **A component runs once.** Only the lambdas that read state run again, so there is no re-rendering to memoize against. A plain `val` that reads state
+  keeps its first value, which the compiler reports.
+- **Context parameter over a global.** `Ui` is a context parameter: components stay plain functions, and the JVM renders several pages at once.
 - **`kotlin-browser` types.** Components get typed events and elements and current web APIs, which the DOM bindings of the standard library lack.
-- **No hydration markers.** The server writes the HTML a person would write, the client matches it by walking the tree. Markers would add bytes to every page.
-- **One element per static chunk.** It keeps one Compose node equal to one DOM child, so indexes passed to the applier are DOM indexes.
+- **No hydration markers.** The server writes the HTML a person would write, the client matches it by walking the tree. Markers would add bytes to every
+  page.
 - **Property event handlers.** See `on` above. Listener modifiers (`once`, `passive`) will switch to `addEventListener` with an `AbortSignal`.
-- **Compose HTML and Kobweb.** Lithe nodes are plain DOM nodes, so an adapter can mount one composition inside an element of the other.
+- **Compose stays usable.** Lithe nodes are plain DOM nodes and `hydrate` takes any element, so the two mount each other without an adapter library, see
+  [Compose](#compose).
+
+## Performance
+
+Measured on 2026-11-26 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21, headless Chrome, on the page of `examples/todo`
+and the same page written with Svelte 5.59.2. Every client is minified and served with Brotli, the Lithe one as the site build writes it. The Compose client
+is the Compose version of the runtime, minified more aggressively and kept as a reference. Each load uses a fresh browser context, the builds take turns, and
+every build passes the same behavior checks. Values are medians.
+
+| Build   | Brotli     | CPU | Hydrate | Navigation to hydrated | Click to DOM | Navigation to hydrated, slow 4G |
+|---------|-----------:|----:|--------:|-----------------------:|-------------:|--------------------------------:|
+| Lithe   |  20,758 B  | 1x  | 10.3 ms |                66.1 ms |       2.3 ms |                        481.6 ms |
+| Svelte  |  21,988 B  | 1x  |  7.2 ms |                63.4 ms |       2.0 ms |                        481.2 ms |
+| Compose | 119,700 B  | 1x  | 36.3 ms |                97.8 ms |      12.1 ms |                       1013.4 ms |
+| Lithe   |  20,758 B  | 4x  | 60.3 ms |               125.9 ms |      15.1 ms |                        578.8 ms |
+| Svelte  |  21,988 B  | 4x  | 41.5 ms |               103.7 ms |      13.9 ms |                        561.7 ms |
+| Compose | 119,700 B  | 4x  | 197.9 ms |              424.2 ms |      69.3 ms |                       1200.3 ms |
+
+40 loads on localhost, 15 on Chrome's slow 4G preset (150 ms round trip, 1.6 Mbit/s).
+
+Changes measured without a visible effect on hydration (60 interleaved loads each), so they are not in the runtime: skipping the property reference
+Kotlin/JS builds on every read of a `by` variable, skipping the space normalizing of class lists, computing the root `style` custom properties with one
+join, and a disposable interface in place of bound references like `::dispose`.
 
 ## Bundle size
 
@@ -144,30 +246,12 @@ $b = [IO.File]::ReadAllBytes($js); $ms = [IO.MemoryStream]::new()
 $z = [IO.Compression.BrotliStream]::new($ms, [IO.Compression.CompressionLevel]::SmallestSize, $true); $z.Write($b, 0, $b.Length); $z.Dispose(); $ms.Length
 ```
 
-### Site builds
+A [site build](development.md#static-sites) links the whole program into one file with dead code removal, then [minifies](development.md#minification) it.
+Measured on 2026-11-26 with Kotlin 2.4.21 and esbuild 0.28.2, on the smallest example (`examples/features/markup`) and on `examples/todo`:
 
-A [site build](development.md#static-sites) links the whole program into one file with dead code removal and no minification. Measured on 2026-11-26 with
-Kotlin 2.4.21, on the smallest example (`examples/features/markup`) and on `examples/todo`:
-
-| `app.mjs`                                            |  markup raw | gzip    | Brotli  |    todo raw | gzip    | Brotli  |
-|------------------------------------------------------|------------:|--------:|--------:|------------:|--------:|--------:|
-| As the site build writes it                          |   2,162,424 | 312,453 | 196,638 |   2,321,870 | 331,402 | 209,393 |
-| Minified with esbuild                                |     706,990 | 182,174 | 135,430 |     763,259 | 195,415 | 145,257 |
-| Compose flag folded, polyfills stripped, tree shaken, minified and mangled | 437,552 | 137,970 | 110,701 | 476,413 | 149,310 | 119,727 |
-
-The last row comes from a prototype pipeline that the build doesn't run, and its output isn't checked in a browser.
-
-### Toolchain link
-
-Measured with Kotlin 2.4.20 and the DOM bindings of the standard library, on the `hello` release link, modules reachable from `hello.mjs`:
-
-| State | Files | Raw | gzip | Brotli |
-|-------|------:|----:|-----:|-------:|
-| Before the node API (one `escapeHtml` call) | 10 | 9,861 | 2,212 | 1,946 |
-| With the Compose runtime, hydration and the counter, as emitted | 276 | 2,632,814 | 402,868 | 230,476 |
-| Same files bundled and minified with esbuild (reference only) | 1 | 711,333 | 188,993 | 138,025 |
-
-gzip and Brotli are computed on the concatenation of the files at the smallest size setting. Compressing each file separately gives 515,856 (gzip) and 448,706 (Brotli).
-`components-resources`, Compose foundation and UI and Skiko are linked into the output but no module of that output is reachable from the entry, so none is loaded.
-The Compose compiler plugin runs with `sourceInformation` enabled and the toolchain exposes no setting for it: the strings (`C(Counter)13@436L33,...`) are in the
-generated modules, a few hundred bytes for the counter.
+| `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
+|-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
+| As linked                                           |    130,148 | 24,733 | 20,591 |  257,688 | 42,520 | 34,430 |
+| `esbuild --minify` alone                            |     52,436 | 15,633 | 14,010 |  102,610 | 27,352 | 23,686 |
+| **As the site build writes it**                     |     39,565 | 13,558 | 12,099 |   76,178 | 23,566 | 20,758 |
+| Same, with the numbered fields renamed too (unsafe) |     36,526 | 13,129 | 11,685 |   70,450 | 22,756 | 20,096 |

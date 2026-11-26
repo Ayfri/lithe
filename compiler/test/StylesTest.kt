@@ -90,7 +90,7 @@ class StylesTest {
 	fun onlyElementsASelectorCanMatchGetTheScopeClass() {
 		val jvm = compiled("<div><span class=\"a\">1</span><b class={x}>2</b><i>3</i></div>\n<style>.a { c: d }</style>").component!!.jvm.replace(scope, "S")
 		assertContains(jvm, "StaticHtml(\"<span class=\\\"a S\\\">1</span>\")")
-		assertContains(jvm, "attr(\"class\", spaced(textOrNull(x), \"S\"))")
+		assertContains(jvm, "attr(\"class\") { spaced(textOrNull(x), \"S\") }")
 		assertContains(jvm, "StaticHtml(\"<i>3</i>\")")
 	}
 

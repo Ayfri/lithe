@@ -1,7 +1,7 @@
 package io.github.ayfri.lithe.compiler
 
 /**
- * Checks what the parser leaves open: props, fills, attributes, markup the browser would parse into another tree than the one composed (see
+ * Checks what the parser leaves open: props, fills, attributes, markup the browser would parse into another tree than the one rendered (see
  * docs/runtime.md, "HTML that parses back to the same tree") and features the compiler does not emit yet. Rewrites the markup where the browser would.
  */
 class Analyzer(private val source: LitheSource, private val diagnostics: Diagnostics) {
@@ -66,7 +66,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		val isText = node is ExprNode || node is TextNode && node.value.isNotBlank()
 		if (isText) diagnostics.error(node.span, "text can't sit directly in `<$parent>` because the browser moves it out of the table")
 		if (node is ElementNode && node.tag !in allowed) {
-			diagnostics.error(node.span, "`<${node.tag}>` can't sit directly in `<$parent>` because the browser would build another tree than the one composed")
+			diagnostics.error(node.span, "`<${node.tag}>` can't sit directly in `<$parent>` because the browser would build another tree than the one rendered")
 		}
 	}
 
@@ -101,7 +101,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 
 	private fun checkNesting(element: ElementNode, place: Place) {
 		val tag = element.tag
-		fun error(reason: String) = diagnostics.error(element.span, "$reason, so the page would not match what was composed")
+		fun error(reason: String) = diagnostics.error(element.span, "$reason, so the page would not match what was rendered")
 		if (tag in NO_NESTING && tag in place.ancestors) error("`<$tag>` can't sit inside another `<$tag>` because the browser splits them")
 		if (tag in PARAGRAPH_CLOSERS && "p" in place.ancestors) error("`<$tag>` can't sit inside `<p>` because the browser closes the paragraph before it")
 		AUTO_CLOSED[tag]?.let { (closed, boundaries) ->
@@ -176,7 +176,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		}
 	}
 
-	/** The browser wraps rows that sit directly in a `<table>` in a `<tbody>`, so the composed tree gets the same one. */
+	/** The browser wraps rows that sit directly in a `<table>` in a `<tbody>`, so the rendered tree gets the same one. */
 	private fun insertTbody(children: List<Node>): List<Node> {
 		val first = children.indexOfFirst(::startsRows)
 		if (first < 0) return children
@@ -196,7 +196,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	private companion object {
 		val COMPONENT_NAME = Regex("[A-Z][A-Za-z0-9_]*")
 		val PROP_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
-		val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement")
+		val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Ui", "Markup")
 		val NO_NESTING = setOf("a", "button", "form")
 		val STATIC_ONLY = setOf("noscript", "template", "svg", "math")
 		val ROW_SECTIONS = setOf("thead", "tbody", "tfoot", "caption", "colgroup")

@@ -1,39 +1,69 @@
 package io.github.ayfri.lithe
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Composer
-import kotlin.jvm.JvmInline
-
-/** Receiver of an element's attribute block. Every call is memoized by position, so a call site makes the same calls in the same order on every composition. */
-@JvmInline
-value class ElementScope internal constructor(internal val composer: Composer)
-
-/** `null` removes the attribute, `""` renders as a bare attribute (`<button disabled>`). */
-expect fun ElementScope.attr(name: String, value: String?)
-
 /**
- * Every attribute of an element that spreads a map, in one call: names that leave the map are removed, a `null` value leaves its attribute out. It can't be
- * mixed with [attr] on the same element, both would write the same names.
+ * Where components render: the DOM in the browser, an HTML string on the JVM. Components receive it as a context parameter and call the functions below,
+ * which build nodes in document order. Dynamic values are lambdas, which the browser runs again when the state they read changes.
  */
-expect fun ElementScope.attributes(values: Map<String, String?>)
+abstract class Ui internal constructor() {
+	internal abstract fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit)
+	internal abstract fun rawElement(tag: String, attrs: ElementScope.() -> Unit, html: () -> String)
+	internal abstract fun text(value: String)
+	internal abstract fun text(value: () -> String)
+	internal abstract fun comment(text: String)
+	internal abstract fun staticHtml(html: String)
+	internal abstract fun choose(branch: () -> Int, content: (Int) -> Unit)
+	internal abstract fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit)
+}
 
-/** Listener for a standard DOM event (`"click"`), absent from the server output. */
-expect fun ElementScope.on(type: String, listener: () -> Unit)
+/** The attributes and listeners of one element. */
+abstract class ElementScope internal constructor() {
+	/**
+	 * An attribute that never changes: the server HTML has it already, so the browser only writes it on an element it creates. `null` removes it and `""`
+	 * renders it bare (`<button disabled>`).
+	 */
+	abstract fun attr(name: String, value: String?)
 
-@Composable
-expect fun Element(tag: String, attrs: ElementScope.() -> Unit, content: @Composable () -> Unit)
+	/** An attribute that follows the state its value reads. */
+	abstract fun attr(name: String, value: () -> String?)
+
+	/**
+	 * Every attribute of an element that spreads a map, in one call: names that leave the map are removed, a `null` value leaves its attribute out. It
+	 * can't be mixed with [attr] on the same element, both would write the same names.
+	 */
+	abstract fun attributes(values: () -> Map<String, String?>)
+
+	/** A listener of a standard DOM event (`"click"`), absent from the server output. */
+	abstract fun on(type: String, listener: () -> Unit)
+}
+
+context(ui: Ui)
+fun Element(tag: String, attrs: ElementScope.() -> Unit = {}, content: () -> Unit = {}) = ui.element(tag, attrs, content)
 
 /** An element whose content is [html], written without escaping. */
-@Composable
-expect fun RawElement(tag: String, attrs: ElementScope.() -> Unit, html: String)
+context(ui: Ui)
+fun RawElement(tag: String, attrs: ElementScope.() -> Unit = {}, html: () -> String) = ui.rawElement(tag, attrs, html)
 
-@Composable
-expect fun Text(value: String)
+context(ui: Ui)
+fun Text(value: String) = ui.text(value)
+
+context(ui: Ui)
+fun Text(value: () -> String) = ui.text(value)
 
 /** An HTML comment, [text] is what sits between `<!--` and `-->` and never changes. */
-@Composable
-expect fun Comment(text: String)
+context(ui: Ui)
+fun Comment(text: String) = ui.comment(text)
 
-/** A fully static subtree written as HTML, [html] holds exactly one top-level element. */
-@Composable
-expect fun StaticHtml(html: String)
+/** A subtree that never changes, written as HTML, [html] holds exactly one top-level element. */
+context(ui: Ui)
+fun StaticHtml(html: String) = ui.staticHtml(html)
+
+/** The content of the branch [branch] picks, rebuilt when it picks another one. A negative branch shows nothing. */
+context(ui: Ui)
+fun Choose(branch: () -> Int, content: (Int) -> Unit) = ui.choose(branch, content)
+
+/**
+ * [content] once per item, which it reads through an accessor. [key] identifies an item, so reordering moves its nodes instead of rebuilding them.
+ * Without a key an item is identified by its position.
+ */
+context(ui: Ui)
+fun <T> Each(items: () -> List<T>, key: ((T) -> Any?)? = null, content: (() -> T) -> Unit) = ui.each(items, key, content)

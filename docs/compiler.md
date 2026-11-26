@@ -18,7 +18,7 @@ val component: CompiledComponent? = result.component // js, jvm and the name of 
    name, its `packageName` from the folders after the first path segment (`src/ui/Counter.lithe` is `ui`), its `id` is the path with `/` separators.
 2. **Parse.** `MarkupParser` is a hand-written recursive descent over the text. It has no token lexer, because the same character means different things in
    text, in a tag, in a quoted value and in raw text. It builds a sealed tree (`Node`, `Attribute`) where every element carries its `Span`.
-3. **Analyze.** `Analyzer` reports what the parser leaves open and rewrites the few nodes where the browser would build another tree than the one composed.
+3. **Analyze.** `Analyzer` reports what the parser leaves open and rewrites the few nodes where the browser would build another tree than the one rendered.
 4. **Whitespace.** `collapse` shrinks the whitespace of the markup like a browser renders it.
 5. **Script.** The script is split into statements, and `BrowserCode` finds the ones only the browser can run.
 6. **Style.** `StyleCompiler` scopes the selectors, minifies the CSS and turns runtime values into custom properties.
@@ -27,11 +27,15 @@ val component: CompiledComponent? = result.component // js, jvm and the name of 
 Kotlin fragments (`{expr}`, conditions, handlers, props) are cut out by one Kotlin-aware scanner that knows strings, string templates, char literals, nested
 block comments and backtick identifiers, so a `}` inside a string never closes a fragment. A fragment keeps its source text and its span.
 
-## Errors
+## Errors and warnings
 
 Every error is a `Diagnostic`, printed as `path:line:column: message`. Lines and columns start at 1, columns count UTF-16 units and a tab is one column. The
 parser reports an error where it happens and goes on, so one run reports several errors, in source order. The only exception is a Kotlin fragment that never
 closes (`{` without its `}`): the parse stops there, because nothing after it can be trusted.
+
+A warning is printed with `warning:` before its message and doesn't stop the compilation. One exists: a plain `val` of the script computed from a prop, a
+`by` declaration or a function that reads one keeps its first value, so the compiler suggests `by derived { }`. A value that is a lambda is not reported,
+since it reads when it is called.
 
 Type errors in the Kotlin of a component are reported by the Kotlin compiler against the generated file.
 
@@ -67,7 +71,7 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
 - Elements: duplicate attributes, a `value` attribute on `<textarea>` or `<select>`, and custom events (`@my-event`).
 - `@@value` sits on a text input or a `<textarea>`, `@@checked` on a checkbox, without the attribute or the event they own.
 - `@html` is the only child of an element.
-- The file name: an uppercase identifier that is not one of `Text`, `Element`, `StaticHtml`, `Comment` and `RawElement`.
+- The file name: an uppercase identifier that is not one of `Text`, `Element`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Ui` and `Markup`.
 - The tree the browser parses back (see [Runtime](runtime.md#html-that-parses-back-to-the-same-tree)): nested `<a>`, `<button>` or `<form>`, a block
   element inside `<p>`, a `<li>`, `<dt>`, `<dd>`, `<option>` or heading the browser would close, `<tr>`, `<td>` and `<th>` outside their table parts, text or
   other elements directly in a table part, elements inside `<textarea>` or `<title>`, dynamic content inside `<noscript>`, `<template>`, `<svg>` or `<math>`.
@@ -86,7 +90,7 @@ The JVM output leaves out what only runs in the browser:
 
 - `mount` and `effect` statements, element listeners, `@this` and the listeners of bindings.
 - Every statement of the script that uses a browser API, directly or through another statement left out: a name imported from `web.*`, `js.*`,
-  `org.w3c.*`, `kotlinx.browser.*`, `kotlin.js.*` or `seskar.*`, a global of Kotlin/JS (`console`, `js`, `Date`, `Promise`, `JSON`, `jsTypeOf`,
+  `org.w3c.*`, `kotlinx.browser.*`, `kotlinx.dom.*`, `kotlin.js.*`, `seskar.*` or `org.jetbrains.compose.web.*`, a global of Kotlin/JS (`console`, `js`, `Date`, `Promise`, `JSON`, `jsTypeOf`,
   `undefined`) or a fully qualified `web.` name. Those imports are left out too. A star import of such a package is an error, because the names it brings
   are unknown.
 - The body of a component event handler that uses a browser API: the prop keeps an empty lambda.
@@ -97,14 +101,42 @@ recognized: the Kotlin compiler reports its use in static code.
 
 ## Generated code
 
-Each component is one `@Composable` function named after the file, with a parameter per prop in order, and a callback after each `prop var`. A `prop var`
-becomes a local delegated to the parameter and its callback (`var value by bindable(value, onValueChange)`).
+Each component is one function named after the file, with the `Ui` it renders into as a context parameter, a parameter per prop in order, and a callback
+after each `prop var`. Every prop is an accessor, so a component follows what its parent passes:
 
-- An element whose output never changes is one `StaticHtml` string, scope classes included. Adjacent texts and expressions are one `Text`.
+```kotlin
+context(_: Ui)
+fun Counter(
+	start: (() -> Int)? = null,
+	value: (() -> Int)? = null,
+	onValueChange: (() -> (Int) -> Unit)? = null,
+) {
+	val start: Int by prop(start) { 0 }
+	var value: Int by bindable(prop(value) { 0 }, onValueChange)
+	var count by state(start)
+	Element("button", {
+		on("click") {
+			count++
+		}
+	}) {
+		Text { textOf(count) }
+	}
+}
+```
+
+- A required prop is `name: () -> T`. A default value is computed once, unless it reads state.
+- A `@Markup` prop type is rewritten so each of its parameters is an accessor (`@Markup (User) -> Unit` is `(() -> User) -> Unit`). Component arguments,
+  fills and `@name(args)` pass lambdas, and a fill reads each parameter through a delegate, so markup follows the values it receives.
+- An element whose output never changes is one `StaticHtml` string, scope classes included. Adjacent texts and expressions are one `Text`. A text or an
+  attribute without any expression is written once, the others are lambdas.
 - Attributes are written in source order, `class` and `style` merged with the scope class, `@style` and the custom properties. An element with a spread
   writes every attribute in one map, later entries overriding earlier ones.
 - Listeners, bindings and element hooks come after the attributes, so a bound input has its `type`, `min` and `max` first. A listener with a parameter is
   typed from its event and element (`PointerEvent`, an `<input>` event with an `HTMLInputElement` target).
+- `@if` is a `Choose` over the branch index. Kotlin can't smart cast a delegated name, so a branch that checks one (`x != null`, `x is T`, and the `else` of
+  `x == null` or `x !is T`) redeclares it with the checked type: `val x by derived { x!! }`.
+- `@for` is an `Each` over `loopItems(items)`, and each name of the pattern is a delegate of the item accessor.
+- The keys of `effect(a, b) { }` go in a lambda, `effect({ listOf<Any?>(a, b) }) { }`, so they are read again on every change.
 - A `;` goes before the cleanup lambda at the end of a `mount`, `effect` or `@this` block, which Kotlin would otherwise read as an argument of the line
   before.
 
@@ -120,8 +152,8 @@ render something. A runtime value in a selector, an at-rule, a property name, a 
 
 ## Static HTML
 
-`isStatic()` tells whether an element prints the same HTML on every composition, and `toHtml()` writes it with the same bytes as the runtime's HTML writer:
-`appendEscaped`, void elements, raw text for `script` and `style`, and the extra newline after `<pre>`, `<textarea>` and `<listing>`. A test composes a corpus
+`isStatic()` tells whether an element always prints the same HTML, and `toHtml()` writes it with the same bytes as the runtime's HTML writer:
+`appendEscaped`, void elements, raw text for `script` and `style`, and the extra newline after `<pre>`, `<textarea>` and `<listing>`. A test renders a corpus
 through the runtime and compares the two outputs.
 
 ## Limits

@@ -4,7 +4,7 @@ infix fun String.on(condition: Boolean): String = if (condition) this else ""
 
 /**
  * The text a value renders: `null` renders nothing. Numbers print like in JavaScript on both platforms (`30.0` is `30`), so the page rendered at build time
- * matches the one the browser composes.
+ * matches the one the browser renders.
  */
 expect fun textOf(value: Any?): String
 
@@ -12,7 +12,7 @@ expect fun textOf(value: Any?): String
 fun textOrNull(value: Any?): String? = value?.let(::textOf)
 
 /** An attribute from any value: `null` and `false` remove it, `true` makes it bare, anything else is its [textOf]. */
-fun ElementScope.attrValue(name: String, value: Any?) = attr(name, attributeValue(value))
+fun ElementScope.attrValue(name: String, value: () -> Any?) = attr(name) { attributeValue(value()) }
 
 /** The value [attrValue] writes, for the maps of spread elements. */
 fun attributeValue(value: Any?): String? = when (value) {

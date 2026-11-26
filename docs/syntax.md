@@ -21,7 +21,7 @@ imported in `<script compose>` like any Kotlin declaration.
 	prop val step: Int = 1
 
 	var count by state(start)
-	val doubled = count * 2
+	val doubled by derived { count * 2 }
 </script>
 
 <button @click={count += step}>{count} × 2 = {doubled}</button>
@@ -31,25 +31,28 @@ imported in `<script compose>` like any Kotlin declaration.
 </style>
 ```
 
-The compiler turns it into a `@Composable` function:
+The compiler turns it into a Kotlin function that runs once and builds the page, where the parts that can change update on their own (see
+[generated code](compiler.md#generated-code)):
 
 ```kotlin
-@Composable
-fun Counter(start: Int = 0, step: Int = 1) {
+context(_: Ui)
+fun Counter(start: (() -> Int)? = null, step: (() -> Int)? = null) {
+	val start: Int by prop(start) { 0 }
+	val step: Int by prop(step) { 1 }
 	var count by state(start)
-	val doubled = count * 2
-	Element("button", { on("click") { count += step } }) { Text("$count × 2 = $doubled") }
+	val doubled by derived { count * 2 }
+	Element("button", { on("click") { count += step } }) { Text { "${textOf(count)} × 2 = ${textOf(doubled)}" } }
 }
 ```
 
 ## Script
 
-The `<script compose>` block is Kotlin. Its top-level statements become the body of the component function, in order.
+The `<script compose>` block is Kotlin. Its top-level statements become the body of the component function, in order, and run once.
 
 ### Props
 
 Each prop is declared on its own line with `prop val`, typed, with an optional default value. Props become the parameters of the component function, in
-declaration order, so a prop without a default value is required.
+declaration order, so a prop without a default value is required. Reading a prop gives the value the parent passes now.
 
 ```kotlin
 prop val label: String
@@ -57,8 +60,8 @@ prop val size: Size = Size.Md
 prop val select: (event: SelectEvent) -> Any? = {}
 ```
 
-A `prop var` is bindable: the component can assign it, and a parent can bind it with `@@` (see [two-way binding](#two-way-binding)). It compiles to the
-standard Compose pair of a value and a change callback.
+A `prop var` is bindable: the component can assign it, and a parent can bind it with `@@` (see [two-way binding](#two-way-binding)). It compiles to a
+value and a change callback. Without a binding, an assignment stays inside the component until the parent passes another value.
 
 ```html
 <!-- Slider.lithe -->
@@ -70,24 +73,25 @@ standard Compose pair of a value and a change callback.
 ```
 
 ```kotlin
-@Composable
-fun Slider(value: Int = 0, onValueChange: (Int) -> Unit = {})
+context(_: Ui)
+fun Slider(value: (() -> Int)? = null, onValueChange: (() -> (Int) -> Unit)? = null)
 ```
 
 ### State
 
-State is explicit: `var x by state(initial)` declares a reactive variable, remembered across recompositions. Every other declaration is plain Kotlin.
+State is explicit: `var x by state(initial)` declares a reactive variable. The markup, `derived` blocks and effects that read it update when it changes.
+Writing a value equal to the current one does nothing, so a list changes by assigning a new list (`items = items + item`).
 
-Derived values need no special syntax: a `val` computed from state is recomputed whenever the component recomposes, and Compose tracks reads at runtime, so
-calling a function that reads state works the same as reading it directly.
+A value computed from state is declared with `by derived { }`. It follows whatever its block reads, directly or through a function. A plain `val` is computed
+once, when the component is created, and the compiler warns when it reads state or a prop.
 
 ```kotlin
 var count by state(0)
-val doubled = count * 2
-val label = describe(count)
+val doubled by derived { count * 2 }
+val label by derived { describe(count) }
 ```
 
-State shared between components or files is regular Compose state (`mutableStateOf`) in any Kotlin file.
+State shared between components or files is a `state` declared at the top level of any Kotlin file.
 
 ### Effects
 
@@ -353,7 +357,11 @@ Blocks start with `@`, take a Kotlin expression in parentheses, and use Kotlin b
 }
 ```
 
-`key` identifies each item of a `@for`, so reordering a list moves its DOM nodes instead of rebuilding them.
+`@for` accepts what a Kotlin `for` loop does for lists, ranges, maps, arrays, sequences and strings. `key` identifies each item, so reordering a list moves
+its DOM nodes instead of rebuilding them, and two items can't share a key. Without a key an item is identified by its position.
+
+Inside `@if (user != null)` or `@if (shape is Circle)`, joined with `&&` or not, the checked name has its narrowed type, and so does the `@else` of
+`x == null` and `x !is T`. Other checks (`user.avatar != null`) don't narrow a prop or a `by` variable: declare a `val` derived from it instead.
 
 The first block of `@await` shows while the value loads, `@then` receives the value, `@catch` the error, and both are optional. A block that takes a
 parameter right after `@await` is the `@then` block, for the short form without a loading state:
@@ -403,14 +411,14 @@ The content between a component's tags is its default children. A lambda with pa
 
 ### Rendering children
 
-Children are props with a `@Composable` function type, the default ones are called `children`. `@children` renders them, `@name(args)` renders a named one
-with its arguments.
+Children are props with a `@Markup` function type, the default ones are called `children`. `@children` renders them, `@name(args)` renders a named one
+with its arguments. The markup follows the arguments: when a value passed to `@row(user)` changes, what reads `user` updates.
 
 ```html
 <script compose>
 	prop val items: List<User>
-	prop val header: @Composable () -> Unit
-	prop val row: @Composable (User) -> Unit
+	prop val header: @Markup () -> Unit
+	prop val row: @Markup (User) -> Unit
 </script>
 
 <table>

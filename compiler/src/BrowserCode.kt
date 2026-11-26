@@ -64,7 +64,8 @@ internal class BrowserCode(
 	private fun Import.path() = code.code.removePrefix("import").trim()
 
 	private companion object {
-		val BROWSER_PACKAGES = listOf("web.", "js.", "org.w3c.", "kotlinx.browser.", "kotlinx.dom.", "kotlin.js.", "seskar.")
+		/** Compose HTML only exists in the browser, so a component that mounts a composable keeps it out of static rendering. */
+		val BROWSER_PACKAGES = listOf("web.", "js.", "org.w3c.", "kotlinx.browser.", "kotlinx.dom.", "kotlin.js.", "seskar.", "org.jetbrains.compose.web.")
 
 		/** Names Kotlin/JS gives without an import. */
 		val GLOBALS = setOf("console", "js", "jsTypeOf", "undefined", "Promise", "Date", "JSON")

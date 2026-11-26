@@ -1,6 +1,6 @@
 <script compose>
 	prop val title: String
-	prop val children: @Composable () -> Unit
+	prop val children: @Markup () -> Unit
 </script>
 
 <section class="card">
