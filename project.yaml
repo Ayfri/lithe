@@ -1,5 +1,6 @@
 modules:
   - builder
+  - cli
   - compiler
   - devserver
   - examples/hello
