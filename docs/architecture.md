@@ -42,6 +42,28 @@ Kobweb's own static export runs the app in a headless browser; Lithe renders on 
 Kotlin/JS gives the smallest bundle and direct DOM access. Wasm needs a bigger initial download and goes through interop for every DOM call, which goes
 against the light runtime goal.
 
+### Browser target: Baseline early 2025
+
+Lithe targets browsers that support every web feature that reached [Baseline](https://web.dev/baseline) by early 2025. The runtime ships no polyfill
+and no legacy fallback, the generated JS and CSS use modern syntax and APIs directly (ES modules, CSS nesting, `:has()`, container queries, `@layer`), and the
+HTML uses modern loading primitives (`type="module"`, `modulepreload`, `fetchpriority`). A feature that became Baseline later is used only when the page
+stays correct without it.
+
+### Performance and SEO by default
+
+Every page is complete, semantic HTML before any JavaScript runs, so crawlers and users get the full content on the first response. Static parts of a page
+ship no JavaScript at all, and the output HTML, CSS and JS contain nothing that the page does not use.
+
+The compiler decides on its own which parts of a page are interactive: a component with no state, no event and no effect, whose children are static too,
+is rendered at build time only and never hydrated. There is no setting for it, the output is always the smallest one.
+
+### Browser-only code
+
+DOM event handlers, `mount`, `effect`, `@this` and element refs use browser types (`MouseEvent`, `window`, `HTMLCanvasElement`), which have no JVM
+equivalent: the typed DOM wrappers (`kotlin-browser`, `kotlinx-browser`) are published for JS and Wasm only. The compiler therefore writes two outputs per
+component. The JS output holds everything and uses the wrappers' types. The JVM output used for static rendering leaves those parts out, since they never
+run on the server. Props and callbacks between components stay in both outputs.
+
 ### A custom file format
 
 Components live in `.lithe` files instead of `.kt` files, so the template syntax is not limited by Kotlin's grammar, and template-only changes can be reloaded
