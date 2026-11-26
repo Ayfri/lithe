@@ -23,8 +23,7 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	val file = parsed.file
 	val diagnostics = Diagnostics(source)
 	val scanner = KotlinScanner(source.content, diagnostics)
-	val statements = Statements(source.content, scanner)
-	val script = file.script.flatMap(statements::split)
+	val script = parsed.script
 	val browser = BrowserCode(source.content, scanner, file.imports, script, diagnostics)
 	for (prop in file.props) {
 		val cause = browser.cause(prop.type.span) ?: prop.default?.let { browser.cause(it.span) } ?: continue

@@ -17,7 +17,7 @@ internal class HtmlHead {
 	}
 
 	/** Writes each element of a block apart, with the writer of the page. */
-	private inner class BlockUi(private val block: Int) : Ui() {
+	private inner class BlockUi(private val block: Int) : HeadUi() {
 		/** Writes the element being built, which receives its text. */
 		private lateinit var writer: HtmlUi
 
@@ -37,25 +37,13 @@ internal class HtmlHead {
 
 		override fun text(value: () -> String) = writer.text(value())
 
-		/** A comment has nothing to say in a head. */
-		override fun comment(text: String) {}
-
-		override fun staticHtml(html: String) = error("`@head` takes elements, not `StaticHtml`, which has no key.")
-
 		override fun choose(branch: () -> Int, content: (Int) -> Unit) {
 			val index = branch()
 			if (index >= 0) content(index)
 		}
 
-		override fun key(value: () -> Any?, content: () -> Unit) = error("`@head` takes no `Key`, its elements follow the state on their own.")
-
 		override fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit) {
 			for (item in items()) content { item }
 		}
-
-		override fun <T> await(load: suspend () -> T, pending: (() -> Unit)?, catch: ((() -> Throwable) -> Unit)?, content: (() -> T) -> Unit) =
-			error("`@head` takes no `Await`, put the `@head` in a component inside it.")
-
-		override fun head(content: context(Ui) () -> Unit) = error("`Head` can't be inside another one.")
 	}
 }

@@ -12,21 +12,17 @@ internal data class Narrowing(val name: String, val value: String) {
 		private val IS_NOT = Regex("([A-Za-z_]\\w*)\\s*!is\\s+([\\w.]+(?:<[^&|]*>)?\\??)")
 
 		/** What holds inside a branch whose [condition] is true. */
-		fun whenTrue(condition: String, names: Set<String>): List<Narrowing> {
-			if ("||" in condition) return emptyList()
-			return condition.split("&&").mapNotNull { part ->
-				val check = part.trim()
-				NOT_NULL.matchEntire(check)?.let { Narrowing(it.groupValues[1], "${it.groupValues[1]}!!") }
-					?: IS.matchEntire(check)?.let { Narrowing(it.groupValues[1], "${it.groupValues[1]} as ${it.groupValues[2]}") }
-			}.filter { it.name in names }
-		}
+		fun whenTrue(condition: String, names: Set<String>): List<Narrowing> =
+			if ("||" in condition) emptyList() else condition.split("&&").mapNotNull { checked(it.trim(), NOT_NULL, IS, names) }
 
 		/** What holds once [condition] was false. */
-		fun whenFalse(condition: String, names: Set<String>): List<Narrowing> {
-			val check = condition.trim()
-			val narrowing = IS_NULL.matchEntire(check)?.let { Narrowing(it.groupValues[1], "${it.groupValues[1]}!!") }
-				?: IS_NOT.matchEntire(check)?.let { Narrowing(it.groupValues[1], "${it.groupValues[1]} as ${it.groupValues[2]}") }
-			return listOfNotNull(narrowing?.takeIf { it.name in names })
+		fun whenFalse(condition: String, names: Set<String>) = listOfNotNull(checked(condition.trim(), IS_NULL, IS_NOT, names))
+
+		/** The narrowing of one [check] of a delegated name, written like [nullCheck] or [typeCheck]. */
+		private fun checked(check: String, nullCheck: Regex, typeCheck: Regex, names: Set<String>): Narrowing? {
+			val narrowing = nullCheck.matchEntire(check)?.let { Narrowing(it.groupValues[1], "${it.groupValues[1]}!!") }
+				?: typeCheck.matchEntire(check)?.let { Narrowing(it.groupValues[1], "${it.groupValues[1]} as ${it.groupValues[2]}") }
+			return narrowing?.takeIf { it.name in names }
 		}
 	}
 }

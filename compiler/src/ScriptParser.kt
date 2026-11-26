@@ -11,7 +11,7 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 		var run: Span? = null
 		var seenCode = false
 		fun flush() {
-			run?.let { chunks += Kotlin(text.substring(it.start, it.end), it) }
+			run?.let { chunks += text.kotlinAt(it) }
 			run = null
 		}
 
@@ -42,7 +42,7 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 					diagnostics.error(line, "a prop is written `prop val name: Type`, its name an identifier")
 				}
 				else -> {
-					if (!COMMENTS.matches(text.substring(line.start, line.end))) seenCode = true
+					if (!COMMENTS.matches(text.at(line))) seenCode = true
 					checkNestedProps(line)
 					run = Span(run?.start ?: line.start, line.end)
 				}
@@ -53,9 +53,9 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 	}
 
 	private fun import(line: Span): Import {
-		val path = text.substring(line.start, line.end).removePrefix("import").substringBefore("//").substringBefore("/*").trim().removeSuffix(";").trim()
+		val path = text.at(line).removePrefix("import").substringBefore("//").substringBefore("/*").trim().removeSuffix(";").trim()
 		val alias = path.substringAfter(" as ", "").trim()
-		return Import(Kotlin(text.substring(line.start, line.end), line), alias.ifEmpty { path.substringAfterLast('.') })
+		return Import(text.kotlinAt(line), alias.ifEmpty { path.substringAfterLast('.') })
 	}
 
 	private fun parseProp(line: Span, head: MatchResult): Prop? {
@@ -65,15 +65,13 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 			return null
 		}
 		val parts = scanner.splitTopLevel(Span(colon + 1, line.end), '=')
-		val default = parts.getOrNull(1)?.let { kotlin(Span(it.start, line.end)) }
-		return Prop(head.groupValues[3], kotlin(parts[0]), default, head.groupValues[1] == "var", line)
+		val default = parts.getOrNull(1)?.let { text.kotlinAt(Span(it.start, line.end)) }
+		return Prop(head.groupValues[3], text.kotlinAt(parts[0]), default, head.groupValues[1] == "var", line)
 	}
-
-	private fun kotlin(span: Span) = Kotlin(text.substring(span.start, span.end), span)
 
 	private fun checkNestedProps(line: Span) {
 		val inString = scanner.stringLineRanges(line).map { it.start }.toSet()
-		for (match in NESTED_PROP.findAll(text.substring(line.start, line.end))) {
+		for (match in NESTED_PROP.findAll(text.at(line))) {
 			val lineStart = line.start + match.range.first + 1
 			if (lineStart in inString) continue
 			val start = lineStart + match.value.indexOf("prop") - 1

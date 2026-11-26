@@ -8,6 +8,7 @@ import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.stateDeclarations
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.concurrent.thread
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.extension
@@ -67,14 +68,17 @@ class SiteBuild(
 
 		val render = work.resolve("render")
 		render.createDirectories()
-		KotlinJvmBuild(modules, toolchain, mavenCache, jvmSources).use { jvm ->
-			val classpath = jvm.classpath() ?: return false
-			timed("render") { render(classpath, render, template) }
-		}
+		val classpath = KotlinJvmBuild(modules, toolchain, mavenCache, jvmSources).use { it.classpath() } ?: return false
 
+		/** The render is a process of its own, so it runs while this one compiles and links the client. */
+		val messages = StringBuilder()
+		var rendered: Result<Unit>? = null
+		val renderer = thread { rendered = runCatching { context(messages) { timed("render") { render(classpath, render, template) } } } }
 		val client = KotlinJsBuild(modules, work.resolve("js"), toolchain, mavenCache, release = true, outputName = "app", generated = jsSources)
 		val link = client.use { it.run() }
-		contextOf<StringBuilder>().appendLine(link.log)
+		renderer.join()
+		contextOf<StringBuilder>().append(messages).appendLine(link.log)
+		rendered!!.getOrThrow()
 		if (!link.ok) return false
 
 		page(render, client.output)
@@ -86,9 +90,10 @@ class SiteBuild(
 	/** Compiles every `.lithe` file of the modules, or null with every error in the build log. */
 	context(log: StringBuilder)
 	private fun components(): List<Component>? {
-		val constants = modules.flatMap { it.sources("jvm") }.flatMap { constants(it.readText()) }.toSet()
-		val states = modules.flatMap { it.sources("jvm") + it.sources("js") }.distinct()
-			.fold(StateDeclarations()) { found, file -> found + stateDeclarations(file.readText()) }
+		val jvm = modules.flatMap { it.sources("jvm") }
+		val kotlin = (jvm + modules.flatMap { it.sources("js") }).distinct().associateWith { it.readText() }
+		val constants = jvm.flatMap { constants(kotlin.getValue(it)) }.toSet()
+		val states = kotlin.values.fold(StateDeclarations()) { found, code -> found + stateDeclarations(code) }
 		var failed = false
 		val components = modules.flatMap { module ->
 			val options = CompileOptions(constants, module.name, states)

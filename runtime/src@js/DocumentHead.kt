@@ -61,7 +61,7 @@ internal object DocumentHead {
 	}
 
 	/** Builds the elements apart from the page, each one updates itself whether it is in the head or not. */
-	private class BlockUi(private val block: Int, private val hydrating: () -> Boolean) : Ui() {
+	private class BlockUi(private val block: Int, private val hydrating: () -> Boolean) : HeadUi() {
 		/** The element being built, which receives its text. */
 		private lateinit var current: Element
 
@@ -86,10 +86,6 @@ internal object DocumentHead {
 			Effect { element.textContent = value() }
 		}
 
-		override fun comment(text: String) {}
-
-		override fun staticHtml(html: String) = error("`@head` takes elements, not `StaticHtml`, which has no key.")
-
 		override fun choose(branch: () -> Int, content: (Int) -> Unit) {
 			val index = Derived(branch)
 			Effect {
@@ -98,8 +94,6 @@ internal object DocumentHead {
 			}
 		}
 
-		override fun key(value: () -> Any?, content: () -> Unit) = error("`@head` takes no `Key`, its elements follow the state on their own.")
-
 		override fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit) {
 			val list = Derived(items)
 			Effect {
@@ -107,10 +101,5 @@ internal object DocumentHead {
 				untracked { for (item in values) content { item } }
 			}
 		}
-
-		override fun <T> await(load: suspend () -> T, pending: (() -> Unit)?, catch: ((() -> Throwable) -> Unit)?, content: (() -> T) -> Unit) =
-			error("`@head` takes no `Await`, put the `@head` in a component inside it.")
-
-		override fun head(content: context(Ui) () -> Unit) = error("`Head` can't be inside another one.")
 	}
 }

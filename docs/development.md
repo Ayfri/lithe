@@ -77,8 +77,11 @@ warm JVM, after 2 warm-up builds, with an edit to the app before each one.
 
 | Example  | Total    | Release link | Minification | Static rendering | Compiling the app (JVM + JS) |
 |----------|---------:|-------------:|-------------:|-----------------:|-----------------------------:|
-| `markup` | 3,506 ms |     2,652 ms |        87 ms |           222 ms |                       464 ms |
-| `todo`   | 4,580 ms |     2,887 ms |       105 ms |           335 ms |                     1,132 ms |
+| `markup` | 4,015 ms |     3,206 ms |        58 ms |           299 ms |                       708 ms |
+| `todo`   | 5,183 ms |     3,517 ms |        77 ms |           419 ms |                     1,449 ms |
+
+The page renders while the client links and is minified, so the phases add up to more than the total: against rendering first, that saves about 185 ms on
+`todo` (medians of 12 builds, 3 alternating rounds).
 
 A `cli` run starts a new JVM, which compiles everything cold: a build of `markup` with an empty cache takes 28.3 s to 28.4 s (3 runs), of which about 1.4 s
 download and run esbuild.
@@ -120,6 +123,9 @@ LITHE_BENCH=1 ./kotlin test -m e2e --include-classes='*BenchmarkTest'
 | `LITHE_BENCH_THROTTLE` | Slows the CPU down that many times.                                                                             |
 | `LITHE_BENCH_DIST`    | Measures the site in that folder instead, like the same page written with another library. The graphs are skipped. |
 | `LITHE_BENCH_PROFILE` | Prints the functions where the named operation spends its time. Point `LITHE_BENCH_DIST` to a build that isn't minified to read their names. |
+
+Two more benchmarks run on the JVM with the same variable: `RenderBenchmarkTest` (`-m runtime -p jvm`) renders a page of 1,000 rows, and
+`CompilerBenchmarkTest` (`-m compiler`) compiles the components of the examples and a large generated one. Both print their medians.
 
 The rows take their labels from a seeded generator, so every run renders the same ones. Close other programs while it runs, and compare runs made back to
 back: the times of one machine move by 10 to 20% between sessions.

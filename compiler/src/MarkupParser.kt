@@ -30,7 +30,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		pos = text.length
 	}
 
-	private fun kotlin(span: Span) = scanner.trim(span).let { Kotlin(text.substring(it.start, it.end), it) }
+	private fun kotlin(span: Span) = text.kotlinAt(scanner.trim(span))
 
 	/** Content mode, it stops at the end of the file, at an end tag of an open element, or at a `}` when [closesOnBrace]. [fills] is set in component content. */
 	private fun content(closesOnBrace: Boolean, fills: MutableList<Fill>? = null): List<Node> {
@@ -41,9 +41,8 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			if (value.isNotEmpty()) nodes += TextNode(value.toString(), Span(valueStart, pos))
 			value.clear()
 		}
-		fun append(string: String) {
+		fun startText() {
 			if (value.isEmpty()) valueStart = pos
-			value.append(string)
 		}
 
 		while (!atEnd) {
@@ -78,12 +77,12 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 					block(fills)?.let { nodes += it }
 				}
 				char == '&' -> {
-					append("")
-					val decoded = reference()
-					value.append(decoded)
+					startText()
+					value.append(reference())
 				}
 				else -> {
-					append(char.toString())
+					startText()
+					value.append(char)
 					pos++
 				}
 			}
@@ -146,7 +145,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 
 		val contentSpan = rawContent(name, start)
 		val span = Span(start, pos)
-		val css = text.substring(contentSpan.start, contentSpan.end)
+		val css = text.at(contentSpan)
 		return when {
 			name == "script" && attributes.any { it is StaticAttr && it.name == "kotlin" && it.value == null } -> {
 				scriptBlock(attributes, contentSpan, span)
@@ -545,7 +544,8 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 	}
 
 	private fun forBlock(start: Int): Node {
-		val parts = scanner.splitTopLevel(headParens("for"), ',')
+		val header = headParens("for")
+		val parts = scanner.listItems(header)
 		var key: Kotlin? = null
 		for (part in parts.drop(1)) {
 			val match = KEY.matchAt(text, part.start)
@@ -555,7 +555,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		val children = braceBody().children
 		val end = pos
 		val empty = if (elseKeyword() != null && peek() == '{') braceBody().children else emptyList<Node>().also { pos = end }
-		return ForNode(kotlin(parts[0]), key, children, empty, Span(start, pos))
+		return ForNode(kotlin(parts.firstOrNull() ?: header), key, children, empty, Span(start, pos))
 	}
 
 	private fun awaitBlock(start: Int): Node {
@@ -604,7 +604,6 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 
 	private companion object {
 		val END_TAG = Regex("</([A-Za-z][A-Za-z0-9_.-]*)")
-		val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
 		val REFERENCE = Regex("(?:[A-Za-z_]\\w*\\s*)?::\\s*[A-Za-z_]\\w*")
 		val PARAMETER = Regex("([A-Za-z_]\\w*)\\s*:")
 		val KEY = Regex("key\\s*=(?!=)")

@@ -3,10 +3,10 @@ package io.github.ayfri.lithe.compiler
 /** A top-level statement of `<script kotlin>`, [declares] holds the names it declares. */
 class Statement(val code: Kotlin, val declares: List<String>) {
 	/** The code without the comments and annotations in front of it. */
-	val declaration get() = stripPrefix(code.code)
+	val declaration by lazy { stripPrefix(code.code) }
 
 	/** True for a call of [function] with a block: `mount { }`. */
-	fun calls(function: String) = Regex("$function\\s*\\{").matchesAt(declaration, 0)
+	fun calls(function: String) = declaration.startsWith(function) && declaration.drop(function.length).trimStart().startsWith('{')
 }
 
 /** Splits the script into statements where Kotlin ends them: at a new line, unless one of the two lines shows that the statement goes on. */
@@ -18,16 +18,11 @@ internal class Statements(private val text: String, private val scanner: KotlinS
 			if (previous != null && continues(previous, line)) spans[spans.lastIndex] =
 				Span(previous.start, line.end) else spans += line
 		}
-		return spans.map {
-			Statement(
-				Kotlin(text.substring(it.start, it.end), it),
-				declaredNames(text.substring(it.start, it.end))
-			)
-		}
+		return spans.map { span -> text.kotlinAt(span).let { Statement(it, declaredNames(it.code)) } }
 	}
 
 	private fun continues(previous: Span, line: Span): Boolean {
-		val before = text.substring(previous.start, previous.end)
+		val before = text.at(previous)
 		/** Comments and annotations on their own lines belong to the statement that follows. */
 		return stripPrefix(before).isEmpty() || CONTINUES.matchesAt(
 			text,

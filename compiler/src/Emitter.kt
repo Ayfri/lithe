@@ -192,8 +192,7 @@ internal class Emitter(
 		val values = bindings.mapIndexed { index, binding ->
 			binding ?: return@mapIndexed null
 			val (condition, match) = binding
-			val offset = match.range.last + 1
-			val expr = Kotlin(condition.code.substring(offset), Span(condition.span.start + offset, condition.span.end))
+			val expr = condition.from(match.range.last + 1)
 			val used = used(expr.span)
 			val value = "__if${ifs++}"
 			/** The value is computed outside the conditions, so it narrows again what the conditions before it checked. */
@@ -243,7 +242,7 @@ internal class Emitter(
 		nodes(branch.children)
 	}
 
-	private fun used(span: Span) = scanner.references(span).mapTo(HashSet()) { source.content.substring(it.start, it.end) }
+	private fun used(span: Span) = scanner.references(span).mapTo(HashSet()) { source.content.at(it) }
 
 	/** A `Choose` over the index of the branch a Kotlin `when` picks. A branch redeclares the subject it uses with the type its condition checks. */
 	private fun choose(node: WhenNode) {
@@ -252,9 +251,7 @@ internal class Emitter(
 		val name = declared?.groupValues?.get(1) ?: subject?.code?.takeIf { IDENTIFIER.matches(it) }
 		/** What a declared subject holds, which the branches read again, so it is shared with them. */
 		val value = declared?.let {
-			val offset = it.range.last + 1
-			val expr = Kotlin(subject.code.substring(offset), Span(subject.span.start + offset, subject.span.end))
-			"__when${whens++}".also { value -> shared(value, emptyList(), expr) }
+			"__when${whens++}".also { value -> shared(value, emptyList(), subject.from(it.range.last + 1)) }
 		}
 		val head = if (value == null) subject?.let(::code) else declared.value + value
 		writer.line("${use("Choose")}({")
@@ -291,10 +288,8 @@ internal class Emitter(
 	private fun loop(node: ForNode) {
 		val match = checkNotNull(LOOP_HEADER.find(node.header.code)) { "a `@for` header is `item in items`" }
 		val (pattern, type) = match.destructured
-		val start = node.header.span.start + match.range.last + 1
-		val items = Kotlin(node.header.code.substring(match.range.last + 1), Span(start, node.header.span.end))
-		val itemsCode = "${use("loopItems")}(${code(items)})"
-		val loopNames = IDENTIFIER.findAll(pattern).map { it.value }.filterNot { it == "_" }.toList()
+		val itemsCode = "${use("loopItems")}(${code(node.header.from(match.range.last + 1))})"
+		val loopNames = identifiers(pattern)
 		fun rows(list: String) = withLocals(loopNames) {
 			val key = node.key?.let { ", { $pattern$type -> ${code(it)} }" }.orEmpty()
 			val destructured = pattern.startsWith('(')
@@ -333,8 +328,7 @@ internal class Emitter(
 
 	private fun await(node: AwaitNode) {
 		val binding = VAL_BINDING.find(node.header.code)
-		val offset = binding?.let { it.range.last + 1 } ?: 0
-		val loader = Kotlin(node.header.code.substring(offset), Span(node.header.span.start + offset, node.header.span.end))
+		val loader = node.header.from(binding?.let { it.range.last + 1 } ?: 0)
 		writer.line("${use("Await")}(")
 		writer.indented {
 			writer.line("{ ${whole(code(loader))} },")
@@ -474,8 +468,8 @@ internal class Emitter(
 		val call = identifier(node.name) + if (nullable) "?.invoke" else ""
 		val args = node.args?.let { arguments ->
 			code(arguments)
-			scanner.splitTopLevel(arguments.span, ',').filter { it.start < it.end }.joinToString { span ->
-				val argument = source.content.substring(span.start, span.end)
+			scanner.listItems(arguments.span).joinToString { span ->
+				val argument = source.content.at(span)
 				val named = NAMED_ARGUMENT.find(argument)
 				val value = argument.substring(named?.range?.last?.plus(1) ?: 0).trim()
 				/** A trailing line comment would swallow the closing brace. */
@@ -672,7 +666,7 @@ internal class Emitter(
 			for (function in functions) writer.line("${identifier(function.name)} = { ::${identifier(function.name)} },")
 			for (fill in component.fills) {
 				val pattern = fill.params?.code?.trim().orEmpty()
-				val declared = IDENTIFIER.findAll(pattern).map { it.value }.filterNot { it == "_" }.toList()
+				val declared = identifiers(pattern)
 				val destructured = pattern.startsWith('(')
 				val parameters = if (destructured) listOf("__item") else declared.takeIf { pattern.isNotEmpty() }
 					?.let { splitCommas(pattern).map { name -> name.trim().let { if (it == "_") it else "__$it" } } }.orEmpty()
@@ -703,7 +697,7 @@ internal class Emitter(
 			is EventAttr -> {
 				val params = attribute.params?.code
 				val head = "${prefix(attribute.event)}{ {${params?.let { " $it ->" }.orEmpty()}"
-				withLocals(params?.let { IDENTIFIER.findAll(it).map { match -> match.value }.toList() }.orEmpty()) {
+				withLocals(identifiers(params.orEmpty())) {
 					/** A handler that needs the browser stays a prop of the static output, without its body. */
 					if (platform == Platform.Jvm && browser.cause(attribute.body.span, locals) != null) writer.line("$head} },")
 					else writer.block(head, "} },") { writer.line(code(attribute.body)) }
@@ -724,7 +718,7 @@ internal class Emitter(
 
 	/** The code of a fragment as it goes into the output, and the check that static rendering can run it. */
 	private fun code(fragment: Kotlin): String {
-		for (reference in scanner.references(fragment.span)) referenced += source.content.substring(reference.start, reference.end)
+		referenced += used(fragment.span)
 		if (platform == Platform.Jvm) browser.cause(fragment.span, locals)?.let { cause ->
 			diagnostics.error(
 				fragment.span,
@@ -744,8 +738,11 @@ internal class Emitter(
 	private inline fun withLocals(declared: List<String>, body: () -> Unit) {
 		val outerLocals = locals
 		val outerDelegated = delegated
-		locals = outerLocals + declared
-		delegated = outerDelegated + declared
+		/** Most lists declare nothing, and copying the names of a large script for each of them takes most of the compilation. */
+		if (declared.isNotEmpty()) {
+			locals = outerLocals + declared
+			delegated = outerDelegated + declared
+		}
 		body()
 		locals = outerLocals
 		delegated = outerDelegated
@@ -765,7 +762,6 @@ internal class Emitter(
 		/** The runtime names a component can write in its own Kotlin. */
 		val RUNTIME_NAMES = listOf("state", "derived", "ref", "on", "untracked", "onDispose")
 		val BROWSER_NAMES = listOf("mount", "effect")
-		val IDENTIFIER = Regex("[A-Za-z_]\\w*")
 		val NAMED_ARGUMENT = Regex("^\\s*[A-Za-z_]\\w*\\s*=(?!=)")
 
 		/** A branch that checks one type, with or without a guard: `is Circle`, `is List<*> if x`. */

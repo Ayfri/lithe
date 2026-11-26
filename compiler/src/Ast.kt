@@ -3,6 +3,19 @@ package io.github.ayfri.lithe.compiler
 /** A verbatim slice of Kotlin code, [span] anchors it in the source so later phases can map errors back. */
 data class Kotlin(val code: String, val span: Span)
 
+/** The part of this text that [span] covers. */
+internal fun String.at(span: Span) = substring(span.start, span.end)
+
+internal fun String.kotlinAt(span: Span) = Kotlin(at(span), span)
+
+/** What follows the first [offset] characters, the value of a `val name = value` condition for instance. */
+internal fun Kotlin.from(offset: Int) = Kotlin(code.substring(offset), Span(span.start + offset, span.end))
+
+internal val IDENTIFIER = Regex("[A-Za-z_]\\w*")
+
+/** The names a pattern like `item`, `a, b` or `(a, _)` declares. */
+internal fun identifiers(pattern: String) = IDENTIFIER.findAll(pattern).map { it.value }.filterNot { it == "_" }.toList()
+
 data class LitheFile(
 	val imports: List<Import>,
 	val props: List<Prop>,

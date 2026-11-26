@@ -117,12 +117,18 @@ private class HtmlElementScope : ElementScope() {
  * A carriage return is written `&#13;` in both, since the parser turns a literal `\r\n` or `\r` into `\n`.
  */
 fun StringBuilder.appendEscaped(text: String, attribute: Boolean): StringBuilder {
-	for (char in text) when {
-		char == '&' -> append("&amp;")
-		char == '<' && !attribute -> append("&lt;")
-		char == '"' && attribute -> append("&quot;")
-		char == '\r' -> append("&#13;")
-		else -> append(char)
+	/** The runs between escapes are appended whole. */
+	var written = 0
+	for (index in text.indices) {
+		val escaped = when (text[index]) {
+			'&' -> "&amp;"
+			'<' if !attribute -> "&lt;"
+			'"' if attribute -> "&quot;"
+			'\r' -> "&#13;"
+			else -> continue
+		}
+		append(text, written, index).append(escaped)
+		written = index + 1
 	}
-	return this
+	return if (written == 0) append(text) else append(text, written, text.length)
 }
