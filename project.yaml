@@ -13,6 +13,7 @@ modules:
   - examples/features/effects
   - examples/features/flow
   - examples/features/head
+  - examples/features/lists
   - examples/features/markup
   - examples/features/shared
   - examples/features/state

@@ -60,6 +60,36 @@ class HydrationTest {
 		}
 	}
 
+	/** The page is complete before its script runs, so a user can fill a form in between. */
+	@Test
+	fun whatTheUserTypedBeforeHydrationIsKept() {
+		assumeTrue(Chrome.executable != null, "No Chrome found, set CHROME to its path")
+		val site = Site.of("examples/todo")
+		quiet.write {
+			Chrome.shared.page().use { page ->
+				page.beforeEveryLoad(
+					"""
+					document.addEventListener('readystatechange', () => {
+						if (document.readyState !== 'interactive') return;
+						document.querySelector('#draft').value = 'Typed early';
+						document.querySelector('#show-done').click();
+					});
+					""",
+				)
+				site.serve { url ->
+					page.navigate(url)
+					assertEquals("Typed early", page.string("document.querySelector('#draft').value"))
+					assertEquals("false", page.string("String(document.querySelector('#show-done').checked)"))
+					assertEquals("false", page.string("String(document.querySelector('#add').disabled)"))
+					val shown = page.string("String(document.querySelectorAll('#todos li').length)")
+					assertEquals(page.string("String(document.querySelectorAll('#todos li:not(.done)').length)"), shown, "done tasks are hidden")
+					/** The textarea is bound to the same state. */
+					assertEquals("Typed early", page.string("document.querySelector('#notes').value"))
+				}
+			}
+		}
+	}
+
 	private fun String.replaceExisting(old: String, new: String): String {
 		check(old in this) { "$old isn't in the page" }
 		return replaceFirst(old, new)
