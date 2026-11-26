@@ -1,7 +1,7 @@
 # Dev server
 
 The `devserver` module serves an app while you edit it. It rebuilds the Kotlin/JS code in its own JVM when a file changes and tells every open browser tab
-to reload, to swap a stylesheet, or to show the build error. Apart from the JDK it only depends on the Kotlin Build Tools API, which it builds with.
+to reload, to swap a stylesheet, or to show the build error. It builds with the `builder` module, which runs the Kotlin Build Tools API.
 
 ## Running
 
@@ -107,11 +107,13 @@ libraries the toolchain adds with `compose: enabled` gave 49 files and 15 MB of 
 
 ## Limits
 
+- Serving an app with `.lithe` components isn't possible yet, because the dev build compiles Kotlin sources only. [Build](development.md#static-sites)
+  such an app with the `cli` module.
 - Watching directories on macOS isn't possible without polling, because the JDK watcher polls there: changes show up with a delay.
 - More than a few tabs on one origin isn't possible, because each tab holds one of the 6 HTTP/1.1 connections a browser opens per origin.
 - Network access isn't possible by default, because the server binds to `127.0.0.1` and rejects any `Host` other than the loopback names and the bind
   address (DNS rebinding guard). `--host 0.0.0.0` lifts both, and exposes the served files and the event stream to the network.
-- Using the link output of the toolchain isn't possible, because the compiler 2.4.20 writes one file per source file with broken relative imports in the
+- Using the link output of the toolchain isn't possible, because the compiler 2.4.21 writes one file per source file with broken relative imports in the
   Compose runtime modules, see [Browser target](runtime.md#browser-target). The dev build links one file per Kotlin module instead, which loads.
 - Building a module the toolchain has never built isn't possible, because the library klibs and the Compose compiler plugin are taken from the toolchain
   cache: build it once with `kotlin build -m <module>` first.
@@ -119,8 +121,8 @@ libraries the toolchain adds with `compose: enabled` gave 49 files and 15 MB of 
   and the relative `dependencies:`. Compiler options and other settings are ignored.
 - Finding the toolchain cache on macOS and Linux isn't verified: only the Windows location (the default of `--shared-cache-dir` printed by `kotlin --help`)
   is. `--toolchain-cache` overrides the default.
-- Relying on a stable compiler interface isn't possible, because the Kotlin Build Tools API is experimental. The dependency is pinned to 2.4.20 in
-  `devserver/module.yaml` and has to follow the Kotlin version of the toolchain.
+- Relying on a stable compiler interface isn't possible, because the Kotlin Build Tools API is experimental. The dependency is pinned in
+  `builder/module.yaml` and has to follow the Kotlin version of `kotlin.module-template.yaml`.
 - Keeping the page state across Kotlin edits isn't possible, because the output is reloaded as a whole.
 - Following symlinks out of a served root isn't possible, because every path is checked against the real path of its root.
 - Old browsers aren't supported, because the client targets Baseline early 2025 (ES modules, `EventSource`, the Popover API) and has no fallback.

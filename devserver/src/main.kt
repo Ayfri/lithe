@@ -1,5 +1,8 @@
 package io.github.ayfri.lithe.devserver
 
+import io.github.ayfri.lithe.builder.KotlinJsBuild
+import io.github.ayfri.lithe.builder.Toolchain
+import io.github.ayfri.lithe.builder.loadModules
 import java.nio.file.Path
 import kotlin.system.exitProcess
 
@@ -12,7 +15,12 @@ fun main(args: Array<String>) {
 	}
 	try {
 		val build = options.moduleDir?.let {
-			KotlinJsBuild(loadModules(it), options.projectDir, Toolchain(options.wrapper, options.projectDir), options.toolchainCache.resolve(".m2.cache"))
+			KotlinJsBuild(
+				loadModules(it),
+				options.projectDir.resolve("build/lithe-dev/${it.fileName}"),
+				Toolchain(options.wrapper, options.projectDir),
+				options.toolchainCache.resolve(".m2.cache"),
+			)
 		}
 		val server = DevServer(options, build)
 		server.start()

@@ -1,24 +1,24 @@
-package io.github.ayfri.lithe.devserver
+package io.github.ayfri.lithe.builder
 
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.extension
 
-/** A project module as the dev build sees it: its sources and the sibling modules it lists by relative path under `dependencies:`. */
+/** A project module as the builds see it: its sources and the sibling modules it lists by relative path under `dependencies:`. */
 class KotlinModule(val dir: Path, val dependencies: List<KotlinModule>) {
 	val name = dir.fileName.toString()
 	private val yaml = Files.readString(dir.resolve("module.yaml"))
 
-	/** A `kmp/` product keeps its shared code in `src` and its JS code in `src@js`, any other product compiles both folders as one platform. */
+	/** A `kmp/` product keeps its shared code in `src` and platform code in `src@js` or `src@jvm`, any other product compiles `src` and `src@js` as one. */
 	val multiplatform = "kmp/" in yaml
 	val compose = COMPOSE.containsMatchIn(yaml)
 
 	/** Listed on every access: files are added and removed while the server runs. */
-	val sources get() = kotlinFiles(dir.resolve("src")) + kotlinFiles(dir.resolve("src@js"))
+	fun sources(platform: String) = kotlinFiles(dir.resolve("src")) + kotlinFiles(dir.resolve("src@$platform"))
 	val commonSources get() = if (multiplatform) kotlinFiles(dir.resolve("src")) else emptyList()
 
 	/** Changes when a source or the module file changes: the dev build recompiles the module when it differs from the last compiled one. */
-	fun stamp() = (sources + listOf(dir.resolve("module.yaml"))).map { "$it ${Files.getLastModifiedTime(it).toMillis()} ${Files.size(it)}" }
+	fun stamp() = (sources("js") + listOf(dir.resolve("module.yaml"))).map { "$it ${Files.getLastModifiedTime(it).toMillis()} ${Files.size(it)}" }
 
 	private companion object {
 		val COMPOSE = Regex("""(?m)^\s*compose:\s*(enabled|\n\s+enabled:\s*true)\s*$""")

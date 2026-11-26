@@ -2,6 +2,8 @@ package io.github.ayfri.lithe.devserver
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.github.ayfri.lithe.builder.Build
+import io.github.ayfri.lithe.builder.BuildResult
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path

@@ -1,5 +1,8 @@
 package io.github.ayfri.lithe.devserver
 
+import io.github.ayfri.lithe.builder.defaultToolchainCache
+import io.github.ayfri.lithe.builder.loadModules
+import io.github.ayfri.lithe.builder.toolchainWrapper
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.time.Duration
@@ -61,7 +64,7 @@ data class DevServerOptions(
 			} ?: default
 
 			val moduleDir = flags["--module"]?.let { path(it.single()) }
-			val wrapper = projectDir.resolve(if (System.getProperty("os.name").startsWith("Windows")) "kotlin.bat" else "kotlin")
+			val wrapper = toolchainWrapper(projectDir)
 			if (moduleDir != null) require(Files.isRegularFile(wrapper)) { "No kotlin wrapper in $projectDir, pass --project" }
 			val moduleRoots = moduleDir?.let { listOf(it.resolve("resources"), projectDir.resolve("build/lithe-dev/${it.fileName}/out")) }
 			val roots = flags["--root"].orEmpty().map(::path).ifEmpty { requireNotNull(moduleRoots) { "Pass --module or --root" } }
@@ -85,17 +88,3 @@ data class DevServerOptions(
 
 /** An IPv6 address needs its brackets in a URL and in the `Host` header: `::1` becomes `[::1]`. */
 internal fun bracketed(host: String) = if (':' in host && !host.startsWith("[")) "[$host]" else host
-
-/**
- * The shared cache directory of the toolchain, the default of its `--shared-cache-dir`. Only the Windows location is verified (it is the one printed by
- * `kotlin --help`), the macOS and Linux ones follow the platform conventions and `--toolchain-cache` overrides them.
- */
-private fun defaultToolchainCache(): Path {
-	val os = System.getProperty("os.name")
-	val home = Path.of(System.getProperty("user.home"))
-	return when {
-		os.startsWith("Windows") -> Path.of(System.getenv("LOCALAPPDATA") ?: home.resolve("AppData/Local").toString(), "JetBrains/Kotlin")
-		os.startsWith("Mac") -> home.resolve("Library/Caches/JetBrains/Kotlin")
-		else -> Path.of(System.getenv("XDG_CACHE_HOME") ?: home.resolve(".cache").toString(), "JetBrains/Kotlin")
-	}
-}

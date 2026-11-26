@@ -1,5 +1,8 @@
 package io.github.ayfri.lithe.devserver
 
+import io.github.ayfri.lithe.builder.KotlinJsBuild
+import io.github.ayfri.lithe.builder.Toolchain
+import io.github.ayfri.lithe.builder.loadModules
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.nio.file.Files
 import java.nio.file.Path
@@ -37,7 +40,7 @@ class KotlinJsBuildTest {
 		assumeTrue(Files.isDirectory(options.toolchainCache.resolve(".m2.cache")), "No toolchain cache at ${options.toolchainCache}")
 		return KotlinJsBuild(
 			loadModules(options.moduleDir!!),
-			options.projectDir,
+			options.projectDir.resolve("build/lithe-dev/hello"),
 			Toolchain(options.wrapper, options.projectDir),
 			options.toolchainCache.resolve(".m2.cache"),
 		).also { build = it }

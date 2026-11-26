@@ -1,6 +1,25 @@
-package io.github.ayfri.lithe.devserver
+package io.github.ayfri.lithe.builder
 
 import java.nio.file.Path
+import kotlin.time.TimeSource
+
+/** The wrapper script of the toolchain project in [projectDir]. */
+fun toolchainWrapper(projectDir: Path): Path =
+	projectDir.resolve(if (System.getProperty("os.name").startsWith("Windows")) "kotlin.bat" else "kotlin")
+
+/**
+ * The shared cache directory of the toolchain, the default of its `--shared-cache-dir`. Only the Windows location is verified (it is the one printed by
+ * `kotlin --help`), the macOS and Linux ones follow the platform conventions and `--toolchain-cache` overrides them.
+ */
+fun defaultToolchainCache(): Path {
+	val os = System.getProperty("os.name")
+	val home = Path.of(System.getProperty("user.home"))
+	return when {
+		os.startsWith("Windows") -> Path.of(System.getenv("LOCALAPPDATA") ?: home.resolve("AppData/Local").toString(), "JetBrains/Kotlin")
+		os.startsWith("Mac") -> home.resolve("Library/Caches/JetBrains/Kotlin")
+		else -> Path.of(System.getenv("XDG_CACHE_HOME") ?: home.resolve(".cache").toString(), "JetBrains/Kotlin")
+	}
+}
 
 /**
  * Runs the toolchain wrapper in [workDir]: the wrapper finds the project from its working directory. The output is decoded as UTF-8 because the
@@ -11,14 +30,14 @@ class Toolchain(private val wrapper: Path, private val workDir: Path) {
 	private var current: Process? = null
 
 	fun run(vararg args: String): BuildResult {
-		val start = System.nanoTime()
+		val start = TimeSource.Monotonic.markNow()
 		val process = ProcessBuilder(wrapper.toString(), *args).directory(workDir.toFile()).redirectErrorStream(true).start()
 		/** The child gets no input, so it cannot read or wait on the terminal of the server. */
 		process.outputStream.close()
 		current = process
 		try {
 			val log = process.inputReader(Charsets.UTF_8).readText()
-			return BuildResult(process.waitFor() == 0, ANSI.replace(log, "").trim(), (System.nanoTime() - start) / 1_000_000)
+			return BuildResult(process.waitFor() == 0, ANSI.replace(log, "").trim(), start.elapsedNow().inWholeMilliseconds)
 		} finally {
 			current = null
 		}
