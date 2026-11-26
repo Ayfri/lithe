@@ -1,0 +1,7 @@
+product: js/app
+
+dependencies:
+  - ../../runtime
+
+settings:
+  compose: enabled

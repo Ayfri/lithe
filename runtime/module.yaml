@@ -1,0 +1,9 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, js]
+
+dependencies:
+  - $compose.runtime: exported
+
+settings:
+  compose: enabled
