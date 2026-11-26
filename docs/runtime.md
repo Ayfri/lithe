@@ -227,7 +227,7 @@ fun Counter(nested: context(Ui) () -> Unit) {
 }
 ```
 
-Compose is most of the download of such a site: the example's client is 129.0 KB (Brotli), against 21.1 KB for `todo`.
+Compose is most of the download of such a site: the example's client is 129.0 KB (Brotli), against 20.3 KB for `todo`, as of [Bundle size](#bundle-size).
 
 What isn't possible yet:
 
@@ -265,13 +265,17 @@ directly, and site builds [minify](development.md#minification) the result.
 - **No hydration markers.** The server writes the HTML a person would write, the client matches it by walking the tree. Markers would add bytes to every
   page.
 - **Linked subscriptions.** The reactive graph links each source to its readers through linked lists, in the style of alien-signals: a run that reads
-  what the previous one read allocates nothing, and leaving a source takes the same time whatever the number of its readers. With arrays, selecting a row
-  of a 10,000 row table took 179 ms, against 20 ms with links (see [Table operations](#table-operations)).
+  what the previous one read allocates nothing, and leaving a source takes the same time whatever the number of its readers. The measurement behind the
+  choice, on 2026-11-26 with nothing else changed: selecting a row of a 10,000 row table takes 179 ms with arrays and 20 ms with links.
+  [Table operations](#table-operations) has the time of the whole runtime.
 - **Property event handlers.** See `on` above. Listener modifiers (`once`, `passive`) will switch to `addEventListener` with an `AbortSignal`.
 - **Compose stays usable, outside the runtime.** Lithe nodes are plain DOM nodes and `hydrate` takes any element, so `runtime-compose` is two short
   functions, and the runtime has no Compose dependency, see [Compose](#compose).
 
 ## Performance
+
+The measurement behind the choice of Lithe's own runtime over Compose. [Table operations](#table-operations) and [Bundle size](#bundle-size) have the
+times and sizes of the runtime.
 
 Measured on 2026-11-26 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21, headless Chrome, on the page of `examples/todo`
 and the same page written with Svelte 5.59.2. Every client is minified and served with Brotli, the Lithe one as the site build writes it. The Compose client
@@ -301,22 +305,22 @@ rows marked 10k.
 
 | Operation                  | Lithe | Svelte |
 |----------------------------|------:|-------:|
-| Hydrate 1k rows (40 loads) |  30.6 |   15.6 |
-| Create 1k rows             |  16.6 |    7.5 |
-| Replace 1k rows            |  23.3 |   13.2 |
-| Update every 10th row      |   1.2 |    1.0 |
-| Select a row               |   2.3 |    1.0 |
-| Swap two rows              |   0.6 |    0.6 |
-| Move the last row first    |   0.7 |    0.6 |
-| Reverse 1k rows            |   8.5 |   47.5 |
-| Remove a row               |   0.7 |    0.6 |
-| Append 1k rows             |  12.6 |    8.1 |
-| Clear 1k rows              |   7.4 |    6.8 |
-| Create 10k rows            | 136.1 |   74.6 |
-| Select a row of 10k        |  20.2 |    6.5 |
-| Clear 10k rows             |  72.3 |   67.8 |
-| Heap with 10k rows (MB)    |  16.4 |   13.0 |
-| `app.mjs` (gzip, bytes)    | 24,512 | 24,689 |
+| Hydrate 1k rows (40 loads) |  25.1 |   16.8 |
+| Create 1k rows             |  15.0 |    9.2 |
+| Replace 1k rows            |  21.9 |   15.7 |
+| Update every 10th row      |   1.0 |    1.0 |
+| Select a row               |   1.2 |    0.9 |
+| Swap two rows              |   0.7 |    0.6 |
+| Move the last row first    |   0.7 |    0.7 |
+| Reverse 1k rows            |   8.3 |   45.6 |
+| Remove a row               |   0.9 |    0.6 |
+| Append 1k rows             |  12.4 |    7.1 |
+| Clear 1k rows              |   7.2 |    7.4 |
+| Create 10k rows            | 119.6 |   70.7 |
+| Select a row of 10k        |   9.5 |    6.8 |
+| Clear 10k rows             |  68.5 |   68.2 |
+| Heap with 10k rows (MB)    |  16.6 |   13.0 |
+| `app.mjs` (gzip, bytes)    | 23,069 | 24,689 |
 
 Creating rows is where Lithe is behind: it creates each element and its attributes one call at a time, where Svelte clones a parsed template per row.
 
@@ -334,7 +338,8 @@ Measured on 2026-11-26 with Kotlin 2.4.21 and esbuild 0.28.2, on the smallest ex
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |    131,453 | 25,079 | 20,888 |  259,505 | 43,141 | 34,813 |
-| `esbuild --minify` alone                            |     52,723 | 15,774 | 14,055 |  104,085 | 27,727 | 23,849 |
-| **As the site build writes it**                     |     40,085 | 13,863 | 12,289 |   77,012 | 23,946 | 21,078 |
-| Same, with the numbered fields renamed too (unsafe) |     36,978 | 13,380 | 11,858 |   71,258 | 23,169 | 20,447 |
+| As linked                                           |     86,411 | 17,290 | 14,536 |  245,415 | 41,585 | 33,728 |
+| `esbuild --bundle --minify` alone                   |     33,155 | 10,808 |  9,739 |   96,112 | 26,530 | 22,919 |
+| **As the site build writes it**                     |     26,575 |  9,699 |  8,694 |   72,389 | 22,995 | 20,341 |
+
+A `Regex` anywhere in a client adds Kotlin's regex engine, about 13 KB of minified code on `markup`, so the runtime's browser code uses none.

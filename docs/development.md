@@ -48,8 +48,8 @@ into the build cache and checks it against the registry checksum, so neither Nod
 - The polyfills of the ES2015 link are removed, because every Baseline browser has those functions. A polyfill the build doesn't know fails it, so a needed
   one is never dropped silently.
 - `--bundle` tree shakes and `--minify --target=es2022` minifies.
-- `--mangle-props=_k\$$` shortens the members Kotlin renames. Its numbered fields (`_1`) keep their names, which costs 0.6 KB (Brotli) on `todo`: the pattern
-  that matches them also renames data keys like `address_line_1`, and a component reading such a key from JSON would break.
+- `--mangle-props=_k\$$` shortens the members Kotlin renames. Its numbered fields (`_1`) keep their names: the pattern that matches them also renames data
+  keys like `address_line_1`, and a component reading such a key from JSON would break. The clients of `markup` and `todo` have no numbered field.
 
 esbuild is chosen over SWC for its speed, for about 2 KB of difference in output size on a Kotlin/JS site. A site ships no source map. The
 [dev server](dev-server.md) doesn't minify.
