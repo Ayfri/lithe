@@ -5,17 +5,20 @@ import androidx.compose.runtime.Composition
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.snapshots.Snapshot
-import kotlinx.browser.window
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import web.dom.Element
 import kotlin.coroutines.CoroutineContext
-import org.w3c.dom.Element as DomElement
 
 private external fun queueMicrotask(callback: () -> Unit)
+
+private external fun requestAnimationFrame(callback: (time: Double) -> Unit): Int
+
+private external fun cancelAnimationFrame(id: Int)
 
 /** A hydrated composition. */
 class Hydration internal constructor(private val composition: Composition, private val recomposer: Recomposer) {
@@ -32,13 +35,14 @@ class Hydration internal constructor(private val composition: Composition, priva
  * State writes are applied in a microtask, so all writes of one handler become one notification. Recomposition runs on `requestAnimationFrame`,
  * which merges several input events into one frame and sleeps in hidden tabs.
  */
-fun hydrate(root: DomElement, content: @Composable () -> Unit): Hydration {
+fun hydrate(root: Element, content: @Composable () -> Unit): Hydration {
 	val context = Scheduler.context
 	val recomposer = Recomposer(context)
 	CoroutineScope(context).launch(start = CoroutineStart.UNDISPATCHED) { recomposer.runRecomposeAndApplyChanges() }
 	val applier = DomApplier(root)
 	val composition = Composition(applier, recomposer)
 	composition.setContent(content)
+	/** The applier already finished after applying the changes, a content that composes nothing applies none. */
 	applier.finishHydration()
 	return Hydration(composition, recomposer)
 }
@@ -67,7 +71,7 @@ private object MicrotaskDispatcher : CoroutineDispatcher() {
 
 private object AnimationFrameClock : MonotonicFrameClock {
 	override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = suspendCancellableCoroutine { continuation ->
-		val id = window.requestAnimationFrame { continuation.resumeWith(runCatching { onFrame((it * 1_000_000).toLong()) }) }
-		continuation.invokeOnCancellation { window.cancelAnimationFrame(id) }
+		val id = requestAnimationFrame { continuation.resumeWith(runCatching { onFrame((it * 1_000_000).toLong()) }) }
+		continuation.invokeOnCancellation { cancelAnimationFrame(id) }
 	}
 }

@@ -1,6 +1,7 @@
 import io.github.ayfri.lithe.hydrate
-import kotlinx.browser.document
+import web.dom.ElementId
+import web.dom.document
 
 fun main() {
-	hydrate(document.getElementById("app")!!) { Counter() }
+	hydrate(document.getElementById(ElementId("app"))!!) { Counter() }
 }
