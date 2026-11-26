@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	var count by state(0)
 </script>
 

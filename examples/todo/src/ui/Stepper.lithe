@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	prop var value: Int = 0
 	prop val step: Int = 1
 

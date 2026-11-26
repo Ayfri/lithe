@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	prop val items: List<String>
 	prop val children: @Markup (String) -> Unit
 </script>

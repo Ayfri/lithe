@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	import ui.Badge
 	import ui.DataTable
 	import ui.Panel

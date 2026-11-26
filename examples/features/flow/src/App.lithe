@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	var items by state(listOf(1, 2, 3, 4))
 	var level by state(0)
 	var next by state(5)

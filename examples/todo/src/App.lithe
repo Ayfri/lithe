@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	import model.Todo
 	import model.initialTodos
 	import model.toggle

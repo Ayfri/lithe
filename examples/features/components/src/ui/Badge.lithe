@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	prop val label: String
 	prop val tone: String = "info"
 	prop val strong: Boolean = false

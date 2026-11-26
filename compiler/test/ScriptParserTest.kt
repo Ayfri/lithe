@@ -49,7 +49,7 @@ class ScriptParserTest {
 	fun importsGoAtTheTopOnly() {
 		val parsed = Parsed("import a.b.C\nimport d.E as F\nval x = 1\nimport g.H")
 		assertEquals(listOf("C", "F"), parsed.script.imports.map { it.simpleName })
-		assertEquals(listOf("a.lithe:4:1: imports go at the top of `<script compose>`"), parsed.errors)
+		assertEquals(listOf("a.lithe:4:1: imports go at the top of `<script kotlin>`"), parsed.errors)
 	}
 
 	@Test
@@ -70,7 +70,7 @@ class ScriptParserTest {
 		val parsed = Parsed("package x.y\nfun f() {\n\tprop val a: Int = 1\n}\nval s = \"\"\"\nprop val inString\n\"\"\"")
 		assertEquals(
 			listOf(
-				"a.lithe:1:1: `package` isn't possible in `<script compose>` because the package comes from the folder of the file",
+				"a.lithe:1:1: `package` isn't possible in `<script kotlin>` because the package comes from the folder of the file",
 				"a.lithe:3:2: props are declared at the top level",
 			),
 			parsed.errors,

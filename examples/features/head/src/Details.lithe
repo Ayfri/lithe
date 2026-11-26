@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	prop val count: Int
 </script>
 

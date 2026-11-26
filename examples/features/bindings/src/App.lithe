@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	var name by state("Ada")
 	var bio by state("First line")
 	var accepted by state(true)

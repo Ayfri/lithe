@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	var progress by state(0.25)
 	var color by state("rgb(10, 20, 30)")
 	var fontSize by state<String?>("20px")

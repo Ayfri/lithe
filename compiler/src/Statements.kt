@@ -1,6 +1,6 @@
 package io.github.ayfri.lithe.compiler
 
-/** A top-level statement of `<script compose>`, [declares] holds the names it declares. */
+/** A top-level statement of `<script kotlin>`, [declares] holds the names it declares. */
 class Statement(val code: Kotlin, val declares: List<String>) {
 	/** True for a call of [function] with a block: `mount { }` or `effect(key) { }`. */
 	fun calls(function: String) = Regex("$function\\s*[({]").matchesAt(stripPrefix(code.code), 0)

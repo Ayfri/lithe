@@ -1,6 +1,6 @@
 package io.github.ayfri.lithe.compiler
 
-/** Reads the content of `<script compose>`: imports, props, and the rest as verbatim Kotlin chunks, brackets and strings never split a line. */
+/** Reads the content of `<script kotlin>`: imports, props, and the rest as verbatim Kotlin chunks, brackets and strings never split a line. */
 class ScriptParser(private val text: String, private val scanner: KotlinScanner, private val diagnostics: Diagnostics) {
 	class Script(val imports: List<Import>, val props: List<Prop>, val chunks: List<Kotlin>)
 
@@ -21,11 +21,11 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 			when {
 				IMPORT.matchAt(text, line.start) != null -> {
 					flush()
-					if (seenCode) diagnostics.error(line, "imports go at the top of `<script compose>`") else imports += import(line)
+					if (seenCode) diagnostics.error(line, "imports go at the top of `<script kotlin>`") else imports += import(line)
 				}
 				PACKAGE.matchAt(text, line.start) != null -> {
 					flush()
-					diagnostics.error(line, "`package` isn't possible in `<script compose>` because the package comes from the folder of the file")
+					diagnostics.error(line, "`package` isn't possible in `<script kotlin>` because the package comes from the folder of the file")
 				}
 				head != null -> {
 					flush()

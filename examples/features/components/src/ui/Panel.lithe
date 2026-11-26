@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	prop val title: String
 	prop val select: (name: String) -> Any? = {}
 	prop val children: (@Markup () -> Unit)? = null

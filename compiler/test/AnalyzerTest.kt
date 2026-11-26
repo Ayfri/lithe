@@ -16,16 +16,16 @@ class AnalyzerTest {
 	@Test
 	fun renderOfAnUndeclaredPropCatchesTextThatLooksLikeOne() {
 		assertEquals("1:13: `@ayfri` renders a prop and this component declares none named `ayfri`, to write the text use `{\"@\"}` or `@raw`", errors("<p>Twitter: @ayfri</p>").single())
-		assertEquals(emptyList(), errors("<script compose>\nprop val children: @Markup () -> Unit\n</script>\n<p>@children</p>"))
+		assertEquals(emptyList(), errors("<script kotlin>\nprop val children: @Markup () -> Unit\n</script>\n<p>@children</p>"))
 		assertEquals(1, errors("<p>@children</p>").size)
 	}
 
 	@Test
 	fun duplicatePropsAndGeneratedCallbacksCollide() {
-		assertEquals(listOf("3:1: duplicate prop `a`"), errors("<script compose>\nprop val a: Int\nprop val a: Int\n</script>"))
+		assertEquals(listOf("3:1: duplicate prop `a`"), errors("<script kotlin>\nprop val a: Int\nprop val a: Int\n</script>"))
 		assertEquals(
 			listOf("3:1: `onAChange` is the change callback generated for `prop var a`"),
-			errors("<script compose>\nprop var a: Int\nprop val onAChange: () -> Unit\n</script>"),
+			errors("<script kotlin>\nprop var a: Int\nprop val onAChange: () -> Unit\n</script>"),
 		)
 	}
 
@@ -75,7 +75,7 @@ class AnalyzerTest {
 		)) assertEquals(1, errors(markup).size, markup)
 		assertEquals(emptyList(), errors("<ul><li><ul><li></li></ul></li></ul>"))
 		assertEquals(emptyList(), errors("<table>@if (a) { <tr><td>x</td></tr> }</table>"))
-		assertEquals(emptyList(), errors("<script compose>\nprop val cell: @Markup () -> Unit\n</script>\n<table><tr>@cell</tr></table>"))
+		assertEquals(emptyList(), errors("<script kotlin>\nprop val cell: @Markup () -> Unit\n</script>\n<table><tr>@cell</tr></table>"))
 		assertEquals(emptyList(), errors("<tr><td>root rows are fine, a parent places them</td></tr>"))
 		assertEquals(emptyList(), errors("<table><Rows><tr></tr></Rows></table>"))
 	}

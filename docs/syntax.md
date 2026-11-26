@@ -1,10 +1,10 @@
 # `.lithe` syntax
 
 A `.lithe` file is one component. Its name comes from the file name (`Counter.lithe` is the `Counter` component) and its package from its folder under
-`src/`, like a Kotlin file (`src/ui/Counter.lithe` is `ui.Counter`). The file holds an optional `<script compose>` block with Kotlin code, the markup, and an
+`src/`, like a Kotlin file (`src/ui/Counter.lithe` is `ui.Counter`). The file holds an optional `<script kotlin>` block with Kotlin code, the markup, and an
 optional `<style>` block.
 
-Only `<script compose>` holds the component's Kotlin. Any other `<script>` is part of the markup and is written to the page as-is, its content is never
+Only `<script kotlin>` holds the component's Kotlin. Any other `<script>` is part of the markup and is written to the page as-is, its content is never
 parsed, so JSON-LD and third-party scripts need no escaping:
 
 ```html
@@ -13,10 +13,10 @@ parsed, so JSON-LD and third-party scripts need no escaping:
 ```
 
 A tag starting with an uppercase letter is a component, a lowercase one is an HTML element. Components of the same package need no import, others are
-imported in `<script compose>` like any Kotlin declaration.
+imported in `<script kotlin>` like any Kotlin declaration.
 
 ```html
-<script compose>
+<script kotlin>
 	prop val start: Int = 0
 	prop val step: Int = 1
 
@@ -47,7 +47,7 @@ fun Counter(start: (() -> Int)? = null, step: (() -> Int)? = null) {
 
 ## Script
 
-The `<script compose>` block is Kotlin. Its top-level statements become the body of the component function, in order, and run once.
+The `<script kotlin>` block is Kotlin. Its top-level statements become the body of the component function, in order, and run once.
 
 ### Props
 
@@ -65,7 +65,7 @@ value and a change callback. Without a binding, an assignment stays inside the c
 
 ```html
 <!-- Slider.lithe -->
-<script compose>
+<script kotlin>
 	prop var value: Int = 0
 </script>
 
@@ -136,7 +136,7 @@ fun save() = localStorage.setItem("draft", draft) // browser only, call it from 
 
 ### Declarations outside the component
 
-The `<script compose>` block only holds the component body, plus `import` lines at its top. Classes, helper functions and constants shared by every instance go
+The `<script kotlin>` block only holds the component body, plus `import` lines at its top. Classes, helper functions and constants shared by every instance go
 in regular `.kt` files next to the component.
 
 ```kotlin
@@ -238,7 +238,7 @@ With `color = "#333"`, `fontSize = "14px"` and `gap = 8`, the first `div` render
 override its entries.
 
 ```html
-<script compose>
+<script kotlin>
 	prop val extra: Map<String, String?> = emptyMap()
 </script>
 
@@ -264,7 +264,7 @@ The event object is typed per event and element: `@click` gives a `PointerEvent`
 A component declares its own events as function props, and `@name={...}` on a component passes the `name` prop:
 
 ```html
-<script compose>
+<script kotlin>
 	prop val select: (event: SelectEvent) -> Any? = {}
 </script>
 
@@ -280,7 +280,7 @@ A component declares its own events as function props, and `@name={...}` on a co
 `@this={variable}` stores the DOM element in a `ref` variable, available in `mount` and in event handlers. It is `null` during static rendering.
 
 ```html
-<script compose>
+<script kotlin>
 	import web.html.HTMLCanvasElement
 
 	var canvas by ref<HTMLCanvasElement>()
@@ -311,7 +311,7 @@ parameters, which runs as cleanup when the element leaves the page. It covers pe
 `@@value` binds the `String` of a text input or `<textarea>` and `@@checked` the `Boolean` of a checkbox.
 
 ```html
-<script compose>
+<script kotlin>
 	var name by state("")
 	var accepted by state(false)
 </script>
@@ -415,7 +415,7 @@ Children are props with a `@Markup` function type, the default ones are called `
 with its arguments. The markup follows the arguments: when a value passed to `@row(user)` changes, what reads `user` updates.
 
 ```html
-<script compose>
+<script kotlin>
 	prop val items: List<User>
 	prop val header: @Markup () -> Unit
 	prop val row: @Markup (User) -> Unit
@@ -435,7 +435,7 @@ with its arguments. The markup follows the arguments: when a value passed to `@r
 moves its content into the page's `<head>`, and values that read state update in the browser when the state changes.
 
 ```html
-<script compose>
+<script kotlin>
 	prop val post: Post
 </script>
 
@@ -473,7 +473,7 @@ components. The compiler scopes selectors at build time and writes the CSS to a 
 text glued to it (`${progress * 100}%` is one value).
 
 ```html
-<script compose>
+<script kotlin>
 	prop val accent: Color
 	var progress by state(0.3)
 </script>

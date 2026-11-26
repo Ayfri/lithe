@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	var shown by state(false)
 	var query by state("a")
 </script>

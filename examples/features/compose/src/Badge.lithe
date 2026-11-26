@@ -1,4 +1,4 @@
-<script compose>
+<script kotlin>
 	import web.dom.document
 
 	var clicks by state(0)

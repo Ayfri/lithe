@@ -41,7 +41,7 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
 
 ## What the parser reads
 
-- **Script.** `<script compose>` goes at the top level, once, with no other attribute. `import` lines come first, `prop val|var name: Type = default` ends at
+- **Script.** `<script kotlin>` goes at the top level, once, with no other attribute. `import` lines come first, `prop val|var name: Type = default` ends at
   the first line end outside brackets and strings, and every other line is kept verbatim. A prop named like a Kotlin keyword gets backticks in the generated
   code. `package` and `prop` inside a nested block are errors, and so is a default value that continues on the next line without parentheses.
 - **Text.** `{` starts an expression. `@` starts a block when no identifier character comes before it and an identifier comes after (`mail@example.com` and

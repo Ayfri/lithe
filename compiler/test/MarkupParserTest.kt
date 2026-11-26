@@ -104,7 +104,7 @@ class MarkupParserTest {
 
 	@Test
 	fun scriptAndStyleBlocksAreTakenOutOfTheMarkup() {
-		val parsed = Parsed("<script compose>\nprop val a: Int\n</script>\n<style>a{}</style><style global>b{}</style><div><style>c{}</style></div>")
+		val parsed = Parsed("<script kotlin>\nprop val a: Int\n</script>\n<style>a{}</style><style global>b{}</style><div><style>c{}</style></div>")
 		assertEquals(emptyList(), parsed.errors)
 		assertEquals(listOf("a"), parsed.file.props.map { it.name })
 		assertEquals(listOf("a{}" to false, "b{}" to true), parsed.file.styles.map { it.css to it.global })
@@ -112,12 +112,12 @@ class MarkupParserTest {
 	}
 
 	@Test
-	fun scriptComposeMisplacedOrRepeatedIsAnError() {
+	fun scriptKotlinMisplacedOrRepeatedIsAnError() {
 		assertEquals(
-			listOf("1:41: only one `<script compose>` block is allowed"),
-			Parsed("<script compose>prop val a: Int</script><script compose></script>").errors,
+			listOf("1:40: only one `<script kotlin>` block is allowed"),
+			Parsed("<script kotlin>prop val a: Int</script><script kotlin></script>").errors,
 		)
-		assertEquals(listOf("1:6: `<script compose>` goes at the top level of the file"), Parsed("<div><script compose></script></div>").errors)
+		assertEquals(listOf("1:6: `<script kotlin>` goes at the top level of the file"), Parsed("<div><script kotlin></script></div>").errors)
 	}
 
 	@Test

@@ -148,7 +148,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		val span = Span(start, pos)
 		val css = text.substring(contentSpan.start, contentSpan.end)
 		return when {
-			name == "script" && attributes.any { it is StaticAttr && it.name == "compose" && it.value == null } -> {
+			name == "script" && attributes.any { it is StaticAttr && it.name == "kotlin" && it.value == null } -> {
 				scriptBlock(attributes, contentSpan, span)
 				null
 			}
@@ -163,9 +163,9 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 
 	private fun scriptBlock(attributes: List<Attribute>, content: Span, span: Span) {
 		when {
-			nesting > 0 -> error(span, "`<script compose>` goes at the top level of the file")
-			script != null -> error(span, "only one `<script compose>` block is allowed")
-			attributes.size > 1 -> error(span, "`<script compose>` takes no other attribute")
+			nesting > 0 -> error(span, "`<script kotlin>` goes at the top level of the file")
+			script != null -> error(span, "only one `<script kotlin>` block is allowed")
+			attributes.size > 1 -> error(span, "`<script kotlin>` takes no other attribute")
 			else -> script = ScriptParser(text, scanner, diagnostics).parse(content)
 		}
 	}

@@ -19,16 +19,16 @@ class EmitterTest {
 	fun propsBecomeAccessorsAndBindablePropsAlsoTakeACallback() {
 		val js = compiled(
 			"""
-			<script compose>
+			<script kotlin>
 				prop val object: String
 				prop var value: Int = 0 // note
 				prop val select: (name: String) -> Any? = {}
 			</script>
 			""",
 		).js
-		assertContains(compiled("<script compose>\nprop val `in`: String\n</script>").js, "\t`in`: () -> String,")
-		assertEquals(1, errors("<script compose>\nprop val a-b: String\n</script>").size)
-		assertEquals(1, errors("<script compose>\nprop val 1: String\n</script>").size)
+		assertContains(compiled("<script kotlin>\nprop val `in`: String\n</script>").js, "\t`in`: () -> String,")
+		assertEquals(1, errors("<script kotlin>\nprop val a-b: String\n</script>").size)
+		assertEquals(1, errors("<script kotlin>\nprop val 1: String\n</script>").size)
 		assertContains(js, "package ui\n")
 		assertContains(
 			js,
@@ -44,7 +44,7 @@ class EmitterTest {
 	fun markupPropsReceiveAccessors() {
 		val js = compiled(
 			"""
-			<script compose>
+			<script kotlin>
 				prop val items: List<String>
 				prop val row: @Markup (index: Int, Map<String, Int>) -> Unit
 				prop val footer: (@Markup () -> Unit)? = null
@@ -75,7 +75,7 @@ class EmitterTest {
 	fun conditionsPickABranchAndNarrowTheNamesTheyCheck() {
 		val js = compiled(
 			"""
-			<script compose>
+			<script kotlin>
 				var user by state<String?>(null)
 				var guest by state(false)
 			</script>
@@ -96,7 +96,7 @@ class EmitterTest {
 
 	@Test
 	fun loopsReadTheirItemThroughAnAccessor() {
-		val js = compiled("<script compose>\nvar items by state(listOf(1))\n</script>\n@for (item in items, key = item) { <p>{item}</p> }").js
+		val js = compiled("<script kotlin>\nvar items by state(listOf(1))\n</script>\n@for (item in items, key = item) { <p>{item}</p> }").js
 		assertContains(js, "Each({ loopItems(items) }, { item -> item }) { __item ->")
 		assertContains(js, "val item by __item")
 	}
@@ -105,7 +105,7 @@ class EmitterTest {
 	fun theServerOutputDropsBrowserCodeAndWhatDependsOnIt() {
 		val component = compiled(
 			"""
-			<script compose>
+			<script kotlin>
 				import web.html.HTMLInputElement
 				import web.storage.localStorage
 
@@ -147,7 +147,7 @@ class EmitterTest {
 	@Test
 	fun composeHtmlStaysOutOfTheServerOutput() {
 		val component = compiled(
-			"<script compose>\nimport org.jetbrains.compose.web.renderComposable\n</script>\n<div @this={ element -> renderComposable(element) {} }></div>",
+			"<script kotlin>\nimport org.jetbrains.compose.web.renderComposable\n</script>\n<div @this={ element -> renderComposable(element) {} }></div>",
 		)
 		assertContains(component.js, "import org.jetbrains.compose.web.renderComposable")
 		assertFalse("renderComposable" in component.jvm)
@@ -155,12 +155,12 @@ class EmitterTest {
 
 	@Test
 	fun markupThatNeedsTheBrowserAtBuildTimeIsAnError() {
-		val errors = errors("<script compose>\nimport web.window.window\nval width = window.innerWidth\n</script>\n<p>{width}</p>")
+		val errors = errors("<script kotlin>\nimport web.window.window\nval width = window.innerWidth\n</script>\n<p>{width}</p>")
 		assertEquals(listOf("src/A.lithe:5:5: this isn't possible during static rendering because it needs the browser API `window`, use it in `mount`, `effect` or an event handler"), errors)
-		assertEquals(1, errors("<script compose>\nimport web.dom.Element\nprop val x: Element\n</script>").size)
-		assertEquals(1, errors("<script compose>\nimport web.dom.*\n</script>").size)
+		assertEquals(1, errors("<script kotlin>\nimport web.dom.Element\nprop val x: Element\n</script>").size)
+		assertEquals(1, errors("<script kotlin>\nimport web.dom.*\n</script>").size)
 		/** A loop variable shadows a browser name. */
-		assertEquals(emptyList(), errors("<script compose>\nimport web.dom.document\nval all = listOf(1)\n</script>\n@for (document in all) { <p>{document}</p> }"))
+		assertEquals(emptyList(), errors("<script kotlin>\nimport web.dom.document\nval all = listOf(1)\n</script>\n@for (document in all) { <p>{document}</p> }"))
 	}
 
 	@Test
@@ -169,7 +169,7 @@ class EmitterTest {
 			LitheSource(
 				"src/A.lithe",
 				"""
-				<script compose>
+				<script kotlin>
 					prop val label: String
 					var count by state(0)
 					fun describe() = "${'$'}label"
@@ -206,7 +206,7 @@ class EmitterTest {
 	fun componentsGetPropsCallbacksAndChildren() {
 		val component = compiled(
 			"""
-			<script compose>
+			<script kotlin>
 				import web.window.window
 			</script>
 
