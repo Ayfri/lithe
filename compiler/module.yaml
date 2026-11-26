@@ -1,1 +1,7 @@
 product: jvm/lib
+
+test-dependencies:
+  - ../runtime
+
+test-settings:
+  compose: enabled
