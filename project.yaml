@@ -12,8 +12,10 @@ modules:
   - examples/features/flow
   - examples/features/head
   - examples/features/markup
+  - examples/features/shared
   - examples/features/state
   - examples/features/styles
+  - examples/features/templates
   - examples/hello
   - examples/todo
   - runtime

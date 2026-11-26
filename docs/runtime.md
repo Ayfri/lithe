@@ -16,20 +16,23 @@ A component function runs once. What can change is a lambda, which the browser r
 - `prop(accessor, default)` and `bindable(accessor, onChange)` are the locals of props. A prop is a `() -> T` accessor, so a component follows what its
   parent passes. A bound `prop var` writes through the callback and reads the parent's value back. Without a binding a write stays local until the value
   the parent passes changes.
-- `mount { }` (JS) runs a block once the component is in the page. `effect(keys) { }` (JS) runs it after the first render and again whenever a key
-  changes, `keys` being a lambda that returns the list of keys. A lambda without parameters returned by the block runs as cleanup, before the next run and
-  when the component leaves.
+- `mount { }` (JS) runs a block once the component is in the page. `effect { }` (JS) runs it after the first render and again whenever something it read
+  changes.
+- `untracked { }` runs a block without following what it reads, so a change of those values doesn't run the effect again.
+- `onDispose { }` registers a cleanup: it runs when the component, the `mount` block or the element of a `@mount` block leaves the page, and in an
+  `effect` also before the next run. Called outside of all of them, it throws.
 
 Effects, derived values and cleanups belong to the scope that created them: the component tree, a branch of an `@if`, the content of a `@key`, or an item
-of a `@for`. Leaving the page disposes the scope, which stops its effects and runs its cleanups.
+of a `@for`. Leaving the page disposes the scope, which stops its effects and runs its cleanups. A derived value that something outside of the scope still
+reads goes on following its sources, which is what a top-level `derived` needs: the first component that reads it creates it.
 
 State writes are applied in a microtask, so the writes of one handler update the DOM once, before the next paint. Effects run in the order they were
 created, so a block runs before what it contains: a branch that disappears is removed before its content reads state that no longer holds. `mount` and
 `effect` blocks run after the DOM updates of the same pass. A block that throws doesn't stop the others, the first failure is thrown at the end of the
 pass. An effect that keeps writing the state it reads fails after 1000 rounds.
 
-State shared between components is a `state` declared at the top level of a Kotlin file. The JVM renders pages on the same declarations, so a shared state
-written during static rendering is visible to the other renders of the process.
+State shared between components is a `state` or a `derived` declared in a Kotlin file, at the top level, in an `object` or in a class. The JVM renders
+pages on the same declarations, so a shared state written during static rendering is visible to the other renders of the process.
 
 ## Node API
 
@@ -76,14 +79,14 @@ fun Counter() {
 - `attrValue(name) { value }` takes any value: `null` and `false` remove the attribute, `true` makes it bare, anything else is its `textOf`.
 - `attributes { map }` writes every attribute of an element that spreads a map, and removes the names that left it.
 - `textOf(value)` renders `null` as nothing and prints numbers like JavaScript on both platforms (`30.0` is `30`), so the server and the browser agree.
-  `spaced`, `normalizeSpaces`, `styleEntry` and `joinStyles` build space-separated lists and `style` values.
-- `"even" on condition` is the string when the condition holds and `""` otherwise, for space-separated attribute values.
+  `spaced` builds the value of a list (`null` and blank entries dropped, single spaces), `styleEntry` and `joinStyles` build `style` values.
+- `"even" on condition` is the string when the condition holds and `""` otherwise, for the entries of a list.
 - `on(type, listener)` assigns the `on<type>` property of the element (`onclick`). `onEvent<E>(type) { event -> }` (JS) passes the event. Listeners are
   absent from the server output.
 - `bindValue({ value }) { }` and `bindChecked({ checked }) { }` (JS) bind a control both ways: the property follows the state, the `input` or `change` event
   writes it back.
 - `thisRef { }` (JS) sets a reference when the element is built, before any `mount` of the same pass runs, and clears it when the element leaves.
-  `setup { element -> }` runs once the element is in the page, and runs the cleanup it returns when the element leaves.
+  `setup { element -> }` runs once the element is in the page, and its `onDispose` blocks run when the element leaves.
 
 ## Server rendering
 
@@ -176,8 +179,8 @@ settings:
 
 Its package is `io.github.ayfri.lithe.compose`, browser code that static rendering leaves out:
 
-- `composeInto(element) { }` composes into an element and returns the function that disposes the composition, so a `@this` block that ends with it cleans up
-  with the element.
+- `composeInto(element) { }` composes into an element until the Lithe block that calls it is disposed, so in a `@mount` block the composition goes with the
+  element. It only works inside a component, a `mount`, an `effect` or a `@mount` block.
 - `Lithe { }` is a composable that mounts a component in a `div` of its own, which takes the attributes given as `Lithe({ classes("card") }) { }`. The
   component is disposed when the `div` leaves the composition.
 
@@ -188,7 +191,7 @@ Its package is `io.github.ayfri.lithe.compose`, browser code that static renderi
 	import io.github.ayfri.lithe.compose.composeInto
 </script>
 
-<div @this={ element -> composeInto(element) { widgets.Counter { Badge() } } }></div>
+<div @mount={ composeInto(it) { widgets.Counter { Badge() } } }></div>
 ```
 
 ```kotlin
@@ -200,7 +203,7 @@ fun Counter(nested: context(Ui) () -> Unit) {
 }
 ```
 
-Compose is most of the download of such a site: the example's client is 128.7 KB (Brotli), against 20.9 KB for `todo`.
+Compose is most of the download of such a site: the example's client is 128.9 KB (Brotli), against 21.0 KB for `todo`.
 
 What isn't possible yet:
 
@@ -277,7 +280,7 @@ Measured on 2026-11-26 with Kotlin 2.4.21 and esbuild 0.28.2, on the smallest ex
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |    130,204 | 24,756 | 20,614 |  258,386 | 42,759 | 34,600 |
-| `esbuild --minify` alone                            |     52,477 | 15,646 | 14,035 |  102,905 | 27,467 | 23,796 |
-| **As the site build writes it**                     |     39,606 | 13,577 | 12,108 |   76,474 | 23,668 | 20,860 |
-| Same, with the numbered fields renamed too (unsafe) |     36,553 | 13,137 | 11,702 |   70,722 | 22,873 | 20,243 |
+| As linked                                           |    131,330 | 25,032 | 20,815 |  259,382 | 43,080 | 34,764 |
+| `esbuild --minify` alone                            |     52,638 | 15,733 | 14,051 |  104,000 | 27,680 | 23,807 |
+| **As the site build writes it**                     |     40,000 | 13,818 | 12,256 |   76,927 | 23,897 | 21,029 |
+| Same, with the numbered fields renamed too (unsafe) |     36,927 | 13,356 | 11,852 |   71,207 | 23,144 | 20,323 |

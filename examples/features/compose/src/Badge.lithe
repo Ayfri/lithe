@@ -4,7 +4,7 @@
 	var clicks by state(0)
 
 	mount {
-		{ document.body.setAttribute("data-badge", "disposed") }
+		onDispose { document.body.setAttribute("data-badge", "disposed") }
 	}
 </script>
 

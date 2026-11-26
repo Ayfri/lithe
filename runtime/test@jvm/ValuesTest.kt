@@ -25,7 +25,7 @@ class ValuesTest {
 	@Test
 	fun spaceListsDropNullAndBlankEntries() {
 		assertEquals("primary active lg", spaced("primary", "active" on true, "disabled" on false, null, " ", "lg"))
-		assertEquals("btn primary", normalizeSpaces("  btn \n primary "))
+		assertEquals("btn primary lg", spaced("  btn \n primary ", "lg "))
 	}
 
 	@Test

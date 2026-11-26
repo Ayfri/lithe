@@ -6,7 +6,7 @@
 	prop val remove: () -> Unit = {}
 </script>
 
-<li class="item ${"done" on todo.done}">
+<li class={"item", "done" on todo.done}>
 	<label>
 		<input type="checkbox" checked={todo.done} @change={toggle()}>
 		<span>{todo.title}</span>

@@ -58,8 +58,18 @@ data class ForNode(val header: Kotlin, val key: Kotlin?, val children: List<Node
 
 data class KeyNode(val value: Kotlin, val children: List<Node>, override val span: Span) : Node
 
+data class WhenNode(val subject: Kotlin?, val branches: List<WhenBranch>, override val span: Span) : Node
+
+/** A branch of an `@when`, [condition] is what comes before its `->`, `else` included. */
+data class WhenBranch(val condition: Kotlin, val children: List<Node>, val span: Span)
+
 /** `@val name: type = value`, visible to the nodes after it in the same list. */
 data class ValNode(val name: String, val type: Kotlin?, val value: Kotlin, override val span: Span) : Node
+
+/** `@fun name(params) { }`, local markup that the nodes after it render with `@name(...)`. */
+data class FunNode(val name: String, val params: List<Parameter>, val children: List<Node>, override val span: Span) : Node
+
+data class Parameter(val name: String, val type: Kotlin, val default: Kotlin?)
 
 /** A lowercase tag naming a declared variable, which is called with its attributes in order. */
 data class VariableNode(val name: String, val attributes: List<Attribute>, override val span: Span) : Node
@@ -71,7 +81,7 @@ data class HtmlNode(val expr: Kotlin, override val span: Span) : Node
 
 data class HeadNode(val children: List<Node>, override val span: Span) : Node
 
-/** `@children` or `@row(user)`, [args] is null without parentheses. */
+/** `@children()` or `@row(user)`, [args] is null for a `@name` without parentheses, which the analyzer turns into text. */
 data class RenderNode(val name: String, val args: Kotlin?, override val span: Span) : Node
 
 /** The content of a `{ }` block that takes parameters: a component fill, or the `@then` / `@catch` block. */
@@ -94,9 +104,10 @@ data class InterpolatedAttr(override val name: String, val parts: List<ValuePart
 sealed interface ValuePart {
 	data class Literal(val text: String) : ValuePart
 	data class Expr(val expr: Kotlin) : ValuePart
-	data class Variable(val name: String, val span: Span) : ValuePart
-	data class ExprList(val items: List<Kotlin>) : ValuePart
 }
+
+/** `name={a, b}`, joined with spaces without the `null` and blank entries. */
+data class ListAttr(override val name: String, val items: List<Kotlin>, override val span: Span) : Attribute
 
 data class SpreadAttr(val expr: Kotlin, override val span: Span) : Attribute {
 	override val name get() = "*"
@@ -106,17 +117,19 @@ data class EventAttr(val event: String, val params: Kotlin?, val body: Kotlin, o
 	override val name get() = "@$event"
 }
 
+/** `value={::name}`, which the analyzer reads from the [ExprAttr] it looks like, [target] is what the binding assigns. */
 data class BindAttr(val property: String, val target: Kotlin, override val span: Span) : Attribute {
-	override val name get() = "@@$property"
+	override val name get() = property
 }
 
-/** [params] is null when [body] is a `ref` variable. */
+/** `@ref={variable}`, where [params] is null, or `@mount={ }`. */
 data class ThisAttr(val params: Kotlin?, val body: Kotlin, override val span: Span) : Attribute {
-	override val name get() = "@this"
+	override val name get() = if (params == null) "@ref" else "@mount"
 }
 
+/** The `style={...}` of an element, which the analyzer reads from the [ExprAttr] or [ListAttr] it looks like. */
 data class StyleAttr(val entries: List<StyleEntry>, override val span: Span) : Attribute {
-	override val name get() = "@style"
+	override val name get() = "style"
 }
 
 sealed interface StyleEntry {
@@ -137,8 +150,10 @@ fun Node.withChildren(transform: (List<Node>) -> List<Node>): Node = when (this)
 	is IfNode -> copy(branches = branches.map { it.copy(children = transform(it.children)) })
 	is ForNode -> copy(children = transform(children), empty = transform(empty))
 	is KeyNode -> copy(children = transform(children))
+	is WhenNode -> copy(branches = branches.map { it.copy(children = transform(it.children)) })
 	is AwaitNode -> copy(pending = pending?.let(transform), then = then?.withChildren(transform), catch = catch?.withChildren(transform))
 	is HeadNode -> copy(children = transform(children))
+	is FunNode -> copy(children = transform(children))
 	is TextNode, is ExprNode, is CommentNode, is HtmlNode, is RenderNode, is ValNode, is VariableNode -> this
 }
 

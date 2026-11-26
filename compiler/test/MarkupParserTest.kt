@@ -64,18 +64,60 @@ class MarkupParserTest {
 	@Test
 	fun everyAttributeForm() {
 		assertEquals(
-			"<input type='text' value='v' disabled id={id} {*rest} class=\"btn \$v \${a|\"b,c\"}\" title='costs \$5' data={x}></input>",
-			markup("<input type=text value='v' disabled {id} {*rest} class=\"btn \$v \${a, \"b,c\"}\" title=\"costs \$5\" data={x}>"),
+			"<input type='text' value='v' disabled id={id} {*rest} class={a|\"b,c\"} title=\"costs \${v}\" data={x}></input>",
+			markup("<input type=text value='v' disabled {id} {*rest} class={a, \"b,c\"} title=\"costs \${v}\" data={x}>"),
 		)
-		assertEquals("<a title='a & b' class=\"x{y}\"></a>", markup("<a title=\"a &amp; b\" class=\"x{y}\"></a>"))
+		assertEquals("<a title='a & b' class=\"x{y}\" rel='\$a'></a>", markup("<a title=\"a &amp; b\" class=\"x{y}\" rel=\"\$a\"></a>"))
+	}
+
+	@Test
+	fun listEntriesSplitAtTheCommasOfTheListOnly() {
+		fun entries(value: String) = markup("<p data={$value}></p>")
+		assertEquals("<p data={a|f(b, c)|\"d, e\"}></p>", entries("a, f(b, c), \"d, e\","))
+		assertEquals("<p data={mapOf<String, Int>()}></p>", entries("mapOf<String, Int>()"))
+		assertEquals("<p data={a<b|c}></p>", entries("a<b, c"))
+		assertEquals("<p data={a < b|c > d}></p>", entries("a < b, c > d"))
+		assertEquals("<p data={items.map { x, y -> x }}></p>", entries("items.map { x, y -> x }"))
 	}
 
 	@Test
 	fun directivesSplitEventParametersFromTheBody() {
 		assertEquals(
-			"<input @input(e){x = 1} @click(){n++} @@value={name} @this(el){f(el)} @style[color>color|fontSize>font-size|\"a\" to \"b,c\"]></input>",
-			markup("<input @input={e -> x = 1} @click={n++} @@value={name} @this={ el -> f(el) } @style={color, fontSize, \"a\" to \"b,c\"}>"),
+			"<input @input(e){x = 1} @click(){n++} @ref(){name} @mount(el){f(el)} @mount(it){g(it)}></input>",
+			markup("<input @input={e -> x = 1} @click={n++} @ref={name} @mount={ el -> f(el) } @mount={ g(it) }>"),
 		)
+		assertEquals(1, Parsed("<input @ref={e -> f(e)}>").errors.size)
+	}
+
+	@Test
+	fun funDeclaresTypedParametersAndMarkup() {
+		assertEquals(
+			"@fun row(user;User;|map;Map<String, Int>;emptyMap()|on;(Int, Int) -> Unit;){' '<td></td>' '}'x'",
+			markup("@fun row(user: User, map: Map<String, Int> = emptyMap(), on: (Int, Int) -> Unit) { <td></td> }\n\tx"),
+		)
+		assertEquals("@fun empty(){}", markup("@fun empty() { }").replace("{' '}", "{}"))
+		for (invalid in listOf("@fun { }", "@fun row { }", "@fun row(user) { }", "@fun row(user: User)")) {
+			assertEquals(true, Parsed(invalid).errors.isNotEmpty(), invalid)
+		}
+	}
+
+	@Test
+	fun aReferenceAloneIsTheAttributeItNames() {
+		assertEquals("<input value={::value} checked={form::checked}></input>", markup("<input {::value} {form::checked}>"))
+		assertEquals(1, Parsed("<input {a.b}>").errors.size)
+	}
+
+	@Test
+	fun whenTakesBranchesOfConditionsAndMarkup() {
+		assertEquals(
+			"@when(x){null->{' a '}is Foo if x.on->{' b '}else->{<p></p>}}",
+			markup("@when (x) {\n\tnull -> { a }\n\tis Foo if x.on -> { b }\n\telse -> {<p></p>}\n}"),
+		)
+		assertEquals("@when(){a > 1->{' b '}}", markup("@when { a > 1 -> { b } }"))
+		assertEquals("@when(val y = f(x)){1, 2->{' b '}}", markup("@when (val y = f(x)) { 1, 2 -> { b } }"))
+		for (invalid in listOf("@when (x)", "@when (x) { a }", "@when (x) { a -> b }", "@when (x) { a -> { }")) {
+			assertEquals(true, Parsed(invalid).errors.isNotEmpty(), invalid)
+		}
 	}
 
 	@Test
@@ -95,7 +137,7 @@ class MarkupParserTest {
 		assertEquals("<List items={u}>' '' '@children(user){' '<li>{user.name}</li>' '}</List>", markup("<List items={u}> { user -> <li>{user.name}</li> } </List>"))
 		assertEquals("<Card>{user.name}</Card>", markup("<Card>{user.name}</Card>"))
 		assertEquals("<T>@row(u){<td>{u}</td>}</T>", markup("<T>@row {u -><td>{u}</td>}</T>"))
-		assertEquals("<Item @select(e){selected = e.id}></Item>", markup("<Item @select={e -> selected = e.id} />"))
+		assertEquals("<Item @select(){selected = it.id}></Item>", markup("<Item @select={selected = it.id} />"))
 		assertEquals(listOf("1:6: `@row { }` fills a children prop of a component, it only works between the tags of a component"), Parsed("<div>@row { x }</div>").errors)
 	}
 

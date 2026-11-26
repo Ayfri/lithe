@@ -1,0 +1,13 @@
+<script kotlin>
+	prop val id: String
+	prop val items: List<String>
+	prop val header: (@Markup () -> Unit)? = null
+	prop val row: @Markup (String) -> Unit
+</script>
+
+<table id={id}>
+	<tr>@header()</tr>
+	@for (item in items, key = item) {
+		<tr>@row(item)</tr>
+	}
+</table>

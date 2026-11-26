@@ -32,7 +32,7 @@ after</p>
 	<li class="tail">tail</li>
 </ul>
 
-<input id="order" aria-label="Order" @@value={order}>
+<input id="order" aria-label="Order" value={::order}>
 <ol id="ordered">
 	@for (id in order.split(" ").mapNotNull { it.toIntOrNull() }, key = id) {
 		@if (id % 3 == 0) {

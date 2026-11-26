@@ -3,7 +3,9 @@ package io.github.ayfri.lithe.builder
 import io.github.ayfri.lithe.compiler.CompileOptions
 import io.github.ayfri.lithe.compiler.CompiledComponent
 import io.github.ayfri.lithe.compiler.LitheSource
+import io.github.ayfri.lithe.compiler.StateDeclarations
 import io.github.ayfri.lithe.compiler.compile
+import io.github.ayfri.lithe.compiler.stateDeclarations
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
@@ -85,9 +87,11 @@ class SiteBuild(
 	context(log: StringBuilder)
 	private fun components(): List<Component>? {
 		val constants = modules.flatMap { it.sources("jvm") }.flatMap { constants(it.readText()) }.toSet()
+		val states = modules.flatMap { it.sources("jvm") + it.sources("js") }.distinct()
+			.fold(StateDeclarations()) { found, file -> found + stateDeclarations(file.readText()) }
 		var failed = false
 		val components = modules.flatMap { module ->
-			val options = CompileOptions(constants, module.name)
+			val options = CompileOptions(constants, module.name, states)
 			val src = module.dir.resolve("src")
 			files(src).filter { it.extension == "lithe" }.mapNotNull { file ->
 				val path = "src/${file.relativeTo(src).invariantSeparatorsPathString}"

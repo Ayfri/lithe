@@ -33,9 +33,13 @@ Every error is a `Diagnostic`, printed as `path:line:column: message`. Lines and
 parser reports an error where it happens and goes on, so one run reports several errors, in source order. The only exception is a Kotlin fragment that never
 closes (`{` without its `}`): the parse stops there, because nothing after it can be trusted.
 
-A warning is printed with `warning:` before its message and doesn't stop the compilation. One exists: a plain `val` of the script computed from a prop, a
-`by` declaration or a function that reads one keeps its first value, so the compiler suggests `by derived { }`. A value that is a lambda is not reported,
-since it reads when it is called.
+A warning is printed with `warning:` before its message and doesn't stop the compilation. Two exist:
+
+- A plain `val` of the script computed from a prop, a `by` declaration or a function that reads one keeps its first value, so the compiler suggests
+  `by derived { }`. A value that is a lambda is not reported, since it reads when it is called.
+- A prop or a `by` variable that an `effect` block only reads in a callback never makes the effect run again, so the compiler suggests reading it in the
+  effect. A callback is any lambda other than the ones of control flow, of the standard functions that call it at once (`let`, `forEach`, `map`...), of
+  `untracked` and of `onDispose`. A name the block assigns is not reported.
 
 Type errors in the Kotlin of a component are reported by the Kotlin compiler against the generated file.
 
@@ -48,32 +52,38 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
   `@ 5pm` are text). `}` closes a block only when the parser is directly in its content, anywhere else it is text. `<` followed by a letter starts a tag,
   anything else is text. Character references are the numbers (`&#38;`, `&#x26;`) and `amp lt gt quot apos nbsp copy reg hellip mdash ndash laquo raquo`:
   an unknown name (`&foo;`) is an error and a bare `&` is text. Attribute values decode them too.
-- **Blocks.** `@if`, `@for`, `@key` and `@await` accept whitespace before `(`. `@html(expr)` and `@name(args)` take none: `@header (note)` is the render
-  `@header` followed by the text ` (note)`. `@else if` and `@else` are found past whitespace and newlines. In a `@for` header, the first part is the loop
-  and `key = expr` is the only other part, and `@else { }` after its block has no condition. `@val name: Type = value` ends at the first line end outside
-  brackets and strings, takes the whitespace after it, and a next line starting with `.name`, `?.`, `?:`, `&&` or `||` is an error. `@raw { }` counts braces and nothing else. `@name { }` fills a children prop, it is only valid directly between the
-  tags of a component, and `{ user -> ... }` there is the default children lambda. A lambda head is a name, names separated by commas, or a parenthesized
-  list, without types.
+- **Blocks.** `@if`, `@when`, `@for`, `@key` and `@await` accept whitespace before `(`. `@html(expr)` and `@name(args)` take none: `@header (note)` is the
+  text ` (note)` after `@header`. `@else if` and `@else` are found past whitespace and newlines. In a `@for` header, the first part is the loop and
+  `key = expr` is the only other part, and `@else { }` after its block has no condition. A `@when` branch is a Kotlin condition, `->` and a block of markup.
+  `@val name: Type = value` ends at the first line end outside brackets and strings, takes the whitespace after it, and a next line starting with `.name`,
+  `?.`, `?:`, `&&` or `||` is an error. `@fun name(parameter: Type = default) { }` needs a type on every parameter and takes the whitespace after it. `@raw
+  { }` counts braces and nothing else. `@name { }` fills a children prop, it is only valid directly between the tags of a component, and `{ user -> ... }`
+  there is the default children lambda. A lambda head is a name, names separated by commas, or a parenthesized list, without types.
 - **Tags.** Elements are lowercase, components start with an uppercase letter. Attributes are bare names, `name="..."`, `name='...'`, `name=value`,
-  `name={expr}`, `{name}`, `{*expr}`, `@this={}`, `@style={}`, `@@prop={}`, `@raw` and `@event={}`. `/>` closes any element. Void elements have no end
-  tag. An end tag that matches an ancestor closes the elements still open in between, each one reported as never closed.
-- **Attribute values.** `{expr}`, `$name` and `${a, b}` are the dynamic parts. `$` followed by anything else (`$5`) is text. `${...}` keeps every entry in
-  the tree, dropping `null` and blank ones is the job of the code that is emitted.
+  `name={expr}`, `{name}`, `{::name}`, `{receiver::name}`, `{*expr}`, `@ref={}`, `@mount={}`, `@raw` and `@event={}`. `/>` closes any element. Void
+  elements have no end tag. An end tag that matches an ancestor closes the elements still open in between, each one reported as never closed.
+- **Attribute values.** `{expr}` is the dynamic part of a quoted value, `$` is text. A braced value with commas outside of brackets, strings and type
+  arguments is a list, which keeps every entry in the tree: dropping `null` and blank ones is the job of the code that is emitted.
 - **Raw text.** The content of `<script>`, `<style>` and elements with `@raw` is never parsed. It ends at the first end tag with the same name, in any case.
   A top-level `<style>` and a top-level `<style global>` become style blocks, one of each. A nested `<style>` is a plain element.
 
 ## What the analyzer checks
 
 - Props: duplicates, a prop named like the change callback of a `prop var` (`onValueChange`), and a children prop named `key`.
-- Variable tags: a lowercase tag is a call when it names a prop, a script declaration, an import, a loop variable, a fill parameter or an earlier `@val`,
-  is no element of HTML (nor `svg` or `math`), has no `@raw` and sits outside `<svg>`, `<math>`, `<template>`, `<noscript>` and `@head`. It takes no
-  content, spread, `@@`, `@this` or `@style`.
-- `@name` renders a prop, so `@ayfri` in the text `Twitter: @ayfri` is an error: write `{"@"}` or use `@raw`. Nothing declares `children` on its own, it
-  is an explicit prop.
+- Variable tags: a lowercase tag is a call when it names a prop, a script declaration, an import, a loop variable, a fill parameter, an earlier `@val` or
+  a `@fun`, is no element of HTML (nor `svg` or `math`), has no `@raw` and sits outside `<svg>`, `<math>`, `<template>`, `<noscript>` and `@head`. It takes
+  no content, spread, `@ref` or `@mount`.
+- `@name(...)` renders a prop or a `@fun` in scope. `@name` without parentheses is text, and an error when it names a markup prop or a `@fun`. Nothing
+  declares `children` on its own, it is an explicit prop.
+- Bindings: `::name` and `receiver::name` bind when they name state the markup can follow (see [Two-way binding](syntax.md#two-way-binding)). The build
+  reads the `.kt` files of every module for their top-level `var ... by state()` and the ones of their classes and objects. An element rejects any other
+  reference as `value` or `checked`, a component receives it as a value.
 - Components: fills given twice, a fill with the name of an attribute, a default lambda mixed with other content, attribute names that are not Kotlin
-  identifiers, and `{*spread}`, `@this`, `@style` and `@raw`, which need an element. A bare attribute is `true`.
+  identifiers, `{*spread}`, `@ref`, `@mount` and `@raw`, which need an element, and a default value on a `@fun` that fills a prop. A bare attribute is
+  `true`.
+- `@fun`: one name per block, and a name that is no block of the markup.
 - Elements: duplicate attributes, a `value` attribute on `<textarea>` or `<select>`, and custom events (`@my-event`).
-- `@@value` sits on a text input or a `<textarea>`, `@@checked` on a checkbox, without the attribute or the event they own.
+- A bound `value` sits on a text input or a `<textarea>`, a bound `checked` on a checkbox, without the event they own.
 - `@html` is the only child of an element.
 - `@head` at the top level of the markup, with its elements, attributes and constant keys (see [Head](syntax.md#head)).
 - The file name: an uppercase identifier that is not one of `Text`, `Element`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Key`, `Head`,
@@ -94,7 +104,7 @@ the first newline after the start tag, which the HTML parser drops, and `<script
 
 The JVM output leaves out what only runs in the browser:
 
-- `mount` and `effect` statements, element listeners, `@this` and the listeners of bindings.
+- `mount`, `effect` and `onDispose` statements, element listeners, `@ref`, `@mount` and the listeners of bindings.
 - Every statement of the script that uses a browser API, directly or through another statement left out: a name imported from `web.*`, `js.*`,
   `org.w3c.*`, `kotlinx.browser.*`, `kotlinx.dom.*`, `kotlin.js.*`, `seskar.*`, `org.jetbrains.compose.web.*` or `io.github.ayfri.lithe.compose.*`, a
   global of Kotlin/JS (`console`, `js`, `Date`, `Promise`, `JSON`, `jsTypeOf`, `undefined`) or a fully qualified `web.` name. Those imports are left out too. A star import of such a package is an error, because the names it brings
@@ -135,12 +145,17 @@ fun Counter(
   fills and `@name(args)` pass lambdas, and a fill reads each parameter through a delegate, so markup follows the values it receives.
 - An element whose output never changes is one `StaticHtml` string, scope classes included. Adjacent texts and expressions are one `Text`. A text or an
   attribute without any expression is written once, the others are lambdas.
-- Attributes are written in source order, `class` and `style` merged with the scope class, `@style` and the custom properties. An element with a spread
-  writes every attribute in one map, later entries overriding earlier ones.
-- Listeners, bindings and element hooks come after the attributes, so a bound input has its `type`, `min` and `max` first. A listener with a parameter is
-  typed from its event and element (`PointerEvent`, an `<input>` event with an `HTMLInputElement` target).
+- Attributes are written in source order, `class` merged with the scope class, `style` with the custom properties. A list is one `spaced(...)` call. An
+  element with a spread writes every attribute in one map, later entries overriding earlier ones.
+- Listeners, bindings and element hooks come after the attributes, so a bound input has its `type`, `min` and `max` first. A listener that reads `it` or
+  names its parameter is typed from its event and element (`PointerEvent`, an `<input>` event with an `HTMLInputElement` target).
 - `@if` is a `Choose` over the branch index. Kotlin can't smart cast a delegated name, so a branch that checks one (`x != null`, `x is T`, and the `else` of
   `x == null` or `x !is T`) redeclares it with the checked type: `val x by derived { x!! }`.
+- `@if (val name = expr)` computes `expr` in a `derived` before the `Choose`, which tests it against `null`, and the branch reads it as `name`.
+- `@when` is a `Choose` over the index a Kotlin `when` returns. A branch that reads the subject redeclares it with the type of its `is` condition, or
+  without `null` after a `null` branch.
+- `@fun` is a local function whose parameters are accessors. Kotlin local functions only see what is above them, so each one is written as early as what it
+  reads allows. Directly between the tags of a component, it is declared in a `run` block around the call, which passes `::name`.
 - `@for` is an `Each` over `loopItems(items)`, and each name of the pattern is a delegate of the item accessor. With an `@else`, the list goes in a
   local `__list0` that a `Choose` tests and the `Each` reads: derived in the browser, a plain `val` in the JVM output so the expression runs once.
 - `@key` is a `Key` over its value, and `@val` a `val name by derived { value }`.
@@ -148,9 +163,7 @@ fun Counter(
   `Key({ view })`, so another function replaces the content.
 - Each `@head` is a `Head` call before the markup, so the block of a component runs before the ones of the components it contains. Its elements are never
   `StaticHtml` and get no scope class.
-- The keys of `effect(a, b) { }` go in a lambda, `effect({ listOf<Any?>(a, b) }) { }`, so they are read again on every change.
-- A `;` goes before the cleanup lambda at the end of a `mount`, `effect` or `@this` block, which Kotlin would otherwise read as an argument of the line
-  before.
+- Script statements are written as they are.
 
 ## Styles
 
@@ -172,8 +185,9 @@ through the runtime and compares the two outputs.
 
 - `@await` is parsed and reported as an error, it isn't possible yet because the emitter does not support it.
 - An element of `@head` that has no key (see [Head](syntax.md#head)) can't hold Kotlin values yet.
-- `@@` on an element works for `value` and `checked` only, other properties, radios and `@@value` on `<select>` aren't possible yet because the runtime has
-  no binding for them. `@@value` binds a `String`.
+- An element binds `value` and `checked` only: other properties, radios and a bound `value` on `<select>` aren't possible yet because the runtime has no
+  binding for them. A bound `value` is a `String`.
+- Two `@fun` that render each other aren't possible because Kotlin local functions only see the ones above them.
 - `@html` next to other content isn't possible, it replaces the whole content of its element.
 - Custom events aren't possible yet because the runtime listens through `on<event>` properties.
 - A component placed directly in a `<table>` must render its own `<tbody>`, `<thead>` or `<tfoot>`: the compiler reads one file at a time, so it can't

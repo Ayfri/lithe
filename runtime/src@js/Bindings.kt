@@ -1,6 +1,6 @@
 package io.github.ayfri.lithe
 
-/** `@@value`: the input or textarea shows [value], each input writes its text back through [change]. */
+/** `value={::name}`: the input or textarea shows [value], each input writes its text back through [change]. */
 fun ElementScope.bindValue(value: () -> String, change: (String) -> Unit) {
 	val control = element.unsafeCast<FormControl>()
 	/** What the user typed in a server rendered control before the page hydrated is kept, writing the state over it would lose it. */
@@ -13,7 +13,7 @@ fun ElementScope.bindValue(value: () -> String, change: (String) -> Unit) {
 	on("input") { change(control.value) }
 }
 
-/** `@@checked`: the checkbox shows [checked], each change writes its state back through [change]. */
+/** `checked={::name}`: the checkbox shows [checked], each change writes its state back through [change]. */
 fun ElementScope.bindChecked(checked: () -> Boolean, change: (Boolean) -> Unit) {
 	val control = element.unsafeCast<FormControl>()
 	/** Like [bindValue], a box the user clicked before the page hydrated keeps its state. */

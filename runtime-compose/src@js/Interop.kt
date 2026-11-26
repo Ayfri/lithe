@@ -3,6 +3,7 @@ package io.github.ayfri.lithe.compose
 import androidx.compose.runtime.Composable
 import io.github.ayfri.lithe.Ui
 import io.github.ayfri.lithe.hydrate
+import io.github.ayfri.lithe.onDispose
 import org.jetbrains.compose.web.attributes.AttrsScope
 import org.jetbrains.compose.web.dom.DOMScope
 import org.jetbrains.compose.web.dom.Div
@@ -26,10 +27,10 @@ fun Lithe(attrs: (AttrsScope<HTMLDivElement>.() -> Unit)? = null, content: conte
 }
 
 /**
- * Composes [content] into [element] and returns what disposes it, which makes it the cleanup of a `@this` block:
- * `<div @this={ element -> composeInto(element) { Chart() } }></div>`.
+ * Composes [content] into [element] until the Lithe block that calls it is disposed, which is where it must be called:
+ * `<div @mount={ composeInto(it) { Chart() } }></div>`.
  */
-fun composeInto(element: Element, content: @Composable DOMScope<org.w3c.dom.Element>.() -> Unit): () -> Unit {
+fun composeInto(element: Element, content: @Composable DOMScope<org.w3c.dom.Element>.() -> Unit) {
 	val composition = renderComposable(element.unsafeCast<org.w3c.dom.Element>(), content = content)
-	return { composition.dispose() }
+	onDispose { composition.dispose() }
 }

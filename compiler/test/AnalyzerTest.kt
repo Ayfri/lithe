@@ -15,9 +15,11 @@ class AnalyzerTest {
 
 	@Test
 	fun renderOfAnUndeclaredPropCatchesTextThatLooksLikeOne() {
-		assertEquals("1:13: `@ayfri` renders a prop and this component declares none named `ayfri`, to write the text use `{\"@\"}` or `@raw`", errors("<p>Twitter: @ayfri</p>").single())
-		assertEquals(emptyList(), errors("<script kotlin>\nprop val children: @Markup () -> Unit\n</script>\n<p>@children</p>"))
-		assertEquals(1, errors("<p>@children</p>").size)
+		assertEquals("<p>'Twitter: @ayfri'</p>", markup("<p>Twitter: @ayfri</p>"))
+		assertEquals("1:4: `@ayfri(...)` renders a prop or a `@fun`, and none is named `ayfri` here", errors("<p>@ayfri()</p>").single())
+		val declared = "<script kotlin>\nprop val children: @Markup () -> Unit\n</script>\n"
+		assertEquals(emptyList(), errors("$declared<p>@children()</p>"))
+		assertEquals("4:4: `@children` renders markup with parentheses, write `@children()`", errors("$declared<p>@children</p>").single())
 	}
 
 	@Test
@@ -81,7 +83,7 @@ class AnalyzerTest {
 		)) assertEquals(1, errors(markup).size, markup)
 		assertEquals(emptyList(), errors("<ul><li><ul><li></li></ul></li></ul>"))
 		assertEquals(emptyList(), errors("<table>@if (a) { <tr><td>x</td></tr> }</table>"))
-		assertEquals(emptyList(), errors("<script kotlin>\nprop val cell: @Markup () -> Unit\n</script>\n<table><tr>@cell</tr></table>"))
+		assertEquals(emptyList(), errors("<script kotlin>\nprop val cell: @Markup () -> Unit\n</script>\n<table><tr>@cell()</tr></table>"))
 		assertEquals(emptyList(), errors("<tr><td>root rows are fine, a parent places them</td></tr>"))
 		assertEquals(emptyList(), errors("<table><Rows><tr></tr></Rows></table>"))
 	}
@@ -102,12 +104,12 @@ class AnalyzerTest {
 	@Test
 	fun bindingsOnlyWorkWhereTheRuntimeBindsThem() {
 		for (markup in listOf(
-			"<select @@value={a}></select>", "<input @@checked={a}>", "<input type=\"checkbox\" @@value={a}>", "<div @@value={a}></div>",
-			"<input @@value={a} value=\"x\">", "<textarea @@value={a}>x</textarea>",
-		)) assertEquals(1, errors(markup).size, markup)
-		assertEquals(1, errors("<input type=\"radio\" @@checked={b}>").size)
+			"<select value={::a}></select>", "<input checked={::a}>", "<input type=\"checkbox\" value={::a}>", "<div value={::a}></div>",
+			"<input value={::a} value=\"x\">", "<textarea value={::a}>x</textarea>",
+		)) assertEquals(1, errors(STATES + markup).size, markup)
+		assertEquals(1, errors("$STATES<input type=\"radio\" checked={::b}>").size)
 		assertEquals(1, errors("<div @my-event={f()}></div>").size)
-		assertEquals(emptyList(), errors("<textarea @@value={a}></textarea><input type=\"checkbox\" @@checked={b}><input type=\"number\" @@value={c}>"))
+		assertEquals(emptyList(), errors("$STATES<textarea value={::a}></textarea><input type=\"checkbox\" checked={::b}><input type=\"number\" value={::c}>"))
 	}
 
 	@Test
@@ -118,9 +120,9 @@ class AnalyzerTest {
 
 	@Test
 	fun componentAttributesAreProps() {
-		val messages = errors("<B {*a} @this={x} @style={c} data-x=\"1\" disabled @click={f()}></B>")
+		val messages = errors("<B {*a} @ref={x} @mount={c()} data-x=\"1\" disabled @click={f()}></B>")
 		assertEquals(4, messages.size)
-		assertEquals(emptyList(), errors("<B disabled {x} y=\"{z}\" @@v={w} @select={e -> f(e)} />"))
+		assertEquals(emptyList(), errors("$STATES<B disabled {x} y=\"{z}\" style={s} class={a, b} v={::a} @select={f(it)} />"))
 	}
 
 	@Test
@@ -163,16 +165,20 @@ class AnalyzerTest {
 			listOf("1:1: `@await` isn't possible yet because the compiler doesn't emit it before phase 2"),
 			errors("@await (x) { <p></p> }"),
 		)
-		assertEquals(1, errors("<input @@foo={a}>").size)
-		assertEquals(1, errors("<input @@value={a} @input={b}>").size)
-		assertEquals(1, errors("<input type=\"checkbox\" @@checked={a} @change={b}>").size)
-		assertEquals(emptyList(), errors("<input @@value={a} @change={b}>"))
+		assertEquals(1, errors("$STATES<input foo={::a}>").size)
+		assertEquals(1, errors("$STATES<input value={::a} @input={b}>").size)
+		assertEquals(1, errors("$STATES<input type=\"checkbox\" checked={::a} @change={b}>").size)
+		assertEquals(emptyList(), errors("$STATES<input value={::a} @change={b}>"))
 		assertEquals(1, errors("<div>a @html(x)</div>").size)
 		assertEquals(emptyList(), errors("<div>\n\t@html(x)\n</div>"))
 	}
 
 	@Test
-	fun thisAndEventParametersOnElementsAreValid() {
-		assertEquals(emptyList(), errors("<canvas @this={c} @input={e -> f(e)}></canvas>"))
+	fun refMountAndEventParametersOnElementsAreValid() {
+		assertEquals(emptyList(), errors("<canvas @ref={c} @mount={f(it)} @input={e -> f(e)}></canvas>"))
+	}
+
+	private companion object {
+		const val STATES = "<script kotlin>\nvar a by state(\"\")\nvar b by state(false)\nvar c by state(\"\")\n</script>\n"
 	}
 }

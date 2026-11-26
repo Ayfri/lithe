@@ -64,7 +64,7 @@ is rendered at build time only and never hydrated. There is no setting for it, t
 
 ### Browser-only code
 
-DOM event handlers, `mount`, `effect`, `@this` and element refs use browser types (`PointerEvent`, `window`, `HTMLCanvasElement`), which have no JVM
+DOM event handlers, `mount`, `effect`, `@mount` and element refs use browser types (`PointerEvent`, `window`, `HTMLCanvasElement`), which have no JVM
 equivalent: the typed DOM wrappers of `kotlin-browser` are published for JS and Wasm only. The compiler therefore writes two outputs per component. The JS
 output holds everything and uses the wrappers' types. The JVM output used for static rendering leaves those parts out, since they never run on the server,
 along with every script statement that uses a browser API, which the compiler [finds on its own](compiler.md#browser-only-code) rather than asking for a

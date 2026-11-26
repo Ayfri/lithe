@@ -6,7 +6,7 @@
 	val extra by derived { mapOf("data-tone" to tone, "data-count" to count?.toString()) }
 </script>
 
-<span {*extra} class="badge $tone ${"strong" on strong}">{label}</span>
+<span {*extra} class={"badge", tone, "strong" on strong}>{label}</span>
 
 <style>
 	.badge { border: 1px solid; }

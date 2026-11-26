@@ -7,8 +7,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class EmitterTest {
-	private fun compiled(text: String): CompiledComponent {
-		val result = compile(LitheSource("src/ui/A.lithe", text.trimIndent()))
+	private fun compiled(text: String, options: CompileOptions = CompileOptions()): CompiledComponent {
+		val result = compile(LitheSource("src/ui/A.lithe", text.trimIndent()), options)
 		assertEquals(emptyList(), result.diagnostics.map { it.toString() })
 		return result.component!!
 	}
@@ -53,7 +53,7 @@ class EmitterTest {
 			@for ((index, item) in items.withIndex().toList(), key = index) {
 				@row(index, mapOf(item to index, "a,b" to 0))
 			}
-			@footer
+			@footer()
 			""",
 		).js
 		assertContains(js, "row: () -> (index: () -> Int, () -> Map<String, Int>) -> Unit,")
@@ -69,6 +69,70 @@ class EmitterTest {
 		assertContains(jvm, "StaticHtml(\"<p id=\\\"a\\\">hi <b>there</b></p>\")")
 		assertContains(jvm, "attrValue(\"title\") { a }")
 		assertContains(jvm, "Text { \"\${textOf(a)} and \${textOf(b)}\" }")
+	}
+
+	@Test
+	fun listsJoinTheirEntriesAndQuotedValuesStayAsWritten() {
+		val js = compiled(
+			"<p class={\"btn\", variant, \"on\" on active} title=\"\$5 {price}\" data-x={mapOf<String, Int>()} rel={pair(a, b)}></p>\n" +
+				"<B names={first, second} />",
+		).js
+		assertContains(js, "attr(\"class\") { spaced(\"btn\", variant, \"on\" on active) }")
+		assertContains(js, "attr(\"title\") { \"\\\$5 \${textOf(price)}\" }")
+		assertContains(js, "attr(\"data-x\") { textOrNull(mapOf<String, Int>()) }")
+		assertContains(js, "attrValue(\"rel\") { pair(a, b) }")
+		assertContains(js, "names = { spaced(first, second) },")
+		assertContains(js, "import io.github.ayfri.lithe.on\n")
+	}
+
+	@Test
+	fun styleListsDeclarationsAndTextStaysText() {
+		val js = compiled("<p style={color, fontSize, \"a\" to b}></p>\n<i style={styles}></i>\n<b style=\"{css}\"></b>\n<u {style}></u>").js
+		assertContains(js, "joinStyles(styleEntry(\"color\", color), styleEntry(\"font-size\", fontSize), styleEntry(\"a\" to b))")
+		assertContains(js, "joinStyles(styleEntry(\"styles\", styles))")
+		assertContains(js, "attr(\"style\") { \"\${textOf(css)}\" }")
+		assertContains(js, "attrValue(\"style\") { style }")
+	}
+
+	@Test
+	fun referencesBindStateVariablesAndStatePropertiesOnly() {
+		val states = stateDeclarations("var shared by state(0)\nobject Settings { var volume by state(0)\n var title = \"\" }\nclass Form { var name by state(\"\") }")
+		val component = compiled(
+			"""
+			<script kotlin>
+				prop var value: String = ""
+				prop val form: Form
+				var draft by state("")
+				val local = Form()
+				val typed: Form = make()
+			</script>
+
+			<input value={::value}>
+			<input value={::draft}>
+			<input value={::shared}>
+			<input value={Settings::volume}>
+			<input value={form::name}>
+			<input value={local::name}>
+			<input value={typed::name}>
+			@for (row: Form in rows) { <input value={row::name}> }
+			<Slider value={::draft} volume={Settings::volume} sortBy={Form::name} onTitle={Settings::title} />
+			""",
+			CompileOptions(states = states),
+		)
+		for (target in listOf("value", "draft", "shared", "Settings.volume", "form.name", "local.name", "typed.name", "row.name")) {
+			assertContains(component.js, "bindValue({ $target }) { $target = it }")
+		}
+		for (expected in listOf(
+			"value = { draft },", "onValueChange = { { draft = it } },", "volume = { Settings.volume },", "onVolumeChange = { { Settings.volume = it } },",
+			"sortBy = { Form::name },", "onTitle = { Settings::title },",
+		)) assertContains(component.js, expected)
+
+		val rejected = "<script kotlin>\nobject S { var title = \"\" }\nval a = 1\nval g = make()\n</script>\n"
+		for (reference in listOf("::a", "S::title", "g::name", "::missing")) {
+			assertEquals(1, errors("$rejected<input value={$reference}>").size, reference)
+		}
+		/** A loop variable shadows the state of the same name. */
+		assertEquals(1, errors("<script kotlin>\nvar x by state(0)\n</script>\n@for (x in xs) { <input value={::x}> }").size)
 	}
 
 	@Test
@@ -92,6 +156,156 @@ class EmitterTest {
 		assertContains(js, "Choose({\n\t\tval user = user\n\t\tif (user != null) 0 else if (guest) 1 else 2\n\t}) { __branch ->")
 		assertContains(js, "0 -> {\n\t\t\t\tval user by derived { user!! }")
 		assertEquals(1, Regex("by derived").findAll(js).count())
+	}
+
+	@Test
+	fun whenBlocksPickABranchAndNarrowTheSubject() {
+		val js = compiled(
+			"""
+			<script kotlin>
+				var shape by state<Shape?>(null)
+			</script>
+
+			@when (shape) {
+				null -> { <p>none</p> }
+				is Circle if shape.radius > 1 -> { <p>{shape.radius}</p> }
+				else -> { <p>{shape.name}</p> }
+			}
+			@when (val size = measure()) {
+				is Big -> { <p>{size.weight}</p> }
+			}
+			@when {
+				a > 1 -> { <b></b> }
+				items.any { it -> it } -> { <i></i> }
+			}
+			""",
+		).js
+		assertContains(js, "Choose({\n\t\tval shape = shape\n\t\twhen (shape) {\n\t\t\tnull -> 0\n\t\t\tis Circle if shape.radius > 1 -> 1\n\t\t\telse -> 2")
+		assertContains(js, "val shape by derived { shape as Circle }")
+		assertContains(js, "val shape by derived { shape!! }")
+		assertContains(js, "val __when0 by derived { measure() }\n\tChoose({\n\t\twhen (val size = __when0) {\n\t\t\tis Big -> 0\n\t\t\telse -> -1")
+		assertContains(js, "val size by derived { __when0 as Big }")
+		assertContains(js, "when {\n\t\t\ta > 1 -> 0\n\t\t\titems.any { it -> it } -> 1\n\t\t\telse -> -1")
+	}
+
+	@Test
+	fun aDeclaredSubjectAndAValConditionRunTheirExpressionOnce() {
+		val component = compiled(
+			"@when (val size: Number = measure()) {\n\tis Int -> { <p>{size}</p> }\n\telse -> { <b>{size}</b> }\n}\n" +
+				"@if (val found = search()) { <p>{found}</p> } @else if (val other: Any = fallback()) { <p>{other}</p> }",
+		)
+		for (code in listOf(component.js, component.jvm)) {
+			for (call in listOf("measure()", "search()", "fallback()")) assertEquals(1, code.split(call).size - 1, "$call in $code")
+			assertContains(code, "val size: Number by derived { __when0 }")
+			assertContains(code, "val other: Any by derived { __if1!! }")
+		}
+		assertContains(component.jvm, "val __when0 by lazy { measure() }")
+		assertContains(component.jvm, "val __if0 by lazy { search() }")
+	}
+
+	@Test
+	fun aValConditionHoldsWhenItsValueIsNotNull() {
+		val js = compiled(
+			"""
+			<script kotlin>
+				prop val user: User
+				var shape by state<Shape?>(null)
+			</script>
+
+			@if (val avatar = user.avatar) {
+				<img src={avatar}>
+			} @else if (val circle: Circle = shape as? Circle) {
+				<p>{circle.radius}</p>
+			} @else {
+				<p>none</p>
+			}
+			""",
+		).js
+		assertContains(js, "val __if0 by derived { user.avatar }\n\tval __if1 by derived { shape as? Circle }")
+		assertContains(js, "if (__if0 != null) 0 else if (__if1 != null) 1 else 2")
+		assertContains(js, "val avatar by derived { __if0!! }")
+		assertContains(js, "val circle: Circle by derived { __if1!! }")
+	}
+
+	@Test
+	fun localMarkupIsAFunctionOfAccessors() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				prop val row: (@Markup () -> Unit)? = null
+				var users by state(listOf("a"))
+			</script>
+
+			@fun row(user: String, big: Boolean = false) {
+				<td>{user} {big}</td>
+				@if (big) { @row(user) }
+			}
+			@for (user in users) {
+				@row(user, big = true)
+				<row {user} />
+			}
+			<Table row={::row} />
+			""",
+		)
+		val js = component.js
+		assertContains(js, "fun row(\n\t\tuser: () -> String,\n\t\tbig: () -> Boolean = { false },\n\t) {\n\t\tval user: String by user\n")
+		assertContains(js, "row({ user })\n")
+		assertContains(js, "row({ user }, big = { true })")
+		assertContains(js, "\t\trow(\n\t\t\t{ user },\n\t\t)")
+		assertContains(js, "row = { ::row },")
+		assertFalse("row?.invoke" in js)
+		assertEquals(1, errors("@fun x() { }\n<p>@x</p>").size)
+		assertEquals(1, errors("@fun key() { }").size)
+		assertEquals(1, errors("@fun x() { }\n@fun x() { }").size)
+		assertEquals(1, errors("@if (a) { @fun x() { } }\n@x()").size)
+	}
+
+	@Test
+	fun localMarkupGoesAboveTheFirstThingThatCanCallIt() {
+		val js = compiled(
+			"""
+			@val limit = 3
+			<p>@outer()</p>
+			@fun outer() { @inner() }
+			@fun inner() { <b>{limit}</b> }
+			@fun alone() { <i></i> }
+			<table>
+				@fun cell() { <td></td> }
+				<tr>@cell()</tr>
+			</table>
+			""",
+		).js
+		val order = listOf("fun alone()", "val limit by", "fun inner()", "fun outer()", "outer()\n").map { js.lastIndexOf(it) to it }
+		assertEquals(order.map { it.second }, order.sortedBy { it.first }.map { it.second }, js)
+		assertTrue(js.indexOf("fun cell()") < js.indexOf("Element(\"tbody\")"), js)
+		assertEquals(1, errors("<p>@x()</p>\n@val a = 1\n@fun x() { {a} }").size, "rendered above what it reads")
+		assertEquals(1, errors("@fun x() { @y() }\n@fun y() { @x() }").size, "mutual recursion")
+		assertEquals(emptyList(), errors("@fun x(depth: Int) { @if (depth > 0) { @x(depth - 1) } }\n@x(2)"))
+		/** A tag or an address with the name of a function doesn't call it. */
+		assertEquals(emptyList(), errors("@fun label() { <b>{a}</b> a@b.com }\n@fun b() { <label>@label()</label> }"))
+	}
+
+	@Test
+	fun localMarkupBetweenTheTagsOfAComponentFillsItsProps() {
+		val js = compiled(
+			"""
+			<Table items={users}>
+				@fun header() { <th></th> }
+				@fun row(user: User) { <td>{user.name}</td> }
+			</Table>
+			<Card>
+				@fun title() { <b></b> }
+				<p>content</p>
+			</Card>
+			""",
+		).js
+		assertContains(js, "run {\n\t\tfun header() {")
+		assertContains(js, "Table(\n\t\t\titems = { users },\n\t\t\theader = { ::header },\n\t\t\trow = { ::row },\n\t\t)")
+		assertContains(js, "title = { ::title },\n\t\t\tchildren = { {")
+		for (invalid in listOf(
+			"<T row={x}>@fun row() { }</T>", "<T>@row { a } @fun row() { }</T>", "<T>@fun row(a: Int = 1) { }</T>",
+			"<T>@fun children() { } loose</T>",
+		)) assertEquals(1, errors(invalid).size, invalid)
 	}
 
 	@Test
@@ -161,25 +375,25 @@ class EmitterTest {
 
 			<banner title="a" />
 			<view label={"b"} />
-			<first {on} @pick={n -> on = n}></first>
+			<first {on} @pick={on = it}></first>
 			<footer></footer>
 			<table><tbody><first /></tbody></table>
 			@for (row in listOf(view)) { <row /> }
 			<row />
 			@val local = view
-			<local />
+			<local value={::on} />
 			<svg><view></view></svg>
 			""",
 		)
 		val js = component.js
 		assertContains(js, "Key({ banner }) {\n\t\tbanner(\n\t\t\t{ \"a\" },\n\t\t)\n\t}")
 		assertContains(js, "Key({ view }) {\n\t\tview(\n\t\t\t{ \"b\" },\n\t\t)")
-		assertContains(js, "\tfirst(\n\t\t{ on },\n\t\t{ { n ->\n")
+		assertContains(js, "\tfirst(\n\t\t{ on },\n\t\t{ {\n\t\t\ton = it\n")
 		assertContains(js, "StaticHtml(\"<footer></footer>\")")
 		assertContains(js, "Element(\"tbody\") {\n\t\t\tfirst()")
 		assertContains(js, "Key({ row }) {\n\t\t\trow()")
 		assertContains(js, "StaticHtml(\"<row></row>\")")
-		assertContains(js, "Key({ local }) {")
+		assertContains(js, "local(\n\t\t\t{ ::on },")
 		assertContains(js, "<svg><view></view></svg>")
 	}
 
@@ -187,7 +401,7 @@ class EmitterTest {
 	fun variableTagsRejectWhatACallCantTake() {
 		val script = "<script kotlin>\nfun item() {}\n</script>\n"
 		assertEquals(1, errors("$script<item>text</item>").size)
-		for (attribute in listOf("{*a}", "@this={b}", "@@value={c}", "@style={d}")) assertEquals(1, errors("$script<item $attribute />").size, attribute)
+		for (attribute in listOf("{*a}", "@ref={b}", "@mount={c()}")) assertEquals(1, errors("$script<item $attribute />").size, attribute)
 		assertEquals(emptyList(), errors("$script<item> <!-- empty --> </item>"))
 		assertEquals(1, errors("<script kotlin>\nimport web.storage.localStorage\nfun store() { localStorage.clear() }\n</script>\n<store />").size)
 	}
@@ -205,21 +419,26 @@ class EmitterTest {
 				fun save() = localStorage.setItem("d", draft)
 				fun saveAll() = save()
 				mount { saveAll() }
-				effect(draft) { println(draft) }
+				effect { println(draft) }
+				onDispose { println("gone") }
 			</script>
 
-			<input @this={input} @@value={draft} @keydown={saveAll()}>
+			<input @ref={input} value={::draft} @keydown={saveAll()}>
+			<div @mount={ it.remove() }></div>
 			""",
 		)
-		for (dropped in listOf("import web.", "ref<", "fun save", "mount", "effect", "onEvent", "thisRef", "keydown")) {
+		for (dropped in listOf("import web.", "ref<", "fun save", "mount", "effect", "onDispose {", "onEvent", "thisRef", "keydown", "setup")) {
 			assertFalse(dropped in component.jvm, dropped)
 		}
 		assertContains(component.jvm, "var draft by state(\"\")")
 		assertContains(component.jvm, "attrValue(\"value\") { draft }")
-		assertContains(component.js, "effect({ listOf<Any?>(draft) }) { println(draft) }")
+		assertContains(component.js, "effect { println(draft) }")
 		assertContains(component.js, "on(\"keydown\") {")
 		assertContains(component.js, "thisRef<web.html.HTMLInputElement> { input = it }")
 		assertContains(component.js, "bindValue({ draft }) { draft = it }")
+		assertContains(component.js, "setup<web.html.HTMLDivElement> { it ->\n")
+		assertContains(component.js, "import io.github.ayfri.lithe.effect\n")
+		assertContains(component.js, "import io.github.ayfri.lithe.onDispose\n")
 	}
 
 	@Test
@@ -238,11 +457,11 @@ class EmitterTest {
 	@Test
 	fun composeHtmlStaysOutOfTheServerOutput() {
 		val component = compiled(
-			"<script kotlin>\nimport org.jetbrains.compose.web.renderComposable\n</script>\n<div @this={ element -> renderComposable(element) {} }></div>",
+			"<script kotlin>\nimport org.jetbrains.compose.web.renderComposable\n</script>\n<div @mount={ renderComposable(it) {} }></div>",
 		)
 		assertContains(component.js, "import org.jetbrains.compose.web.renderComposable")
 		assertFalse("renderComposable" in component.jvm)
-		val adapter = compiled("<script kotlin>\nimport io.github.ayfri.lithe.compose.composeInto\n</script>\n<div @this={ e -> composeInto(e) {} }></div>")
+		val adapter = compiled("<script kotlin>\nimport io.github.ayfri.lithe.compose.composeInto\n</script>\n<div @mount={ composeInto(it) {} }></div>")
 		assertContains(adapter.js, "import io.github.ayfri.lithe.compose.composeInto")
 		assertFalse("composeInto" in adapter.jvm)
 	}
@@ -288,12 +507,35 @@ class EmitterTest {
 	}
 
 	@Test
+	fun anEffectThatOnlyReadsAValueInACallbackWarns() {
+		fun warnings(effect: String) = compile(
+			LitheSource("src/A.lithe", "<script kotlin>\nvar query by state(\"\")\nvar count by state(0)\neffect {\n$effect\n}\n</script>"),
+		).diagnostics.map { it.message.substringBefore(" is only") }
+
+		for (late in listOf(
+			"setTimeout({ search(query) }, 200)", "setInterval({\n\tcount = count + 1\n\tlog(query)\n}, 10)", "val observer = ResizeObserver { _, _ -> log(query) }",
+			"val later = { query }", "button.onclick = {\n\tif (a) {\n\t\tlog(query)\n\t}\n}",
+		)) assertEquals(listOf("`query`"), warnings(late), late)
+
+		for (followed in listOf(
+			"log(query)", "val text = query\nsetTimeout({ search(text) }, 200)", "log(query)\nsetTimeout({ search(query) }, 200)",
+			"items.forEach { log(query) }", "if (a) {\n\tlog(query)\n} else {\n\tlog(count)\n}", "when {\n\ta -> { log(query) }\n}",
+			"setTimeout({ count++ }, 1)", "setTimeout({ query = \"\" }, 1)", "onDispose { log(query) }", "untracked { log(query) }",
+			"for (item in items) {\n\tlog(query)\n}", "buildString { append(query) }", "with(builder) {\n\tappend(query)\n}",
+		)) assertEquals(emptyList(), warnings(followed), followed)
+	}
+
+	@Test
 	fun eventsAreTypedByEventAndElement() {
-		val js = compiled("<input @input={e -> a = e.target.value}>\n<button @click={_ -> b()}>x</button>").js
+		val js = compiled(
+			"<input @input={e -> a = e.target.value}>\n<button @click={_ -> b()}>x</button>\n<textarea @input={a = it.target.value}></textarea>\n<i @click={c()}></i>",
+		).js
 		assertContains(js, "onEvent<web.input.InputEvent>(\"input\") { e ->")
 		assertContains(js, "e as web.events.HasTargets<web.html.HTMLInputElement, web.html.HTMLInputElement>")
 		assertContains(js, "onEvent<web.pointer.PointerEvent>(\"click\") { _ ->")
 		assertFalse("_ as " in js)
+		assertContains(js, "onEvent<web.input.InputEvent>(\"input\") { it ->\n\t\t\tit as web.events.HasTargets<web.html.HTMLTextAreaElement, web.html.HTMLTextAreaElement>")
+		assertContains(js, "on(\"click\") {\n\t\t\tc()")
 	}
 
 	@Test
@@ -302,9 +544,10 @@ class EmitterTest {
 			"""
 			<script kotlin>
 				import web.window.window
+				var v by state(0)
 			</script>
 
-			<Item {id} label="a {b}" flag @@value={v} @select={e -> window.alert(e)}>
+			<Item {id} label="a {b}" flag value={::v} @select={window.alert(it)}>
 				@row { x -> <li>{x}</li> }
 				loose
 			</Item>
@@ -317,13 +560,13 @@ class EmitterTest {
 		)) {
 			assertContains(component.js, expected)
 		}
-		assertContains(component.jvm, "select = { { e ->} },")
-		assertContains(component.js, "window.alert(e)")
+		assertContains(component.jvm, "select = { {} },")
+		assertContains(component.js, "window.alert(it)")
 	}
 
 	@Test
 	fun spreadElementsMergeEveryAttributeIntoOneMap() {
-		val jvm = compiled("<input type=\"a\" {*extra} aria-busy={busy} @style={color}>").jvm
+		val jvm = compiled("<input type=\"a\" {*extra} aria-busy={busy} style={color}>").jvm
 		assertContains(
 			jvm,
 			"attributes {\n\t\t\tbuildMap {\n\t\t\t\tput(\"type\", \"a\")\n\t\t\t\tputAll(extra)\n\t\t\t\tput(\"aria-busy\", textOrNull(busy))\n" +

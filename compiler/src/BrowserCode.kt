@@ -32,7 +32,7 @@ internal class BrowserCode(
 		for (global in GLOBALS) unavailable.putIfAbsent(global, global)
 
 		val remaining = statements.filterTo(LinkedHashSet()) { statement ->
-			val cause = if (statement.calls("mount")) "mount" else if (statement.calls("effect")) "effect" else cause(statement.code.span)
+			val cause = BROWSER_BLOCKS.firstOrNull(statement::calls) ?: cause(statement.code.span)
 			cause?.also { drop(statement, it) } == null
 		}
 		/** A statement that uses a dropped declaration is dropped too, until nothing changes. */
@@ -69,6 +69,9 @@ internal class BrowserCode(
 			"web.", "js.", "org.w3c.", "kotlinx.browser.", "kotlinx.dom.", "kotlin.js.", "seskar.",
 			"org.jetbrains.compose.web.", "io.github.ayfri.lithe.compose.",
 		)
+
+		/** The blocks of the script that only mean something on a page. */
+		val BROWSER_BLOCKS = listOf("mount", "effect", "onDispose")
 
 		/** Names Kotlin/JS gives without an import. */
 		val GLOBALS = setOf("console", "js", "jsTypeOf", "undefined", "Promise", "Date", "JSON")

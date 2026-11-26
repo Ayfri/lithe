@@ -9,7 +9,7 @@
 </script>
 
 <Badge label="default" />
-<Badge label="custom $tone" tone={tone} strong />
+<Badge label="custom {tone}" tone={tone} strong />
 <Badge label="object" tone="warn" count={users.size} />
 
 <Panel title="Users" @select={name -> selected = name}>

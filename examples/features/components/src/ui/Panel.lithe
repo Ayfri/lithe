@@ -7,7 +7,7 @@
 
 <section>
 	<h2>{title}</h2>
-	@children
+	@children()
 	<button id="pick" type="button" @click={select(title)}>Pick {title}</button>
-	@footer
+	@footer()
 </section>

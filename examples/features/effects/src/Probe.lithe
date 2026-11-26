@@ -19,16 +19,16 @@
 	mount {
 		log("mount ${canvas?.getAttribute("width")}")
 		val interval = setInterval({ ticks++ }, 10)
-		{
+		onDispose {
 			clearInterval(interval)
 			log("unmount")
 		}
 	}
 
-	effect(query) {
+	effect {
 		val current = query
 		log("run $current")
-		{ log("clean $current") }
+		onDispose { log("clean $current") }
 	}
 
 	mount {
@@ -36,11 +36,11 @@
 	}
 </script>
 
-<canvas @this={canvas} width="300" height="150"></canvas>
-<div id="box" style="width:120px" @this={ element ->
+<canvas @ref={canvas} width="300" height="150"></canvas>
+<div id="box" style="width:120px" @mount={
 	val observer = ResizeObserver { entries, _ -> width = entries[0].contentRect.width.toInt() }
-	observer.observe(element)
-	{
+	observer.observe(it)
+	onDispose {
 		observer.disconnect()
 		log("box gone")
 	}

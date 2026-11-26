@@ -5,4 +5,4 @@
 </script>
 
 <button id="lithe" type="button" @click={count++}>Lithe {count}</button>
-<div id="island" @this={ element -> composeInto(element) { widgets.Counter { Badge() } } }></div>
+<div id="island" @mount={ composeInto(it) { widgets.Counter { Badge() } } }></div>

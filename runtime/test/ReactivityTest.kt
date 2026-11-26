@@ -21,6 +21,21 @@ class ReactivityTest {
 		assertEquals(listOf("ab", "cd"), log)
 	}
 
+	/** A top-level `derived` of a `.kt` file is created by whatever reads it first, which may leave the page while others still read it. */
+	@Test
+	fun aDerivedValueOutlivesTheScopeThatCreatedItWhileSomethingReadsIt() {
+		var count by state(1)
+		val creator = Scope()
+		val shared = creator.run { derived { count * 2 } }
+		effect { log += "${shared.value}" }
+		creator.dispose()
+		count = 2
+		flush()
+		assertEquals(listOf("2", "4"), log)
+		scope.dispose()
+		assertEquals(0, shared.sources.size, "nothing reads it anymore, so it lets go of its sources")
+	}
+
 	@Test
 	fun writingAnEqualValueDoesNothing() {
 		var items by state(listOf(1, 2))
@@ -122,12 +137,44 @@ class ReactivityTest {
 	fun blocksWaitForTheEffectsAndTheirCleanupRunsWithTheScope() {
 		var count by state(0)
 		scope.run {
-			afterRender { log += "block $count"; { log += "cleanup" } }
+			afterRender {
+				log += "block $count"
+				onDispose { log += "cleanup" }
+			}
 			Effect { log += "effect $count" }
 		}
 		flush()
 		scope.dispose()
 		assertEquals(listOf("effect 0", "block 0", "cleanup"), log)
+	}
+
+	/** What `effect { }` of a component does. */
+	@Test
+	fun aDeferredEffectRunsAfterTheOthersAndFollowsWhatItReads() {
+		var query by state("a")
+		var other by state(1)
+		scope.run {
+			Effect(deferred = true) {
+				val current = query
+				log += "run $current ${untracked { other }}"
+				onDispose { log += "clean $current" }
+			}
+			Effect { log += "page $query" }
+		}
+		flush()
+		other = 2
+		flush()
+		query = "b"
+		flush()
+		query = "c"
+		scope.dispose()
+		flush()
+		assertEquals(listOf("page a", "run a 1", "page b", "clean a", "run b 2", "clean b"), log)
+	}
+
+	@Test
+	fun onDisposeOutsideOfEveryScopeFails() {
+		assertFailsWith<IllegalStateException> { onDispose { } }
 	}
 
 	@Test

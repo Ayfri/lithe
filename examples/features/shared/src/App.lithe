@@ -1,0 +1,11 @@
+<script kotlin>
+	val form = Form()
+</script>
+
+<input id="note" aria-label="Note" value={::note}>
+<input id="volume" aria-label="Volume" value={Settings::volume}>
+<input id="name" aria-label="Name" value={form::name}>
+<input id="accepted" type="checkbox" aria-label="Accepted" checked={form::accepted}>
+<p id="form">{form.name} {form.accepted}</p>
+<Editor {form} value={Settings::volume} />
+<Summary />

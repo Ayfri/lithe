@@ -7,7 +7,7 @@
 
 	mount {
 		val interval = setInterval({ seconds++ }, 20)
-		{
+		onDispose {
 			clearInterval(interval)
 			document.documentElement.setAttribute("data-ticker", "stopped")
 		}

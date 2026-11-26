@@ -2,9 +2,9 @@ package io.github.ayfri.lithe.compiler
 
 /**
  * [constants] are the names of the `const val` declarations the module sees, which style blocks inline. [module] keeps the scope classes of two modules
- * apart when their components have the same path.
+ * apart when their components have the same path. [states] is what the `.kt` files declare with `by state()`, which bindings need.
  */
-class CompileOptions(val constants: Set<String> = emptySet(), val module: String = "")
+class CompileOptions(val constants: Set<String> = emptySet(), val module: String = "", val states: StateDeclarations = StateDeclarations())
 
 /**
  * The Kotlin of a component: [js] runs in the browser, [jvm] renders it at build time. [stylesheet] names the constant of [jvm] that holds the CSS,
@@ -17,7 +17,7 @@ class CompileResult(val diagnostics: List<Diagnostic>, val component: CompiledCo
 
 /** Compiles a `.lithe` file to the Kotlin of both platforms. */
 fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): CompileResult {
-	val parsed = parse(source)
+	val parsed = parse(source, options.states)
 	if (parsed.diagnostics.isNotEmpty()) return CompileResult(parsed.diagnostics, null)
 
 	val file = parsed.file
@@ -37,7 +37,7 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
 
 	val (js, jvm) = listOf(Platform.Js, Platform.Jvm).map {
-		Emitter(it, source, file, script, statements, scanner, browser, names, stylesheet, diagnostics).emit()
+		Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics).emit()
 	}
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
 	return CompileResult(diagnostics.list, CompiledComponent(js, jvm, stylesheet?.let { stylesName(source) }))
