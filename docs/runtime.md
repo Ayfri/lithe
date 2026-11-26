@@ -66,6 +66,8 @@ fun Counter() {
 - `Each(items, key, content)` builds `content` once per item, which it reads through an accessor. With a `key`, reordering moves the nodes of an item, and
   a new value for the same key updates the item in place. Without a key an item is identified by its position. Two items with the same key are an error.
 - `loopItems(x)` gives the list `Each` takes from what a `for` loop accepts: an `Iterable`, a `Map`, an array, a `Sequence` or a `CharSequence`.
+- `Await(load, pending, catch, content)` builds `content` with the value the suspend lambda `load` returns, which it reads through an accessor, `pending`
+  while it loads and `catch` when it throws, see [Await](#await). It can't be used inside `Head`.
 - `Head(content)` builds elements of the document `<head>`, see [Head](#head).
 
 `@Markup` marks the type of a prop that receives markup. The compiler gives each of its parameters as an accessor.
@@ -104,7 +106,7 @@ alone.
 - An attribute name, which a spread map can take from data, can't be empty or hold whitespace, a control character, `"`, `'`, `<`, `>`, `/` or `=`:
   rendering fails with an `IllegalArgumentException`, since the name would start more markup.
 - `pre`, `textarea` and `listing` get one extra newline when their content starts with one, because the parser drops the first newline after the start tag.
-- There is no whitespace and no hydration marker between nodes.
+- There is no whitespace between nodes, and the only hydration markers are the comments `<!--[-->` and `<!--]-->` around the content of an `Await`.
 
 Every value is computed once with the state it reads at that moment, and nothing subscribes to anything: no effect, `mount` or listener runs. Concurrent
 renders are independent.
@@ -145,6 +147,18 @@ Hydration relies on the browser parsing the server HTML into the tree that was r
 - A `<p>` is closed by a following block element, nested `<a>` and `<form>` elements are split by the parser.
 - The children of `<noscript>` and `<template>` are `StaticHtml`, their content is not part of the DOM tree.
 - Dynamic SVG isn't possible yet because elements need `createElementNS`. Static SVG works through `StaticHtml`.
+
+## Await
+
+`Await` runs its loader with the coroutine support of the standard library, so the runtime needs no coroutine library.
+
+- On the JVM, the render waits for the loader, which may resume on another thread, then writes `content` or `catch` between the two marker comments. A
+  failure without `catch` is thrown by the render.
+- In the browser, the loader runs in an effect, so what it reads before its first suspension makes it run again. Each run drops the results of the ones
+  before it. A failure without `catch` is reported like an uncaught error.
+- While hydrating, the nodes between the markers are left as they are and the loader starts once hydration is over. The first block to show, content,
+  `pending` after a change, or `catch`, removes them and builds its own nodes. Adopting them instead would keep the attributes the server wrote on elements
+  whose data changed since the build.
 
 ## Head
 
@@ -203,7 +217,7 @@ fun Counter(nested: context(Ui) () -> Unit) {
 }
 ```
 
-Compose is most of the download of such a site: the example's client is 128.9 KB (Brotli), against 21.0 KB for `todo`.
+Compose is most of the download of such a site: the example's client is 129.0 KB (Brotli), against 21.1 KB for `todo`.
 
 What isn't possible yet:
 
@@ -280,7 +294,7 @@ Measured on 2026-11-26 with Kotlin 2.4.21 and esbuild 0.28.2, on the smallest ex
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |    131,330 | 25,032 | 20,815 |  259,382 | 43,080 | 34,764 |
-| `esbuild --minify` alone                            |     52,638 | 15,733 | 14,051 |  104,000 | 27,680 | 23,807 |
-| **As the site build writes it**                     |     40,000 | 13,818 | 12,256 |   76,927 | 23,897 | 21,029 |
-| Same, with the numbered fields renamed too (unsafe) |     36,927 | 13,356 | 11,852 |   71,207 | 23,144 | 20,323 |
+| As linked                                           |    131,453 | 25,079 | 20,888 |  259,505 | 43,141 | 34,813 |
+| `esbuild --minify` alone                            |     52,723 | 15,774 | 14,055 |  104,085 | 27,727 | 23,849 |
+| **As the site build writes it**                     |     40,085 | 13,863 | 12,289 |   77,012 | 23,946 | 21,078 |
+| Same, with the numbered fields renamed too (unsafe) |     36,978 | 13,380 | 11,858 |   71,258 | 23,169 | 20,447 |

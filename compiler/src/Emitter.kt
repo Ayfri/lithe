@@ -171,11 +171,12 @@ internal class Emitter(
 			is WhenNode -> choose(node)
 			is ForNode -> loop(node)
 			is KeyNode -> key(node)
+			is AwaitNode -> await(node)
 			is ValNode -> declare(node)
 			is VariableNode -> variable(node)
 			is FunNode -> function(node)
 			is RenderNode -> render(node)
-			is TextNode, is ExprNode, is HtmlNode, is AwaitNode, is HeadNode -> error("handled before: $node")
+			is TextNode, is ExprNode, is HtmlNode, is HeadNode -> error("handled before: $node")
 		}
 	}
 
@@ -325,11 +326,41 @@ internal class Emitter(
 		}
 	}
 
-	private fun key(node: KeyNode) {
-		val value = code(node.value)
-		/** Parentheses keep an expression of several lines whole inside the lambda. */
-		val wrapped = if ('\n' in value.trimEnd()) "($value)" else value
-		writer.block("${use("Key")}({ $wrapped }) {") { nodes(node.children) }
+	private fun key(node: KeyNode) = writer.block("${use("Key")}({ ${whole(code(node.value))} }) {") { nodes(node.children) }
+
+	/** Parentheses keep an expression of several lines whole inside a lambda. */
+	private fun whole(code: String) = if ('\n' in code.trimEnd()) "($code)" else code
+
+	private fun await(node: AwaitNode) {
+		val binding = VAL_BINDING.find(node.header.code)
+		val offset = binding?.let { it.range.last + 1 } ?: 0
+		val loader = Kotlin(node.header.code.substring(offset), Span(node.header.span.start + offset, node.header.span.end))
+		writer.line("${use("Await")}(")
+		writer.indented {
+			writer.line("{ ${whole(code(loader))} },")
+			node.pending?.let { pending -> writer.block("pending = {", "},") { nodes(pending) } }
+			node.catch?.let { catch ->
+				writer.block("catch = { __error ->", "},") {
+					withLocals(listOf(catch.name)) {
+						if (catch.name in used(catch.span)) declare(catch.name, "", "__error")
+						nodes(catch.children)
+					}
+				}
+			}
+		}
+		val (name, type) = binding?.destructured?.toList().orEmpty().let { it.getOrNull(0) to it.getOrNull(1).orEmpty() }
+		writer.block(") { __value ->") {
+			withLocals(listOfNotNull(name)) {
+				if (name != null) declare(name, type, "__value")
+				nodes(node.children)
+			}
+		}
+	}
+
+	/** A delegate of an accessor the runtime gives. */
+	private fun declare(name: String, type: String, accessor: String) {
+		use("getValue")
+		writer.line("val ${identifier(name)}$type by $accessor")
 	}
 
 	/** Visible to the rest of its list, [nodes] restores the names around it. */

@@ -1,0 +1,60 @@
+<script kotlin>
+	var id by state(1)
+	var shown by state(false)
+</script>
+
+<button id="next" type="button" @click={id++}>Next</button>
+<button id="show" type="button" @click={shown = !shown}>Show</button>
+
+<section id="reloading">
+	@await (val name = loadUser(id)) {
+		<Profile {name} />
+	} @pending {
+		<p>loading {id}</p>
+	} @catch (e) {
+		<p>failed: {e.message}</p>
+	}
+	<p>after</p>
+</section>
+
+<section id="keeping">
+	@await (val name = loadUser(id + 10)) {
+		<p>kept {name}</p>
+	} @catch (e) {
+		<p>failed: {e.message}</p>
+	}
+</section>
+
+<section id="later">
+	@if (shown) {
+		@await (val name = loadUser(20)) {
+			<p>{name}</p>
+		} @pending {
+			<p>waiting</p>
+		}
+	}
+</section>
+
+<table>
+	@await (val name = loadUser(30)) {
+		<tr><td>{name}</td></tr>
+	}
+</table>
+
+<section id="nested">
+	@await (val outer = loadUser(40)) {
+		<p>{outer}</p>
+		@await (val inner = loadUser(41)) {
+			<p>{inner}</p>
+		}
+	}
+	<p>end</p>
+</section>
+
+<section id="saved">
+	@await (save()) {
+		<p>saved</p>
+	} @catch (e) {
+		<p>not saved</p>
+	}
+</section>

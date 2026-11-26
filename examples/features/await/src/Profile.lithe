@@ -1,0 +1,11 @@
+<script kotlin>
+	prop val name: String
+
+	var likes by state(0)
+</script>
+
+@head {
+	<meta name="author" content={name}>
+}
+
+<button class="like" type="button" @click={likes++}>{name}: {likes}</button>

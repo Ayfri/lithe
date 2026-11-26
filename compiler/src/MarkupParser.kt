@@ -367,7 +367,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			name == "fun" -> funBlock(start)
 			name == "await" -> awaitBlock(start)
 			name == "html" && peek() == '(' -> HtmlNode(kotlin(parens()), Span(start, pos))
-			name == "else" || name == "then" || name == "catch" -> {
+			name == "else" || name == "pending" || name == "catch" -> {
 				val opener = if (name == "else") "`@if` before it, and a `@for` only takes `@else { }`" else "`@await` before it"
 				error(Span(start, pos), "`@$name` has no $opener")
 				null
@@ -559,35 +559,31 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 	}
 
 	private fun awaitBlock(start: Int): Node {
-		val value = kotlin(headParens("await"))
-		val first = braceBody(withParams = true)
-		var pending: List<Node>? = first.children
-		var then: Fill? = null
-		var catch: Fill? = null
-		if (first.params != null) {
-			then = Fill("then", first.params, first.children, Span(first.start, pos))
-			pending = null
-		}
+		val header = kotlin(headParens("await"))
+		val children = braceBody().children
+		var pending: List<Node>? = null
+		var catch: Catch? = null
 		while (!aborted) {
 			val save = pos
 			skipWhitespace()
-			val name = listOf("then", "catch").firstOrNull { startsWith("@$it") && !isIdentifierPart(peek(it.length + 1)) }
+			val name = listOf("pending", "catch").firstOrNull { startsWith("@$it") && !isIdentifierPart(peek(it.length + 1)) }
 			if (name == null) {
 				pos = save
 				break
 			}
 			val at = pos
 			pos += name.length + 1
-			val fill = fill(name, at)
-			if (name == "then") {
-				if (then != null) error(fill.span, "duplicate `@then`")
-				then = fill
+			if (name == "pending") {
+				if (pending != null) error(Span(at, pos), "duplicate `@pending`")
+				pending = braceBody().children
 			} else {
-				if (catch != null) error(fill.span, "duplicate `@catch`")
-				catch = fill
+				if (catch != null) error(Span(at, pos), "duplicate `@catch`")
+				val parameter = kotlin(headParens("catch"))
+				if (!aborted && !IDENTIFIER.matches(parameter.code)) error(parameter.span, "`@catch` takes the name of the error, write `@catch (e) { }`")
+				catch = Catch(parameter.code, braceBody().children, Span(at, pos))
 			}
 		}
-		return AwaitNode(value, pending, then, catch, Span(start, pos))
+		return AwaitNode(header, children, pending, catch, Span(start, pos))
 	}
 
 	/** `@raw { }` counts braces and nothing else, so the content may hold strings with unbalanced braces only when they are escaped by the author. */

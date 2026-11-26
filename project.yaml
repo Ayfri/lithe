@@ -4,6 +4,7 @@ modules:
   - compiler
   - devserver
   - e2e
+  - examples/features/await
   - examples/features/bindings
   - examples/features/blocks
   - examples/features/components

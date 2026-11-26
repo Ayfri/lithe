@@ -161,10 +161,13 @@ class AnalyzerTest {
 
 	@Test
 	fun unsupportedFeaturesNameTheMissingPiece() {
-		assertEquals(
-			listOf("1:1: `@await` isn't possible yet because the compiler doesn't emit it before phase 2"),
-			errors("@await (x) { <p></p> }"),
-		)
+		assertEquals(emptyList(), errors("@await (x) { <p></p> }"))
+		for (invalid in listOf("<textarea>@await (x) { y }</textarea>", "@head { @await (x) { <title>y</title> } }")) {
+			assertEquals(1, errors(invalid).size, invalid)
+		}
+		for (name in listOf("key", "await", "pending", "catch")) {
+			assertEquals(1, errors("<script kotlin>\nprop val $name: @Markup () -> Unit\n</script>").size, name)
+		}
 		assertEquals(1, errors("$STATES<input foo={::a}>").size)
 		assertEquals(1, errors("$STATES<input value={::a} @input={b}>").size)
 		assertEquals(1, errors("$STATES<input type=\"checkbox\" checked={::a} @change={b}>").size)

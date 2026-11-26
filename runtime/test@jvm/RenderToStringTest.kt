@@ -2,6 +2,9 @@ package io.github.ayfri.lithe
 
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -213,6 +216,21 @@ class RenderToStringTest {
 	@Test
 	fun aKeyRendersItsContentOnce() {
 		assertEquals("<p>a</p>", renderToString { Key({ 1 }) { Element("p") { Text("a") } } })
+	}
+
+	@Test
+	fun awaitWaitsForTheValueAndMarksItsContent() {
+		val html = renderToString {
+			Element("p") {
+				Text("a")
+				Await({ 1 }) { value -> Text { "${value()}" } }
+				/** A loader that resumes later, from another thread. */
+				Await({ suspendCoroutine { continuation -> thread { continuation.resume("later") } } }, pending = { Text("pending") }) { value -> Text(value) }
+				Await<String>({ error("broken") }, catch = { failure -> Text { failure().message.orEmpty() } }) { value -> Text(value) }
+			}
+		}
+		assertEquals("<p>a<!--[-->1<!--]--><!--[-->later<!--]--><!--[-->broken<!--]--></p>", html)
+		assertEquals("lost", assertFailsWith<IllegalStateException> { renderToString { Await<Int>({ error("lost") }) {} } }.message)
 	}
 
 	@Test

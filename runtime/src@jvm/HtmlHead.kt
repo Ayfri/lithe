@@ -53,6 +53,9 @@ internal class HtmlHead {
 			for (item in items()) content { item }
 		}
 
+		override fun <T> await(load: suspend () -> T, pending: (() -> Unit)?, catch: ((() -> Throwable) -> Unit)?, content: (() -> T) -> Unit) =
+			error("`@head` takes no `Await`, put the `@head` in a component inside it.")
+
 		override fun head(content: context(Ui) () -> Unit) = error("`Head` can't be inside another one.")
 	}
 }

@@ -74,8 +74,11 @@ data class Parameter(val name: String, val type: Kotlin, val default: Kotlin?)
 /** A lowercase tag naming a declared variable, which is called with its attributes in order. */
 data class VariableNode(val name: String, val attributes: List<Attribute>, override val span: Span) : Node
 
-/** [pending] is null when the first block is the `@then` short form. */
-data class AwaitNode(val value: Kotlin, val pending: List<Node>?, val then: Fill?, val catch: Fill?, override val span: Span) : Node
+/** `@await (val name = expression) { } @pending { } @catch (e) { }`, [header] is what the parentheses hold and [children] the first block. */
+data class AwaitNode(val header: Kotlin, val children: List<Node>, val pending: List<Node>?, val catch: Catch?, override val span: Span) : Node
+
+/** The `@catch (name) { }` of an `@await`. */
+data class Catch(val name: String, val children: List<Node>, val span: Span)
 
 data class HtmlNode(val expr: Kotlin, override val span: Span) : Node
 
@@ -84,7 +87,7 @@ data class HeadNode(val children: List<Node>, override val span: Span) : Node
 /** `@children()` or `@row(user)`, [args] is null for a `@name` without parentheses, which the analyzer turns into text. */
 data class RenderNode(val name: String, val args: Kotlin?, override val span: Span) : Node
 
-/** The content of a `{ }` block that takes parameters: a component fill, or the `@then` / `@catch` block. */
+/** The content of a `{ }` block that fills a children prop of a component, with the parameters it takes. */
 data class Fill(val name: String, val params: Kotlin?, val children: List<Node>, val span: Span)
 
 sealed interface Attribute {
@@ -151,7 +154,7 @@ fun Node.withChildren(transform: (List<Node>) -> List<Node>): Node = when (this)
 	is ForNode -> copy(children = transform(children), empty = transform(empty))
 	is KeyNode -> copy(children = transform(children))
 	is WhenNode -> copy(branches = branches.map { it.copy(children = transform(it.children)) })
-	is AwaitNode -> copy(pending = pending?.let(transform), then = then?.withChildren(transform), catch = catch?.withChildren(transform))
+	is AwaitNode -> copy(children = transform(children), pending = pending?.let(transform), catch = catch?.let { it.copy(children = transform(it.children)) })
 	is HeadNode -> copy(children = transform(children))
 	is FunNode -> copy(children = transform(children))
 	is TextNode, is ExprNode, is CommentNode, is HtmlNode, is RenderNode, is ValNode, is VariableNode -> this

@@ -55,6 +55,7 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
 - **Blocks.** `@if`, `@when`, `@for`, `@key` and `@await` accept whitespace before `(`. `@html(expr)` and `@name(args)` take none: `@header (note)` is the
   text ` (note)` after `@header`. `@else if` and `@else` are found past whitespace and newlines. In a `@for` header, the first part is the loop and
   `key = expr` is the only other part, and `@else { }` after its block has no condition. A `@when` branch is a Kotlin condition, `->` and a block of markup.
+  `@pending { }` and `@catch (name) { }` follow the block of an `@await`, in any order.
   `@val name: Type = value` ends at the first line end outside brackets and strings, takes the whitespace after it, and a next line starting with `.name`,
   `?.`, `?:`, `&&` or `||` is an error. `@fun name(parameter: Type = default) { }` needs a type on every parameter and takes the whitespace after it. `@raw
   { }` counts braces and nothing else. `@name { }` fills a children prop, it is only valid directly between the tags of a component, and `{ user -> ... }`
@@ -69,7 +70,8 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
 
 ## What the analyzer checks
 
-- Props: duplicates, a prop named like the change callback of a `prop var` (`onValueChange`), and a children prop named `key`.
+- Props: duplicates, a prop named like the change callback of a `prop var` (`onValueChange`), and a children prop named `key`, `await`, `pending` or
+  `catch`.
 - Variable tags: a lowercase tag is a call when it names a prop, a script declaration, an import, a loop variable, a fill parameter, an earlier `@val` or
   a `@fun`, is no element of HTML (nor `svg` or `math`), has no `@raw` and sits outside `<svg>`, `<math>`, `<template>`, `<noscript>` and `@head`. It takes
   no content, spread, `@ref` or `@mount`.
@@ -86,8 +88,9 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
 - A bound `value` sits on a text input or a `<textarea>`, a bound `checked` on a checkbox, without the event they own.
 - `@html` is the only child of an element.
 - `@head` at the top level of the markup, with its elements, attributes and constant keys (see [Head](syntax.md#head)).
-- The file name: an uppercase identifier that is not one of `Text`, `Element`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Key`, `Head`,
-  `Ui` and `Markup`.
+- `@await` outside `<textarea>`, `<title>` and `@head`.
+- The file name: an uppercase identifier that is not one of `Text`, `Element`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Key`, `Await`,
+  `Head`, `Ui` and `Markup`.
 - The tree the browser parses back (see [Runtime](runtime.md#html-that-parses-back-to-the-same-tree)): nested `<a>`, `<button>` or `<form>`, a block
   element inside `<p>`, a `<li>`, `<dt>`, `<dd>`, `<option>` or heading the browser would close, `<tr>`, `<td>` and `<th>` outside their table parts, text or
   other elements directly in a table part, elements inside `<textarea>` or `<title>`, dynamic content inside `<noscript>`, `<template>`, `<svg>` or `<math>`.
@@ -151,14 +154,17 @@ fun Counter(
   names its parameter is typed from its event and element (`PointerEvent`, an `<input>` event with an `HTMLInputElement` target).
 - `@if` is a `Choose` over the branch index. Kotlin can't smart cast a delegated name, so a branch that checks one (`x != null`, `x is T`, and the `else` of
   `x == null` or `x !is T`) redeclares it with the checked type: `val x by derived { x!! }`.
-- `@if (val name = expr)` computes `expr` in a `derived` before the `Choose`, which tests it against `null`, and the branch reads it as `name`.
-- `@when` is a `Choose` over the index a Kotlin `when` returns. A branch that reads the subject redeclares it with the type of its `is` condition, or
-  without `null` after a `null` branch.
+- `@if (val name = expr)` computes `expr` before the `Choose`, which tests it against `null`, and the branch reads it as `name`. The value is a `derived`
+  in the browser and `lazy` in the JVM output, where a derived value computes at each read.
+- `@when` is a `Choose` over the index a Kotlin `when` returns. A `val` subject is computed the same way before it. A branch that reads the subject
+  redeclares it with the type of its `is` condition, or without `null` after a `null` branch.
 - `@fun` is a local function whose parameters are accessors. Kotlin local functions only see what is above them, so each one is written as early as what it
   reads allows. Directly between the tags of a component, it is declared in a `run` block around the call, which passes `::name`.
 - `@for` is an `Each` over `loopItems(items)`, and each name of the pattern is a delegate of the item accessor. With an `@else`, the list goes in a
   local `__list0` that a `Choose` tests and the `Each` reads: derived in the browser, a plain `val` in the JVM output so the expression runs once.
 - `@key` is a `Key` over its value, and `@val` a `val name by derived { value }`.
+- `@await` is an `Await` whose first lambda is the expression, followed by `pending`, `catch` and the content. The names of the value and of the error are
+  delegates of the accessors the runtime gives. The expression of `@await` and the ones of `val` conditions and subjects are written once.
 - A variable tag calls the name with one accessor per attribute, in order: `<view {user} />` is `view({ user })`. A delegated name is wrapped in
   `Key({ view })`, so another function replaces the content.
 - Each `@head` is a `Head` call before the markup, so the block of a component runs before the ones of the components it contains. Its elements are never
@@ -183,7 +189,8 @@ through the runtime and compares the two outputs.
 
 ## Limits
 
-- `@await` is parsed and reported as an error, it isn't possible yet because the emitter does not support it.
+- An `@await` expression that needs a browser API isn't possible because static rendering runs it, declare a loader once in `src@jvm` and once in
+  `src@js`.
 - An element of `@head` that has no key (see [Head](syntax.md#head)) can't hold Kotlin values yet.
 - An element binds `value` and `checked` only: other properties, radios and a bound `value` on `<select>` aren't possible yet because the runtime has no
   binding for them. A bound `value` is a `String`.

@@ -309,6 +309,34 @@ class EmitterTest {
 	}
 
 	@Test
+	fun awaitGivesTheLoaderAndABlockForEachOutcome() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				var id by state(1)
+			</script>
+
+			@await (val user: User = load(id)) {
+				<p>{user.name}</p>
+			} @pending {
+				<p>loading</p>
+			} @catch (e) {
+				<p>{e.message}</p>
+			}
+			@await (save()) { <b></b> }
+			""",
+		)
+		for (code in listOf(component.js, component.jvm)) {
+			assertContains(code, "Await(\n\t\t{ load(id) },\n\t\tpending = {\n\t\t\tStaticHtml(\"<p>loading</p>\")\n\t\t},\n\t\tcatch = { __error ->\n\t\t\tval e by __error\n")
+			assertContains(code, "\t) { __value ->\n\t\tval user: User by __value\n")
+			assertContains(code, "Await(\n\t\t{ save() },\n\t) { __value ->\n\t\tStaticHtml(\"<b></b>\")")
+			assertContains(code, "import io.github.ayfri.lithe.Await\n")
+		}
+		val browser = errors("<script kotlin>\nimport web.window.window\n</script>\n@await (window.fetch(\"a\")) { x }")
+		assertEquals(1, browser.size)
+	}
+
+	@Test
 	fun loopsReadTheirItemThroughAnAccessor() {
 		val js = compiled("<script kotlin>\nvar items by state(listOf(1))\n</script>\n@for (item in items, key = item) { <p>{item}</p> }").js
 		assertContains(js, "Each({ loopItems(items) }, { item -> item }) { __item ->")

@@ -142,12 +142,18 @@ class MarkupParserTest {
 	}
 
 	@Test
-	fun awaitBlocksAndTheShortForm() {
+	fun awaitTakesItsContentThenAPendingAndACatchBlock() {
 		assertEquals(
-			"@await(load(id)){' . '}@then(user){' '{user}' '}@catch(e){' '{e}' '}",
-			markup("@await (load(id)) { . } @then { user -> {user} } @catch { e -> {e} }"),
+			"@await(val user = load(id)){' '{user}' '}@pending{' . '}@catch(e){' '{e}' '}",
+			markup("@await (val user = load(id)) { {user} } @pending { . }\n@catch (e) { {e} }"),
 		)
-		assertEquals("@await(x){-}@then(user){' '{user}' '}", markup("@await (x) { user -> {user} }"))
+		assertEquals("@await(save()){' x '}' pending'", markup("@await (save()) { x } pending"))
+		/** The two blocks come in either order. */
+		assertEquals("@await(a){' x '}@pending{' z '}@catch(e){' y '}", markup("@await (a) { x } @catch (e) { y } @pending { z }"))
+		for (invalid in listOf(
+			"@pending { }", "@catch (e) { }", "@await { x }", "@await (a) { } @catch { }", "@await (a) { } @catch (e: Exception) { }",
+			"@await (a) { } @pending { } @pending { }",
+		)) assertEquals(true, Parsed(invalid).errors.isNotEmpty(), invalid)
 	}
 
 	@Test

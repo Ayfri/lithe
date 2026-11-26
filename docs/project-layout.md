@@ -12,7 +12,7 @@ platform-specific code in `src@jvm/` or `src@js/`. `kotlin.module-template.yaml`
 | `cli`            | JVM app              | Builds the static site of an app module.                                   |
 | `devserver`      | JVM app              | Serves an app during development, rebuilds it and pushes reload events to the browser. |
 | `e2e`            | JVM library          | Builds the examples and checks their output in a headless Chrome.           |
-| `examples/features/*` | Multiplatform libraries | One app per feature: markup, state, shared state, bindings, control flow, blocks, templates, components, effects, styles, head and Compose interop. |
+| `examples/features/*` | Multiplatform libraries | One app per feature: markup, state, shared state, bindings, control flow, blocks, templates, await, components, effects, styles, head and Compose interop. |
 | `examples/todo`  | Multiplatform library | An app that combines the features.                                        |
 | `examples/hello` | Kotlin/JS app        | A counter hydrating HTML pre-rendered by `renderToString`, written in Kotlin without `.lithe`. |
 

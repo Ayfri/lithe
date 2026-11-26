@@ -99,6 +99,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			is CommentNode, is ValNode -> Unit
 			/** Whitespace is still there, it is collapsed after the checks. */
 			is TextNode if node.value.isBlank() -> Unit
+			is AwaitNode -> diagnostics.error(node.span, "`@await` isn't possible in `@head`, put the `@head` in a component inside the `@await`")
 			else -> diagnostics.error(node.span, "`@head` only holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}, `@if`, `@when`, `@for` and `@val`")
 		}
 	}
@@ -148,8 +149,8 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	private fun checkProps(props: List<Prop>) {
 		val names = HashSet<String>()
 		for (prop in props) if (!names.add(prop.name)) diagnostics.error(prop.span, "duplicate prop `${prop.name}`")
-		props.firstOrNull { it.name == "key" && isMarkupType(it.type.code) }?.let {
-			diagnostics.error(it.span, "a children prop can't be called `key` because `@key` is a block, rename it")
+		for (prop in props.filter { it.name in BLOCK_PROPS && isMarkupType(it.type.code) }) {
+			diagnostics.error(prop.span, "a children prop can't be called `${prop.name}` because `@${prop.name}` is a block, rename it")
 		}
 		for (prop in props.filter { it.mutable }) {
 			val callback = changeCallback(prop.name)
@@ -227,7 +228,14 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 				diagnostics.error(node.span, "`@${node.name}(...)` renders a prop or a `@fun`, and none is named `${node.name}` here")
 			}
 			is HtmlNode -> diagnostics.error(node.span, "`@html` must be the only child of an element because it replaces the whole content of that element")
-			is AwaitNode -> diagnostics.error(node.span, "`@await` isn't possible yet because the compiler doesn't emit it before phase 2")
+			is AwaitNode -> {
+				val declared = VAL_BINDING.find(node.header.code)?.groupValues?.get(1)
+				return node.copy(
+					children = nodes(node.children, if (declared == null) inside else inside.declaring(listOf(declared))),
+					pending = node.pending?.let { nodes(it, inside) },
+					catch = node.catch?.let { it.copy(children = nodes(it.children, inside.declaring(listOf(it.name)))) },
+				)
+			}
 			is TextNode, is ExprNode, is CommentNode, is IfNode, is KeyNode, is ValNode, is VariableNode -> Unit
 		}
 		return node.withChildren { nodes(it, inside) }
@@ -263,7 +271,8 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 
 	/** The nodes the HTML parser moves out of [parent], or reads as plain text there. Blocks are transparent, their content is checked on its own. */
 	private fun checkChild(node: Node, parent: String) {
-		if (parent in TEXT_ONLY && (node is ElementNode || node is CommentNode || node is ComponentNode || node is VariableNode)) {
+		/** An `@await` writes comments around its content, which would be text there. */
+		if (parent in TEXT_ONLY && (node is ElementNode || node is CommentNode || node is ComponentNode || node is VariableNode || node is AwaitNode)) {
 			diagnostics.error(node.span, "`<$parent>` only holds text because the browser reads its content as text")
 		}
 		val allowed = TABLE_CHILDREN[parent] ?: return
@@ -407,13 +416,16 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		is ForNode -> node.children.any(::startsRows) || node.empty.any(::startsRows)
 		is KeyNode -> node.children.any(::startsRows)
 		is WhenNode -> node.branches.any { branch -> branch.children.any(::startsRows) }
+		is AwaitNode -> listOfNotNull(node.children, node.pending, node.catch?.children).any { it.any(::startsRows) }
 		else -> false
 	}
 
 	private companion object {
 		val COMPONENT_NAME = Regex("[A-Z][A-Za-z0-9_]*")
 		val PROP_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
-		val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Key", "Head", "Ui", "Markup")
+		val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Key", "Await", "Head", "Ui", "Markup")
+		/** The blocks a children prop could otherwise be named like. */
+		val BLOCK_PROPS = setOf("key", "await", "pending", "catch")
 		val IDENTIFIER = Regex("[A-Za-z_]\\w*")
 		val UPPERCASE = Regex("[A-Z]")
 		/** `::name` or `receiver::name`. */

@@ -1,5 +1,10 @@
 package io.github.ayfri.lithe
 
+import java.util.concurrent.CountDownLatch
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
+
 private val VOID_ELEMENTS = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
 /** What ends each raw text element in HTML: its name followed by whitespace, `/` or `>`. One at the very end is refused too. */
 private val RAW_TEXT_END_TAGS = listOf("script", "style").associateWith { Regex("</$it(?![^\\t\\n\\u000C\\r />])", RegexOption.IGNORE_CASE) }
@@ -41,6 +46,21 @@ internal class HtmlUi(private val out: StringBuilder, val pageHead: HtmlHead = H
 
 	override fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit) {
 		for (item in items()) content { item }
+	}
+
+	/** The comments tell the browser which nodes it replaces once it has the value again, see `DomUi.await`. */
+	override fun <T> await(load: suspend () -> T, pending: (() -> Unit)?, catch: ((() -> Throwable) -> Unit)?, content: (() -> T) -> Unit) {
+		/** The loader may resume on another thread, the page goes on being written on this one. */
+		val done = CountDownLatch(1)
+		var result: Result<T>? = null
+		load.startCoroutine(Continuation(EmptyCoroutineContext) {
+			result = it
+			done.countDown()
+		})
+		done.await()
+		comment("[")
+		result!!.fold({ value -> content { value } }) { error -> if (catch == null) throw error else catch { error } }
+		comment("]")
 	}
 
 	override fun head(content: context(Ui) () -> Unit) = pageHead.block(content)

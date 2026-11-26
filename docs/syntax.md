@@ -398,14 +398,6 @@ Blocks start with `@`, take a Kotlin expression in parentheses, and use Kotlin b
 @key (user.id) {
 	<ProfileForm {user} />
 }
-
-@await (loadUser(id)) {
-	<p>Loading...</p>
-} @then { user ->
-	<p>{user.name}</p>
-} @catch { e ->
-	<p>Error: {e.message}</p>
-}
 ```
 
 `@for` accepts what a Kotlin `for` loop does for lists, ranges, maps, arrays, sequences and strings. `key` identifies each item, so reordering a list moves
@@ -429,18 +421,6 @@ Other checks (`user.avatar != null`) don't narrow anything, so `@if (val name = 
 }
 ```
 
-The first block of `@await` shows while the value loads, `@then` receives the value, `@catch` the error, and both are optional. A block that takes a
-parameter right after `@await` is the `@then` block, for the short form without a loading state:
-
-```html
-@await (loadUser(id)) { user ->
-	<p>{user.name}</p>
-}
-```
-
-During static rendering, the build waits for the value and writes the `@then` or `@catch` content into the HTML, so the data is in the page for crawlers
-and the loading state only shows when the value loads in the browser.
-
 `@when` picks one block like a Kotlin `when`. Each branch is a Kotlin condition, `->` and a block of markup, and nothing shows when no branch matches:
 
 ```html
@@ -455,6 +435,35 @@ The subject is optional (`@when { count > 9 -> { ... } }`), and can declare a na
 has the checked type, and after a `null ->` branch it isn't null, when the subject is a name.
 
 Blocks follow one rule: parentheses hold Kotlin (`@if (x)`, `@row(user)`, `@html(text)`), braces hold markup.
+
+### Loading values
+
+`@await (val name = expression)` runs an expression that can call `suspend` functions, and its first block shows the result. `@pending { }` shows while it
+loads, and `@catch (e) { }` when it throws, both optional. Without a value to name, the expression stands alone: `@await (save(draft)) { Saved }`.
+
+```html
+@await (val user = loadUser(id)) {
+	<p>{user.name}</p>
+} @pending {
+	<p>Loading...</p>
+} @catch (e) {
+	<p>Error: {e.message}</p>
+}
+```
+
+The expression runs again when something it read before its first suspension changes, here `id`: the `@pending` block takes the place of the content, or
+the content stays until the new value arrives when there is none. The result of an older run that arrives late is ignored.
+
+During static rendering, the build waits for the value and writes the first block into the HTML, or the `@catch` block when it throws, so the data is in
+the page for crawlers. Without `@catch` the build fails. The expression runs on the JVM there, so it can't use a browser API: a loader that differs between
+the two platforms is declared once in `src@jvm` and once in `src@js`.
+
+In the browser, a page that was rendered statically keeps what the build wrote while the expression runs again, then builds the block with the new value in
+its place. Until then that part of the page is plain HTML: it has no events and no bindings, and the focus or the scroll position inside it don't survive
+the replacement. An `@await` inside another one starts again once the outer one has built its block. `@pending` only shows for content the browser creates. When the expression throws and there is no `@catch`, what shows stays and the error is
+reported in the console.
+
+`@await` isn't possible inside `<textarea>`, `<title>` and `@head`.
 
 ### Local values
 
@@ -698,6 +707,6 @@ applies to the whole page, and it goes to the same static stylesheet.
 
 - Inside a tag: `@ref={...}` is an element reference, `@mount={...}` runs with the element once it is in the page, `@raw` marks literal content, and any
   other `@event={...}` is an event.
-- In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@then`, `@catch`, `@html`, `@raw` and `@head` are blocks, `@val` declares a local value,
+- In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@pending`, `@catch`, `@html`, `@raw` and `@head` are blocks, `@val` declares a local value,
   `@fun` local markup, `@name(...)` renders the children prop or the `@fun` called `name`, and `@name { ... }` between a component's tags fills a children
   prop. Any other `@name` is text. A children prop can't be called `key`.
