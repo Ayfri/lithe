@@ -9,7 +9,7 @@ toolchain and a JDK into the user cache.
 | `./kotlin test`                           | Run the tests of every module.          |
 | `./kotlin test -m runtime`                | Run the tests of one module.            |
 | `./kotlin test -m runtime -p jvm`         | Run the tests of one module on one platform. |
-| `./kotlin run --module=hello`             | Build and serve the `hello` example.    |
+| `./kotlin build -m hello -v release`      | Link the `hello` example, see [Browser target](runtime.md#browser-target). |
 | `./kotlin show modules`                   | List the modules.                       |
 | `./kotlin show dependencies --module=runtime` | Print the resolved dependency graph. |
 

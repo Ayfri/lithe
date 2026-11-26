@@ -1,6 +1,6 @@
-import io.github.ayfri.lithe.escapeHtml
+import io.github.ayfri.lithe.hydrate
 import kotlinx.browser.document
 
 fun main() {
-	document.getElementById("app")?.innerHTML = "<h1>${escapeHtml("Hello from Lithe")}</h1>"
+	hydrate(document.getElementById("app")!!) { Counter() }
 }
