@@ -65,14 +65,12 @@ class SiteBuild(
 
 		val render = work.resolve("render")
 		render.createDirectories()
-		KotlinJvmBuild(modules, work.resolve("jvm"), toolchain, mavenCache, jvmSources).use { jvm ->
+		KotlinJvmBuild(modules, toolchain, mavenCache, jvmSources).use { jvm ->
 			val classpath = jvm.classpath() ?: return false
 			timed("render") { render(classpath, render) }
 		}
 
-		val js = work.resolve("js")
-		js.toFile().deleteRecursively()
-		val client = KotlinJsBuild(modules, js, toolchain, mavenCache, release = true, outputName = "app", generated = jsSources)
+		val client = KotlinJsBuild(modules, work.resolve("js"), toolchain, mavenCache, release = true, outputName = "app", generated = jsSources)
 		val link = client.use { it.run() }
 		contextOf<StringBuilder>().appendLine(link.log)
 		if (!link.ok) return false

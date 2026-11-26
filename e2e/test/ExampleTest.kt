@@ -3,6 +3,7 @@ package io.github.ayfri.lithe.e2e
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import kotlin.concurrent.write
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.readText
@@ -73,19 +74,21 @@ abstract class ExampleTest(private val module: String, private val styled: Boole
 		golden(outputs)
 
 		assumeTrue(Chrome.executable != null, "No Chrome found, set CHROME to its path")
-		site.serve { url ->
-			Chrome.shared.page().use { page ->
-				page.beforeEveryLoad(HARNESS)
-				page.navigate(url)
-				val hydration = page.eval("__hydration()") as kotlinx.serialization.json.JsonObject
-				fun list(key: String) = (hydration.getValue(key) as JsonArray).map { it.jsonPrimitive.content }
-				assertEquals(hydrationChanges.sorted(), list("changes").sorted(), "hydration changed the server DOM")
-				assertEquals(emptyList(), list("detached"), "hydration dropped server nodes")
-				assertEquals("", hydration.getValue("text").jsonPrimitive.content, "hydration changed the text of the page")
-				page.test()
-				assertEquals(emptyList(), (page.eval("__errors") as JsonArray).map { it.jsonPrimitive.content }, "the page reported errors")
-				Metrics.record(name, site, page, url)
-			}
+		quiet.write { browse(site, hydrationChanges, test) }
+	}
+
+	private fun browse(site: Site, hydrationChanges: List<String>, test: Page.() -> Unit) = site.serve { url ->
+		Chrome.shared.page().use { page ->
+			page.beforeEveryLoad(HARNESS)
+			page.navigate(url)
+			val hydration = page.eval("__hydration()") as kotlinx.serialization.json.JsonObject
+			fun list(key: String) = (hydration.getValue(key) as JsonArray).map { it.jsonPrimitive.content }
+			assertEquals(hydrationChanges.sorted(), list("changes").sorted(), "hydration changed the server DOM")
+			assertEquals(emptyList(), list("detached"), "hydration dropped server nodes")
+			assertEquals("", hydration.getValue("text").jsonPrimitive.content, "hydration changed the text of the page")
+			page.test()
+			assertEquals(emptyList(), (page.eval("__errors") as JsonArray).map { it.jsonPrimitive.content }, "the page reported errors")
+			Metrics.record(name, site, page, url)
 		}
 	}
 

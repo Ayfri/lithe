@@ -9,7 +9,10 @@ import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
 import java.util.zip.Deflater
 import java.util.zip.GZIPOutputStream
 import kotlin.io.path.exists
@@ -19,6 +22,12 @@ import kotlin.io.path.readBytes
 
 /** Tests run from the module folder, the project is one level up. */
 val project: Path = Path.of("..").toAbsolutePath().normalize()
+
+/**
+ * Test classes run in parallel, so the examples build side by side, which holds this lock shared. A page is tested and measured while holding it alone,
+ * so no build slows the browser down. It is fair, so a page waiting to be tested is not starved by new builds.
+ */
+val quiet = ReentrantReadWriteLock(true)
 
 /** A built example, [dist] is served on a free local port for the time of a test. */
 class Site private constructor(val dist: Path, val buildMillis: Long) {
@@ -63,15 +72,17 @@ class Site private constructor(val dist: Path, val buildMillis: Long) {
 		private val CONTENT_TYPES = mapOf(
 			"html" to "text/html; charset=utf-8", "css" to "text/css; charset=utf-8", "mjs" to "text/javascript; charset=utf-8", "map" to "application/json",
 		)
-		private val built = HashMap<String, Site>()
+		private val built = ConcurrentHashMap<String, Lazy<Site>>()
 
 		/** Builds the example in [module] once per test run. */
-		fun of(module: String): Site = built.getOrPut(module) {
+		fun of(module: String): Site = built.computeIfAbsent(module) { lazy { quiet.read { build(module) } } }.value
+
+		private fun build(module: String): Site {
 			val toolchain = Toolchain(toolchainWrapper(project), project)
 			val build = SiteBuild(project.resolve(module), project, toolchain, defaultToolchainCache().resolve(".m2.cache"))
 			val result = build.run()
 			check(result.ok) { "Building $module failed:\n${result.log}" }
-			Site(build.dist, result.millis)
+			return Site(build.dist, result.millis)
 		}
 	}
 }

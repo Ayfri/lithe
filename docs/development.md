@@ -40,6 +40,32 @@ The other files of `resources/` are copied next to them. The libraries and the C
 once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe` file of the module and of the modules it depends on to
 Kotlin, in `build/lithe/<module>/generated`.
 
+### Build cache
+
+Builds keep their intermediate outputs in `build/lithe-cache`, addressed by a hash of their inputs, and share them between the apps of the project:
+
+| Step                 | Reused until one of these changes                                                                    |
+|----------------------|------------------------------------------------------------------------------------------------------|
+| `dependencies-<app>` | The wrapper, `project.yaml`, a version catalog, a `module.yaml` or a template.                       |
+| `jvm-<module>`       | The sources of the module, its settings, anything it is compiled against, or the code of the builder. |
+| `js-<module>`        | Same as above.                                                                                       |
+| `link-<app>`         | One of the compiled modules or libraries.                                                            |
+
+Static rendering always runs, because the app can read files or the clock while it renders. Each step keeps its 8 latest outputs, and deleting the folder is
+always safe. The [dev server](dev-server.md) only shares the `dependencies-<app>` step, it compiles and links incrementally in its own folder.
+
+### Build time
+
+Measured on 2026-11-26 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21. Each row is the median of 10 site builds in one
+warm JVM, after 2 warm-up builds, with an edit to the app before each one.
+
+| Example  | Total    | Release link | Static rendering | Compiling the app (JVM + JS) |
+|----------|---------:|-------------:|-----------------:|-----------------------------:|
+| `markup` | 9,358 ms |     7,866 ms |           398 ms |                       803 ms |
+| `todo`   | 10,656 ms |    8,149 ms |           554 ms |                     1,634 ms |
+
+A `cli` run starts a new JVM, which compiles everything cold: a build with an empty cache takes 37 s to 38 s (3 runs).
+
 ## End to end tests
 
 The `e2e` module builds each example of `examples/features/` and `examples/todo`, compares the page and the stylesheet with `e2e/goldens/`, and drives the
@@ -53,7 +79,10 @@ The tests are skipped when no Chrome is found, `CHROME` sets its path. A missing
 `UPDATE_GOLDENS` set, every golden is rewritten. Each run writes the build time, the file sizes and the time from the end of parsing to a hydrated page of
 every example to `build/lithe/e2e-metrics.md`.
 
-Building the examples takes several minutes, `./kotlin test -m e2e --include-classes='*FlowTest'` runs one of them.
+The examples build in parallel, and a page is only tested and measured while none builds. An example whose inputs are unchanged since the last run reuses the
+[build cache](#build-cache): on the machine above, a run takes 75 s to 84 s with an empty cache (3 runs) and a median of 21.4 s when nothing changed
+(21.1 s to 21.7 s, 10 runs).
+`./kotlin test -m e2e --include-classes='*FlowTest'` runs one example.
 
 ## Tests on Kotlin/JS
 

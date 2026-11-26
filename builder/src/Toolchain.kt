@@ -25,7 +25,10 @@ fun defaultToolchainCache(): Path {
  * Runs the toolchain wrapper in [workDir]: the wrapper finds the project from its working directory. The output is decoded as UTF-8 because the
  * default `Process` reader uses the native code page, which garbles the box characters of toolchain messages on Windows.
  */
-class Toolchain(private val wrapper: Path, private val workDir: Path) {
+class Toolchain(val wrapper: Path, val workDir: Path) {
+	/** Shared by every build of the project. */
+	val cache = BuildCache(workDir.resolve("build/lithe-cache"))
+
 	@Volatile
 	private var current: Process? = null
 

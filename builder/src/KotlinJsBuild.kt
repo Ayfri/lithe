@@ -16,11 +16,12 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Compiles [modules] to klibs in [work] and links the app to ES modules, the entry is `<outputName>.mjs` in [output].
+ * Compiles [modules] to klibs and links the app to ES modules, the entry is `<outputName>.mjs` in [output].
  *
- * The dev link writes one file per Kotlin module with a persistent incremental cache, so each library is linked once and left alone after: keeping the
- * compiler loaded this way takes a Kotlin edit on the `hello` example from the toolchain's 50 s to about 3 s of build (median of 12 builds), see
- * docs/dev-server.md. The [release] link writes the whole program to one file without the dead code.
+ * The dev build keeps its klibs in [work] and writes one file per Kotlin module with a persistent incremental cache, so each library is linked once and
+ * left alone after: keeping the compiler loaded this way takes a Kotlin edit on the `hello` example from the toolchain's 50 s to about 3 s of build
+ * (median of 12 builds), see docs/dev-server.md. The [release] build links the whole program to one file without the dead code, and reuses every klib
+ * and link of the shared cache whose inputs are unchanged.
  *
  * The toolchain does not do this: its link writes one file per source file, which the compiler 2.4.21 emits with broken relative imports for the Compose
  * runtime, so its output does not load in a browser.
@@ -35,10 +36,11 @@ class KotlinJsBuild(
 	private val generated: Map<KotlinModule, List<Path>> = emptyMap(),
 ) : KotlinCompile(modules, toolchain, mavenCache), Build {
 	private val klibs = work.resolve("klib")
-	private val cache = work.resolve("cache")
+	private val linkCache = work.resolve("cache")
 
-	/** What the server serves. */
-	val output: Path = work.resolve("out")
+	/** The linked app: what the server serves, or after a successful [release] build its folder in the shared cache. */
+	var output: Path = work.resolve("out")
+		private set
 
 	private val js = toolchains.getToolchain(JsPlatformToolchain::class.java)
 
@@ -47,28 +49,48 @@ class KotlinJsBuild(
 	private var libraries = emptyList<Path>()
 
 	init {
-		Files.createDirectories(klibs)
-		Files.createDirectories(output)
+		if (!release) {
+			Files.createDirectories(klibs)
+			Files.createDirectories(output)
+		}
 	}
 
-	override fun run() = buildResult { compileAndLink() }
+	override fun run() = buildResult { if (release) releaseBuild(libraries()) else devBuild(libraries()) }
 
 	override fun destroy() = close()
 
 	context(_: StringBuilder)
-	private fun compileAndLink(): Boolean {
-		val libraries = libraries()
+	private fun releaseBuild(libraries: List<Path>): Boolean {
+		val klibs = ArrayList<Path>()
+		val keys = ArrayList<String>()
+		for (module in modules) {
+			val sources = generated[module].orEmpty()
+			val key = compileKey("js", module, sources, keys, libraries)
+			val folder = timed("compile js ${module.name}") {
+				cache.folder("js-${module.name}", key) { compile(module, klibs, libraries, it) }
+			} ?: return false
+			klibs.add(folder.resolve("${module.name}.klib"))
+			keys += key
+		}
+		val key = contentKey { add(keys, libraries, outputName) }
+		output = timed("link js") { cache.folder("link-${app.name}", key) { link(klibs, libraries, it) } } ?: return false
+		return true
+	}
+
+	context(_: StringBuilder)
+	private fun devBuild(libraries: List<Path>): Boolean {
 		var relink = !Files.isRegularFile(output.resolve("$outputName.mjs"))
 		val rebuilt = mutableSetOf<KotlinModule>()
 		for (module in modules) {
 			val stamp = module.stamp()
 			if (compiled[module] == stamp && module.dependencies.none { it in rebuilt } && Files.isRegularFile(klib(module))) continue
-			if (!timed("compile js ${module.name}") { compile(module, libraries) }) return false
+			val upstream = modules.takeWhile { it != module }.map(::klib)
+			if (!timed("compile js ${module.name}") { compile(module, upstream, libraries, klibs) }) return false
 			compiled[module] = stamp
 			rebuilt += module
 			relink = true
 		}
-		return !relink || timed("link js") { link(libraries) }
+		return !relink || timed("link js") { link(modules.map(::klib), libraries, output) }
 	}
 
 	/** The toolchain resolves the libraries, which takes a few seconds, so it only runs again when a `module.yaml` changed. */
@@ -83,31 +105,32 @@ class KotlinJsBuild(
 	}
 
 	context(_: StringBuilder)
-	private fun compile(module: KotlinModule, libraries: List<Path>): Boolean {
-		/** The destination is a directory: the klib is written to it as `<module>.klib`, which [klib] points to. */
-		val arguments = js.jsKlibCompilationOperationBuilder(module.sources("js") + generated[module].orEmpty(), klibs)
+	private fun compile(module: KotlinModule, upstream: List<Path>, libraries: List<Path>, destination: Path): Boolean {
+		/** The destination is a directory: the klib is written to it as `<module>.klib`. */
+		val arguments = js.jsKlibCompilationOperationBuilder(module.sources("js") + generated[module].orEmpty(), destination)
 		/** Raw strings first: applying them after the typed arguments replaced the module name. */
 		if (module.multiplatform) {
 			arguments.compilerArguments.applyArgumentStrings(listOf("-Xmulti-platform", "-Xcommon-sources=" + module.commonSources.joinToString(",")))
 		}
 		arguments.compilerArguments[CommonJsAndWasmArguments.X_IR_MODULE_NAME] = module.name
 		arguments.compilerArguments[CommonJsAndWasmArguments.IR_OUTPUT_NAME] = module.name
-		arguments.compilerArguments[CommonJsAndWasmArguments.LIBRARIES] = modules.takeWhile { it != module }.map(::klib) + libraries
+		arguments.compilerArguments[CommonJsAndWasmArguments.LIBRARIES] = upstream + libraries
 		if (module.compose) arguments.compilerArguments[CommonCompilerArguments.COMPILER_PLUGINS] = listOf(composePlugin())
 		return execute(arguments.build())
 	}
 
 	context(_: StringBuilder)
-	private fun link(libraries: List<Path>): Boolean {
-		val arguments = js.jsLinkingOperationBuilder(klib(app), output)
+	private fun link(klibs: List<Path>, libraries: List<Path>, destination: Path): Boolean {
+		/** The app is the last klib. */
+		val arguments = js.jsLinkingOperationBuilder(klibs.last(), destination)
 		arguments.compilerArguments[CommonJsAndWasmArguments.IR_OUTPUT_NAME] = outputName
-		arguments.compilerArguments[CommonJsAndWasmArguments.LIBRARIES] = modules.dropLast(1).map(::klib) + libraries
+		arguments.compilerArguments[CommonJsAndWasmArguments.LIBRARIES] = klibs.dropLast(1) + libraries
 		arguments.compilerArguments[JsCompilerLinkingArguments.MODULE_KIND] = JsModuleKind.ES
 		arguments.compilerArguments[JsCompilerLinkingArguments.TARGET] = JsEcmaVersion.ES2015
 		arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.MAIN] = JsMainCallMode.CALL
 		if (release) arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.X_IR_DCE] = true
 		else {
-			arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.X_CACHE_DIRECTORY] = cache
+			arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.X_CACHE_DIRECTORY] = linkCache
 			arguments.compilerArguments[JsCompilerLinkingArguments.X_IR_PER_MODULE] = true
 		}
 		return execute(arguments.build())

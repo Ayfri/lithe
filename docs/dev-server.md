@@ -36,7 +36,8 @@ through the Kotlin Build Tools API, so the compiler stays loaded between builds:
 3. The tabs are notified.
 
 The library klibs come from the toolchain. The server runs `kotlin show dependencies --module=<module>` once, and again when a `module.yaml` changes, and
-looks every coordinate it prints up in the Maven-layout cache of the toolchain, keeping those that have a `.klib`. `compose: enabled` makes the toolchain
+looks every coordinate it prints up in the Maven-layout cache of the toolchain, keeping those that have a `.klib`. The answer is kept in the
+[build cache](development.md#build-cache), so a restart doesn't run the toolchain again. `compose: enabled` makes the toolchain
 depend on the Compose resources library, which brings Compose UI, foundation and skiko: the server leaves that library and everything below it out, unless a
 module has a `composeResources` folder.
 
