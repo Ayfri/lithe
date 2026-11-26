@@ -16,7 +16,7 @@ class AnalyzerTest {
 	@Test
 	fun renderOfAnUndeclaredPropCatchesTextThatLooksLikeOne() {
 		assertEquals("1:13: `@ayfri` renders a prop and this component declares none named `ayfri`, to write the text use `{\"@\"}` or `@raw`", errors("<p>Twitter: @ayfri</p>").single())
-		assertEquals(emptyList(), errors("<script compose>\nprop val children: @Composable () -> Unit\n</script>\n<p>@children</p>"))
+		assertEquals(emptyList(), errors("<script compose>\nprop val children: @Markup () -> Unit\n</script>\n<p>@children</p>"))
 		assertEquals(1, errors("<p>@children</p>").size)
 	}
 
@@ -44,9 +44,9 @@ class AnalyzerTest {
 
 	@Test
 	fun markupTheBrowserWouldParseDifferentlyIsAnError() {
-		assertEquals(listOf("1:7: `<a>` can't sit inside another `<a>` because the browser splits them, so the page would not match what was composed"), errors("<a><b><a></a></b></a>"))
+		assertEquals(listOf("1:7: `<a>` can't sit inside another `<a>` because the browser splits them, so the page would not match what was rendered"), errors("<a><b><a></a></b></a>"))
 		assertEquals(1, errors("<form><form></form></form>").size)
-		assertEquals(listOf("1:4: `<div>` can't sit inside `<p>` because the browser closes the paragraph before it, so the page would not match what was composed"), errors("<p><div></div></p>"))
+		assertEquals(listOf("1:4: `<div>` can't sit inside `<p>` because the browser closes the paragraph before it, so the page would not match what was rendered"), errors("<p><div></div></p>"))
 		assertEquals(emptyList(), errors("<p><span><a>x</a></span></p>"))
 	}
 
@@ -75,7 +75,7 @@ class AnalyzerTest {
 		)) assertEquals(1, errors(markup).size, markup)
 		assertEquals(emptyList(), errors("<ul><li><ul><li></li></ul></li></ul>"))
 		assertEquals(emptyList(), errors("<table>@if (a) { <tr><td>x</td></tr> }</table>"))
-		assertEquals(emptyList(), errors("<script compose>\nprop val cell: @Composable () -> Unit\n</script>\n<table><tr>@cell</tr></table>"))
+		assertEquals(emptyList(), errors("<script compose>\nprop val cell: @Markup () -> Unit\n</script>\n<table><tr>@cell</tr></table>"))
 		assertEquals(emptyList(), errors("<tr><td>root rows are fine, a parent places them</td></tr>"))
 		assertEquals(emptyList(), errors("<table><Rows><tr></tr></Rows></table>"))
 	}

@@ -1,0 +1,266 @@
+package io.github.ayfri.lithe
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+class ReactivityTest {
+	private val scope = Scope()
+	private val log = ArrayList<String>()
+
+	private fun effect(block: () -> Unit) = scope.run { Effect(block) }
+
+	@Test
+	fun anEffectRunsOncePerFlushForSeveralWrites() {
+		var first by state("a")
+		var second by state("b")
+		effect { log += first + second }
+		first = "c"
+		second = "d"
+		flush()
+		assertEquals(listOf("ab", "cd"), log)
+	}
+
+	@Test
+	fun writingAnEqualValueDoesNothing() {
+		var items by state(listOf(1, 2))
+		effect { log += "$items" }
+		items = listOf(1, 2)
+		flush()
+		assertEquals(listOf("[1, 2]"), log)
+	}
+
+	@Test
+	fun aDerivedValueComputesOnlyWhenReadAfterAChange() {
+		var count by state(1)
+		var computed = 0
+		val doubled by derived { computed++; count * 2 }
+		assertEquals(0, computed)
+		assertEquals(2, doubled)
+		assertEquals(2, doubled)
+		count = 2
+		count = 3
+		assertEquals(1, computed)
+		assertEquals(6, doubled)
+		assertEquals(2, computed)
+	}
+
+	@Test
+	fun readersSeeEveryDerivedValueUpToDateAtOnce() {
+		var count by state(1)
+		val next by derived { count + 1 }
+		val double by derived { count * 2 }
+		effect { log += "$next $double" }
+		count = 10
+		flush()
+		assertEquals(listOf("2 2", "11 20"), log)
+	}
+
+	@Test
+	fun aDerivedValueThatStaysTheSameDoesNotRerunItsReaders() {
+		var count by state(2)
+		val even by derived { count % 2 == 0 }
+		effect { log += "$even" }
+		count = 4
+		flush()
+		count = 5
+		flush()
+		assertEquals(listOf("true", "false"), log)
+	}
+
+	@Test
+	fun anEffectOnlyFollowsWhatItsLastRunRead() {
+		var useFirst by state(true)
+		var first by state("a")
+		var second by state("b")
+		effect { log += if (useFirst) first else second }
+		useFirst = false
+		flush()
+		first = "ignored"
+		flush()
+		second = "c"
+		flush()
+		assertEquals(listOf("a", "b", "c"), log)
+	}
+
+	@Test
+	fun eachRunDisposesWhatThePreviousOneCreated() {
+		var outer by state(1)
+		var inner by state("x")
+		effect {
+			val generation = outer
+			onDispose { log += "dispose $generation" }
+			Effect { log += "inner $generation $inner" }
+		}
+		outer = 2
+		inner = "y"
+		flush()
+		assertEquals(listOf("inner 1 x", "dispose 1", "inner 2 y"), log)
+	}
+
+	@Test
+	fun aBlockRunsBeforeTheEffectsInsideItSoAGoneChildNeverRuns() {
+		var user by state<String?>("Ada")
+		val present by derived { user != null }
+		effect { if (present) Effect { log += user!!.uppercase() } }
+		user = null
+		flush()
+		assertEquals(listOf("ADA"), log)
+	}
+
+	@Test
+	fun aDisposedScopeStopsItsEffects() {
+		var count by state(0)
+		effect { log += "$count" }
+		scope.dispose()
+		count = 1
+		flush()
+		assertEquals(listOf("0"), log)
+	}
+
+	@Test
+	fun blocksWaitForTheEffectsAndTheirCleanupRunsWithTheScope() {
+		var count by state(0)
+		scope.run {
+			afterRender { log += "block $count"; { log += "cleanup" } }
+			Effect { log += "effect $count" }
+		}
+		flush()
+		scope.dispose()
+		assertEquals(listOf("effect 0", "block 0", "cleanup"), log)
+	}
+
+	@Test
+	fun anEffectThatKeepsWritingWhatItReadsFails() {
+		var count by state(0)
+		effect { count++ }
+		assertFailsWith<IllegalStateException> { flush() }
+		scope.dispose()
+		flush()
+	}
+
+	@Test
+	fun aFailingEffectOrBlockDoesNotStopTheOthers() {
+		var count by state(0)
+		effect { if (count == 1) error("effect") }
+		effect { log += "effect $count" }
+		count = 1
+		assertEquals("effect", assertFailsWith<IllegalStateException> { flush() }.message)
+		scope.run {
+			afterRender { error("block") }
+			afterRender { log += "block" }
+		}
+		assertEquals("block", assertFailsWith<IllegalStateException> { flush() }.message)
+		assertEquals(listOf("effect 0", "effect 1", "block"), log)
+	}
+
+	@Test
+	fun aDerivedValueThatThrowsRecoversAndRunsItsReadersAgain() {
+		var divisor by state(1)
+		val quotient by derived { 100 / divisor }
+		effect { log += "$quotient" }
+		divisor = 0
+		assertFailsWith<ArithmeticException> { flush() }
+		divisor = 4
+		flush()
+		divisor = 5
+		flush()
+		assertEquals(listOf("100", "25", "20"), log)
+	}
+
+	@Test
+	fun anEffectThatFirstReadsAFailingDerivedValueFollowsItAfterwards() {
+		var show by state(false)
+		var divisor by state(0)
+		val quotient by derived { 100 / divisor }
+		effect { log += if (show) "$quotient" else "hidden" }
+		show = true
+		assertFailsWith<ArithmeticException> { flush() }
+		divisor = 2
+		flush()
+		assertEquals(listOf("hidden", "50"), log)
+	}
+
+	@Test
+	fun anEffectThatWritesWhatItReadsRunsUntilTheValueSettles() {
+		var count by state(0)
+		effect {
+			log += "$count"
+			if (count < 3) count++
+		}
+		flush()
+		assertEquals(listOf("0", "1", "2", "3"), log)
+	}
+
+	@Test
+	fun aCleanupDoesNotSubscribeTheEffect() {
+		var count by state(0)
+		var other by state("a")
+		effect {
+			log += "$count"
+			onDispose { log += "cleanup $other" }
+		}
+		count = 1
+		flush()
+		other = "b"
+		flush()
+		assertEquals(listOf("0", "cleanup a", "1"), log)
+	}
+
+	@Test
+	fun aChainOfDerivedValuesStopsAtTheFirstOneThatStaysTheSame() {
+		var count by state(2)
+		var labels = 0
+		val parity by derived { count % 2 }
+		val label by derived { labels++; if (parity == 0) "even" else "odd" }
+		effect { log += label }
+		count = 4
+		flush()
+		assertEquals(1, labels)
+		count = 5
+		flush()
+		assertEquals(listOf("even", "odd"), log)
+		assertEquals(2, labels)
+	}
+
+	@Test
+	fun aDisposedScopeLeavesNoSubscription() {
+		val source = state(1)
+		var count by source
+		scope.run {
+			val doubled by derived { count * 2 }
+			val quadrupled by derived { doubled * 2 }
+			Effect { log += "$quadrupled"; Effect { log += "$doubled $count" } }
+		}
+		assertEquals(2, source.observers.size)
+		scope.dispose()
+		assertEquals(0, source.observers.size)
+	}
+
+	@Test
+	fun aBoundPropWritesThroughTheParent() {
+		var parent by state(1)
+		var bound by bindable({ parent }) { { value: Int -> parent = value.coerceAtMost(5) } }
+		bound = 3
+		assertEquals(3, bound)
+		/** The parent decides: a clamped write reads back clamped. */
+		bound = 9
+		assertEquals(5, bound)
+		parent = 1
+		assertEquals(1, bound)
+	}
+
+	@Test
+	fun anUnboundPropKeepsAWriteUntilTheParentChanges() {
+		var parent by state(1)
+		var local by bindable({ parent }, null)
+		effect { log += "$local" }
+		local = 7
+		flush()
+		parent = 2
+		flush()
+		parent = 1
+		flush()
+		assertEquals(listOf("1", "7", "2", "1"), log)
+	}
+}

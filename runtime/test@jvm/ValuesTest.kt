@@ -1,7 +1,5 @@
 package io.github.ayfri.lithe
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -20,7 +18,7 @@ class ValuesTest {
 	fun booleansToggleAttributesAndNullRemovesThem() {
 		assertEquals(
 			"<input disabled data-n=\"1\">",
-			renderToString { Element("input", { attrValue("disabled", true); attrValue("readonly", false); attrValue("title", null); attrValue("data-n", 1) }) {} },
+			renderToString { Element("input", { attrValue("disabled") { true }; attrValue("readonly") { false }; attrValue("title") { null }; attrValue("data-n") { 1 } }) },
 		)
 	}
 
@@ -46,7 +44,7 @@ class ValuesTest {
 		val extra = mapOf("type" to "email", "hidden" to null)
 		assertEquals(
 			"<input class=\"a\" type=\"text\">",
-			renderToString { Element("input", { attributes(buildMap { put("class", "a"); putAll(extra); put("type", "text") }) }) {} },
+			renderToString { Element("input", { attributes { buildMap { put("class", "a"); putAll(extra); put("type", "text") } } }) },
 		)
 	}
 
@@ -56,18 +54,19 @@ class ValuesTest {
 			"<!-- c --><div id=\"x\"><b>&amp;</b></div><script>a<b</script>",
 			renderToString {
 				Comment(" c ")
-				RawElement("div", { attr("id", "x") }, "<b>&amp;</b>")
-				RawElement("script", {}, "a<b")
+				RawElement("div", { attr("id", "x") }) { "<b>&amp;</b>" }
+				RawElement("script") { "a<b" }
 			},
 		)
 	}
 
 	@Test
-	fun stateAndBindableReadBackWhatWasWritten() {
+	fun stateAndBoundPropsReadBackWhatWasWritten() {
 		var reported = 0
 		val html = renderToString {
 			var count by state(1)
-			var bound by bindable(5) { reported = it }
+			var parent by state(5)
+			var bound by bindable({ parent }) { { value: Int -> reported = value; parent = value } }
 			count++
 			bound += 2
 			Text("$count $bound")

@@ -19,12 +19,12 @@ import java.nio.file.Path
  * Compiles [modules] to klibs and links the app to ES modules, the entry is `<outputName>.mjs` in [output].
  *
  * The dev build keeps its klibs in [work] and writes one file per Kotlin module with a persistent incremental cache, so each library is linked once and
- * left alone after: keeping the compiler loaded this way takes a Kotlin edit on the `hello` example from the toolchain's 50 s to about 3 s of build
- * (median of 12 builds), see docs/dev-server.md. The [release] build links the whole program to one file without the dead code, and reuses every klib
- * and link of the shared cache whose inputs are unchanged.
+ * left alone after: with the compiler kept loaded, a Kotlin edit on the `hello` example takes about 1 s of build (median of 12 builds), see
+ * docs/dev-server.md. The [release] build links the whole program to one file without the dead code, and reuses every klib and link of the shared cache
+ * whose inputs are unchanged.
  *
- * The toolchain does not do this: its link writes one file per source file, which the compiler 2.4.21 emits with broken relative imports for the Compose
- * runtime, so its output does not load in a browser.
+ * The toolchain does neither: it starts a new JVM for every build and links one file per source file, which the compiler 2.4.21 emits with broken relative
+ * imports for the Compose runtime, so the output of a module that uses Compose does not load in a browser.
  */
 class KotlinJsBuild(
 	modules: List<KotlinModule>,

@@ -1,21 +1,20 @@
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import io.github.ayfri.lithe.Choose
 import io.github.ayfri.lithe.Element
 import io.github.ayfri.lithe.StaticHtml
 import io.github.ayfri.lithe.Text
-import io.github.ayfri.lithe.attr
-import io.github.ayfri.lithe.on
+import io.github.ayfri.lithe.Ui
+import io.github.ayfri.lithe.state
 
-@Composable
+/** The runtime used by hand: this is what the compiler writes for a component. */
+context(_: Ui)
 fun Counter() {
-	var count by remember { mutableIntStateOf(0) }
+	var count by state(0)
 	StaticHtml("<h1>Hello from Lithe</h1>")
 	Element("button", { attr("type", "button"); on("click") { count++ } }) {
 		Text("Count: ")
-		Text(count.toString())
+		Text { count.toString() }
 	}
-	if (count > 0) Element("p", { attr("class", if (count % 2 == 0) "even" else "odd") }) { Text("Clicked") }
+	Choose({ if (count > 0) 0 else -1 }) {
+		Element("p", { attr("class") { if (count % 2 == 0) "even" else "odd" } }) { Text("Clicked") }
+	}
 }

@@ -3,7 +3,7 @@
 	prop val tone: String = "info"
 	prop val strong: Boolean = false
 	prop val count: Int? = null
-	val extra = mapOf("data-tone" to tone, "data-count" to count?.toString())
+	val extra by derived { mapOf("data-tone" to tone, "data-count" to count?.toString()) }
 </script>
 
 <span {*extra} class="badge $tone ${"strong" on strong}">{label}</span>

@@ -136,7 +136,7 @@ class Page internal constructor(http: HttpClient, uri: URI) : AutoCloseable {
 		return result.getValue("result").jsonObject["value"] ?: JsonNull
 	}
 
-	/** Waits for the next two frames, after which every state change is recomposed and painted. */
+	/** Waits for the next two frames, after which every state change is applied and painted. */
 	fun frame() {
 		eval("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))")
 	}

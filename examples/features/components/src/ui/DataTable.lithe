@@ -1,7 +1,7 @@
 <script compose>
 	prop val items: List<String>
-	prop val header: @Composable () -> Unit
-	prop val row: @Composable (String) -> Unit
+	prop val header: @Markup () -> Unit
+	prop val row: @Markup (String) -> Unit
 </script>
 
 <table>

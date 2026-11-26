@@ -18,7 +18,7 @@ class ScriptParserTest {
 		val parsed = Parsed(
 			"""
 			prop val select: (event: SelectEvent) -> Any? = {}
-			prop var row: @Composable (User) -> Unit
+			prop var row: @Markup (User) -> Unit
 			prop val map: Map<String, String?> = emptyMap()
 			prop val action: () -> Unit = {
 				println("a = b")
@@ -31,7 +31,7 @@ class ScriptParserTest {
 		assertEquals(listOf(false, true, false, false), props.map { it.mutable })
 		assertEquals("(event: SelectEvent) -> Any?", props[0].type.code)
 		assertEquals("{}", props[0].default?.code)
-		assertEquals("@Composable (User) -> Unit", props[1].type.code)
+		assertEquals("@Markup (User) -> Unit", props[1].type.code)
 		assertNull(props[1].default)
 		assertEquals("Map<String, String?>", props[2].type.code)
 		assertEquals("{\n\tprintln(\"a = b\")\n}", props[3].default?.code)

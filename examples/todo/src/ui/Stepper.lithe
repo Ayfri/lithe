@@ -3,7 +3,7 @@
 	prop val step: Int = 1
 
 	var clicks by state(0)
-	val label = "Value $value"
+	val label by derived { "Value $value" }
 </script>
 
 <div class="stepper" data-clicks={clicks} @this={ element ->

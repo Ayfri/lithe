@@ -12,7 +12,7 @@ class CompileOptions(val constants: Set<String> = emptySet(), val module: String
  */
 class CompiledComponent(val js: String, val jvm: String, val stylesheet: String?)
 
-/** [component] is null when [diagnostics] is not empty. */
+/** [component] is null when [diagnostics] holds an error, warnings alone don't stop the compilation. */
 class CompileResult(val diagnostics: List<Diagnostic>, val component: CompiledComponent?)
 
 /** Compiles a `.lithe` file to the Kotlin of both platforms. */
@@ -30,13 +30,15 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 		val cause = browser.cause(prop.type.span) ?: prop.default?.let { browser.cause(it.span) } ?: continue
 		diagnostics.error(prop.span, "a prop that uses the browser API `$cause` isn't possible yet because static rendering has no browser types")
 	}
+	val names = ReactiveNames(source.content, scanner, file.props, script)
+	names.warnings(diagnostics)
 	val stylesheet = if (file.styles.isEmpty()) null
 	else StyleCompiler(source.content, scanner, diagnostics, options.constants, scopeClass("${options.module}/${source.id}")).compile(file.styles)
-	if (diagnostics.list.isNotEmpty()) return CompileResult(diagnostics.list, null)
+	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
 
 	val (js, jvm) = listOf(Platform.Js, Platform.Jvm).map {
-		Emitter(it, source, file, script, statements, scanner, browser, stylesheet, diagnostics).emit()
+		Emitter(it, source, file, script, statements, scanner, browser, names, stylesheet, diagnostics).emit()
 	}
-	if (diagnostics.list.isNotEmpty()) return CompileResult(diagnostics.list, null)
-	return CompileResult(emptyList(), CompiledComponent(js, jvm, stylesheet?.let { stylesName(source) }))
+	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
+	return CompileResult(diagnostics.list, CompiledComponent(js, jvm, stylesheet?.let { stylesName(source) }))
 }

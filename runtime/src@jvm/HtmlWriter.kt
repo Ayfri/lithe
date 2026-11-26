@@ -1,52 +1,92 @@
 package io.github.ayfri.lithe
 
-internal sealed interface HtmlNode {
-	fun writeTo(out: StringBuilder)
-}
+private val VOID_ELEMENTS = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
+private val RAW_TEXT_ELEMENTS = setOf("script", "style")
+private val NEWLINE_DROPPING_ELEMENTS = setOf("pre", "textarea", "listing")
+private const val FORBIDDEN_IN_NAMES = "\"'<>/="
 
-internal class HtmlElement(val tag: String) : HtmlNode {
-	val attributes = LinkedHashMap<String, String>()
-	val children = ArrayList<HtmlNode>()
+/** Writes the HTML of a page into [out] as the components run. */
+internal class HtmlUi(private val out: StringBuilder) : Ui() {
+	/** The tag whose content is not escaped, inside `<script>` and `<style>`. */
+	private var rawTag: String? = null
 
-	override fun writeTo(out: StringBuilder) {
+	override fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) = write(tag, attrs, content)
+
+	override fun rawElement(tag: String, attrs: ElementScope.() -> Unit, html: () -> String) = write(tag, attrs) {
+		val value = html()
+		if (rawTag != null) checkRawText(value) else Unit
+		out.append(value)
+	}
+
+	override fun text(value: String) {
+		if (rawTag == null) out.appendEscaped(value, attribute = false)
+		else {
+			checkRawText(value)
+			out.append(value)
+		}
+	}
+
+	override fun text(value: () -> String) = text(value())
+
+	override fun comment(text: String) {
+		out.append("<!--").append(text).append("-->")
+	}
+
+	override fun staticHtml(html: String) {
+		out.append(html)
+	}
+
+	override fun choose(branch: () -> Int, content: (Int) -> Unit) {
+		val index = branch()
+		if (index >= 0) content(index)
+	}
+
+	override fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit) {
+		for (item in items()) content { item }
+	}
+
+	private inline fun write(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) {
+		val attributes = HtmlElementScope().apply(attrs).values
 		out.append('<').append(tag)
 		for ((name, value) in attributes) {
+			/** The names of a spread map can come from data, and any of these characters would end the name and start more markup. */
+			require(name.isNotEmpty() && name.none { it <= ' ' || it in FORBIDDEN_IN_NAMES }) { "`$name` isn't an attribute name." }
 			out.append(' ').append(name)
 			if (value.isNotEmpty()) out.append("=\"").appendEscaped(value, attribute = true).append('"')
 		}
 		out.append('>')
 		if (tag in VOID_ELEMENTS) return
 
-		val contentStart = out.length
-		val raw = tag in RAW_TEXT_ELEMENTS
-		for (child in children) {
-			if (raw && child is HtmlText) {
-				require(!child.data.contains("</$tag", ignoreCase = true)) { "The content of <$tag> can't contain its own end tag." }
-				out.append(child.data)
-			} else child.writeTo(out)
-		}
+		val start = out.length
+		val outer = rawTag
+		if (tag in RAW_TEXT_ELEMENTS) rawTag = tag
+		content()
+		rawTag = outer
 		/** The parser drops one newline right after these start tags, so a content that starts with one needs a second. */
-		if (tag in NEWLINE_DROPPING_ELEMENTS && out.length > contentStart && out[contentStart] == '\n') out.insert(contentStart, '\n')
+		if (tag in NEWLINE_DROPPING_ELEMENTS && out.length > start && out[start] == '\n') out.insert(start, '\n')
 		out.append("</").append(tag).append('>')
 	}
 
-	private companion object {
-		val VOID_ELEMENTS = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
-		val RAW_TEXT_ELEMENTS = setOf("script", "style")
-		val NEWLINE_DROPPING_ELEMENTS = setOf("pre", "textarea", "listing")
+	private fun checkRawText(text: String) {
+		require(!text.contains("</$rawTag", ignoreCase = true)) { "The content of <$rawTag> can't contain its own end tag." }
 	}
 }
 
-internal class HtmlText(var data: String) : HtmlNode {
-	override fun writeTo(out: StringBuilder) {
-		out.appendEscaped(data, attribute = false)
-	}
-}
+private class HtmlElementScope : ElementScope() {
+	val values = LinkedHashMap<String, String>()
 
-internal class HtmlStatic(val html: String) : HtmlNode {
-	override fun writeTo(out: StringBuilder) {
-		out.append(html)
+	override fun attr(name: String, value: String?) {
+		if (value == null) values.remove(name) else values[name] = value
 	}
+
+	override fun attr(name: String, value: () -> String?) = attr(name, value())
+
+	override fun attributes(values: () -> Map<String, String?>) {
+		this.values.clear()
+		for ((name, value) in values()) if (value != null) this.values[name] = value
+	}
+
+	override fun on(type: String, listener: () -> Unit) {}
 }
 
 /**

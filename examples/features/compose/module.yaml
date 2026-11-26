@@ -1,0 +1,16 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, js]
+
+apply:
+  - ../../../kotlin.module-template.yaml
+
+dependencies:
+  - ../../../runtime
+
+# Compose HTML only exists in the browser.
+dependencies@js:
+  - org.jetbrains.compose.html:html-core:1.12.1
+
+settings:
+  compose: enabled

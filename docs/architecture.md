@@ -3,34 +3,38 @@
 ## Pipeline
 
 ```
-Counter.lithe ──(lithe compiler)──> Counter.kt (@Composable)
+Counter.lithe ──(lithe compiler)──> Counter.kt for the JVM + Counter.kt for the browser
                                         │
                      ┌──────────────────┴──────────────────┐
                      ▼                                     ▼
               JVM, at build time                    Kotlin/JS, in the browser
-         Compose runtime + HTML writer          Compose runtime + DOM applier
+           runtime + HTML writer                    runtime + DOM code
                      │                                     │
                      ▼                                     ▼
           static index.html + CSS  ───served───>  hydrates the existing DOM
 ```
 
-1. The **compiler** reads `.lithe` files and generates plain Kotlin sources, one `@Composable` function per component.
+1. The **compiler** reads `.lithe` files and generates plain Kotlin sources, one function per component.
 2. At build time, the generated components run on the **JVM** against an HTML writer, which produces the static pages (SSG).
-3. In the browser, the same components run on **Kotlin/JS** against a DOM applier, which adopts the pre-rendered DOM (hydration) instead of rebuilding it.
+3. In the browser, the same components run on **Kotlin/JS** against the DOM, adopting the pre-rendered nodes (hydration) instead of rebuilding them.
 
 ## Decisions
 
-### Compose runtime, not Compose Multiplatform UI
+### Own fine-grained runtime
 
-Compose Multiplatform for web draws on a canvas through Skia and Wasm: the page has no real HTML, and the download is several megabytes. Lithe only uses the
-**Compose runtime** (the compiler plugin, recomposition and state), with its own appliers that work on real DOM nodes. This is the same base as Compose HTML,
-which Kobweb is built on.
+Components run on Lithe's own [runtime](runtime.md): reactive signals in the style of Svelte and Solid, where a component runs once and each dynamic part
+of the page updates on its own. Components don't run on the Compose runtime, which recomposes whole functions and needs its machinery on the client: on
+`examples/todo`, the Compose version of the client is 119.7 KB (Brotli) against 20.2 KB, and hydrates 3 to 4 times slower
+([measurements](runtime.md#performance)). Compose Multiplatform UI isn't an option either, because it draws on a canvas through Skia and Wasm: the page has
+no real HTML, and the download is several megabytes.
 
-### One component model, two appliers
+Lithe stays compatible with Compose: its builds compile modules that use Compose, and since the output is plain DOM, a component and a Compose HTML
+composable can [mount each other](runtime.md#compose). Only the sites that use Compose ship it.
 
-The generated code targets a multiplatform node API from the `runtime` module, not the Compose HTML API directly, because Compose HTML is JS-only and renders
-into an empty root, so it can neither render on the JVM nor hydrate existing HTML. The `runtime` module targets both JVM (HTML writer) and JS (DOM applier).
-Kobweb and Compose HTML interop goes through an adapter on top of this API.
+### One component model, two platforms
+
+The `runtime` module targets both the JVM (HTML writer) and JS (DOM), behind one node API. Compose HTML is JS-only and renders into an empty root, so it
+can neither render on the JVM nor hydrate existing HTML.
 
 ### SSG with hydration
 

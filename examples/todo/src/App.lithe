@@ -15,8 +15,8 @@
 	var showTicker by state(false)
 	var step by state(2)
 	var input by ref<HTMLInputElement>()
-	val visible = todos.filter { showDone || !it.done }
-	val progress = if (todos.isEmpty()) 0.0 else todos.count { it.done }.toDouble() / todos.size
+	val visible by derived { todos.filter { showDone || !it.done } }
+	val progress by derived { if (todos.isEmpty()) 0.0 else todos.count { it.done }.toDouble() / todos.size }
 
 	fun add() {
 		if (draft.isBlank()) return

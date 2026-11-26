@@ -4,8 +4,8 @@
 	var note by state<String?>(null)
 	var key by state("none")
 	var submitted by state(0)
-	val doubled = count * 2
-	val label = describe(count)
+	val doubled by derived { count * 2 }
+	val label by derived { describe(count) }
 
 	fun reset() {
 		count = 0

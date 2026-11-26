@@ -36,9 +36,9 @@ An app that renders to a static site is a `kmp/lib` module with the `jvm` and `j
 | `app.css`    | The scoped styles of every component, only when a component has a style block. |
 | `app.mjs`    | The client, which hydrates the page. Linked with dead code removal, not minified. |
 
-The other files of `resources/` are copied next to them. The libraries and the Compose compiler plugin come from the toolchain cache, so the module is built
-once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe` file of the module and of the modules it depends on to
-Kotlin, in `build/lithe/<module>/generated`.
+The other files of `resources/` are copied next to them. The libraries, and the Compose compiler plugin for a module that [uses Compose](runtime.md#compose),
+come from the toolchain cache, so the module is built once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe`
+file of the module and of the modules it depends on to Kotlin, in `build/lithe/<module>/generated`, and prints the warnings of the Lithe compiler.
 
 ### Build cache
 
@@ -61,10 +61,10 @@ warm JVM, after 2 warm-up builds, with an edit to the app before each one.
 
 | Example  | Total    | Release link | Static rendering | Compiling the app (JVM + JS) |
 |----------|---------:|-------------:|-----------------:|-----------------------------:|
-| `markup` | 9,358 ms |     7,866 ms |           398 ms |                       803 ms |
-| `todo`   | 10,656 ms |    8,149 ms |           554 ms |                     1,634 ms |
+| `markup` | 3,618 ms |     2,759 ms |           216 ms |                       509 ms |
+| `todo`   | 4,457 ms |     2,898 ms |           330 ms |                     1,061 ms |
 
-A `cli` run starts a new JVM, which compiles everything cold: a build with an empty cache takes 37 s to 38 s (3 runs).
+A `cli` run starts a new JVM, which compiles everything cold: a build of `markup` with an empty cache takes 25.7 s to 26.1 s (3 runs).
 
 ## End to end tests
 
@@ -80,8 +80,8 @@ The tests are skipped when no Chrome is found, `CHROME` sets its path. A missing
 every example to `build/lithe/e2e-metrics.md`.
 
 The examples build in parallel, and a page is only tested and measured while none builds. An example whose inputs are unchanged since the last run reuses the
-[build cache](#build-cache): on the machine above, a run takes 75 s to 84 s with an empty cache (3 runs) and a median of 21.4 s when nothing changed
-(21.1 s to 21.7 s, 10 runs).
+[build cache](#build-cache): on the machine above, with every example but `compose`, a run takes 48 s to 51 s with an empty cache (3 runs) and a median
+of 9.2 s when nothing changed (8.8 s to 9.4 s, 10 runs).
 `./kotlin test -m e2e --include-classes='*FlowTest'` runs one example.
 
 ## Tests on Kotlin/JS
