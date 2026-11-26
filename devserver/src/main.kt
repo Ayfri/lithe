@@ -11,7 +11,10 @@ fun main(args: Array<String>) {
 		exitProcess(2)
 	}
 	try {
-		val server = DevServer(options)
+		val build = options.moduleDir?.let {
+			KotlinJsBuild(loadModules(it), options.projectDir, Toolchain(options.wrapper, options.projectDir), options.toolchainCache.resolve(".m2.cache"))
+		}
+		val server = DevServer(options, build)
 		server.start()
 		Runtime.getRuntime().addShutdownHook(Thread(server::close))
 		println("Serving ${options.roots.joinToString()} at http://${options.host}:${server.port}/")

@@ -98,9 +98,11 @@ The toolchain links `js/app` modules into ES modules with ES2015 classes, one `.
 `module.yaml`: `settings.kotlin.freeCompilerArgs` only reaches the compile step, and the output is not minified. The link output is under
 `build/artifacts/CompiledWebArtifact/<module>js<variant>/kotlin-output` and only the release variant links (`./kotlin build -m hello -v release`).
 
-Loading that output as is isn't possible with toolchain 0.14.1 on Windows, because 19 import lines inside the Compose runtime modules point to files named `...mjs` or `.mjs`
+Loading that output as is isn't possible with the compiler 2.4.20, because 19 import lines inside the Compose runtime modules point to files named `...mjs` or `.mjs`
 (for example `composer/gapbuffer/SlotTable.mjs` imports `./...mjs` for `composeRuntimeError`), and the browser stops at the first missing module. The exporting files exist
-(`Composer.mjs`), only the path is wrong. Rewriting each broken import to the file that exports the symbol makes the page hydrate and run.
+(`Composer.mjs`), only the path is wrong. Rewriting each broken import to the file that exports the symbol makes the page hydrate and run. The bug is in the per-file
+output of the compiler, not in the toolchain: linking the same klibs per file through the compiler directly gives the same broken imports, and linking one file per
+Kotlin module gives none. The [dev server](dev-server.md) links per module.
 
 ## Decisions
 

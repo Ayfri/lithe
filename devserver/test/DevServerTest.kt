@@ -19,8 +19,8 @@ class DevServerTest {
 	private val base = Files.createTempDirectory("lithe-dev")
 	private val root = base.resolve("site").createDirectories()
 	private val opened = mutableListOf<AutoCloseable>()
-	private val javaExe = ProcessHandle.current().info().command().orElseThrow()
-	private val failingBuild = listOf(javaExe, "-cp", "missing", "Missing")
+	private val passing = Build { BuildResult(true, "", 1) }
+	private val failing = Build { BuildResult(false, "boom", 1) }
 	private val versionInPage = Regex("""client\.js\?v=([^"]+)""")
 
 	init {
@@ -32,8 +32,8 @@ class DevServerTest {
 	@AfterTest
 	fun closeAll() = opened.forEach(AutoCloseable::close)
 
-	private fun serve(build: List<String>? = null, roots: List<Path> = listOf(root), moduleDir: Path? = null) =
-		DevServer(DevServerOptions(roots, emptyList(), build, root, moduleDir, "127.0.0.1", 0, 50.milliseconds)).also {
+	private fun serve(build: Build? = null, roots: List<Path> = listOf(root), moduleDir: Path? = null) =
+		DevServer(DevServerOptions(roots, emptyList(), root, moduleDir, root.resolve("kotlin"), root, "127.0.0.1", 0, 50.milliseconds), build).also {
 			it.start()
 			opened += it
 		}
@@ -172,7 +172,7 @@ class DevServerTest {
 
 	@Test
 	fun initialBuildReloadsTabsThatConnectedBeforeItEnded() {
-		val server = serve(listOf(javaExe, "-version"))
+		val server = serve(passing)
 		val tab = stream(server)
 		val before = tab.hello()
 		server.initialBuild()
@@ -182,7 +182,7 @@ class DevServerTest {
 
 	@Test
 	fun failedBuildIsStickyForLateTabs() {
-		val server = serve(failingBuild)
+		val server = serve(failing)
 		server.onChange(setOf(root.resolve("main.kt")))
 		val late = stream(server)
 		assertEquals("event: hello", late.nextEvent())
@@ -191,7 +191,7 @@ class DevServerTest {
 
 	@Test
 	fun successfulBuildReloadsLiveTabsAndSendsNoError() {
-		val server = serve(listOf(javaExe, "-version"))
+		val server = serve(passing)
 		val live = stream(server)
 		live.readUntil("event: hello")
 		server.onChange(setOf(root.resolve("main.kt")))
@@ -205,7 +205,7 @@ class DevServerTest {
 	@Test
 	fun resourceEditsSkipTheBuildUnlessAnErrorIsShowing() {
 		val (module, resources) = module()
-		val server = serve(failingBuild, listOf(resources), module)
+		val server = serve(failing, listOf(resources), module)
 		val tab = stream(server)
 		tab.readUntil("event: hello")
 		server.onChange(setOf(resources.resolve("style.css")))

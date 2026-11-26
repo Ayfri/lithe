@@ -10,10 +10,9 @@ import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 
 /** Serves [DevServerOptions.roots] with the live reload client injected, rebuilds on changes and pushes the result to the open tabs. */
-class DevServer(private val options: DevServerOptions) : AutoCloseable {
+class DevServer(private val options: DevServerOptions, private val build: Build?) : AutoCloseable {
 	private val hub = EventHub("${ProcessHandle.current().pid()}-${System.nanoTime()}")
 	private val files = StaticFiles(options.roots)
-	private val build = options.build?.let { ToolchainBuild(it, options.projectDir) }
 	private val watcher = SourceWatcher(options.watch, options.debounce, ::onChange)
 	private val clientJs by lazy { DevServer::class.java.getResourceAsStream("/client.js")!!.use { it.readBytes() } }
 	private val executor = Executors.newVirtualThreadPerTaskExecutor()
@@ -57,8 +56,8 @@ class DevServer(private val options: DevServerOptions) : AutoCloseable {
 		hub.changed(changeEvent(changed))
 	}
 
-	/** Runs the toolchain, prints how long it took and returns whether it passed. A failure is pushed to the tabs. */
-	private fun rebuild(build: ToolchainBuild): Boolean {
+	/** Runs the build, prints how long it took and returns whether it passed. A failure is pushed to the tabs. */
+	private fun rebuild(build: Build): Boolean {
 		val result = build.run()
 		println("Build ${if (result.ok) "ok" else "failed"} in ${result.millis} ms")
 		if (!result.ok) hub.buildFailed(result.log)
