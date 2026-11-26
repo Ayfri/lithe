@@ -98,19 +98,36 @@ Cleanup follows one rule everywhere (`mount`, `effect`, `@this`): when the last 
 when the component leaves the page for `mount`, and before the next run or on leave for `effect`.
 
 ```kotlin
+import web.dom.document
+import web.resize.ResizeObserver
+import web.timers.clearTimeout
+import web.timers.setTimeout
+
 var width by state(0)
 var results by state(emptyList<Result>())
 
 mount {
-	val observer = ResizeObserver { width = it[0].contentRect.width.toInt() }
-	observer.observe(document.body!!)
+	val observer = ResizeObserver { entries, _ -> width = entries[0].contentRect.width.toInt() }
+	observer.observe(document.body)
 	{ observer.disconnect() }
 }
 
 effect(query) {
-	val timer = window.setTimeout({ results = search(query) }, 200)
-	{ window.clearTimeout(timer) }
+	val timer = setTimeout({ results = search(query) }, 200)
+	{ clearTimeout(timer) }
 }
+```
+
+### Browser APIs and static rendering
+
+Browser APIs come from [`kotlin-browser`](https://github.com/JetBrains/kotlin-wrappers) (`web.*` packages) and are imported like any Kotlin declaration.
+Static rendering has no browser, so the compiler leaves out of it `mount`, `effect`, element listeners, `@this`, and every statement of the script that uses a
+browser API, directly or through another statement left out. Nothing needs to be marked. Markup that needs one of these at build time is a compile error:
+
+```kotlin
+import web.storage.localStorage
+
+fun save() = localStorage.setItem("draft", draft) // browser only, call it from a handler, `mount` or `effect`
 ```
 
 ### Declarations outside the component
@@ -134,6 +151,21 @@ Markup is HTML. `{expr}` inserts a Kotlin expression as escaped text, in text co
 ```
 
 Any Kotlin expression works inside `{}`, `if`/`else` and `when` included.
+
+### Values
+
+`null` renders nothing, in text and inside a quoted value. Numbers print like in JavaScript on both sides (`30.0` is `30`), so the page built at build time
+matches the one in the browser. A Kotlin string template (`"${price}€"`) follows Kotlin instead.
+
+An attribute given as `name={expr}` follows the type of its value: `null` and `false` leave it out, `true` writes it bare, anything else is written as text.
+`aria-*` and `data-*` attributes write `false` as text, since it means something there.
+
+```html
+<button disabled={!ready} aria-expanded={open}>Menu</button>
+<a href={url}>Docs</a>
+```
+
+With `ready = true`, `open = false` and `url = null`, this renders `<button aria-expanded="false">Menu</button> <a>Docs</a>`.
 
 ### Whitespace and comments
 
@@ -221,8 +253,9 @@ override its entries.
 
 Events have no modifiers: `preventDefault()`, `stopPropagation()` and the like are called on the event object, so the handler shows everything it does.
 
-The event object is typed per event and element: `@click` gives a `MouseEvent`, `@input` on an `<input>` gives an `InputEvent` whose target is an
-`HTMLInputElement`, so `e.target.value` is a typed `String`. The handler's result is ignored, so a handler can be any expression.
+The event object is typed per event and element: `@click` gives a `PointerEvent`, `@input` on an `<input>` gives an `InputEvent` whose target is an
+`HTMLInputElement`, so `e.target.value` is a typed `String`. `currentTarget` has the type of the element on every element, `target` on `<input>`,
+`<textarea>` and `<select>`, which have no element children. The handler's result is ignored, so a handler can be any expression.
 
 A component declares its own events as function props, and `@name={...}` on a component passes the `name` prop:
 
@@ -244,10 +277,12 @@ A component declares its own events as function props, and `@name={...}` on a co
 
 ```html
 <script compose>
+	import web.html.HTMLCanvasElement
+
 	var canvas by ref<HTMLCanvasElement>()
 
 	mount {
-		val context = canvas!!.getContext("2d")
+		console.log(canvas!!.width)
 	}
 </script>
 
@@ -260,7 +295,7 @@ parameters, which runs as cleanup when the element leaves the page. It covers pe
 
 ```html
 <div @this={ element ->
-	val observer = ResizeObserver { width = it[0].contentRect.width.toInt() }
+	val observer = ResizeObserver { entries, _ -> width = entries[0].contentRect.width.toInt() }
 	observer.observe(element)
 	{ observer.disconnect() }
 }>...</div>
@@ -268,7 +303,8 @@ parameters, which runs as cleanup when the element leaves the page. It covers pe
 
 ### Two-way binding
 
-`@@prop={variable}` binds a property to a state variable in both directions: the element shows the variable, and user input writes back to it.
+`@@prop={variable}` binds a property to a state variable in both directions: the element shows the variable, and user input writes back to it. On an element,
+`@@value` binds the `String` of a text input or `<textarea>` and `@@checked` the `Boolean` of a checkbox.
 
 ```html
 <script compose>
@@ -434,15 +470,14 @@ attribute, which the runtime updates when the state changes. Custom properties i
 generated.
 
 ```css
-.bar.l-x7 { background: var(--l-x7-0); }
-.bar.l-x7 span.l-x7 { width: var(--l-x7-1); }
+.bar.l-x7{background:var(--l-x7-0)}.bar.l-x7 span.l-x7{width:var(--l-x7-1)}
 ```
 
 ```html
 <div class="bar l-x7" style="--l-x7-0:#e63946;--l-x7-1:30%"><span class="l-x7"></span></div>
 ```
 
-Compile-time constants (`const val`) are inlined in the stylesheet instead, and they are the only values allowed where CSS custom properties do not work:
+Compile-time constants (`const val` of a `.kt` file) are inlined in the stylesheet instead, and they are the only values allowed where CSS custom properties do not work:
 selectors and `@media` / `@container` conditions. Any other value there is a compile error.
 
 ```kotlin

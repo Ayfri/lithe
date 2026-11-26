@@ -16,8 +16,8 @@ data class Import(val code: Kotlin, val simpleName: String)
 /** A `prop val|var name: type = default`, [mutable] is true for `prop var`. */
 data class Prop(val name: String, val type: Kotlin, val default: Kotlin?, val mutable: Boolean, val span: Span)
 
-/** A top-level `<style>` or `<style global>` block, the CSS is processed by a later phase. */
-data class StyleBlock(val css: String, val span: Span, val global: Boolean)
+/** A top-level `<style>` or `<style global>` block, [content] spans the CSS between the tags. */
+data class StyleBlock(val css: String, val span: Span, val global: Boolean, val content: Span)
 
 sealed interface Node {
 	val span: Span

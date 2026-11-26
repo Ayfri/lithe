@@ -154,7 +154,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			}
 			name == "style" && nesting == 0 && attributes.all { it is StaticAttr && it.name == "global" && it.value == null } -> {
 				val global = attributes.isNotEmpty()
-				if (styles.any { it.global == global }) error(span, "only one `<style${if (global) " global" else ""}>` block is allowed") else styles += StyleBlock(css, span, global)
+				if (styles.any { it.global == global }) error(span, "only one `<style${if (global) " global" else ""}>` block is allowed") else styles += StyleBlock(css, span, global, contentSpan)
 				null
 			}
 			else -> ElementNode(name, attributes, if (css.isEmpty()) emptyList() else listOf(TextNode(css, contentSpan)), true, span)

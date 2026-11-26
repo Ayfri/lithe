@@ -84,9 +84,9 @@ class KotlinScannerTest {
 	}
 
 	@Test
-	fun identifiersSkipStringsAndComments() {
-		val scan = Scan("val a = \"b \${c}\" + d // e\n + /* f */ g1")
-		assertEquals(setOf("val", "a", "c", "d", "g1"), scan.scanner.identifiers(Span(0, scan.text.length)))
+	fun referencesSkipStringsCommentsAndMembersButKeepTemplates() {
+		val scan = Scan("val a = \"b \${c} \$h \\\$i\" + d.e // f\n + /* g */ j..k + 1f")
+		assertEquals(listOf("val", "a", "c", "h", "d", "j", "k"), scan.scanner.references(Span(0, scan.text.length)).map { scan.text.substring(it.start, it.end) })
 	}
 
 	@Test

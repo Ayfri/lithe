@@ -25,21 +25,28 @@ class KotlinScanner(private val text: String, private val diagnostics: Diagnosti
 		return if (match.range.last < span.end) Span(span.start, match.range.last + 1) else null
 	}
 
-	/** The identifiers written in the code of [span], strings and comments left out. */
-	fun identifiers(span: Span): Set<String> = buildSet {
-		walk(span.start, span.end) { index, _ ->
+	/**
+	 * The identifiers of the code of [span] that don't name a member: `a` and `b` in `a.c + "$b"`. Strings and comments are left out, `$name` templates
+	 * are included.
+	 */
+	fun references(span: Span): List<Span> {
+		val references = ArrayList<Span>()
+		val add = { index: Int -> references += Span(index, identifierEnd(index)) }
+		walk(span.start, span.end, onTemplate = add) { index, _ ->
 			if (isIdentifierStart(text[index]) && (index == span.start || !isIdentifierPart(text[index - 1]))) {
-				add(text.substring(index, identifierEnd(index)))
+				val member = text.getOrNull(index - 1) == '.' && text.getOrNull(index - 2) != '.'
+				if (!member) add(index)
 			}
 			false
 		}
+		return references
 	}
 
 	/** The lines of [span] that start inside a string, the emitter must not re-indent them. */
 	fun stringLineRanges(span: Span): List<Span> {
 		val lines = ArrayList<Span>()
 		val onStringLine = { lineStart: Int -> lines += Span(lineStart, text.indexOf('\n', lineStart).let { if (it < 0 || it > span.end) span.end else it }) }
-		walk(span.start, span.end, onStringLine) { _, _ -> false }
+		walk(span.start, span.end, onStringLine = onStringLine) { _, _ -> false }
 		return lines
 	}
 
@@ -59,9 +66,15 @@ class KotlinScanner(private val text: String, private val diagnostics: Diagnosti
 	/**
 	 * Walks the code of `[from, to)` and calls [onCode] with the index of each code character and the number of brackets, string and template
 	 * contexts open after it. Stops when [onCode] returns true and gives its index, otherwise returns [EXHAUSTED], or [FAILED] after a mismatched bracket.
-	 * [onStringLine] gets the start of each line that begins inside a string.
+	 * [onStringLine] gets the start of each line that begins inside a string, [onTemplate] the start of each `$name` of a string.
 	 */
-	private fun walk(from: Int, to: Int, onStringLine: (Int) -> Unit = {}, onCode: (index: Int, depth: Int) -> Boolean): Int {
+	private fun walk(
+		from: Int,
+		to: Int,
+		onStringLine: (Int) -> Unit = {},
+		onTemplate: (Int) -> Unit = {},
+		onCode: (index: Int, depth: Int) -> Boolean,
+	): Int {
 		/** Each entry is the expected closer of a bracket, `"` for a string or `R` for a raw string, `openers` holds the matching start indexes. */
 		val stack = ArrayList<Char>()
 		val openers = ArrayList<Int>()
@@ -87,6 +100,7 @@ class KotlinScanner(private val text: String, private val diagnostics: Diagnosti
 							push('}', i)
 							i++
 						}
+						char == '$' && i + 1 < to && isIdentifierStart(text[i + 1]) -> onTemplate(i + 1)
 						char == '"' && !raw -> pop()
 						char == '"' -> {
 							var run = 0

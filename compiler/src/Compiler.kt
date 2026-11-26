@@ -1,0 +1,42 @@
+package io.github.ayfri.lithe.compiler
+
+/**
+ * [constants] are the names of the `const val` declarations the module sees, which style blocks inline. [module] keeps the scope classes of two modules
+ * apart when their components have the same path.
+ */
+class CompileOptions(val constants: Set<String> = emptySet(), val module: String = "")
+
+/**
+ * The Kotlin of a component: [js] runs in the browser, [jvm] renders it at build time. [stylesheet] names the constant of [jvm] that holds the CSS,
+ * null without a style block.
+ */
+class CompiledComponent(val js: String, val jvm: String, val stylesheet: String?)
+
+/** [component] is null when [diagnostics] is not empty. */
+class CompileResult(val diagnostics: List<Diagnostic>, val component: CompiledComponent?)
+
+/** Compiles a `.lithe` file to the Kotlin of both platforms. */
+fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): CompileResult {
+	val parsed = parse(source)
+	if (parsed.diagnostics.isNotEmpty()) return CompileResult(parsed.diagnostics, null)
+
+	val file = parsed.file
+	val diagnostics = Diagnostics(source)
+	val scanner = KotlinScanner(source.content, diagnostics)
+	val statements = Statements(source.content, scanner)
+	val script = file.script.flatMap(statements::split)
+	val browser = BrowserCode(source.content, scanner, file.imports, script, diagnostics)
+	for (prop in file.props) {
+		val cause = browser.cause(prop.type.span) ?: prop.default?.let { browser.cause(it.span) } ?: continue
+		diagnostics.error(prop.span, "a prop that uses the browser API `$cause` isn't possible yet because static rendering has no browser types")
+	}
+	val stylesheet = if (file.styles.isEmpty()) null
+	else StyleCompiler(source.content, scanner, diagnostics, options.constants, scopeClass("${options.module}/${source.id}")).compile(file.styles)
+	if (diagnostics.list.isNotEmpty()) return CompileResult(diagnostics.list, null)
+
+	val (js, jvm) = listOf(Platform.Js, Platform.Jvm).map {
+		Emitter(it, source, file, script, statements, scanner, browser, stylesheet, diagnostics).emit()
+	}
+	if (diagnostics.list.isNotEmpty()) return CompileResult(diagnostics.list, null)
+	return CompileResult(emptyList(), CompiledComponent(js, jvm, stylesheet?.let { stylesName(source) }))
+}
