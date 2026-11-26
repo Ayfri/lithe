@@ -32,7 +32,7 @@ val project: Path = Path.of("..").toAbsolutePath().normalize()
 val quiet = ReentrantReadWriteLock(true)
 
 /** A built example, [dist] is served on a free local port for the time of a test. */
-class Site private constructor(val dist: Path, val buildMillis: Long) {
+class Site(val dist: Path, val buildMillis: Long) {
 	/** Serves [dist] while [test] runs, which gets the URL of the page. [page] rewrites `index.html` on the way. */
 	fun <T> serve(page: (String) -> String = { it }, test: (url: String) -> T): T {
 		val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)

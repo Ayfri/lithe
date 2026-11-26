@@ -1,0 +1,39 @@
+<script kotlin>
+	import bench.buildRows
+	import bench.swapped
+	import ui.Graph
+
+	/** The page is rendered with rows, which measures their hydration. */
+	var rows by state(buildRows(1_000))
+	var selected by state(0)
+	var graph by state("")
+</script>
+
+<button id="create1k" type="button" @click={rows = buildRows(1_000)}>Create 1,000 rows</button>
+<button id="create10k" type="button" @click={rows = buildRows(10_000)}>Create 10,000 rows</button>
+<button id="append" type="button" @click={rows = rows + buildRows(1_000)}>Append 1,000 rows</button>
+<button id="update" type="button" @click={rows = rows.mapIndexed { index, row -> if (index % 10 == 0) row.copy(label = row.label + " !") else row }}>Update every 10th row</button>
+<button id="swap" type="button" @click={rows = rows.swapped(1, 998)}>Swap rows</button>
+<button id="rotate" type="button" @click={rows = rows.takeLast(1) + rows.dropLast(1)}>Last row first</button>
+<button id="reverse" type="button" @click={rows = rows.asReversed().toList()}>Reverse</button>
+<button id="clear" type="button" @click={rows = emptyList()}>Clear</button>
+<input id="graph" aria-label="Graph" value={::graph}>
+
+<table>
+	<tbody id="rows">
+		@for (row in rows, key = row.id) {
+			<tr class={"row", "danger" on (selected == row.id)}>
+				<td class="id">{row.id}</td>
+				<td><a class="label" @click={selected = row.id}>{row.label}</a></td>
+				<td><button class="remove" type="button" @click={rows = rows - row}>x</button></td>
+				<td></td>
+			</tr>
+		}
+	</tbody>
+</table>
+
+@key(graph) {
+	@if (graph.isNotEmpty()) {
+		<Graph name={graph} />
+	}
+}

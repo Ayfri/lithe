@@ -104,6 +104,26 @@ The examples build in parallel, and a page is only tested and measured while non
 changed (14.2 s to 15.2 s, 10 runs).
 `./kotlin test -m e2e --include-classes='*FlowTest'` runs one example.
 
+## Benchmarks
+
+`benchmarks/table` is a page with the table operations of [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark), pre-rendered
+with 1,000 rows, plus the reactivity graphs of
+[Svelte's benchmarks](https://github.com/sveltejs/svelte/tree/main/benchmarking/benchmarks/reactivity). With `LITHE_BENCH` set, the `e2e` test
+`BenchmarkTest` builds it, measures it in headless Chrome and writes the medians and standard deviations to `build/lithe/benchmarks.md`:
+
+```shell
+LITHE_BENCH=1 ./kotlin test -m e2e --include-classes='*BenchmarkTest'
+```
+
+| Variable              | Effect                                                                                                          |
+|-----------------------|-----------------------------------------------------------------------------------------------------------------|
+| `LITHE_BENCH_THROTTLE` | Slows the CPU down that many times.                                                                             |
+| `LITHE_BENCH_DIST`    | Measures the site in that folder instead, like the same page written with another library. The graphs are skipped. |
+| `LITHE_BENCH_PROFILE` | Prints the functions where the named operation spends its time. Point `LITHE_BENCH_DIST` to a build that isn't minified to read their names. |
+
+The rows take their labels from a seeded generator, so every run renders the same ones. Close other programs while it runs, and compare runs made back to
+back: the times of one machine move by 10 to 20% between sessions.
+
 ## Tests on Kotlin/JS
 
 The toolchain compiles and links JS test sources, but has no JS test runner: `./kotlin test` runs common tests on the JVM only. Code under `src@js/` is

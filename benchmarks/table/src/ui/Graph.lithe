@@ -1,0 +1,8 @@
+<script kotlin>
+	prop val name: String
+
+	/** Qualified: static rendering would not resolve an import of a `src@js` function. */
+	mount { bench.exposeGraph(name) }
+</script>
+
+<p id="graph-name">{name}</p>
