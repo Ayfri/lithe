@@ -18,7 +18,9 @@ import java.util.zip.GZIPOutputStream
 import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.fileSize
+import kotlin.io.path.name
 import kotlin.io.path.readBytes
+import kotlin.io.path.readText
 
 /** Tests run from the module folder, the project is one level up. */
 val project: Path = Path.of("..").toAbsolutePath().normalize()
@@ -31,8 +33,8 @@ val quiet = ReentrantReadWriteLock(true)
 
 /** A built example, [dist] is served on a free local port for the time of a test. */
 class Site private constructor(val dist: Path, val buildMillis: Long) {
-	/** Serves [dist] while [test] runs, which gets the URL of the page. */
-	fun <T> serve(test: (url: String) -> T): T {
+	/** Serves [dist] while [test] runs, which gets the URL of the page. [page] rewrites `index.html` on the way. */
+	fun <T> serve(page: (String) -> String = { it }, test: (url: String) -> T): T {
 		val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
 		server.executor = Executors.newVirtualThreadPerTaskExecutor()
 		server.createContext("/") { exchange ->
@@ -40,7 +42,7 @@ class Site private constructor(val dist: Path, val buildMillis: Long) {
 				val file = dist.resolve(exchange.requestURI.path.removePrefix("/").ifEmpty { "index.html" }).normalize()
 				if (!file.startsWith(dist) || !file.exists()) exchange.sendResponseHeaders(404, -1)
 				else {
-					val bytes = file.readBytes()
+					val bytes = if (file.name == "index.html") page(file.readText()).encodeToByteArray() else file.readBytes()
 					exchange.responseHeaders.add("Content-Type", CONTENT_TYPES[file.extension] ?: "application/octet-stream")
 					exchange.sendResponseHeaders(200, bytes.size.toLong())
 					exchange.responseBody.write(bytes)

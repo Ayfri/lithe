@@ -90,6 +90,9 @@ page in a headless Chrome:
 
 - The page hydrates without changing the server DOM: the server nodes stay in the page, with the same text and attributes.
 - The interactions of each feature update the page, and the page reports no error.
+- A keyed list follows 400 seeded random inserts, removals and reorders, and keeps the node of every item that stays.
+- A server page altered on the way (missing, extra or different nodes and texts, within what [hydration](runtime.md#hydration) repairs) ends up with the
+  same DOM as an untouched one.
 - A component without style generates no stylesheet.
 
 The tests are skipped when no Chrome is found, `CHROME` sets its path. A missing golden is written and fails its test, so it gets reviewed; with

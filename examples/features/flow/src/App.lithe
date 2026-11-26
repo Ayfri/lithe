@@ -2,6 +2,7 @@
 	var items by state(listOf(1, 2, 3, 4))
 	var level by state(0)
 	var next by state(5)
+	var order by state("1 2 3 4")
 	val groups by derived { mapOf("odd" to items.filter { it % 2 != 0 }, "even" to items.filter { it % 2 == 0 }) }
 </script>
 
@@ -30,6 +31,19 @@ after</p>
 	}
 	<li class="tail">tail</li>
 </ul>
+
+<input id="order" aria-label="Order" @@value={order}>
+<ol id="ordered">
+	@for (id in order.split(" ").mapNotNull { it.toIntOrNull() }, key = id) {
+		@if (id % 3 == 0) {
+			<li>{id} first</li>
+		}
+		<li data-key={id}>{id}</li>
+		@for (copy in 0..<id % (level + 1)) {
+			<li>{id} copy {copy}</li>
+		}
+	}
+</ol>
 
 @for ((name, values) in groups, key = name) {
 	<section id={name}>
