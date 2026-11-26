@@ -371,10 +371,13 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		return when {
 			name == "if" -> ifBlock(start)
 			name == "for" -> forBlock(start)
+			name == "key" -> keyBlock(start)
+			name == "val" -> valDeclaration(start)
 			name == "await" -> awaitBlock(start)
 			name == "html" && peek() == '(' -> HtmlNode(kotlin(parens()), Span(start, pos))
 			name == "else" || name == "then" || name == "catch" -> {
-				error(Span(start, pos), "`@$name` has no ${if (name == "else") "`@if`" else "`@await`"} before it")
+				val opener = if (name == "else") "`@if` before it, and a `@for` only takes `@else { }`" else "`@await` before it"
+				error(Span(start, pos), "`@$name` has no $opener")
 				null
 			}
 			name == "raw" && opensBlock() -> rawBlock(start)
@@ -442,14 +445,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			branches += braceBody().let { Branch(condition, it.children, Span(branchStart, pos)) }
 			if (aborted || condition == null) break
 			val save = pos
-			skipWhitespace()
-			branchStart = pos
-			if (!startsWith("@else") || isIdentifierPart(peek(5))) {
-				pos = save
-				break
-			}
-			pos += 5
-			skipWhitespace()
+			branchStart = elseKeyword() ?: break
 			if (startsWith("if") && !isIdentifierPart(peek(2))) {
 				pos += 2
 				condition = kotlin(headParens("if"))
@@ -462,6 +458,41 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		return IfNode(branches, Span(start, pos))
 	}
 
+	/** Moves past an `@else` that follows optional whitespace and gives where it starts, or stays and gives null. */
+	private fun elseKeyword(): Int? {
+		val save = pos
+		skipWhitespace()
+		val at = pos
+		if (!startsWith("@else") || isIdentifierPart(peek(5))) {
+			pos = save
+			return null
+		}
+		pos += 5
+		skipWhitespace()
+		return at
+	}
+
+	private fun keyBlock(start: Int): Node {
+		val value = kotlin(headParens("key"))
+		return KeyNode(value, braceBody().children, Span(start, pos))
+	}
+
+	/** `@val name: Type = value`, which takes the rest of its line and the whitespace after it, so it leaves no text behind. */
+	private fun valDeclaration(start: Int): Node? {
+		val line = Span(pos, scanner.lineEnd(pos))
+		pos = line.end
+		skipWhitespace()
+		val parts = scanner.splitTopLevel(line, '=')
+		val head = VAL_HEAD.matchEntire(text.substring(parts[0].start, parts[0].end))
+		if (head == null || parts.size < 2 || parts[1].start >= line.end) {
+			error(Span(start, line.end), "a local value is written `@val name = value`, or `@val name: Type = value`")
+			return null
+		}
+		if (CONTINUATION.matchAt(text, pos) != null) error(Span(pos, pos + 1), "the value of `@val` continues on the next line, wrap it in parentheses")
+		val type = head.groups[2]?.let { kotlin(Span(parts[0].start + it.range.first, parts[0].start + it.range.last + 1)) }
+		return ValNode(head.groupValues[1], type, kotlin(Span(parts[1].start, line.end)), Span(start, line.end))
+	}
+
 	private fun forBlock(start: Int): Node {
 		val parts = scanner.splitTopLevel(headParens("for"), ',')
 		var key: Kotlin? = null
@@ -470,7 +501,10 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			if (match != null && match.range.last < part.end) key = kotlin(Span(match.range.last + 1, part.end))
 			else error(part, "only `key = ...` can follow the loop header")
 		}
-		return ForNode(kotlin(parts[0]), key, braceBody().children, Span(start, pos))
+		val children = braceBody().children
+		val end = pos
+		val empty = if (elseKeyword() != null && peek() == '{') braceBody().children else emptyList<Node>().also { pos = end }
+		return ForNode(kotlin(parts[0]), key, children, empty, Span(start, pos))
 	}
 
 	private fun awaitBlock(start: Int): Node {
@@ -526,5 +560,8 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
 		val UPPERCASE = Regex("[A-Z]")
 		val KEY = Regex("key\\s*=(?!=)")
+		val VAL_HEAD = Regex("([A-Za-z_]\\w*)\\s*(?::\\s*([\\s\\S]+?))?")
+		/** What can only go on from the line before, markup never starts like this. */
+		val CONTINUATION = Regex("\\.[A-Za-z_]|\\?[.:]|&&|\\|\\|")
 	}
 }

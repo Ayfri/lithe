@@ -36,6 +36,9 @@ internal class HtmlUi(private val out: StringBuilder, val pageHead: HtmlHead = H
 		if (index >= 0) content(index)
 	}
 
+	/** A static page is built once, so there is no change to rebuild on. */
+	override fun key(value: () -> Any?, content: () -> Unit) = content()
+
 	override fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit) {
 		for (item in items()) content { item }
 	}

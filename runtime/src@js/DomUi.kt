@@ -76,13 +76,18 @@ internal class DomUi(root: Element) : Ui() {
 		insert(template.content.firstChild!!)
 	}
 
-	override fun choose(branch: () -> Int, content: (Int) -> Unit) {
-		val index = Derived(branch)
+	override fun choose(branch: () -> Int, content: (Int) -> Unit) = rebuild(branch) { if (it >= 0) content(it) }
+
+	override fun key(value: () -> Any?, content: () -> Unit) = rebuild(value) { content() }
+
+	/** Builds [content] between two anchors, and again from scratch each time [value] changes. */
+	private fun <T> rebuild(value: () -> T, content: (T) -> Unit) {
+		val derived = Derived(value)
 		val start = anchor()
 		var end: DomText? = null
 		Effect {
-			val current = index.value
-			val render = { if (current >= 0) untracked { content(current) } }
+			val current = derived.value
+			val render = { untracked { content(current) } }
 			val tail = end
 			if (tail == null) {
 				render()

@@ -10,7 +10,11 @@ fun dump(node: Node): String = when (node) {
 	is ElementNode -> "<${node.tag}${node.attributes.joinToString("") { " " + dump(it) }}${if (node.rawText) " raw" else ""}>${dump(node.children)}</${node.tag}>"
 	is ComponentNode -> "<${node.name}${node.attributes.joinToString("") { " " + dump(it) }}>${dump(node.children)}${node.fills.joinToString("") { dump(it) }}</${node.name}>"
 	is IfNode -> node.branches.joinToString("") { "@${if (it.condition == null) "else" else "if(${it.condition.code})"}{${dump(it.children)}}" }
-	is ForNode -> "@for(${node.header.code};${node.key?.code.orEmpty()}){${dump(node.children)}}"
+	is ForNode -> "@for(${node.header.code};${node.key?.code.orEmpty()}){${dump(node.children)}}" +
+		if (node.empty.isEmpty()) "" else "@else{${dump(node.empty)}}"
+	is KeyNode -> "@key(${node.value.code}){${dump(node.children)}}"
+	is ValNode -> "@val(${node.name};${node.type?.code.orEmpty()};${node.value.code})"
+	is VariableNode -> "<=${node.name}${node.attributes.joinToString("") { " " + dump(it) }}>"
 	is AwaitNode -> "@await(${node.value.code}){${node.pending?.let { dump(it) } ?: "-"}}${node.then?.let { dump(it) }.orEmpty()}${node.catch?.let { dump(it) }.orEmpty()}"
 	is HtmlNode -> "@html(${node.expr.code})"
 	is HeadNode -> "@head{${dump(node.children)}}"

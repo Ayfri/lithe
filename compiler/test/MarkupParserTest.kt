@@ -30,8 +30,8 @@ class MarkupParserTest {
 
 	@Test
 	fun elseWithoutIfIsAnErrorEvenAfterABlockThatIsNotAnIf() {
-		assertEquals(listOf("1:1: `@else` has no `@if` before it"), Parsed("@else { x }").errors)
-		assertEquals(listOf("1:15: `@else` has no `@if` before it"), Parsed("@if (a) { x } @else text").errors)
+		assertEquals(listOf("1:1: `@else` has no `@if` before it, and a `@for` only takes `@else { }`"), Parsed("@else { x }").errors)
+		assertEquals(listOf("1:15: `@else` has no `@if` before it, and a `@for` only takes `@else { }`"), Parsed("@if (a) { x } @else text").errors)
 	}
 
 	@Test
@@ -39,6 +39,26 @@ class MarkupParserTest {
 		assertEquals("@for((a, b) in map;a){' x '}", markup("@for ((a, b) in map, key = a) { x }"))
 		assertEquals("@for(i in f(1, 2);){' x '}", markup("@for (i in f(1, 2)) { x }"))
 		assertEquals(listOf("1:16: only `key = ...` can follow the loop header"), Parsed("@for (x in xs, key == x) { }").errors)
+	}
+
+	@Test
+	fun forTakesAnElseBlockAndKeyABlock() {
+		assertEquals("@for(x in xs;){' a '}@else{' b '}", markup("@for (x in xs) { a }\n@else { b }"))
+		assertEquals("@for(x in xs;){' a '}' c'", markup("@for (x in xs) { a } c"))
+		assertEquals("@key(user.id){' a '}", markup("@key (user.id) { a }"))
+		assertEquals(1, Parsed("@for (x in xs) { a } @else if (b) { c }").errors.size)
+		assertEquals(1, Parsed("@key { a }").errors.size)
+	}
+
+	@Test
+	fun valTakesItsLineAndTheWhitespaceAfterIt() {
+		assertEquals("@val(a;;1 + 1)'x'", markup("@val a = 1 + 1\n\tx"))
+		assertEquals("@val(a;Map<String, (Int) -> Unit>;m)", markup("@val a: Map<String, (Int) -> Unit> = m"))
+		assertEquals("@val(a;;f(1,\n 2) == \"}\")<b></b>", markup("@val a = f(1,\n 2) == \"}\"\n<b></b>"))
+		assertEquals("@if(x){' '@val(a;;b)}", markup("@if (x) { @val a = b\n}"))
+		for (invalid in listOf("@val", "@val a", "@val a =", "@val (a, b) = c", "@val a = b\n\t.c()")) {
+			assertEquals(1, Parsed(invalid).errors.size, invalid)
+		}
 	}
 
 	@Test

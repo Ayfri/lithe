@@ -19,6 +19,9 @@ class KotlinScanner(private val text: String, private val diagnostics: Diagnosti
 		return parts + trim(Span(start, span.end))
 	}
 
+	/** The end of the line [from] is on, or of a later one while brackets or a string are open. */
+	fun lineEnd(from: Int): Int = walk(from, text.length) { index, depth -> depth == 0 && text[index] == '\n' }.let { if (it < 0) text.length else it }
+
 	/** The head of a lambda at the start of [span], parameters and `->` included, or null: `user ->`, `a, b ->`, `(a, b) ->`, `_ ->`. */
 	fun lambdaParams(span: Span): Span? {
 		val match = LAMBDA_HEAD.matchAt(text, span.start) ?: return null

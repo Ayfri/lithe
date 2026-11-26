@@ -12,8 +12,8 @@ parsed, so JSON-LD and third-party scripts need no escaping:
 <script async src="https://stats.example.com/s.js"></script>
 ```
 
-A tag starting with an uppercase letter is a component, a lowercase one is an HTML element. Components of the same package need no import, others are
-imported in `<script kotlin>` like any Kotlin declaration.
+A tag starting with an uppercase letter is a component, a lowercase one is an HTML element, or calls a [variable](#components-in-variables) when HTML has
+no element of that name. Components of the same package need no import, others are imported in `<script kotlin>` like any Kotlin declaration.
 
 ```html
 <script kotlin>
@@ -346,6 +346,12 @@ Blocks start with `@`, take a Kotlin expression in parentheses, and use Kotlin b
 
 @for (item in items, key = item.id) {
 	<li>{item.name}</li>
+} @else {
+	<li>Nothing yet</li>
+}
+
+@key (user.id) {
+	<ProfileForm {user} />
 }
 
 @await (loadUser(id)) {
@@ -358,7 +364,11 @@ Blocks start with `@`, take a Kotlin expression in parentheses, and use Kotlin b
 ```
 
 `@for` accepts what a Kotlin `for` loop does for lists, ranges, maps, arrays, sequences and strings. `key` identifies each item, so reordering a list moves
-its DOM nodes instead of rebuilding them, and two items can't share a key. Without a key an item is identified by its position.
+its DOM nodes instead of rebuilding them, and two items can't share a key. Without a key an item is identified by its position. The `@else` block of a
+`@for` shows while there is no item. It takes no condition.
+
+`@key (value)` builds its content again from scratch each time the value changes, compared with `equals`: new elements, new component state, and effects
+that start over. Use it when a component must forget what it holds, like a form that moves to another user.
 
 Inside `@if (user != null)` or `@if (shape is Circle)`, joined with `&&` or not, the checked name has its narrowed type, and so does the `@else` of
 `x == null` and `x !is T`. Other checks (`user.avatar != null`) don't narrow a prop or a `by` variable: declare a `val` derived from it instead.
@@ -376,6 +386,21 @@ During static rendering, the build waits for the value and writes the `@then` or
 and the loading state only shows when the value loads in the browser.
 
 Blocks follow one rule: parentheses hold Kotlin (`@if (x)`, `@row(user)`, `@html(text)`), braces hold markup.
+
+### Local values
+
+`@val name = value` names a value inside the markup, for what follows it in the same block, nested blocks included. It follows what it reads, like
+`by derived { }` in the script.
+
+```html
+@for (line in lines, key = line.id) {
+	@val total = line.price * line.quantity
+	<li class="line ${"large" on (total > 100)}">{line.name}: {total}</li>
+}
+```
+
+It declares one name, with an optional type (`@val total: Int = ...`). The value ends with its line, unless a bracket or a string is still open, so a
+longer one goes in parentheses.
 
 ## Children
 
@@ -429,6 +454,35 @@ with its arguments. The markup follows the arguments: when a value passed to `@r
 </table>
 ```
 
+## Components in variables
+
+A lowercase tag that names something the file declares or imports calls what it holds: a prop, a declaration of the script, a loop variable, a parameter of a
+children block or a `@val`. Names of HTML elements are the exception.
+
+```html
+<script kotlin>
+	prop val user: User
+
+	var editing by state(false)
+
+	fun profile(user: () -> User) = Profile(user = user)
+	fun editor(user: () -> User) = Editor(user = user)
+
+	val view by derived { if (editing) ::editor else ::profile }
+</script>
+
+<button @click={editing = !editing}>Edit</button>
+<view {user} />
+```
+
+- The attributes are passed in the order they are written, and their names aren't passed: `<view {user} />` calls `view({ user })`. Each argument is an
+  accessor, like a prop of a component, so what receives it follows the value. A `@Markup` prop is such a function too.
+- A component can't be referenced directly (`::Profile`) because it takes a context parameter, so the variable holds a function or a lambda that calls it.
+- When the name is a prop, a `by` declaration, a loop variable or a `@val`, its content is built again each time it holds another function.
+- The tag takes no content, spread, `@@`, `@this` or `@style`.
+- A tag named like an HTML element is always that element: `<canvas>` or `<header>` write HTML even when a variable has the name, so a variable used as
+  a tag needs another one. Tags inside `@head`, `<svg>`, `<math>`, `<template>` and `<noscript>` are always elements too.
+
 ## Head
 
 `@head { }` holds elements for the page's `<head>`: title, meta tags, canonical link, OpenGraph, JSON-LD. Any component can use it, static rendering
@@ -449,7 +503,7 @@ moves its content into the page's `<head>`, and values that read state update in
 ```
 
 - `@head` goes at the top level of the markup, outside every element and block. A condition goes inside it.
-- It holds `<title>`, `<meta>`, `<link>`, `<script>` and `<style>`, in `@if` and `@for` blocks if needed. Those elements take text and attributes, no
+- It holds `<title>`, `<meta>`, `<link>`, `<script>` and `<style>`, in `@if` and `@for` blocks if needed, with `@val`. Those elements take text and attributes, no
   event, binding or spread. The component's `<style>` block doesn't apply to them. `<base>` and `<meta charset>` go in `resources/index.html`, because the
   browser reads them before the rest of the head.
 - These elements replace one another: the `<title>`, a `<meta>` with the same `name`, `property` or `http-equiv`, and the canonical `<link>`. Their
@@ -539,5 +593,5 @@ applies to the whole page, and it goes to the same static stylesheet.
 
 - Inside a tag: `@this={...}` is an element reference, `@this={ element -> ... }` an element setup lambda, `@raw` marks literal content, any other
   `@event={...}` is an event, `@@prop={...}` a two-way binding, `@style={...}` the inline style.
-- In content: `@if`, `@else`, `@for`, `@await`, `@then`, `@catch`, `@html`, `@raw` and `@head` are blocks, any other `@name` renders the children prop `name`, and `@name { ... }`
-  between a component's tags fills it.
+- In content: `@if`, `@else`, `@for`, `@key`, `@await`, `@then`, `@catch`, `@html`, `@raw` and `@head` are blocks, `@val` declares a local value, any other
+  `@name` renders the children prop `name`, and `@name { ... }` between a component's tags fills it. A children prop can't be called `key`.

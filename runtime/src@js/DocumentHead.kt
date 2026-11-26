@@ -98,6 +98,8 @@ internal object DocumentHead {
 			}
 		}
 
+		override fun key(value: () -> Any?, content: () -> Unit) = error("`@head` takes no `Key`, its elements follow the state on their own.")
+
 		override fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit) {
 			val list = Derived(items)
 			Effect {

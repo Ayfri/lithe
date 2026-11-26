@@ -20,8 +20,8 @@ A component function runs once. What can change is a lambda, which the browser r
   changes, `keys` being a lambda that returns the list of keys. A lambda without parameters returned by the block runs as cleanup, before the next run and
   when the component leaves.
 
-Effects, derived values and cleanups belong to the scope that created them: the component tree, a branch of an `@if`, or an item of a `@for`. Leaving the
-page disposes the scope, which stops its effects and runs its cleanups.
+Effects, derived values and cleanups belong to the scope that created them: the component tree, a branch of an `@if`, the content of a `@key`, or an item
+of a `@for`. Leaving the page disposes the scope, which stops its effects and runs its cleanups.
 
 State writes are applied in a microtask, so the writes of one handler update the DOM once, before the next paint. Effects run in the order they were
 created, so a block runs before what it contains: a branch that disappears is removed before its content reads state that no longer holds. `mount` and
@@ -58,6 +58,8 @@ fun Counter() {
 - `StaticHtml(html)` builds a subtree that never changes. `html` holds exactly one top-level element. A static run of markup with several siblings is
   several `StaticHtml` calls and one `Text` per static text.
 - `Choose(branch, content)` builds the content of the branch `branch` returns, nothing for a negative one, and rebuilds when the number changes.
+- `Key(value, content)` builds `content` again from scratch each time `value` returns something that doesn't equal the last one. Static rendering builds it
+  once without reading `value`. It can't be used inside `Head`.
 - `Each(items, key, content)` builds `content` once per item, which it reads through an accessor. With a `key`, reordering moves the nodes of an item, and
   a new value for the same key updates the item in place. Without a key an item is identified by its position. Two items with the same key are an error.
 - `loopItems(x)` gives the list `Each` takes from what a `for` loop accepts: an `Iterable`, a `Map`, an array, a `Sequence` or a `CharSequence`.

@@ -102,6 +102,97 @@ class EmitterTest {
 	}
 
 	@Test
+	fun aLoopWithAnElseChoosesBetweenItsRowsAndTheEmptyContent() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				var items by state(listOf(1))
+			</script>
+
+			@for (item in items, key = item) { <p>{item}</p> } @else { <p>none</p> }
+			@for (item in items) { <p>{item}</p> } @else { <i>none</i> }
+			""",
+		)
+		assertContains(component.js, "val __list0 by derived { loopItems(items) }\n\tChoose({ if (__list0.isEmpty()) 1 else 0 }) { __branch ->")
+		assertContains(component.js, "if (__branch == 0) {\n\t\t\tEach({ __list0 }, { item -> item }) { __item ->")
+		assertContains(component.js, "} else {\n\t\t\tStaticHtml(\"<p>none</p>\")")
+		assertContains(component.js, "val __list1 by derived")
+		assertContains(component.jvm, "val __list0 = loopItems(items)\n")
+	}
+
+	@Test
+	fun keyBlocksRebuildOnTheirValue() {
+		val js = compiled("<script kotlin>\nvar id by state(1)\n</script>\n@key (id) { <p>{id}</p> }\n@key (id\n+ 1) { <b></b> }").js
+		assertContains(js, "Key({ id }) {\n\t\tElement(\"p\")")
+		assertContains(js, "Key({ (id\n+ 1) }) {")
+		assertContains(js, "import io.github.ayfri.lithe.Key\n")
+	}
+
+	@Test
+	fun localValuesAreDerivedAndScopedToTheirBlock() {
+		val js = compiled(
+			"""
+			<script kotlin>
+				var items by state(listOf(1))
+			</script>
+
+			@for (item in items) {
+				@val double: Int? = item * 2 // twice
+				@if (double != null) { <p>{double}</p> }
+			}
+			""",
+		).js
+		assertContains(js, "val double: Int? by derived { item * 2 // twice\n }")
+		assertContains(js, "val double by derived { double!! }")
+	}
+
+	@Test
+	fun tagsNamingADeclarationCallItWithTheirAttributesInOrder() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				prop val banner: @Markup (String) -> Unit
+				prop val footer: String
+				var on by state(false)
+
+				fun first(label: () -> String) = Text(label)
+				val view by derived { ::first }
+			</script>
+
+			<banner title="a" />
+			<view label={"b"} />
+			<first {on} @pick={n -> on = n}></first>
+			<footer></footer>
+			<table><tbody><first /></tbody></table>
+			@for (row in listOf(view)) { <row /> }
+			<row />
+			@val local = view
+			<local />
+			<svg><view></view></svg>
+			""",
+		)
+		val js = component.js
+		assertContains(js, "Key({ banner }) {\n\t\tbanner(\n\t\t\t{ \"a\" },\n\t\t)\n\t}")
+		assertContains(js, "Key({ view }) {\n\t\tview(\n\t\t\t{ \"b\" },\n\t\t)")
+		assertContains(js, "\tfirst(\n\t\t{ on },\n\t\t{ { n ->\n")
+		assertContains(js, "StaticHtml(\"<footer></footer>\")")
+		assertContains(js, "Element(\"tbody\") {\n\t\t\tfirst()")
+		assertContains(js, "Key({ row }) {\n\t\t\trow()")
+		assertContains(js, "StaticHtml(\"<row></row>\")")
+		assertContains(js, "Key({ local }) {")
+		assertContains(js, "<svg><view></view></svg>")
+	}
+
+	@Test
+	fun variableTagsRejectWhatACallCantTake() {
+		val script = "<script kotlin>\nfun item() {}\n</script>\n"
+		assertEquals(1, errors("$script<item>text</item>").size)
+		for (attribute in listOf("{*a}", "@this={b}", "@@value={c}", "@style={d}")) assertEquals(1, errors("$script<item $attribute />").size, attribute)
+		assertEquals(emptyList(), errors("$script<item> <!-- empty --> </item>"))
+		assertEquals(1, errors("<script kotlin>\nimport web.storage.localStorage\nfun store() { localStorage.clear() }\n</script>\n<store />").size)
+	}
+
+	@Test
 	fun theServerOutputDropsBrowserCodeAndWhatDependsOnIt() {
 		val component = compiled(
 			"""

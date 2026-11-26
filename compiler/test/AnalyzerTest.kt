@@ -36,6 +36,12 @@ class AnalyzerTest {
 	}
 
 	@Test
+	fun aChildrenPropCannotTakeTheNameOfTheKeyBlock() {
+		assertEquals(1, errors("<script kotlin>\nprop val key: @Markup () -> Unit\n</script>").size)
+		assertEquals(emptyList(), errors("<script kotlin>\nprop val key: String\n</script>\n<p>{key}</p>"))
+	}
+
+	@Test
 	fun fillsMustNotCollideWithAttributesOrLooseContent() {
 		assertEquals(listOf("1:12: `row` is given both as an attribute and as a fill"), errors("<T row={x}>@row {u -> a}</T>"))
 		assertEquals(1, errors("<T>@a {x} @a {y}</T>").size)

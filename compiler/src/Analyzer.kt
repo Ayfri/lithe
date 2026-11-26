@@ -7,9 +7,17 @@ package io.github.ayfri.lithe.compiler
 class Analyzer(private val source: LitheSource, private val diagnostics: Diagnostics) {
 	/**
 	 * Where a list of nodes ends up: [ancestors] are the enclosing element tags, [parent] is the element that receives the nodes, null at the root and in
-	 * component content since only the component knows where it renders them.
+	 * component content since only the component knows where it renders them. [names] are the declarations a tag can call, [top] is true outside every
+	 * element and block.
 	 */
-	private data class Place(val ancestors: List<String> = emptyList(), val parent: String? = null)
+	private data class Place(
+		val ancestors: List<String> = emptyList(),
+		val parent: String? = null,
+		val names: Set<String> = emptySet(),
+		val top: Boolean = false,
+	) {
+		fun declaring(declared: Iterable<String>) = copy(names = names + declared)
+	}
 
 	private var propNames = emptySet<String>()
 
@@ -17,7 +25,11 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		checkComponentName()
 		checkProps(file.props)
 		propNames = file.props.mapTo(HashSet()) { it.name }
-		return file.copy(markup = file.markup.map { if (it is HeadNode) it.also { head -> headContent(head.children) } else node(it, Place()) })
+		/** The parser reported what is wrong in the script, so this second reading stays silent. */
+		val statements = Statements(source.content, KotlinScanner(source.content, Diagnostics(source)))
+		val declared = file.script.flatMap(statements::split).flatMap { it.declares }
+		val names = propNames + declared + file.imports.map { it.simpleName }
+		return file.copy(markup = nodes(file.markup, Place(names = names, top = true)))
 	}
 
 	/** `@head` holds elements of the document head, which the browser finds and replaces one by one. */
@@ -25,10 +37,10 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		for (node in nodes) when (node) {
 			is ElementNode -> headElement(node)
 			is IfNode, is ForNode -> node.withChildren { it.also(::headContent) }
-			is CommentNode -> Unit
+			is CommentNode, is ValNode -> Unit
 			/** Whitespace is still there, it is collapsed after the checks. */
 			is TextNode if node.value.isBlank() -> Unit
-			else -> diagnostics.error(node.span, "`@head` only holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}, `@if` and `@for`")
+			else -> diagnostics.error(node.span, "`@head` only holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}, `@if`, `@for` and `@val`")
 		}
 	}
 
@@ -77,39 +89,76 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	private fun checkProps(props: List<Prop>) {
 		val names = HashSet<String>()
 		for (prop in props) if (!names.add(prop.name)) diagnostics.error(prop.span, "duplicate prop `${prop.name}`")
+		props.firstOrNull { it.name == "key" && isMarkupType(it.type.code) }?.let {
+			diagnostics.error(it.span, "a children prop can't be called `key` because `@key` is a block, rename it")
+		}
 		for (prop in props.filter { it.mutable }) {
 			val callback = changeCallback(prop.name)
 			props.firstOrNull { it.name == callback }?.let { diagnostics.error(it.span, "`$callback` is the change callback generated for `prop var ${prop.name}`") }
 		}
 	}
 
-	private fun nodes(list: List<Node>, place: Place) = list.map { node(it, place) }
+	/** A `@val` is visible to the nodes after it. */
+	private fun nodes(list: List<Node>, place: Place): List<Node> {
+		var scope = place
+		return list.map { child -> node(child, scope).also { if (it is ValNode) scope = scope.declaring(listOf(it.name)) } }
+	}
 
-	private fun node(node: Node, place: Place): Node {
+	private fun node(source: Node, place: Place): Node {
+		val node = if (source is ElementNode && callsVariable(source, place)) variable(source) else source
 		place.parent?.let { checkChild(node, it) }
+		val inside = place.copy(top = false)
 		when (node) {
 			is ElementNode -> return element(node, place)
 			is ComponentNode -> {
 				component(node)
-				return node.withChildren { nodes(it, place.copy(parent = null)) }
+				val content = inside.copy(parent = null)
+				val fills = node.fills.map { it.copy(children = nodes(it.children, content.declaring(identifiers(it.params?.code)))) }
+				return node.copy(children = nodes(node.children, content), fills = fills)
+			}
+			is ForNode -> {
+				val items = identifiers(LOOP_HEADER.find(node.header.code)?.groupValues?.get(1))
+				return node.copy(children = nodes(node.children, inside.declaring(items)), empty = nodes(node.empty, inside))
+			}
+			is HeadNode -> {
+				if (place.top) headContent(node.children)
+				else diagnostics.error(node.span, "`@head` goes at the top level of the markup, outside every element and block, put a condition inside it")
+				return node
 			}
 			is RenderNode -> if (node.name !in propNames) {
 				diagnostics.error(node.span, "`@${node.name}` renders a prop and this component declares none named `${node.name}`, to write the text use `{\"@\"}` or `@raw`")
 			}
 			is HtmlNode -> diagnostics.error(node.span, "`@html` must be the only child of an element because it replaces the whole content of that element")
 			is AwaitNode -> diagnostics.error(node.span, "`@await` isn't possible yet because the compiler doesn't emit it before phase 2")
-			is HeadNode -> {
-				diagnostics.error(node.span, "`@head` goes at the top level of the markup, outside every element and block, put a condition inside it")
-				return node
-			}
-			is TextNode, is ExprNode, is CommentNode, is IfNode, is ForNode -> Unit
+			is TextNode, is ExprNode, is CommentNode, is IfNode, is KeyNode, is ValNode, is VariableNode -> Unit
 		}
-		return node.withChildren { nodes(it, place) }
+		return node.withChildren { nodes(it, inside) }
+	}
+
+	private fun identifiers(pattern: String?) = pattern?.let { code -> IDENTIFIER.findAll(code).map { it.value }.toList() }.orEmpty()
+
+	/** The names of HTML win over declarations, and where no component can render, or with `@raw`, a tag is an element too. */
+	private fun callsVariable(element: ElementNode, place: Place) =
+		element.tag in place.names && element.tag !in HTML_ELEMENTS && !element.rawText && place.ancestors.none { it in STATIC_ONLY }
+
+	private fun variable(element: ElementNode): VariableNode {
+		val name = element.tag
+		checkDuplicates(element.attributes)
+		if (element.children.any { it !is CommentNode && !(it is TextNode && it.value.isBlank()) }) {
+			diagnostics.error(element.span, "`<$name>` calls the variable `$name`, so it takes no content")
+		}
+		for (attribute in element.attributes) {
+			if (attribute is BindAttr || attribute is SpreadAttr || attribute is ThisAttr || attribute is StyleAttr) {
+				val described = if (attribute is SpreadAttr) "`{*...}`" else "`${attribute.name}`"
+				diagnostics.error(attribute.span, "$described isn't possible on `<$name>` because it calls a variable, which takes its attributes as arguments")
+			}
+		}
+		return VariableNode(name, element.attributes, element.span)
 	}
 
 	/** The nodes the HTML parser moves out of [parent], or reads as plain text there. Blocks are transparent, their content is checked on its own. */
 	private fun checkChild(node: Node, parent: String) {
-		if (parent in TEXT_ONLY && (node is ElementNode || node is CommentNode || node is ComponentNode)) {
+		if (parent in TEXT_ONLY && (node is ElementNode || node is CommentNode || node is ComponentNode || node is VariableNode)) {
 			diagnostics.error(node.span, "`<$parent>` only holds text because the browser reads its content as text")
 		}
 		val allowed = TABLE_CHILDREN[parent] ?: return
@@ -143,7 +192,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		}
 
 		val children = if (tag == "table") insertTbody(element.children) else element.children
-		val inner = Place(place.ancestors + tag, tag)
+		val inner = Place(place.ancestors + tag, tag, place.names)
 		val content = children.filterNot { it is TextNode && it.value.isBlank() }
 		val html = content.singleOrNull() as? HtmlNode
 		return element.copy(children = if (html != null) listOf(html) else nodes(children, inner))
@@ -239,14 +288,16 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	private fun startsRows(node: Node): Boolean = when (node) {
 		is ElementNode -> node.tag == "tr"
 		is IfNode -> node.branches.any { branch -> branch.children.any(::startsRows) }
-		is ForNode -> node.children.any(::startsRows)
+		is ForNode -> node.children.any(::startsRows) || node.empty.any(::startsRows)
+		is KeyNode -> node.children.any(::startsRows)
 		else -> false
 	}
 
 	private companion object {
 		val COMPONENT_NAME = Regex("[A-Z][A-Za-z0-9_]*")
 		val PROP_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
-		val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Head", "Ui", "Markup")
+		val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Key", "Head", "Ui", "Markup")
+		val IDENTIFIER = Regex("[A-Za-z_]\\w*")
 		val HEAD_ELEMENTS = setOf("title", "meta", "link", "script", "style")
 		val META_KEYS = setOf("name", "property", "http-equiv")
 		val HEAD_KEYS = META_KEYS + "rel"
@@ -288,6 +339,9 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		)
 	}
 }
+
+/** `item in`, `item: Type in` or `(a, b) in`, the rest of the header is the items. */
+internal val LOOP_HEADER = Regex("^\\s*(\\([^)]*\\)|[A-Za-z_]\\w*)(\\s*:[^)]*?)?\\s+in\\s+")
 
 /** The callback a `prop var` generates next to its value, `value` gives `onValueChange`. */
 internal fun changeCallback(prop: String) = "on${prop.replaceFirstChar { it.uppercase() }}Change"

@@ -53,7 +53,16 @@ data class IfNode(val branches: List<Branch>, override val span: Span) : Node
 /** A branch of an `@if`, [condition] is null for the final `@else`. */
 data class Branch(val condition: Kotlin?, val children: List<Node>, val span: Span)
 
-data class ForNode(val header: Kotlin, val key: Kotlin?, val children: List<Node>, override val span: Span) : Node
+/** [empty] is the content of the `@else` block, which shows while there is no item. */
+data class ForNode(val header: Kotlin, val key: Kotlin?, val children: List<Node>, val empty: List<Node>, override val span: Span) : Node
+
+data class KeyNode(val value: Kotlin, val children: List<Node>, override val span: Span) : Node
+
+/** `@val name: type = value`, visible to the nodes after it in the same list. */
+data class ValNode(val name: String, val type: Kotlin?, val value: Kotlin, override val span: Span) : Node
+
+/** A lowercase tag naming a declared variable, which is called with its attributes in order. */
+data class VariableNode(val name: String, val attributes: List<Attribute>, override val span: Span) : Node
 
 /** [pending] is null when the first block is the `@then` short form. */
 data class AwaitNode(val value: Kotlin, val pending: List<Node>?, val then: Fill?, val catch: Fill?, override val span: Span) : Node
@@ -126,10 +135,11 @@ fun Node.withChildren(transform: (List<Node>) -> List<Node>): Node = when (this)
 	is ElementNode -> copy(children = transform(children))
 	is ComponentNode -> copy(children = transform(children), fills = fills.map { it.withChildren(transform) })
 	is IfNode -> copy(branches = branches.map { it.copy(children = transform(it.children)) })
-	is ForNode -> copy(children = transform(children))
+	is ForNode -> copy(children = transform(children), empty = transform(empty))
+	is KeyNode -> copy(children = transform(children))
 	is AwaitNode -> copy(pending = pending?.let(transform), then = then?.withChildren(transform), catch = catch?.withChildren(transform))
 	is HeadNode -> copy(children = transform(children))
-	is TextNode, is ExprNode, is CommentNode, is HtmlNode, is RenderNode -> this
+	is TextNode, is ExprNode, is CommentNode, is HtmlNode, is RenderNode, is ValNode, is VariableNode -> this
 }
 
 private fun Fill.withChildren(transform: (List<Node>) -> List<Node>) = copy(children = transform(children))

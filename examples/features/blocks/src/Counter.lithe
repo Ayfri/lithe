@@ -1,0 +1,8 @@
+<script kotlin>
+	prop val id: String
+	prop val title: String
+
+	var clicks by state(0)
+</script>
+
+<button {id} type="button" @click={clicks++}>{title}: {clicks}</button>

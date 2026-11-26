@@ -38,6 +38,9 @@ internal class Emitter(
 	/** Inside `@head`, where every element is built on its own and no style applies. */
 	private var inHead = false
 
+	/** The lists of the `@for` blocks with an `@else`, numbered so that two of them can share a scope. */
+	private var lists = 0
+
 	fun emit(): String {
 		if (stylesheet?.variables?.isNotEmpty() == true) findRoots(file.markup)
 		if (platform == Platform.Jvm) stylesheet?.let(::styles)
@@ -147,7 +150,8 @@ internal class Emitter(
 		}
 	}
 
-	private fun nodes(list: List<Node>) {
+	/** The names a `@val` of the list declares go out of scope with it. */
+	private fun nodes(list: List<Node>) = withLocals(emptyList()) {
 		var index = 0
 		while (index < list.size) {
 			val node = list[index]
@@ -181,6 +185,9 @@ internal class Emitter(
 			is CommentNode -> writer.line("${use("Comment")}(${literal(node.text)})")
 			is IfNode -> conditional(node)
 			is ForNode -> loop(node)
+			is KeyNode -> key(node)
+			is ValNode -> declare(node)
+			is VariableNode -> variable(node)
 			is RenderNode -> render(node)
 			is TextNode, is ExprNode, is HtmlNode, is AwaitNode, is HeadNode -> error("handled before: $node")
 		}
@@ -227,13 +234,13 @@ internal class Emitter(
 		val (pattern, type) = match.destructured
 		val start = node.header.span.start + match.range.last + 1
 		val items = Kotlin(node.header.code.substring(match.range.last + 1), Span(start, node.header.span.end))
-		val itemsCode = code(items)
+		val itemsCode = "${use("loopItems")}(${code(items)})"
 		val loopNames = IDENTIFIER.findAll(pattern).map { it.value }.filterNot { it == "_" }.toList()
-		withLocals(loopNames) {
+		fun rows(list: String) = withLocals(loopNames) {
 			val key = node.key?.let { ", { $pattern$type -> ${code(it)} }" }.orEmpty()
 			val destructured = pattern.startsWith('(')
 			val parameter = if (destructured) "__item" else "__${loopNames.firstOrNull() ?: "item"}"
-			writer.line("${use("Each")}({ ${use("loopItems")}($itemsCode) }$key) { $parameter ->")
+			writer.line("${use("Each")}({ $list }$key) { $parameter ->")
 			writer.indented {
 				if (destructured) destructure(pattern, parameter)
 				else if (loopNames.isNotEmpty()) {
@@ -244,6 +251,47 @@ internal class Emitter(
 			}
 			writer.line("}")
 		}
+		if (node.empty.isEmpty()) return rows(itemsCode)
+
+		val list = "__list${lists++}"
+		/** The test and the rows share the list. Static rendering reads it once, since a derived value would run the expression at each read. */
+		if (platform == Platform.Jvm) writer.line("val $list = $itemsCode")
+		else {
+			use("getValue")
+			writer.line("val $list by ${use("derived")} { $itemsCode }")
+		}
+		writer.block("${use("Choose")}({ if ($list.isEmpty()) 1 else 0 }) { __branch ->") {
+			writer.block("if (__branch == 0) {", "} else {") { rows(list) }
+			writer.indented { nodes(node.empty) }
+			writer.line("}")
+		}
+	}
+
+	private fun key(node: KeyNode) {
+		val value = code(node.value)
+		/** Parentheses keep an expression of several lines whole inside the lambda. */
+		val wrapped = if ('\n' in value.trimEnd()) "($value)" else value
+		writer.block("${use("Key")}({ $wrapped }) {") { nodes(node.children) }
+	}
+
+	/** Visible to the rest of its list, [nodes] restores the names around it. */
+	private fun declare(node: ValNode) {
+		val type = node.type?.let { ": ${code(it)}" }.orEmpty()
+		val value = code(node.value)
+		use("getValue")
+		writer.line("val ${identifier(node.name)}$type by ${use("derived")} { $value }")
+		locals = locals + node.name
+		delegated = delegated + node.name
+	}
+
+	/** A delegated name can hold another function later, which `Key` then calls in place of the last one. */
+	private fun variable(node: VariableNode) {
+		val start = node.span.start + 1
+		/** The tag name is code like any other, so static rendering checks it too. */
+		val name = identifier(code(Kotlin(node.name, Span(start, start + node.name.length))))
+		fun call() = if (node.attributes.isEmpty()) writer.line("$name()")
+		else writer.block("$name(", ")") { for (attribute in node.attributes) argument(attribute, named = false) }
+		if (node.name in delegated) writer.block("${use("Key")}({ $name }) {") { call() } else call()
 	}
 
 	/** Declares the names of a `(a, b)` pattern, each one reads its component of what [accessor] returns. */
@@ -475,14 +523,16 @@ internal class Emitter(
 		}
 	}
 
-	private fun argument(attribute: Attribute) {
+	/** One argument of a call: [named] after its attribute for a component, passed by position to a variable. */
+	private fun argument(attribute: Attribute, named: Boolean = true) {
+		fun prefix(name: String) = if (named) "${identifier(name)} = " else ""
 		when (attribute) {
-			is StaticAttr -> writer.line("${identifier(attribute.name)} = { ${attribute.value?.let(::literal) ?: "true"} },")
-			is ExprAttr -> writer.line("${identifier(attribute.name)} = { ${code(attribute.expr)} },")
-			is InterpolatedAttr -> writer.line("${identifier(attribute.name)} = { ${interpolation(attribute.parts)} },")
+			is StaticAttr -> writer.line("${prefix(attribute.name)}{ ${attribute.value?.let(::literal) ?: "true"} },")
+			is ExprAttr -> writer.line("${prefix(attribute.name)}{ ${code(attribute.expr)} },")
+			is InterpolatedAttr -> writer.line("${prefix(attribute.name)}{ ${interpolation(attribute.parts)} },")
 			is EventAttr -> {
 				val params = attribute.params?.code
-				val head = "${identifier(attribute.event)} = { {${params?.let { " $it ->" }.orEmpty()}"
+				val head = "${prefix(attribute.event)}{ {${params?.let { " $it ->" }.orEmpty()}"
 				withLocals(params?.let { IDENTIFIER.findAll(it).map { match -> match.value }.toList() }.orEmpty()) {
 					/** A handler that needs the browser stays a prop of the static output, without its body. */
 					if (platform == Platform.Jvm && browser.cause(attribute.body.span, locals) != null) writer.line("$head} },")
@@ -542,9 +592,6 @@ internal class Emitter(
 		val RUNTIME_NAMES = listOf("state", "derived", "ref", "on")
 		val BROWSER_NAMES = listOf("mount", "effect")
 		val IDENTIFIER = Regex("[A-Za-z_]\\w*")
-
-		/** `item in`, `item: Type in` or `(a, b) in`, the rest of the header is the items. */
-		val LOOP_HEADER = Regex("^\\s*(\\([^)]*\\)|[A-Za-z_]\\w*)(\\s*:[^)]*?)?\\s+in\\s+")
 		val NAMED_ARGUMENT = Regex("^\\s*[A-Za-z_]\\w*\\s*=(?!=)")
 
 		/** The call of an effect statement, up to its `(` or `{`. */

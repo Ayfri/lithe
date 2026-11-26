@@ -5,6 +5,7 @@ modules:
   - devserver
   - e2e
   - examples/features/bindings
+  - examples/features/blocks
   - examples/features/components
   - examples/features/compose
   - examples/features/effects

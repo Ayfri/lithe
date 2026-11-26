@@ -47,6 +47,8 @@ internal class HtmlHead {
 			if (index >= 0) content(index)
 		}
 
+		override fun key(value: () -> Any?, content: () -> Unit) = error("`@head` takes no `Key`, its elements follow the state on their own.")
+
 		override fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit) {
 			for (item in items()) content { item }
 		}

@@ -211,6 +211,11 @@ class RenderToStringTest {
 	}
 
 	@Test
+	fun aKeyRendersItsContentOnce() {
+		assertEquals("<p>a</p>", renderToString { Key({ 1 }) { Element("p") { Text("a") } } })
+	}
+
+	@Test
 	fun rendersConcurrentlyLikeSequentially() {
 		val expected = renderToString { Page(7) }
 		val pool = Executors.newFixedThreadPool(8)

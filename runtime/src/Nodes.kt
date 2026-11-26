@@ -12,6 +12,7 @@ abstract class Ui internal constructor() {
 	internal abstract fun comment(text: String)
 	internal abstract fun staticHtml(html: String)
 	internal abstract fun choose(branch: () -> Int, content: (Int) -> Unit)
+	internal abstract fun key(value: () -> Any?, content: () -> Unit)
 	internal abstract fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit)
 	internal abstract fun head(content: context(Ui) () -> Unit)
 }
@@ -61,6 +62,10 @@ fun StaticHtml(html: String) = ui.staticHtml(html)
 /** The content of the branch [branch] picks, rebuilt when it picks another one. A negative branch shows nothing. */
 context(ui: Ui)
 fun Choose(branch: () -> Int, content: (Int) -> Unit) = ui.choose(branch, content)
+
+/** [content], built again from scratch each time [value] returns something that doesn't equal the last one. */
+context(ui: Ui)
+fun Key(value: () -> Any?, content: () -> Unit) = ui.key(value, content)
 
 /**
  * [content] once per item, which it reads through an accessor. [key] identifies an item, so reordering moves its nodes instead of rebuilding them.
