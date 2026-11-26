@@ -1,0 +1,49 @@
+<script compose>
+	import web.dom.document
+	import web.html.HTMLCanvasElement
+	import web.resize.ResizeObserver
+	import web.timers.clearInterval
+	import web.timers.setInterval
+
+	prop val query: String
+
+	var ticks by state(0)
+	var canvas by ref<HTMLCanvasElement>()
+	var width by state(0)
+
+	fun log(entry: String) {
+		val body = document.body
+		body.setAttribute("data-log", (body.getAttribute("data-log") ?: "") + entry + ";")
+	}
+
+	mount {
+		log("mount ${canvas?.getAttribute("width")}")
+		val interval = setInterval({ ticks++ }, 10)
+		{
+			clearInterval(interval)
+			log("unmount")
+		}
+	}
+
+	effect(query) {
+		val current = query
+		log("run $current")
+		{ log("clean $current") }
+	}
+
+	mount {
+		log("second mount")
+	}
+</script>
+
+<canvas @this={canvas} width="300" height="150"></canvas>
+<div id="box" style="width:120px" @this={ element ->
+	val observer = ResizeObserver { entries, _ -> width = entries[0].contentRect.width.toInt() }
+	observer.observe(element)
+	{
+		observer.disconnect()
+		log("box gone")
+	}
+}>box</div>
+<p id="ticks">{ticks}</p>
+<p id="width">{width}</p>

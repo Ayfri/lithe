@@ -1,0 +1,31 @@
+<script compose>
+	var count by state(0)
+	var ratio by state(0.1)
+	var note by state<String?>(null)
+	var key by state("none")
+	var submitted by state(0)
+	val doubled = count * 2
+	val label = describe(count)
+
+	fun reset() {
+		count = 0
+		note = null
+	}
+</script>
+
+<button id="add" type="button" @click={count++}>{count} × 2 = {doubled}</button>
+<button id="ratio" type="button" @click={ratio += 0.2}>ratio {ratio}</button>
+<p id="label">{label}</p>
+<p id="note" title={note} data-note={note}>Note: {note}</p>
+<button id="write" type="button" disabled={note != null} aria-pressed={note != null} @click={note = "written at $count"}>Write</button>
+<button id="reset" type="button" @click={reset()}>Reset</button>
+<input id="keys" aria-label="Keys" @keydown={e -> key = e.key + " in " + e.target.value.length}>
+<p id="key">{key}</p>
+<form id="form" action="/nowhere" @submit={e ->
+	e.preventDefault()
+	submitted++
+}><button id="submit">Submit {submitted}</button></form>
+<a id="anchor" href="#top" @click={e ->
+	e.preventDefault()
+	note = e.currentTarget.getAttribute("href")
+}>top <b id="inner">now</b></a>

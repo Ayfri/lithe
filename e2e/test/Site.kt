@@ -1,0 +1,77 @@
+package io.github.ayfri.lithe.e2e
+
+import com.sun.net.httpserver.HttpServer
+import io.github.ayfri.lithe.builder.SiteBuild
+import io.github.ayfri.lithe.builder.Toolchain
+import io.github.ayfri.lithe.builder.defaultToolchainCache
+import io.github.ayfri.lithe.builder.toolchainWrapper
+import java.io.ByteArrayOutputStream
+import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.Executors
+import java.util.zip.Deflater
+import java.util.zip.GZIPOutputStream
+import kotlin.io.path.exists
+import kotlin.io.path.extension
+import kotlin.io.path.fileSize
+import kotlin.io.path.readBytes
+
+/** Tests run from the module folder, the project is one level up. */
+val project: Path = Path.of("..").toAbsolutePath().normalize()
+
+/** A built example, [dist] is served on a free local port for the time of a test. */
+class Site private constructor(val dist: Path, val buildMillis: Long) {
+	/** Serves [dist] while [test] runs, which gets the URL of the page. */
+	fun <T> serve(test: (url: String) -> T): T {
+		val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+		server.executor = Executors.newVirtualThreadPerTaskExecutor()
+		server.createContext("/") { exchange ->
+			exchange.use {
+				val file = dist.resolve(exchange.requestURI.path.removePrefix("/").ifEmpty { "index.html" }).normalize()
+				if (!file.startsWith(dist) || !file.exists()) exchange.sendResponseHeaders(404, -1)
+				else {
+					val bytes = file.readBytes()
+					exchange.responseHeaders.add("Content-Type", CONTENT_TYPES[file.extension] ?: "application/octet-stream")
+					exchange.sendResponseHeaders(200, bytes.size.toLong())
+					exchange.responseBody.write(bytes)
+				}
+			}
+		}
+		server.start()
+		try {
+			return test("http://127.0.0.1:${server.address.port}/")
+		} finally {
+			server.stop(0)
+		}
+	}
+
+	/** The raw and gzip sizes of a file of the site, 0 when the site has none. */
+	fun sizes(name: String): Pair<Long, Int> {
+		val file = dist.resolve(name)
+		if (!file.exists()) return 0L to 0
+		val compressed = ByteArrayOutputStream()
+		object : GZIPOutputStream(compressed) {
+			init {
+				def.setLevel(Deflater.BEST_COMPRESSION)
+			}
+		}.use { it.write(Files.readAllBytes(file)) }
+		return file.fileSize() to compressed.size()
+	}
+
+	companion object {
+		private val CONTENT_TYPES = mapOf(
+			"html" to "text/html; charset=utf-8", "css" to "text/css; charset=utf-8", "mjs" to "text/javascript; charset=utf-8", "map" to "application/json",
+		)
+		private val built = HashMap<String, Site>()
+
+		/** Builds the example in [module] once per test run. */
+		fun of(module: String): Site = built.getOrPut(module) {
+			val toolchain = Toolchain(toolchainWrapper(project), project)
+			val build = SiteBuild(project.resolve(module), project, toolchain, defaultToolchainCache().resolve(".m2.cache"))
+			val result = build.run()
+			check(result.ok) { "Building $module failed:\n${result.log}" }
+			Site(build.dist, result.millis)
+		}
+	}
+}

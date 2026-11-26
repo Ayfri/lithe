@@ -1,0 +1,5 @@
+<p id="child">child <em>global</em></p>
+
+<style>
+	em { font-style: normal; }
+</style>

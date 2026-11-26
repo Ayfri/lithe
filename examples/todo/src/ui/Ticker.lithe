@@ -1,0 +1,17 @@
+<script compose>
+	import web.dom.document
+	import web.timers.clearInterval
+	import web.timers.setInterval
+
+	var seconds by state(0)
+
+	mount {
+		val interval = setInterval({ seconds++ }, 20)
+		{
+			clearInterval(interval)
+			document.documentElement.setAttribute("data-ticker", "stopped")
+		}
+	}
+</script>
+
+<p id="ticks">{seconds} ticks</p>

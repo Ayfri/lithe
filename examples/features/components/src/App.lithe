@@ -1,0 +1,38 @@
+<script compose>
+	import ui.Badge
+	import ui.DataTable
+	import ui.Panel
+
+	var selected by state("")
+	var users by state(listOf("Ada", "Grace"))
+	var tone by state("info")
+</script>
+
+<Badge label="default" />
+<Badge label="custom $tone" tone={tone} strong />
+<Badge label="object" tone="warn" count={users.size} />
+
+<Panel title="Users" @select={name -> selected = name}>
+	<p id="intro">Pick one of {users.size}</p>
+</Panel>
+
+<DataTable items={users}>
+	@header {
+		<th>Name</th>
+		<th>Length</th>
+	}
+	@row { user ->
+		<td @click={selected = user}>{user}</td>
+		<td>{user.length}</td>
+	}
+</DataTable>
+
+<Listing items={users}> { user ->
+	<li>{user.uppercase()}</li>
+} </Listing>
+
+<button id="grow" type="button" @click={
+	users = users + "Linus"
+	tone = "ok"
+}>Grow</button>
+<p id="selected">Selected: {selected}</p>

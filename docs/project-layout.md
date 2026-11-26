@@ -1,16 +1,21 @@
 # Project layout
 
 The project is built with the Kotlin toolchain: `project.yaml` lists the modules, each module has a `module.yaml`. Sources are in `src/`, tests in `test/`, and
-platform-specific code in `src@jvm/` or `src@js/`.
+platform-specific code in `src@jvm/` or `src@js/`. `kotlin.module-template.yaml` holds the settings every module applies.
 
 | Module           | Product              | Content                                                                    |
 |------------------|----------------------|----------------------------------------------------------------------------|
-| `runtime`        | Multiplatform library (JVM + JS) | The node API (`Element`, `Text`, `StaticHtml`), `renderToString` on the JVM and `hydrate` on JS. Exposes the Compose runtime. |
-| `compiler`       | JVM library          | Parses and checks `.lithe` files into a syntax tree, dependency-free. The Kotlin emitter comes later. |
-| `devserver`      | JVM app              | Serves an app during development, rebuilds it through the toolchain and pushes reload events to the browser. |
-| `examples/hello` | Kotlin/JS app        | A counter hydrating HTML pre-rendered by `renderToString`.                 |
+| `runtime`        | Multiplatform library (JVM + JS) | What generated components call: the node API, state, bindings and effects, `renderToString` on the JVM and `hydrate` on JS. Exposes the Compose runtime and `kotlin-browser`. |
+| `compiler`       | JVM library          | Parses and checks `.lithe` files and compiles them to Kotlin and CSS, dependency-free. |
+| `builder`        | JVM library          | Compiles modules in process with the Kotlin Build Tools API and builds static sites. |
+| `cli`            | JVM app              | Builds the static site of an app module.                                   |
+| `devserver`      | JVM app              | Serves an app during development, rebuilds it and pushes reload events to the browser. |
+| `e2e`            | JVM library          | Builds the examples and checks their output in a headless Chrome.           |
+| `examples/features/*` | Multiplatform libraries | One app per feature: markup, state, bindings, control flow, components, effects and styles. |
+| `examples/todo`  | Multiplatform library | An app that combines the features.                                        |
+| `examples/hello` | Kotlin/JS app        | A counter hydrating HTML pre-rendered by `renderToString`, written in Kotlin without `.lithe`. |
 
 ## Versions
 
-The toolchain version is pinned in the `kotlin` and `kotlin.bat` wrappers. It provides Kotlin, the Compose runtime and the JDK used for the build, so nothing
-else needs to be installed.
+The toolchain version is pinned in the `kotlin` and `kotlin.bat` wrappers and provides the JDK used for the build, so nothing else needs to be installed. The
+Kotlin version is set in `kotlin.module-template.yaml`.

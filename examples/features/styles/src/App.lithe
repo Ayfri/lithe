@@ -1,0 +1,35 @@
+<script compose>
+	var progress by state(0.25)
+	var color by state("rgb(10, 20, 30)")
+	var fontSize by state<String?>("20px")
+	var active by state(false)
+	val styles = mapOf("padding-left" to "3px", "padding-right" to null)
+	val size = "large"
+</script>
+
+<div id="bar" class="bar"><span></span></div>
+<p id="scoped" class="text $size ${"active" on active, "idle" on !active}">scoped</p>
+<p id="inline" @style={color, fontSize, "margin-left" to "${(progress * 40).toInt()}px"}>inline</p>
+<p id="map" @style={styles}>map</p>
+<div class="wrap"><Plain /></div>
+<button id="next" type="button" @click={
+	progress += 0.25
+	color = "rgb(40, 50, 60)"
+	fontSize = null
+	active = true
+}>Next</button>
+
+<style>
+	.bar { width: 200px; background: $ACCENT; }
+	.bar span { display: block; height: 4px; width: ${progress * 100}%; background: $color; }
+	p { color: rgb(0, 128, 0); margin-block: ${Theme.GAP}px; }
+	.text { &.active { font-weight: 700; } &.idle { font-weight: 300; } }
+	.large { letter-spacing: 1px; }
+	@media (width >= ${BREAKPOINT}px) { .bar { border-top: calc(${progress * 8}px + 1px) solid; } }
+	.wrap :global(em) { text-transform: uppercase; }
+	.bar::after { content: "$ACCENT"; }
+</style>
+
+<style global>
+	body { margin: 0; }
+</style>

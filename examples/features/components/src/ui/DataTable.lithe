@@ -1,0 +1,12 @@
+<script compose>
+	prop val items: List<String>
+	prop val header: @Composable () -> Unit
+	prop val row: @Composable (String) -> Unit
+</script>
+
+<table>
+	<tr>@header</tr>
+	@for (item in items, key = item) {
+		<tr>@row(item)</tr>
+	}
+</table>

@@ -1,0 +1,12 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, js]
+
+apply:
+  - ../../../kotlin.module-template.yaml
+
+dependencies:
+  - ../../../runtime
+
+settings:
+  compose: enabled
