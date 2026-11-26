@@ -1,0 +1,139 @@
+package io.github.ayfri.lithe.compiler
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AnalyzerTest {
+	private fun check(text: String, path: String = "src/A.lithe") = parse(LitheSource(path, text))
+
+	private fun errors(text: String, path: String = "src/A.lithe") = check(text, path).diagnostics.map { it.toString().removePrefix("$path:") }
+
+	private fun markup(text: String) = check(text).let {
+		assertEquals(emptyList(), it.diagnostics.map(Diagnostic::toString), text)
+		dump(it.file.markup)
+	}
+
+	@Test
+	fun renderOfAnUndeclaredPropCatchesTextThatLooksLikeOne() {
+		assertEquals("1:13: `@ayfri` renders a prop and this component declares none named `ayfri`, to write the text use `{\"@\"}` or `@raw`", errors("<p>Twitter: @ayfri</p>").single())
+		assertEquals(emptyList(), errors("<script compose>\nprop val children: @Composable () -> Unit\n</script>\n<p>@children</p>"))
+		assertEquals(1, errors("<p>@children</p>").size)
+	}
+
+	@Test
+	fun duplicatePropsAndGeneratedCallbacksCollide() {
+		assertEquals(listOf("3:1: duplicate prop `a`"), errors("<script compose>\nprop val a: Int\nprop val a: Int\n</script>"))
+		assertEquals(
+			listOf("3:1: `onAChange` is the change callback generated for `prop var a`"),
+			errors("<script compose>\nprop var a: Int\nprop val onAChange: () -> Unit\n</script>"),
+		)
+	}
+
+	@Test
+	fun duplicateAttributesAreReportedAtTheSecondOne() {
+		assertEquals(listOf("1:13: duplicate attribute `id`"), errors("<div id=\"a\" id=\"b\"></div>"))
+		assertEquals(emptyList(), errors("<div {*a} {*b}></div>"))
+	}
+
+	@Test
+	fun fillsMustNotCollideWithAttributesOrLooseContent() {
+		assertEquals(listOf("1:12: `row` is given both as an attribute and as a fill"), errors("<T row={x}>@row {u -> a}</T>"))
+		assertEquals(1, errors("<T>@a {x} @a {y}</T>").size)
+		assertEquals(1, errors("<T>loose {u -> a}</T>").size)
+	}
+
+	@Test
+	fun markupTheBrowserWouldParseDifferentlyIsAnError() {
+		assertEquals(listOf("1:7: `<a>` can't sit inside another `<a>` because the browser splits them, so the page would not match what was composed"), errors("<a><b><a></a></b></a>"))
+		assertEquals(1, errors("<form><form></form></form>").size)
+		assertEquals(listOf("1:4: `<div>` can't sit inside `<p>` because the browser closes the paragraph before it, so the page would not match what was composed"), errors("<p><div></div></p>"))
+		assertEquals(emptyList(), errors("<p><span><a>x</a></span></p>"))
+	}
+
+	@Test
+	fun dynamicContentInNonDomSubtreesIsAnError() {
+		assertEquals(listOf("1:1: Dynamic SVG isn't possible yet because its elements need `createElementNS`"), errors("<svg><circle r={x}></circle></svg>"))
+		assertEquals(1, errors("<noscript>{x}</noscript>").size)
+		assertEquals(emptyList(), errors("<svg><circle r=\"3\"></circle></svg>"))
+	}
+
+	@Test
+	fun rowsDirectlyInATableGetATbody() {
+		assertEquals(
+			"<table><caption>'c'</caption><tbody><tr><td>'1'</td></tr>@for(x in xs;){<tr></tr>}</tbody><tfoot></tfoot></table>",
+			markup("<table><caption>c</caption><tr><td>1</td></tr>@for (x in xs) { <tr></tr> }<tfoot></tfoot></table>"),
+		)
+		assertEquals("<table><tbody><tr></tr></tbody></table>", markup("<table><tbody><tr></tr></tbody></table>"))
+	}
+
+	@Test
+	fun startTagsThatTheBrowserClosesOrMovesAreErrors() {
+		for (markup in listOf(
+			"<li><div><li></li></div></li>", "<dl><dt><dd></dd></dt></dl>", "<h1><h2></h2></h1>", "<button><button></button></button>",
+			"<option><option></option></option>", "<div><tr></tr></div>", "<table><td></td></table>", "<p><li></li></p>",
+			"<tbody>text</tbody>", "<table><tr>{x}</tr></table>", "<tbody>@if (a) { <div></div> }</tbody>", "<textarea><b></b></textarea>",
+		)) assertEquals(1, errors(markup).size, markup)
+		assertEquals(emptyList(), errors("<ul><li><ul><li></li></ul></li></ul>"))
+		assertEquals(emptyList(), errors("<table>@if (a) { <tr><td>x</td></tr> }</table>"))
+		assertEquals(emptyList(), errors("<script compose>\nprop val cell: @Composable () -> Unit\n</script>\n<table><tr>@cell</tr></table>"))
+		assertEquals(emptyList(), errors("<tr><td>root rows are fine, a parent places them</td></tr>"))
+		assertEquals(emptyList(), errors("<table><Rows><tr></tr></Rows></table>"))
+	}
+
+	@Test
+	fun everyRunOfRowsInATableGetsATbody() {
+		assertEquals(
+			"<table><tbody><tr></tr></tbody><thead></thead><tbody><tr></tr></tbody></table>",
+			markup("<table><tr></tr><thead></thead><tr></tr></table>"),
+		)
+	}
+
+	@Test
+	fun htmlMustBeTheOnlyChildOfAnElement() {
+		for (markup in listOf("@html(x)", "<div>@if (a) { @html(x) }</div>", "<C>@html(x)</C>")) assertEquals(1, errors(markup).size, markup)
+	}
+
+	@Test
+	fun bindingsOnlyWorkWhereTheRuntimeBindsThem() {
+		for (markup in listOf(
+			"<select @@value={a}></select>", "<input @@checked={a}>", "<input type=\"checkbox\" @@value={a}>", "<div @@value={a}></div>",
+			"<input @@value={a} value=\"x\">", "<textarea @@value={a}>x</textarea>",
+		)) assertEquals(1, errors(markup).size, markup)
+		assertEquals(1, errors("<input type=\"radio\" @@checked={b}>").size)
+		assertEquals(1, errors("<div @my-event={f()}></div>").size)
+		assertEquals(emptyList(), errors("<textarea @@value={a}></textarea><input type=\"checkbox\" @@checked={b}><input type=\"number\" @@value={c}>"))
+	}
+
+	@Test
+	fun componentNameMustBeUppercaseAndNotReserved() {
+		assertEquals(listOf("1:1: `Text` is reserved by the runtime, rename the file"), errors("<p></p>", "src/Text.lithe"))
+		assertEquals(listOf("1:1: the file name `counter` must be an uppercase identifier because it names the component"), errors("<p></p>", "src/counter.lithe"))
+	}
+
+	@Test
+	fun componentAttributesAreProps() {
+		val messages = errors("<B {*a} @this={x} @style={c} data-x=\"1\" disabled @click={f()}></B>")
+		assertEquals(4, messages.size)
+		assertEquals(emptyList(), errors("<B disabled {x} y=\"{z}\" @@v={w} @select={e -> f(e)} />"))
+	}
+
+	@Test
+	fun unsupportedFeaturesNameTheMissingPiece() {
+		assertEquals(
+			listOf("1:1: `@await` isn't possible yet because the compiler doesn't emit it before phase 2"),
+			errors("@await (x) { <p></p> }"),
+		)
+		assertEquals(1, errors("@head { <title>x</title> }").size)
+		assertEquals(1, errors("<input @@foo={a}>").size)
+		assertEquals(1, errors("<input @@value={a} @input={b}>").size)
+		assertEquals(1, errors("<input type=\"checkbox\" @@checked={a} @change={b}>").size)
+		assertEquals(emptyList(), errors("<input @@value={a} @change={b}>"))
+		assertEquals(1, errors("<div>a @html(x)</div>").size)
+		assertEquals(emptyList(), errors("<div>\n\t@html(x)\n</div>"))
+	}
+
+	@Test
+	fun thisAndEventParametersOnElementsAreValid() {
+		assertEquals(emptyList(), errors("<canvas @this={c} @input={e -> f(e)}></canvas>"))
+	}
+}

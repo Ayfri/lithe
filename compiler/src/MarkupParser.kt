@@ -1,0 +1,527 @@
+package io.github.ayfri.lithe.compiler
+
+import io.github.ayfri.lithe.compiler.KotlinScanner.Companion.isIdentifierPart
+import io.github.ayfri.lithe.compiler.KotlinScanner.Companion.isIdentifierStart
+
+/**
+ * Parses a whole `.lithe` text by recursive descent. The same character means different things in text, in a tag and in a quoted value, so there is
+ * no token lexer: each mode reads the characters it needs. Errors are reported where they happen and parsing goes on, except after a Kotlin fragment
+ * that never closes, which ends it.
+ */
+class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(source.content, diagnostics) {
+	private class Head(val attributes: List<Attribute>, val selfClosing: Boolean)
+
+	private class Body(val params: Kotlin?, val children: List<Node>, val start: Int)
+
+	private val scanner = KotlinScanner(text, diagnostics)
+	private val openTags = ArrayList<String>()
+	private val styles = ArrayList<StyleBlock>()
+	private var script: ScriptParser.Script? = null
+	private var nesting = 0
+	private var aborted = false
+
+	fun parse(): LitheFile {
+		val nodes = content(closesOnBrace = false)
+		return LitheFile(script?.imports.orEmpty(), script?.props.orEmpty(), script?.chunks.orEmpty(), nodes, styles)
+	}
+
+	private fun abort() {
+		aborted = true
+		pos = text.length
+	}
+
+	private fun kotlin(span: Span) = scanner.trim(span).let { Kotlin(text.substring(it.start, it.end), it) }
+
+	/** Content mode, it stops at the end of the file, at an end tag of an open element, or at a `}` when [closesOnBrace]. [fills] is set in component content. */
+	private fun content(closesOnBrace: Boolean, fills: MutableList<Fill>? = null): List<Node> {
+		val nodes = ArrayList<Node>()
+		val value = StringBuilder()
+		var valueStart = 0
+		fun flush() {
+			if (value.isNotEmpty()) nodes += TextNode(value.toString(), Span(valueStart, pos))
+			value.clear()
+		}
+		fun append(string: String) {
+			if (value.isEmpty()) valueStart = pos
+			value.append(string)
+		}
+
+		while (!atEnd) {
+			val char = peek()
+			when {
+				startsWith("<!--") -> {
+					flush()
+					nodes += comment()
+				}
+				char == '<' && peek(1) == '/' && peek(2).isLetter() -> {
+					val name = END_TAG.matchAt(text, pos)!!.groupValues[1]
+					flush()
+					if (name in openTags) return nodes
+					error(Span(pos, pos + name.length + 2), if (name in VOID_ELEMENTS) "`<$name>` is a void element, it has no end tag" else "stray `</$name>`")
+					pos = text.indexOf('>', pos).let { if (it < 0) text.length else it + 1 }
+				}
+				char == '<' && peek(1).isLetter() -> {
+					flush()
+					tag()?.let { nodes += it }
+				}
+				char == '{' -> {
+					flush()
+					if (fills != null && scanner.lambdaParams(Span(pos + 1, text.length)) != null) fills += fill("children", pos)
+					else expression()?.let { nodes += it }
+				}
+				char == '}' && closesOnBrace -> {
+					flush()
+					return nodes
+				}
+				char == '@' && isIdentifierStart(peek(1)) && (pos == 0 || !isIdentifierPart(text[pos - 1])) -> {
+					flush()
+					block(fills)?.let { nodes += it }
+				}
+				char == '&' -> {
+					append("")
+					val decoded = reference()
+					value.append(decoded)
+				}
+				else -> {
+					append(char.toString())
+					pos++
+				}
+			}
+		}
+		flush()
+		return nodes
+	}
+
+	private fun comment(): Node {
+		val start = pos
+		val end = text.indexOf("-->", start + 4)
+		if (end < 0) error(Span(start, start + 4), "the comment is never closed")
+		val contentEnd = if (end < 0) text.length else end
+		pos = if (end < 0) text.length else end + 3
+		return CommentNode(text.substring(start + 4, contentEnd), Span(start, pos))
+	}
+
+	/** The decoded character reference at `&`, or the `&` itself. */
+	private fun reference(): String {
+		val reference = Entities.referenceAt(text, pos)
+		if (reference == null) {
+			pos++
+			return "&"
+		}
+		val raw = text.substring(pos, pos + reference.length)
+		if (reference.value == null) error(Span(pos, pos + reference.length), "unknown character reference `$raw`")
+		pos += reference.length
+		return reference.value ?: raw
+	}
+
+	private fun expression(): Node? {
+		val start = pos
+		val end = scanner.closing(pos)
+		if (end < 0) return abort().let { null }
+		pos = end + 1
+		val expr = kotlin(Span(start + 1, end))
+		if (expr.code.isEmpty()) error(Span(start, pos), "an expression can't be empty, a literal brace goes in a `@raw { }` block")
+		return ExprNode(expr, Span(start, pos))
+	}
+
+	private fun tag(): Node? {
+		val start = pos
+		pos++
+		val nameStart = pos
+		while (isIdentifierPart(peek()) || peek() == '-') pos++
+		val name = text.substring(nameStart, pos)
+		val component = name[0].isUpperCase()
+		if (if (component) '-' in name else '_' in name) error(Span(start, pos), "`$name` isn't a valid tag name")
+		val head = head()
+		if (component) {
+			val fills = ArrayList<Fill>()
+			val children = if (head.selfClosing) emptyList() else children(name, start, fills)
+			return ComponentNode(name, head.attributes, children, fills, Span(start, pos))
+		}
+
+		val raw = name in RAW_TEXT_ELEMENTS || head.attributes.any { it is RawAttr }
+		val attributes = head.attributes.filterNot { it is RawAttr }
+		if (head.selfClosing || name in VOID_ELEMENTS) return ElementNode(name, attributes, emptyList(), raw, Span(start, pos))
+		if (!raw) return children(name, start, null).let { ElementNode(name, attributes, it, false, Span(start, pos)) }
+
+		val contentSpan = rawContent(name, start)
+		val span = Span(start, pos)
+		val css = text.substring(contentSpan.start, contentSpan.end)
+		return when {
+			name == "script" && attributes.any { it is StaticAttr && it.name == "compose" && it.value == null } -> {
+				scriptBlock(attributes, contentSpan, span)
+				null
+			}
+			name == "style" && nesting == 0 && attributes.all { it is StaticAttr && it.name == "global" && it.value == null } -> {
+				val global = attributes.isNotEmpty()
+				if (styles.any { it.global == global }) error(span, "only one `<style${if (global) " global" else ""}>` block is allowed") else styles += StyleBlock(css, span, global, contentSpan)
+				null
+			}
+			else -> ElementNode(name, attributes, if (css.isEmpty()) emptyList() else listOf(TextNode(css, contentSpan)), true, span)
+		}
+	}
+
+	private fun scriptBlock(attributes: List<Attribute>, content: Span, span: Span) {
+		when {
+			nesting > 0 -> error(span, "`<script compose>` goes at the top level of the file")
+			script != null -> error(span, "only one `<script compose>` block is allowed")
+			attributes.size > 1 -> error(span, "`<script compose>` takes no other attribute")
+			else -> script = ScriptParser(text, scanner, diagnostics).parse(content)
+		}
+	}
+
+	/** The content of an element up to its end tag, which it consumes. */
+	private fun children(tag: String, start: Int, fills: MutableList<Fill>?): List<Node> {
+		openTags += tag
+		nesting++
+		val children = content(closesOnBrace = false, fills)
+		nesting--
+		openTags.removeLast()
+		val end = END_TAG.matchAt(text, pos)
+		if (end != null && end.groupValues[1] == tag) {
+			pos = end.range.last + 1
+			skipWhitespace()
+			expect('>')
+		} else if (!aborted) error(Span(start, start + tag.length + 1), "`<$tag>` is never closed")
+		return children
+	}
+
+	/** The content of a raw text element, which is never parsed, up to its end tag which is consumed. */
+	private fun rawContent(tag: String, tagStart: Int): Span {
+		val start = pos
+		val end = Regex("</${Regex.escape(tag)}(?=[\\s>])", RegexOption.IGNORE_CASE).find(text, start)
+		if (end == null) {
+			error(Span(tagStart, tagStart + tag.length + 1), "`<$tag>` is never closed")
+			pos = text.length
+			return Span(start, text.length)
+		}
+		pos = text.indexOf('>', end.range.first).let { if (it < 0) text.length else it + 1 }
+		return Span(start, end.range.first)
+	}
+
+	/** The attributes of a start tag, up to and including its `>` or `/>`. */
+	private fun head(): Head {
+		val attributes = ArrayList<Attribute>()
+		while (true) {
+			skipWhitespace()
+			when {
+				atEnd -> {
+					error(Span(pos, pos), "the tag is never closed, expected `>`")
+					return Head(attributes, true)
+				}
+				peek() == '>' -> {
+					pos++
+					return Head(attributes, false)
+				}
+				startsWith("/>") -> {
+					pos += 2
+					return Head(attributes, true)
+				}
+				else -> attribute()?.let { attributes += it }
+			}
+		}
+	}
+
+	private fun attribute(): Attribute? = when (peek()) {
+		'{' -> shorthand()
+		'@' -> directive()
+		else -> plainAttribute()
+	}
+
+	/** `{name}` or `{*expr}`. */
+	private fun shorthand(): Attribute? {
+		val start = pos
+		val end = scanner.closing(pos)
+		if (end < 0) return abort().let { null }
+		pos = end + 1
+		val inner = kotlin(Span(start + 1, end))
+		val span = Span(start, pos)
+		return when {
+			inner.code.startsWith('*') -> SpreadAttr(kotlin(Span(inner.span.start + 1, inner.span.end)), span)
+			IDENTIFIER.matches(inner.code) -> ExprAttr(inner.code, inner, span)
+			else -> error(span, "a braced attribute is a plain name or `*expr`, write `name={expr}` for an expression").let { null }
+		}
+	}
+
+	/** `@raw`, `@this={}`, `@style={}`, `@@prop={}` and `@event={}`. */
+	private fun directive(): Attribute? {
+		val start = pos
+		pos++
+		val bind = peek() == '@'
+		if (bind) pos++
+		val nameStart = pos
+		while (isIdentifierPart(peek()) || peek() == '-') pos++
+		val name = text.substring(nameStart, pos)
+		when {
+			name.isEmpty() -> return error(Span(start, pos), "expected an attribute name after `@`").let { null }
+			!bind && name == "raw" && peek() != '=' -> return RawAttr(Span(start, pos))
+			peek() != '=' -> return error(Span(start, pos), "`${text.substring(start, pos)}` needs a value, write `={...}`").let { null }
+		}
+		pos++
+		skipWhitespace()
+		if (peek() != '{') return error(Span(pos, pos), "expected `{`").let { null }
+		val open = pos
+		val end = scanner.closing(pos)
+		if (end < 0) return abort().let { null }
+		pos = end + 1
+		val inner = Span(open + 1, end)
+		val span = Span(start, pos)
+		if (bind) return BindAttr(name, kotlin(inner), span)
+		if (name == "style") return StyleAttr(styleEntries(inner), span)
+		val head = scanner.lambdaParams(inner)
+		val params = head?.let { kotlin(Span(it.start, it.end - 2)) }
+		val body = kotlin(Span(head?.end ?: inner.start, inner.end))
+		return if (name == "this") ThisAttr(params, body, span) else EventAttr(name, params, body, span)
+	}
+
+	private fun styleEntries(inner: Span) = scanner.splitTopLevel(inner, ',').filter { it.start < it.end }.map {
+		val code = text.substring(it.start, it.end)
+		if (IDENTIFIER.matches(code)) StyleEntry.Shorthand(code, code.replace(UPPERCASE) { match -> "-" + match.value.lowercase() }) else StyleEntry.Expr(Kotlin(code, it))
+	}
+
+	private fun plainAttribute(): Attribute? {
+		val start = pos
+		while (!atEnd && !peek().isWhitespace() && peek() !in "=>/\"'{<") pos++
+		if (pos == start) {
+			error(Span(pos, pos + 1), "unexpected `${peek()}` in a tag")
+			pos++
+			return null
+		}
+		val name = text.substring(start, pos)
+		val afterName = pos
+		skipWhitespace()
+		if (peek() != '=') {
+			pos = afterName
+			return StaticAttr(name, null, Span(start, pos))
+		}
+		pos++
+		skipWhitespace()
+		if (peek() == '{') {
+			val end = scanner.closing(pos)
+			if (end < 0) return abort().let { null }
+			val expr = kotlin(Span(pos + 1, end))
+			pos = end + 1
+			return ExprAttr(name, expr, Span(start, pos))
+		}
+		val quote = peek().takeIf { it == '"' || it == '\'' }
+		val quoteStart = pos
+		if (quote != null) pos++
+		val parts = valueParts { if (quote != null) it == quote else it.isWhitespace() || it == '>' }
+		if (quote != null) {
+			if (peek() == quote) pos++ else if (!aborted) error(Span(quoteStart, quoteStart + 1), "the attribute value is never closed")
+		}
+		val span = Span(start, pos)
+		return when {
+			parts.isEmpty() -> StaticAttr(name, "", span)
+			parts.all { it is ValuePart.Literal } -> StaticAttr(name, parts.joinToString("") { (it as ValuePart.Literal).text }, span)
+			else -> InterpolatedAttr(name, parts, span)
+		}
+	}
+
+	/** The parts of an attribute value up to the first character where [isEnd] holds: `{expr}`, `$name`, `${a, b}` and literal text. */
+	private fun valueParts(isEnd: (Char) -> Boolean): List<ValuePart> {
+		val parts = ArrayList<ValuePart>()
+		val literal = StringBuilder()
+		fun flush() {
+			if (literal.isNotEmpty()) parts += ValuePart.Literal(literal.toString())
+			literal.clear()
+		}
+		while (!atEnd && !isEnd(peek())) {
+			val char = peek()
+			when {
+				char == '{' || char == '$' && peek(1) == '{' -> {
+					val open = if (char == '{') pos else pos + 1
+					val end = scanner.closing(open)
+					if (end < 0) {
+						abort()
+						break
+					}
+					flush()
+					val inner = Span(open + 1, end)
+					parts += if (char == '{') ValuePart.Expr(kotlin(inner))
+					else ValuePart.ExprList(scanner.splitTopLevel(inner, ',').filter { it.start < it.end }.map { kotlin(it) })
+					pos = end + 1
+				}
+				char == '$' && isIdentifierStart(peek(1)) -> {
+					flush()
+					val end = scanner.identifierEnd(pos + 1)
+					parts += ValuePart.Variable(text.substring(pos + 1, end), Span(pos, end))
+					pos = end
+				}
+				char == '&' -> literal.append(reference())
+				else -> {
+					literal.append(char)
+					pos++
+				}
+			}
+		}
+		flush()
+		return parts
+	}
+
+	/** The block or render that starts at `@`, null when it produced nothing or an error. */
+	private fun block(fills: MutableList<Fill>?): Node? {
+		val start = pos
+		pos++
+		val name = text.substring(pos, scanner.identifierEnd(pos))
+		pos += name.length
+		return when {
+			name == "if" -> ifBlock(start)
+			name == "for" -> forBlock(start)
+			name == "await" -> awaitBlock(start)
+			name == "html" && peek() == '(' -> HtmlNode(kotlin(parens()), Span(start, pos))
+			name == "else" || name == "then" || name == "catch" -> {
+				error(Span(start, pos), "`@$name` has no ${if (name == "else") "`@if`" else "`@await`"} before it")
+				null
+			}
+			name == "raw" && opensBlock() -> rawBlock(start)
+			name == "head" && opensBlock() -> HeadNode(braceBody().children, Span(start, pos))
+			peek() == '(' -> RenderNode(name, kotlin(parens()), Span(start, pos))
+			peek().isWhitespace() && opensBlock() -> {
+				val fill = fill(name, start)
+				if (fills != null) fills += fill
+				else error(Span(start, start + name.length + 1), "`@$name { }` fills a children prop of a component, it only works between the tags of a component")
+				null
+			}
+			else -> RenderNode(name, null, Span(start, pos))
+		}
+	}
+
+	/** Moves to a `{` that follows optional whitespace, or stays when there is none. */
+	private fun opensBlock(): Boolean {
+		val save = pos
+		skipWhitespace()
+		if (peek() == '{') return true
+		pos = save
+		return false
+	}
+
+	/** The span inside the parentheses at the cursor. */
+	private fun parens(): Span {
+		val open = pos
+		val end = scanner.closing(open)
+		if (end < 0) return abort().let { Span(open, open) }
+		pos = end + 1
+		return Span(open + 1, end)
+	}
+
+	private fun headParens(keyword: String): Span {
+		skipWhitespace()
+		if (peek() == '(') return parens()
+		error(Span(pos, pos), "expected `(` after `@$keyword`")
+		return Span(pos, pos)
+	}
+
+	/** `{ ... }` at the cursor, with the `params ->` head of a lambda when [withParams]. */
+	private fun braceBody(withParams: Boolean = false): Body {
+		skipWhitespace()
+		val open = pos
+		if (!expect('{')) return Body(null, emptyList(), open)
+		val head = if (withParams) scanner.lambdaParams(Span(pos, text.length)) else null
+		val params = head?.let {
+			pos = it.end
+			kotlin(Span(it.start, it.end - 2))
+		}
+		nesting++
+		val children = content(closesOnBrace = true)
+		nesting--
+		if (peek() == '}') pos++ else if (!aborted) error(Span(open, open + 1), "`{` is never closed")
+		return Body(params, children, open)
+	}
+
+	private fun fill(name: String, start: Int) = braceBody(withParams = true).let { Fill(name, it.params, it.children, Span(start, pos)) }
+
+	private fun ifBlock(start: Int): Node {
+		val branches = ArrayList<Branch>()
+		var branchStart = start
+		var condition: Kotlin? = kotlin(headParens("if"))
+		while (true) {
+			branches += braceBody().let { Branch(condition, it.children, Span(branchStart, pos)) }
+			if (aborted || condition == null) break
+			val save = pos
+			skipWhitespace()
+			branchStart = pos
+			if (!startsWith("@else") || isIdentifierPart(peek(5))) {
+				pos = save
+				break
+			}
+			pos += 5
+			skipWhitespace()
+			if (startsWith("if") && !isIdentifierPart(peek(2))) {
+				pos += 2
+				condition = kotlin(headParens("if"))
+			} else if (peek() == '{') condition = null
+			else {
+				pos = save
+				break
+			}
+		}
+		return IfNode(branches, Span(start, pos))
+	}
+
+	private fun forBlock(start: Int): Node {
+		val parts = scanner.splitTopLevel(headParens("for"), ',')
+		var key: Kotlin? = null
+		for (part in parts.drop(1)) {
+			val match = KEY.matchAt(text, part.start)
+			if (match != null && match.range.last < part.end) key = kotlin(Span(match.range.last + 1, part.end))
+			else error(part, "only `key = ...` can follow the loop header")
+		}
+		return ForNode(kotlin(parts[0]), key, braceBody().children, Span(start, pos))
+	}
+
+	private fun awaitBlock(start: Int): Node {
+		val value = kotlin(headParens("await"))
+		val first = braceBody(withParams = true)
+		var pending: List<Node>? = first.children
+		var then: Fill? = null
+		var catch: Fill? = null
+		if (first.params != null) {
+			then = Fill("then", first.params, first.children, Span(first.start, pos))
+			pending = null
+		}
+		while (!aborted) {
+			val save = pos
+			skipWhitespace()
+			val name = listOf("then", "catch").firstOrNull { startsWith("@$it") && !isIdentifierPart(peek(it.length + 1)) }
+			if (name == null) {
+				pos = save
+				break
+			}
+			val at = pos
+			pos += name.length + 1
+			val fill = fill(name, at)
+			if (name == "then") {
+				if (then != null) error(fill.span, "duplicate `@then`")
+				then = fill
+			} else {
+				if (catch != null) error(fill.span, "duplicate `@catch`")
+				catch = fill
+			}
+		}
+		return AwaitNode(value, pending, then, catch, Span(start, pos))
+	}
+
+	/** `@raw { }` counts braces and nothing else, so the content may hold strings with unbalanced braces only when they are escaped by the author. */
+	private fun rawBlock(start: Int): Node {
+		val open = pos
+		pos++
+		var depth = 1
+		while (!atEnd && depth > 0) {
+			when (peek()) {
+				'{' -> depth++
+				'}' -> depth--
+			}
+			pos++
+		}
+		if (depth > 0) error(Span(open, open + 1), "`{` is never closed")
+		return TextNode(text.substring(open + 1, if (depth > 0) pos else pos - 1), Span(start, pos))
+	}
+
+	private companion object {
+		val END_TAG = Regex("</([A-Za-z][A-Za-z0-9_.-]*)")
+		val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
+		val UPPERCASE = Regex("[A-Z]")
+		val KEY = Regex("key\\s*=(?!=)")
+	}
+}

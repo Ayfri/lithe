@@ -1,0 +1,14 @@
+<script compose>
+	prop val title: String
+	prop val children: @Composable () -> Unit
+</script>
+
+<section class="card">
+	<h2>{title}</h2>
+	@children
+</section>
+
+<style>
+	.card { border: 1px solid #ccc; padding: 1rem; }
+	h2 { margin-top: 0; }
+</style>

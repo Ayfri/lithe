@@ -1,4 +1,16 @@
 modules:
+  - builder
+  - cli
   - compiler
+  - devserver
+  - e2e
+  - examples/features/bindings
+  - examples/features/components
+  - examples/features/effects
+  - examples/features/flow
+  - examples/features/markup
+  - examples/features/state
+  - examples/features/styles
   - examples/hello
+  - examples/todo
   - runtime

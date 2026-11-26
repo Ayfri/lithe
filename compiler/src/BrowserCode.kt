@@ -1,0 +1,75 @@
+package io.github.ayfri.lithe.compiler
+
+/**
+ * Finds the code that only runs in the browser, which the JVM output used for static rendering leaves out: `mount` and `effect`, and every statement that
+ * uses a browser API, directly or through another statement left out. A browser API is a name imported from a browser package, a global of Kotlin/JS or
+ * a fully qualified name of a browser package.
+ *
+ * It reads one file, so a helper of a `src@js` file isn't seen as browser code: the Kotlin compiler reports it when static code uses it.
+ */
+internal class BrowserCode(
+	private val text: String,
+	private val scanner: KotlinScanner,
+	imports: List<Import>,
+	statements: List<Statement>,
+	diagnostics: Diagnostics,
+) {
+	/** Why a name isn't available during static rendering: the browser name it comes from. */
+	private val unavailable = HashMap<String, String>()
+
+	/** The statements of the JVM output. */
+	val kept: Set<Statement>
+
+	/** The imports the JVM output leaves out. */
+	val browserImports: Set<Import> = imports.filterTo(HashSet()) { isBrowserPackage(it.path()) }
+
+	init {
+		for (import in browserImports) {
+			if (import.simpleName == "*") {
+				diagnostics.error(import.code.span, "a star import of a browser package isn't possible because the compiler can't tell which names it brings")
+			} else unavailable[import.simpleName] = import.simpleName
+		}
+		for (global in GLOBALS) unavailable.putIfAbsent(global, global)
+
+		val remaining = statements.filterTo(LinkedHashSet()) { statement ->
+			val cause = if (statement.calls("mount")) "mount" else if (statement.calls("effect")) "effect" else cause(statement.code.span)
+			cause?.also { drop(statement, it) } == null
+		}
+		/** A statement that uses a dropped declaration is dropped too, until nothing changes. */
+		do {
+			val dependents = remaining.mapNotNull { statement -> cause(statement.code.span)?.let { statement to it } }
+			for ((statement, cause) in dependents) {
+				remaining -= statement
+				drop(statement, cause)
+			}
+		} while (dependents.isNotEmpty())
+		kept = remaining
+	}
+
+	private fun drop(statement: Statement, cause: String) {
+		for (name in statement.declares) unavailable[name] = cause
+	}
+
+	/** The browser name behind the first unavailable name [span] uses, names in [locals] shadow the others. */
+	fun cause(span: Span, locals: Set<String> = emptySet()): String? {
+		for (reference in scanner.references(span)) {
+			val name = text.substring(reference.start, reference.end)
+			if (name in locals) continue
+			unavailable[name]?.let { return it }
+			if (QUALIFIED.matchesAt(text, reference.start)) return text.substring(reference.start, reference.end)
+		}
+		return null
+	}
+
+	private fun Import.path() = code.code.removePrefix("import").trim()
+
+	private companion object {
+		val BROWSER_PACKAGES = listOf("web.", "js.", "org.w3c.", "kotlinx.browser.", "kotlinx.dom.", "kotlin.js.", "seskar.")
+
+		/** Names Kotlin/JS gives without an import. */
+		val GLOBALS = setOf("console", "js", "jsTypeOf", "undefined", "Promise", "Date", "JSON")
+		val QUALIFIED = Regex("(?:web|js|org\\.w3c|kotlinx\\.browser)\\.[a-z]\\w*\\.")
+
+		fun isBrowserPackage(path: String) = BROWSER_PACKAGES.any(path::startsWith)
+	}
+}

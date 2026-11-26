@@ -1,0 +1,8 @@
+product: jvm/lib
+
+apply:
+  - ../kotlin.module-template.yaml
+
+test-dependencies:
+  - ../builder
+  - org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0

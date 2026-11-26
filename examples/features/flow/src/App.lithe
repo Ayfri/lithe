@@ -1,0 +1,45 @@
+<script compose>
+	var items by state(listOf(1, 2, 3, 4))
+	var level by state(0)
+	var next by state(5)
+	val groups = mapOf("odd" to items.filter { it % 2 != 0 }, "even" to items.filter { it % 2 == 0 })
+</script>
+
+<button id="level" type="button" @click={level = (level + 1) % 3}>Level</button>
+<p>before
+@if (level == 1) {
+	<b id="state">one</b>
+} @else if (level == 2) {
+	two {level}
+} @else {
+	<i id="state">zero</i>
+}
+after</p>
+
+<button id="reverse" type="button" @click={items = items.reversed()}>Reverse</button>
+<button id="rotate" type="button" @click={items = items.drop(1) + items.take(1)}>Rotate</button>
+<button id="add" type="button" @click={items = listOf(next++) + items}>Add first</button>
+<button id="remove" type="button" @click={items = items.filterIndexed { index, _ -> index != 1 }}>Remove second</button>
+<button id="clear" type="button" @click={items = emptyList()}>Clear</button>
+
+<ul id="list">
+	<li class="head">head</li>
+	@for (item in items, key = item) {
+		<li data-item={item}>item {item}</li>
+		<li class="separator">-</li>
+	}
+	<li class="tail">tail</li>
+</ul>
+
+@for ((name, values) in groups, key = name) {
+	<section id={name}>
+		<h2>{name}</h2>
+		@if (values.isEmpty()) {
+			<p>none</p>
+		} @else {
+			@for (value in values) {
+				<span>{value};</span>
+			}
+		}
+	</section>
+}

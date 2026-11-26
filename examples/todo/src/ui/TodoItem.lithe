@@ -1,0 +1,19 @@
+<script compose>
+	import model.Todo
+
+	prop val todo: Todo
+	prop val toggle: () -> Unit = {}
+	prop val remove: () -> Unit = {}
+</script>
+
+<li class="item ${"done" on todo.done}">
+	<label>
+		<input type="checkbox" checked={todo.done} @change={toggle()}>
+		<span>{todo.title}</span>
+	</label>
+	<button type="button" aria-label="Remove {todo.title}" @click={remove()}>x</button>
+</li>
+
+<style>
+	.done span { text-decoration: line-through; }
+</style>

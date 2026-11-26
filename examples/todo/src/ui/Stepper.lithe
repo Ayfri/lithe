@@ -1,0 +1,20 @@
+<script compose>
+	prop var value: Int = 0
+	prop val step: Int = 1
+
+	var clicks by state(0)
+	val label = "Value $value"
+</script>
+
+<div class="stepper" data-clicks={clicks} @this={ element ->
+	element.setAttribute("data-ready", element.localName)
+	{ element.setAttribute("data-ready", "gone") }
+}>
+	<button class="less" type="button" @click={value -= step; clicks++}>-</button>
+	<output>{label}</output>
+	<button class="more" type="button" @click={value += step; clicks++}>+</button>
+</div>
+
+<style>
+	.stepper { display: flex; gap: ${step * 4}px; }
+</style>

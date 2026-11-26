@@ -1,0 +1,10 @@
+<script compose>
+	prop val items: List<String>
+	prop val children: @Composable (String) -> Unit
+</script>
+
+<ol id="listing">
+	@for (item in items, key = item) {
+		@children(item)
+	}
+</ol>

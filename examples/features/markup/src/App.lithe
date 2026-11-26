@@ -1,0 +1,38 @@
+<script compose>
+	val name = "Lithe"
+	val missing: String? = null
+	val price = 30.0
+	val trusted = "<strong>trusted</strong> &amp; raw"
+</script>
+
+<!-- A comment kept in the page -->
+<header>
+	<h1>Markup</h1>
+	<p id="greeting">Hello {name}, {missing}you pay {price} &lt; 40 &amp; more.</p>
+</header>
+
+<p id="inline">One <em>two</em> <strong>three</strong> four</p>
+
+<pre id="pre">
+  two spaces
+    four spaces
+</pre>
+
+<pre id="raw" @raw>val map = mapOf("a" to 1).filter { it.value > 0 } // @literal</pre>
+
+<p id="block">@raw { fun greet() { println("{hi}") } }</p>
+
+<table>
+	<tr><td>no tbody written</td></tr>
+</table>
+
+<textarea id="area" readonly>line one
+line {name}</textarea>
+
+<div id="html">@html(trusted)</div>
+
+<a href="/users/{name}" title='Profile of "{name}"' data-missing={missing} data-price={price} aria-hidden={false}>link</a>
+
+<svg viewBox="0 0 10 10" width="10" height="10"><circle cx="5" cy="5" r="4"></circle></svg>
+
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "<Lithe>"}</script>

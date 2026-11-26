@@ -1,0 +1,135 @@
+package io.github.ayfri.lithe.compiler
+
+/** A verbatim slice of Kotlin code, [span] anchors it in the source so later phases can map errors back. */
+data class Kotlin(val code: String, val span: Span)
+
+data class LitheFile(
+	val imports: List<Import>,
+	val props: List<Prop>,
+	val script: List<Kotlin>,
+	val markup: List<Node>,
+	val styles: List<StyleBlock>,
+)
+
+data class Import(val code: Kotlin, val simpleName: String)
+
+/** A `prop val|var name: type = default`, [mutable] is true for `prop var`. */
+data class Prop(val name: String, val type: Kotlin, val default: Kotlin?, val mutable: Boolean, val span: Span)
+
+/** A top-level `<style>` or `<style global>` block, [content] spans the CSS between the tags. */
+data class StyleBlock(val css: String, val span: Span, val global: Boolean, val content: Span)
+
+sealed interface Node {
+	val span: Span
+}
+
+/** Text with character references decoded, the content of `@raw` is included. */
+data class TextNode(val value: String, override val span: Span) : Node
+
+data class ExprNode(val expr: Kotlin, override val span: Span) : Node
+
+data class CommentNode(val text: String, override val span: Span) : Node
+
+/** [rawText] is true when the content was not parsed (`<script>`, `<style>` and elements with `@raw`), it is then one [TextNode]. */
+data class ElementNode(
+	val tag: String,
+	val attributes: List<Attribute>,
+	val children: List<Node>,
+	val rawText: Boolean,
+	override val span: Span,
+) : Node
+
+/** [children] is the loose content between the tags, [fills] holds the named fills and the default lambda (named `children`). */
+data class ComponentNode(
+	val name: String,
+	val attributes: List<Attribute>,
+	val children: List<Node>,
+	val fills: List<Fill>,
+	override val span: Span,
+) : Node
+
+data class IfNode(val branches: List<Branch>, override val span: Span) : Node
+
+/** A branch of an `@if`, [condition] is null for the final `@else`. */
+data class Branch(val condition: Kotlin?, val children: List<Node>, val span: Span)
+
+data class ForNode(val header: Kotlin, val key: Kotlin?, val children: List<Node>, override val span: Span) : Node
+
+/** [pending] is null when the first block is the `@then` short form. */
+data class AwaitNode(val value: Kotlin, val pending: List<Node>?, val then: Fill?, val catch: Fill?, override val span: Span) : Node
+
+data class HtmlNode(val expr: Kotlin, override val span: Span) : Node
+
+data class HeadNode(val children: List<Node>, override val span: Span) : Node
+
+/** `@children` or `@row(user)`, [args] is null without parentheses. */
+data class RenderNode(val name: String, val args: Kotlin?, override val span: Span) : Node
+
+/** The content of a `{ }` block that takes parameters: a component fill, or the `@then` / `@catch` block. */
+data class Fill(val name: String, val params: Kotlin?, val children: List<Node>, val span: Span)
+
+sealed interface Attribute {
+	val name: String
+	val span: Span
+}
+
+/** [value] is null for a bare attribute. */
+data class StaticAttr(override val name: String, val value: String?, override val span: Span) : Attribute
+
+/** `name={expr}` and the `{name}` shorthand. */
+data class ExprAttr(override val name: String, val expr: Kotlin, override val span: Span) : Attribute
+
+/** A quoted value with at least one dynamic part. */
+data class InterpolatedAttr(override val name: String, val parts: List<ValuePart>, override val span: Span) : Attribute
+
+sealed interface ValuePart {
+	data class Literal(val text: String) : ValuePart
+	data class Expr(val expr: Kotlin) : ValuePart
+	data class Variable(val name: String, val span: Span) : ValuePart
+	data class ExprList(val items: List<Kotlin>) : ValuePart
+}
+
+data class SpreadAttr(val expr: Kotlin, override val span: Span) : Attribute {
+	override val name get() = "*"
+}
+
+data class EventAttr(val event: String, val params: Kotlin?, val body: Kotlin, override val span: Span) : Attribute {
+	override val name get() = "@$event"
+}
+
+data class BindAttr(val property: String, val target: Kotlin, override val span: Span) : Attribute {
+	override val name get() = "@@$property"
+}
+
+/** [params] is null when [body] is a `ref` variable. */
+data class ThisAttr(val params: Kotlin?, val body: Kotlin, override val span: Span) : Attribute {
+	override val name get() = "@this"
+}
+
+data class StyleAttr(val entries: List<StyleEntry>, override val span: Span) : Attribute {
+	override val name get() = "@style"
+}
+
+sealed interface StyleEntry {
+	/** A bare identifier, a property named after it in kebab-case. */
+	data class Shorthand(val ident: String, val kebab: String) : StyleEntry
+	data class Expr(val expr: Kotlin) : StyleEntry
+}
+
+/** The `@raw` attribute of a component tag, an element consumes it into [ElementNode.rawText]. */
+data class RawAttr(override val span: Span) : Attribute {
+	override val name get() = "@raw"
+}
+
+/** Applies [transform] to every list of children of this node, other nodes are returned as they are. */
+fun Node.withChildren(transform: (List<Node>) -> List<Node>): Node = when (this) {
+	is ElementNode -> copy(children = transform(children))
+	is ComponentNode -> copy(children = transform(children), fills = fills.map { it.withChildren(transform) })
+	is IfNode -> copy(branches = branches.map { it.copy(children = transform(it.children)) })
+	is ForNode -> copy(children = transform(children))
+	is AwaitNode -> copy(pending = pending?.let(transform), then = then?.withChildren(transform), catch = catch?.withChildren(transform))
+	is HeadNode -> copy(children = transform(children))
+	is TextNode, is ExprNode, is CommentNode, is HtmlNode, is RenderNode -> this
+}
+
+private fun Fill.withChildren(transform: (List<Node>) -> List<Node>) = copy(children = transform(children))

@@ -1,0 +1,314 @@
+package io.github.ayfri.lithe.compiler
+
+/** A piece of the stylesheet: CSS text, or a constant the Kotlin compiler inlines. */
+internal sealed interface CssSegment {
+	data class Literal(val text: String) : CssSegment
+	data class Constant(val value: CssPiece.Value) : CssSegment
+}
+
+/** A piece of the value of a custom property: text glued to a value, or the value. */
+internal sealed interface VariablePart {
+	data class Literal(val text: String) : VariablePart
+	data class Value(val value: CssPiece.Value) : VariablePart
+}
+
+/** The custom property [name] that carries a runtime value of a style block, set on the root elements of the component. */
+internal data class CssVariable(val name: String, val parts: List<VariablePart>)
+
+/** What an element must have for a scoped selector to match it, an empty target matches every element. */
+internal data class SelectorTarget(val tag: String?, val classes: List<String>, val ids: List<String>) {
+	/** True unless the element can't ever match, dynamic and spread attributes can hold any class and id. */
+	fun matches(element: ElementNode) = (tag == null || tag.equals(element.tag, ignoreCase = true)) &&
+		element.mayHold("class", classes) && element.mayHold("id", ids)
+
+	private fun ElementNode.mayHold(attribute: String, tokens: List<String>): Boolean {
+		if (tokens.isEmpty() || attributes.any { it is SpreadAttr }) return true
+		return when (val value = attributes.firstOrNull { it.name == attribute }) {
+			null -> false
+			is StaticAttr -> value.value.orEmpty().split(CLASS_SEPARATORS).containsAll(tokens)
+			else -> true
+		}
+	}
+}
+
+/** What separates the names of a class list in HTML, which can span several lines. */
+private val CLASS_SEPARATORS = Regex("[ \t\r\n\u000C]+")
+
+internal class Stylesheet(
+	val segments: List<CssSegment>,
+	val variables: List<CssVariable>,
+	val scope: String,
+	private val targets: List<SelectorTarget>,
+) {
+	/** True when a scoped selector could match the element, which then carries the scope class. */
+	fun scopes(element: ElementNode) = targets.any { it.matches(element) }
+}
+
+/**
+ * Compiles the style blocks of a component into one minified stylesheet. Selectors of a `<style>` block get the scope class of the component on every
+ * compound, `:global(...)` and `&` excepted. A runtime value becomes a custom property, a constant one is inlined, and selectors and at-rule preludes
+ * only take constants.
+ */
+internal class StyleCompiler(
+	private val text: String,
+	private val scanner: KotlinScanner,
+	private val diagnostics: Diagnostics,
+	private val constants: Set<String>,
+	private val scope: String,
+) {
+	private val segments = ArrayList<CssSegment>()
+	private val variables = ArrayList<CssVariable>()
+	private val targets = ArrayList<SelectorTarget>()
+
+	fun compile(blocks: List<StyleBlock>): Stylesheet {
+		for (block in blocks.sortedBy { !it.global }) {
+			items(
+				CssParser(text, scanner, diagnostics, block.content).parse(),
+				Context(block.global, nested = false, keyframes = false)
+			)
+		}
+		return Stylesheet(segments, variables, scope, targets)
+	}
+
+	private data class Context(val global: Boolean, val nested: Boolean, val keyframes: Boolean)
+
+	private fun items(items: List<CssItem>, context: Context) {
+		for ((index, item) in items.withIndex()) {
+			when (item) {
+				is CssItem.Rule -> rule(item, context)
+				is CssItem.Statement -> {
+					statement(item, context)
+					if (index < items.lastIndex || !context.nested) literal(";")
+				}
+			}
+		}
+	}
+
+	private fun rule(rule: CssItem.Rule, context: Context) {
+		val prelude = Template(rule.prelude)
+		val head = prelude.text.trim()
+		if (head.startsWith('@')) {
+			val name = head.substring(1).takeWhile { it.isLetter() || it == '-' }
+			constantsOnly(prelude, collapse(head))
+			literal("{")
+			items(rule.items, context.copy(nested = true, keyframes = name.endsWith("keyframes")))
+		} else {
+			if (head.isEmpty()) diagnostics.error(rule.span, "a rule of the style block has no selector")
+			val selectors = collapse(head).replace(COMBINATOR_SPACES, "$1")
+			constantsOnly(prelude, if (context.global || context.keyframes) selectors else scopeList(selectors))
+			literal("{")
+			items(rule.items, context.copy(nested = true))
+		}
+		literal("}")
+	}
+
+	private fun statement(statement: CssItem.Statement, context: Context) {
+		val template = Template(statement.pieces)
+		val code = template.text.trim()
+		val colon = code.indexOf(':')
+		when {
+			code.startsWith('@') -> constantsOnly(template, collapse(code))
+			!context.nested || colon < 0 -> diagnostics.error(
+				statement.span,
+				"expected a rule, a declaration must sit inside a rule and read `property: value`"
+			)
+
+			else -> {
+				constantsOnly(template, code.take(colon).trim() + ":")
+				value(template, collapse(code.substring(colon + 1).trim()).replace(COMMA_SPACES, ","), context.global)
+			}
+		}
+	}
+
+	private fun collapse(css: String) = css.replace(WHITESPACE, " ")
+
+	private fun literal(css: String) {
+		val last = segments.lastOrNull()
+		if (last is CssSegment.Literal) segments[segments.lastIndex] =
+			CssSegment.Literal(last.text + css) else segments += CssSegment.Literal(css)
+	}
+
+	/** Writes [css], where every value must be a constant. */
+	private fun constantsOnly(template: Template, css: String) = template.expand(css, ::literal) { value ->
+		if (isConstant(value)) segments += CssSegment.Constant(value)
+		else diagnostics.error(
+			value.span,
+			"only a `const val` can go in a selector, an at-rule or a property name because custom properties don't work there"
+		)
+	}
+
+	/** Writes a declaration value, each token with a runtime value becomes a `var()` of a custom property holding the whole token. */
+	private fun value(template: Template, css: String, global: Boolean) {
+		var written = 0
+		var index = 0
+		while (index < css.length) {
+			if (css[index] in TOKEN_DELIMITERS) {
+				index++
+				continue
+			}
+			var start = index
+			while (index < css.length && css[index] !in TOKEN_DELIMITERS) index++
+			var end = index
+			val runtime = (start until end).mapNotNull { template.value(css[it]) }.filterNot(::isConstant)
+			if (runtime.isEmpty()) continue
+			val quoted = runtime.firstOrNull { it.quoted }
+			if (quoted != null) diagnostics.error(
+				quoted.span,
+				"only a `const val` can go in a CSS string because `var()` isn't read there"
+			)
+			else if (global) diagnostics.error(
+				runtime.first().span,
+				"only a `const val` can go in `<style global>` because it styles the whole page"
+			)
+			/** `url()` doesn't read `var()`, so the custom property holds the whole function. */
+			if (css.substring(0, start).endsWith("url(") && css.getOrNull(end) == ')') {
+				start -= "url(".length
+				end++
+				index = end
+			}
+			constantsAndText(template, css.substring(written, start))
+			literal("var(${variable(template, css.substring(start, end))})")
+			written = end
+		}
+		constantsAndText(template, css.substring(written))
+	}
+
+	private fun constantsAndText(template: Template, css: String) =
+		template.expand(css, ::literal) { segments += CssSegment.Constant(it) }
+
+	private fun variable(template: Template, token: String): String {
+		val parts = ArrayList<VariablePart>()
+		fun text(value: String) {
+			val last = parts.lastOrNull()
+			if (last is VariablePart.Literal) parts[parts.lastIndex] =
+				VariablePart.Literal(last.text + value) else parts += VariablePart.Literal(value)
+		}
+		template.expand(token, ::text) { parts += VariablePart.Value(it) }
+		val same = variables.firstOrNull { variable -> variable.parts.map(::key) == parts.map(::key) }
+		return same?.name ?: "--$scope-${variables.size}".also { variables += CssVariable(it, parts) }
+	}
+
+	private fun key(part: VariablePart) = when (part) {
+		is VariablePart.Literal -> part.text
+		is VariablePart.Value -> part.value.items.joinToString(",", "\${", "}") { it.code }
+	}
+
+	/** Constant when every name it reads is a `const val`, qualifiers like `Theme` in `Theme.GAP` aside. */
+	private fun isConstant(value: CssPiece.Value) = value.items.all { item ->
+		NAMES.findAll(item.code).all {
+			it.value in constants || item.code.startsWith(".", it.range.last + 1) && it.value.first().isUpperCase()
+		}
+	}
+
+	private fun scopeList(selectors: String) = splitTopLevel(selectors, ",").joinToString(",") { complex ->
+		splitTopLevel(
+			complex.trim(),
+			" >+~",
+			keep = true
+		).joinToString("") { if (it.length == 1 && it[0] in " >+~") it else scopeCompound(it) }
+	}
+
+	private fun scopeCompound(compound: String): String {
+		if (compound.isEmpty() || compound.startsWith('&')) return compound
+		var rest = compound
+		val globals = StringBuilder()
+		while (true) {
+			val start = rest.indexOf(":global(")
+			if (start < 0) break
+			val open = start + ":global".length
+			var depth = 0
+			val close = (open until rest.length).firstOrNull {
+				if (rest[it] == '(') depth++ else if (rest[it] == ')') depth--
+				depth == 0
+			} ?: break
+			globals.append(rest, open + 1, close)
+			rest = rest.removeRange(start, close + 1)
+		}
+		if (rest.isEmpty()) return globals.toString()
+		val pseudo = PSEUDO.find(rest)?.range?.first ?: rest.length
+		val head = rest.take(pseudo)
+		targets += target(head)
+		return "$head.$scope$globals${rest.substring(pseudo)}"
+	}
+
+	private fun target(head: String): SelectorTarget {
+		/** Escapes and constants can spell anything, so such a compound is taken to match every element. */
+		if ('\\' in head || head.any { it.code >= PLACEHOLDER.code }) return SelectorTarget(
+			null,
+			emptyList(),
+			emptyList()
+		)
+		val simple = head.replace(ATTRIBUTE_SELECTOR, "")
+		return SelectorTarget(
+			TAG.matchAt(simple, 0)?.value,
+			CLASS.findAll(simple).map { it.groupValues[1] }.toList(),
+			ID.findAll(simple).map { it.groupValues[1] }.toList(),
+		)
+	}
+
+	/** Splits at the separators outside parentheses and brackets, escaped characters aside. [keep] gives each separator as its own part. */
+	private fun splitTopLevel(css: String, separators: String, keep: Boolean = false): List<String> {
+		val parts = ArrayList<String>()
+		var depth = 0
+		var start = 0
+		var escaped = false
+		for ((index, char) in css.withIndex()) {
+			if (escaped) escaped = false
+			else if (char == '\\') escaped = true
+			else if (char == '(' || char == '[') depth++
+			else if (char == ')' || char == ']') depth--
+			else if (depth == 0 && char in separators) {
+				parts += css.substring(start, index)
+				if (keep) parts += char.toString()
+				start = index + 1
+			}
+		}
+		parts += css.substring(start)
+		return parts
+	}
+
+	/** The pieces as one string, each string and value replaced by a placeholder character, so selectors and values are rewritten as plain text. */
+	private class Template(private val pieces: List<CssPiece>) {
+		val text = pieces.withIndex()
+			.joinToString("") { (index, piece) -> if (piece is CssPiece.Text) piece.value else (PLACEHOLDER + index).toString() }
+
+		fun value(char: Char) =
+			if (char >= PLACEHOLDER) pieces.getOrNull(char - PLACEHOLDER) as? CssPiece.Value else null
+
+		/** Writes [css], a part of [text] after rewriting, with its placeholders put back. */
+		fun expand(css: String, onText: (String) -> Unit, onValue: (CssPiece.Value) -> Unit) {
+			var start = 0
+			for ((index, char) in css.withIndex()) {
+				if (char < PLACEHOLDER) continue
+				val piece = pieces.getOrNull(char - PLACEHOLDER) ?: continue
+				if (index > start) onText(css.substring(start, index))
+				if (piece is CssPiece.Value) onValue(piece) else onText((piece as CssPiece.Quoted).value)
+				start = index + 1
+			}
+			if (start < css.length) onText(css.substring(start))
+		}
+	}
+
+	private companion object {
+		/** The first character of a private use area, no stylesheet holds it. */
+		const val PLACEHOLDER = 0xE000.toChar()
+		const val TOKEN_DELIMITERS = " ,(){}"
+		val WHITESPACE = Regex("\\s+")
+		/** The spaces around a combinator or a comma, not around an escaped one, which is part of a name. */
+		val COMBINATOR_SPACES = Regex("(?:(?<!\\\\) )?(?<!\\\\)([>+~,]) ?")
+		val COMMA_SPACES = Regex(" ?, ?")
+		val NAMES = Regex("(?<![\\w.\"'])[A-Za-z_]\\w*|(?<=\\.)[A-Za-z_]\\w*")
+		val PSEUDO = Regex("(?<!\\\\):")
+		val ATTRIBUTE_SELECTOR = Regex("\\[[^\\]]*]")
+		val TAG = Regex("[A-Za-z][\\w-]*")
+		val CLASS = Regex("\\.([\\w-]+)")
+		val ID = Regex("#([\\w-]+)")
+	}
+}
+
+/** The scope class of a component: stable for its path, short, and unlikely to clash. */
+internal fun scopeClass(id: String): String {
+	var hash = 0x811c9dc5.toInt()
+	for (byte in id.encodeToByteArray()) hash = (hash xor byte.toInt()) * 16777619
+	return "l-" + hash.toUInt().toString(36)
+}

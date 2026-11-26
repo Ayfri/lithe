@@ -2,8 +2,15 @@ product:
   type: kmp/lib
   platforms: [jvm, js]
 
+apply:
+  - ../kotlin.module-template.yaml
+
 dependencies:
   - $compose.runtime: exported
+
+# The browser APIs user components see, typed per element and event.
+dependencies@js:
+  - org.jetbrains.kotlin-wrappers:kotlin-browser:2026.11.4: exported
 
 settings:
   compose: enabled

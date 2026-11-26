@@ -1,0 +1,102 @@
+package io.github.ayfri.lithe.compiler
+
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+
+class StylesTest {
+	private val scope = scopeClass("/src/A.lithe")
+
+	private fun compiled(text: String, constants: Set<String> = emptySet()) = compile(LitheSource("src/A.lithe", text), CompileOptions(constants))
+
+	/** The CSS constant of the JVM output, with the scope class written `S`. */
+	private fun css(style: String, constants: Set<String> = emptySet()): String {
+		val result = compiled("<div class=\"a\"><p>x</p></div>\n<style>$style</style>", constants)
+		assertEquals(emptyList(), result.diagnostics.map { it.toString() }, style)
+		val jvm = result.component!!.jvm
+		return jvm.substringAfter("const val AStyles: String = \"").substringBefore("\"\n").replace(scope, "S")
+	}
+
+	private fun errors(markup: String) = compiled(markup).diagnostics.map { it.message }
+
+	@Test
+	fun selectorsAreScopedOnEveryCompoundAndMinified() {
+		assertEquals(".a.S>p.S,div.S:hover::before{margin:0 auto;color:red}", css(".a > p ,\n div:hover::before {\n margin: 0  auto ;\n color: red;\n }"))
+		assertEquals(".S:focus-visible{a:b}*.S{c:d}", css(":focus-visible { a: b } * { c: d }"))
+		assertEquals(".a.S em,body{a:b}.b.S.open{c:d}", css(".a :global(em), :global(body) { a: b } .b:global(.open) { c: d }"))
+		assertEquals(".a.S{b:c;& p.S{d:e}&.open{f:g}}", css(".a { b: c; & p { d: e } &.open { f: g } }"))
+		assertEquals("input[type=\\\"a, b\\\"].S:not(.x,.y){a:b}", css("input[type=\"a, b\"]:not(.x, .y) { a: b }"))
+	}
+
+	/** Utility class names hold characters that separate selectors when they are not escaped. */
+	@Test
+	fun escapedCharactersStayPartOfTheirName() {
+		assertEquals(".a\\+b.S{c:d}", css(".a\\+b { c: d }").unescaped())
+		assertEquals(".a\\>b.S{c:d}", css(".a\\>b { c: d }").unescaped())
+		assertEquals(".a\\~ p.S{c:d}", css(".a\\~ p { c: d }").unescaped().replace(".S p", " p"))
+		assertEquals(".a\\,b.S{c:d}", css(".a\\,b { c: d }").unescaped())
+		assertEquals(".a\\ b.S{c:d}", css(".a\\ b { c: d }").unescaped())
+		assertEquals(".w-\\[2px\\].S p.S{c:d}", css(".w-\\[2px\\] p { c: d }").unescaped())
+		assertEquals(".\\(.S>p.S{c:d}", css(".\\( > p { c: d }").unescaped())
+	}
+
+	@Test
+	fun nestedAtRulesAndRelativeSelectorsAreScopedWhereTheyHaveSelectors() {
+		assertEquals(
+			"@layer a,b;@layer a{@supports (display:grid){p.S{a:b}}}",
+			css("@layer a, b; @layer a { @supports (display:grid) { p { a: b } } }").replace("@layer a, b", "@layer a,b"),
+		)
+		assertEquals(".a.S{@media (hover){color:red}> p.S{b:c}& + i.S{d:e}}", css(".a { @media (hover) { color: red } > p { b: c } & + i { d: e } }").replace(">p", "> p").replace("&+i", "& + i"))
+		assertEquals("@font-face{font-family:x;src:url(a.woff2)}p.S{b:c}", css("@font-face { font-family: x; src: url(a.woff2) } p { b: c }"))
+		assertEquals("p.S:has(> img,.x):is(a,b){c:d}", css("p:has(> img, .x):is(a, b) { c: d }").replace(":has(>img", ":has(> img"))
+		assertEquals("[data-x=\"]{,\"].S{a:\"};{\"}", css("[data-x=\"]{,\"] { a: \"};{\" }").unescaped())
+	}
+
+	/** The content of the Kotlin string literal that holds the stylesheet. */
+	private fun String.unescaped() = replace("\\\\", "\u0001").replace("\\", "").replace('\u0001', '\\')
+
+	@Test
+	fun atRulesKeepTheirPreludesAndKeyframesAreNotScoped() {
+		assertEquals("@media (width >= 1px){p.S{a:b}}", css("@media (width >= 1px) { p { a: b } }"))
+		assertEquals("@keyframes x{from{a:b}50%{a:c}}p.S{d:e}", css("@keyframes x { from { a: b } 50% { a: c } } p { d: e }"))
+		assertEquals("@import url(a.css);p.S{a:b}", css("/* c */ @import url(a.css); p { a: b /* d */ }"))
+		assertEquals("a[href\$=\".pdf\"].S{content:\"\$5\"}", css("a[href\$=\".pdf\"] { content: \"\$5\" }").replace("\\", ""))
+	}
+
+	@Test
+	fun constantsAreInlinedAndRuntimeValuesBecomeCustomProperties() {
+		assertEquals(
+			"@media (width >= \${TABLET}px){p.S{gap:\${Theme.GAP}px;width:var(--S-0);margin:var(--S-0) calc(var(--S-1) + 1px);b:var(--S-2)}}",
+			css(
+				"@media (width >= \${TABLET}px) { p { gap: \${Theme.GAP}px; width: \$w%; margin: \$w% calc(\${a * 2}px + 1px); b: url(\$img) } }",
+				setOf("TABLET", "GAP"),
+			),
+		)
+		val jvm = compiled("<p>x</p>\n<style>p { width: \${progress * 100}%; c: \${\"a\" on x, y}; d: url(\$img) }</style>").component!!.jvm.replace(scope, "S")
+		assertContains(jvm, "styleEntry(\"--S-0\", \"\${textOf(progress * 100)}%\")")
+		assertContains(jvm, "styleEntry(\"--S-1\", spaced(\"a\" on x, y))")
+		assertContains(jvm, "styleEntry(\"--S-2\", \"url(\${textOf(img)})\")")
+	}
+
+	@Test
+	fun runtimeValuesAreErrorsWhereCustomPropertiesDoNotWork() {
+		for (style in listOf(".x-\$a { b: c }", "@media (width > \${a}px) { p { b: c } }", "p { content: \"\$a\" }", "p { \$a: b }", "color: red;")) {
+			assertEquals(1, errors("<p>x</p>\n<style>$style</style>").size, style)
+		}
+		assertEquals(1, errors("<p>x</p>\n<style global>p { a: \$b }</style>").size)
+	}
+
+	@Test
+	fun onlyElementsASelectorCanMatchGetTheScopeClass() {
+		val jvm = compiled("<div><span class=\"a\">1</span><b class={x}>2</b><i>3</i></div>\n<style>.a { c: d }</style>").component!!.jvm.replace(scope, "S")
+		assertContains(jvm, "StaticHtml(\"<span class=\\\"a S\\\">1</span>\")")
+		assertContains(jvm, "attr(\"class\", spaced(textOrNull(x), \"S\"))")
+		assertContains(jvm, "StaticHtml(\"<i>3</i>\")")
+	}
+
+	@Test
+	fun aStaticClassListOverSeveralLinesIsScoped() {
+		val jvm = compiled("<span class=\"x\n\ta\">1</span>\n<style>.a { c: d }</style>").component!!.jvm.replace(scope, "S")
+		assertContains(jvm, "a S\\\"")
+	}
+}

@@ -1,0 +1,182 @@
+package io.github.ayfri.lithe.compiler
+
+/** Finds where Kotlin fragments end inside a `.lithe` text: it knows strings, templates, char literals and comments, so a `}` inside them doesn't count. */
+class KotlinScanner(private val text: String, private val diagnostics: Diagnostics) {
+	/** Index of the bracket closing the `(`, `[` or `{` at [open], or -1 after reporting an error. */
+	fun closing(open: Int): Int = walk(open, text.length) { _, depth -> depth == 0 }.coerceAtLeast(-1)
+
+	/** Splits [span] at [separator] characters that are outside brackets, strings and comments. The parts are trimmed, `a, b` gives `a` and `b`. */
+	fun splitTopLevel(span: Span, separator: Char): List<Span> {
+		val parts = ArrayList<Span>()
+		var start = span.start
+		walk(span.start, span.end) { index, depth ->
+			if (depth == 0 && text[index] == separator) {
+				parts += trim(Span(start, index))
+				start = index + 1
+			}
+			false
+		}
+		return parts + trim(Span(start, span.end))
+	}
+
+	/** The head of a lambda at the start of [span], parameters and `->` included, or null: `user ->`, `a, b ->`, `(a, b) ->`, `_ ->`. */
+	fun lambdaParams(span: Span): Span? {
+		val match = LAMBDA_HEAD.matchAt(text, span.start) ?: return null
+		return if (match.range.last < span.end) Span(span.start, match.range.last + 1) else null
+	}
+
+	/**
+	 * The identifiers of the code of [span] that don't name a member: `a` and `b` in `a.c + "$b"`. Strings and comments are left out, `$name` templates
+	 * are included.
+	 */
+	fun references(span: Span): List<Span> {
+		val references = ArrayList<Span>()
+		val add = { index: Int -> references += Span(index, identifierEnd(index)) }
+		walk(span.start, span.end, onTemplate = add) { index, _ ->
+			if (isIdentifierStart(text[index]) && (index == span.start || !isIdentifierPart(text[index - 1]))) {
+				val member = text.getOrNull(index - 1) == '.' && text.getOrNull(index - 2) != '.'
+				if (!member) add(index)
+			}
+			false
+		}
+		return references
+	}
+
+	/** The lines of [span] that start inside a string, the emitter must not re-indent them. */
+	fun stringLineRanges(span: Span): List<Span> {
+		val lines = ArrayList<Span>()
+		val onStringLine = { lineStart: Int -> lines += Span(lineStart, text.indexOf('\n', lineStart).let { if (it < 0 || it > span.end) span.end else it }) }
+		walk(span.start, span.end, onStringLine = onStringLine) { _, _ -> false }
+		return lines
+	}
+
+	fun trim(span: Span): Span {
+		var (start, end) = span
+		while (start < end && text[start].isWhitespace()) start++
+		while (end > start && text[end - 1].isWhitespace()) end--
+		return Span(start, end)
+	}
+
+	fun identifierEnd(from: Int): Int {
+		var end = from
+		while (end < text.length && isIdentifierPart(text[end])) end++
+		return end
+	}
+
+	/**
+	 * Walks the code of `[from, to)` and calls [onCode] with the index of each code character and the number of brackets, string and template
+	 * contexts open after it. Stops when [onCode] returns true and gives its index, otherwise returns [EXHAUSTED], or [FAILED] after a mismatched bracket.
+	 * [onStringLine] gets the start of each line that begins inside a string, [onTemplate] the start of each `$name` of a string.
+	 */
+	private fun walk(
+		from: Int,
+		to: Int,
+		onStringLine: (Int) -> Unit = {},
+		onTemplate: (Int) -> Unit = {},
+		onCode: (index: Int, depth: Int) -> Boolean,
+	): Int {
+		/** Each entry is the expected closer of a bracket, `"` for a string or `R` for a raw string, `openers` holds the matching start indexes. */
+		val stack = ArrayList<Char>()
+		val openers = ArrayList<Int>()
+		fun push(char: Char, index: Int) {
+			stack += char
+			openers += index
+		}
+		fun pop() {
+			stack.removeLast()
+			openers.removeLast()
+		}
+
+		var i = from
+		while (i < to) {
+			val char = text[i]
+			when (stack.lastOrNull()) {
+				'"', 'R' -> {
+					val raw = stack.last() == 'R'
+					when {
+						char == '\n' -> onStringLine(i + 1)
+						char == '\\' && !raw -> i++
+						text.startsWith("\${", i) -> {
+							push('}', i)
+							i++
+						}
+						char == '$' && i + 1 < to && isIdentifierStart(text[i + 1]) -> onTemplate(i + 1)
+						char == '"' && !raw -> pop()
+						char == '"' -> {
+							var run = 0
+							while (i + run < to && text[i + run] == '"') run++
+							if (run >= 3) pop()
+							i += run - 1
+						}
+					}
+				}
+				else -> {
+					var code = false
+					when {
+						text.startsWith("\"\"\"", i) -> {
+							push('R', i)
+							i += 2
+						}
+						char == '"' -> push('"', i)
+						char == '\'' -> i = text.indexOf('\'', i + if (text.getOrNull(i + 1) == '\\') 3 else 2).let { if (it < 0) i else it }
+						text.startsWith("//", i) -> i = endOf("\n", i) - 1
+						text.startsWith("/*", i) -> i = blockCommentEnd(i)
+						char == '`' -> i = endOf("`", i + 1)
+						char in OPENERS -> {
+							push(OPENERS.getValue(char), i)
+							code = true
+						}
+						char in CLOSERS -> {
+							if (stack.lastOrNull() != char) {
+								val expected = stack.lastOrNull()?.let { "expected `$it` but found `$char`" } ?: "unexpected `$char`"
+								diagnostics.error(Span(i, i + 1), expected)
+								return FAILED
+							}
+							pop()
+							code = true
+						}
+						else -> code = true
+					}
+					if (code && onCode(i, stack.size)) return i
+				}
+			}
+			i++
+		}
+		if (stack.isNotEmpty()) diagnostics.error(Span(openers[0], openers[0] + 1), "`${text[openers[0]]}` is never closed")
+		return EXHAUSTED
+	}
+
+	private fun endOf(string: String, from: Int) = text.indexOf(string, from).let { if (it < 0) text.length else it }
+
+	/** Kotlin block comments nest. Returns the index of the final `/`. */
+	private fun blockCommentEnd(from: Int): Int {
+		var depth = 0
+		var i = from
+		while (i < text.length) {
+			when {
+				text.startsWith("/*", i) -> {
+					depth++
+					i += 2
+				}
+				text.startsWith("*/", i) -> {
+					i += 2
+					if (--depth == 0) return i - 1
+				}
+				else -> i++
+			}
+		}
+		return text.length
+	}
+
+	companion object {
+		private const val EXHAUSTED = -1
+		private const val FAILED = -2
+		private val OPENERS = mapOf('(' to ')', '[' to ']', '{' to '}')
+		private val CLOSERS = OPENERS.values.toSet()
+		private const val IDENTIFIER = "[A-Za-z_][A-Za-z0-9_]*"
+		private val LAMBDA_HEAD = Regex("\\s*(?:$IDENTIFIER(?:\\s*,\\s*$IDENTIFIER)*|\\(\\s*$IDENTIFIER(?:\\s*,\\s*$IDENTIFIER)*\\s*\\))\\s*->")
+
+		fun isIdentifierStart(char: Char) = char.isLetter() || char == '_'
+		fun isIdentifierPart(char: Char) = char.isLetterOrDigit() || char == '_'
+	}
+}

@@ -1,0 +1,8 @@
+<script compose>
+	prop var value: Int = 0
+</script>
+
+<button id="star" type="button" @click={
+	value++
+	value++
+}>{value} stars</button>

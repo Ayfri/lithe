@@ -1,0 +1,7 @@
+product: jvm/app
+
+apply:
+  - ../kotlin.module-template.yaml
+
+dependencies:
+  - ../builder

@@ -1,0 +1,139 @@
+# Compiler
+
+The `compiler` module turns a `.lithe` file into two Kotlin files, one for the browser and one for static rendering, or reports every error it finds. It is a
+dependency-free JVM library in the package `io.github.ayfri.lithe.compiler`. Its main classpath holds the Kotlin standard library only: the runtime is a test
+dependency, used to check that the HTML the compiler writes equals the HTML the runtime writes.
+
+```kotlin
+val result = compile(LitheSource("src/ui/Counter.lithe", text), CompileOptions(constants = setOf("TABLET"), module = "app"))
+result.diagnostics.forEach(::println) // src/ui/Counter.lithe:3:12: message
+val component: CompiledComponent? = result.component // js, jvm and the name of the stylesheet constant
+```
+
+`parse` runs the front end only and gives the syntax tree. [Static sites](development.md#static-sites) describes the build that calls the compiler.
+
+## Pipeline
+
+1. **Source.** `LitheSource` normalizes the text: no BOM, `\r\n` and `\r` become `\n`, so line numbers match the file. Its `componentName` comes from the file
+   name, its `packageName` from the folders after the first path segment (`src/ui/Counter.lithe` is `ui`), its `id` is the path with `/` separators.
+2. **Parse.** `MarkupParser` is a hand-written recursive descent over the text. It has no token lexer, because the same character means different things in
+   text, in a tag, in a quoted value and in raw text. It builds a sealed tree (`Node`, `Attribute`) where every element carries its `Span`.
+3. **Analyze.** `Analyzer` reports what the parser leaves open and rewrites the few nodes where the browser would build another tree than the one composed.
+4. **Whitespace.** `collapse` shrinks the whitespace of the markup like a browser renders it.
+5. **Script.** The script is split into statements, and `BrowserCode` finds the ones only the browser can run.
+6. **Style.** `StyleCompiler` scopes the selectors, minifies the CSS and turns runtime values into custom properties.
+7. **Emit.** `Emitter` writes the Kotlin of each platform.
+
+Kotlin fragments (`{expr}`, conditions, handlers, props) are cut out by one Kotlin-aware scanner that knows strings, string templates, char literals, nested
+block comments and backtick identifiers, so a `}` inside a string never closes a fragment. A fragment keeps its source text and its span.
+
+## Errors
+
+Every error is a `Diagnostic`, printed as `path:line:column: message`. Lines and columns start at 1, columns count UTF-16 units and a tab is one column. The
+parser reports an error where it happens and goes on, so one run reports several errors, in source order. The only exception is a Kotlin fragment that never
+closes (`{` without its `}`): the parse stops there, because nothing after it can be trusted.
+
+Type errors in the Kotlin of a component are reported by the Kotlin compiler against the generated file.
+
+## What the parser reads
+
+- **Script.** `<script compose>` goes at the top level, once, with no other attribute. `import` lines come first, `prop val|var name: Type = default` ends at
+  the first line end outside brackets and strings, and every other line is kept verbatim. A prop named like a Kotlin keyword gets backticks in the generated
+  code. `package` and `prop` inside a nested block are errors, and so is a default value that continues on the next line without parentheses.
+- **Text.** `{` starts an expression. `@` starts a block when no identifier character comes before it and an identifier comes after (`mail@example.com` and
+  `@ 5pm` are text). `}` closes a block only when the parser is directly in its content, anywhere else it is text. `<` followed by a letter starts a tag,
+  anything else is text. Character references are the numbers (`&#38;`, `&#x26;`) and `amp lt gt quot apos nbsp copy reg hellip mdash ndash laquo raquo`:
+  an unknown name (`&foo;`) is an error and a bare `&` is text. Attribute values decode them too.
+- **Blocks.** `@if`, `@for` and `@await` accept whitespace before `(`. `@html(expr)` and `@name(args)` take none: `@header (note)` is the render
+  `@header` followed by the text ` (note)`. `@else if` and `@else` are found past whitespace and newlines. In a `@for` header, the first part is the loop
+  and `key = expr` is the only other part. `@raw { }` counts braces and nothing else. `@name { }` fills a children prop, it is only valid directly between the
+  tags of a component, and `{ user -> ... }` there is the default children lambda. A lambda head is a name, names separated by commas, or a parenthesized
+  list, without types.
+- **Tags.** Elements are lowercase, components start with an uppercase letter. Attributes are bare names, `name="..."`, `name='...'`, `name=value`,
+  `name={expr}`, `{name}`, `{*expr}`, `@this={}`, `@style={}`, `@@prop={}`, `@raw` and `@event={}`. `/>` closes any element. Void elements have no end
+  tag. An end tag that matches an ancestor closes the elements still open in between, each one reported as never closed.
+- **Attribute values.** `{expr}`, `$name` and `${a, b}` are the dynamic parts. `$` followed by anything else (`$5`) is text. `${...}` keeps every entry in
+  the tree, dropping `null` and blank ones is the job of the code that is emitted.
+- **Raw text.** The content of `<script>`, `<style>` and elements with `@raw` is never parsed. It ends at the first end tag with the same name, in any case.
+  A top-level `<style>` and a top-level `<style global>` become style blocks, one of each. A nested `<style>` is a plain element.
+
+## What the analyzer checks
+
+- Props: duplicates, and a prop named like the change callback of a `prop var` (`onValueChange`).
+- `@name` renders a prop, so `@ayfri` in the text `Twitter: @ayfri` is an error: write `{"@"}` or use `@raw`. Nothing declares `children` on its own, it
+  is an explicit prop.
+- Components: fills given twice, a fill with the name of an attribute, a default lambda mixed with other content, attribute names that are not Kotlin
+  identifiers, and `{*spread}`, `@this`, `@style` and `@raw`, which need an element. A bare attribute is `true`.
+- Elements: duplicate attributes, a `value` attribute on `<textarea>` or `<select>`, and custom events (`@my-event`).
+- `@@value` sits on a text input or a `<textarea>`, `@@checked` on a checkbox, without the attribute or the event they own.
+- `@html` is the only child of an element.
+- The file name: an uppercase identifier that is not one of `Text`, `Element`, `StaticHtml`, `Comment` and `RawElement`.
+- The tree the browser parses back (see [Runtime](runtime.md#html-that-parses-back-to-the-same-tree)): nested `<a>`, `<button>` or `<form>`, a block
+  element inside `<p>`, a `<li>`, `<dt>`, `<dd>`, `<option>` or heading the browser would close, `<tr>`, `<td>` and `<th>` outside their table parts, text or
+  other elements directly in a table part, elements inside `<textarea>` or `<title>`, dynamic content inside `<noscript>`, `<template>`, `<svg>` or `<math>`.
+  Rows directly inside a `<table>` get a `<tbody>`, like the browser builds one.
+
+## Whitespace
+
+Only ASCII whitespace counts, a no-break space stays. A run becomes one space. A whitespace-only text next to a block-level sibling is removed, and so is any
+whitespace-only text between the children of a list, table or `<select>`. The edges of a block-level element, of the file, of the braces of a block and of a
+component's content are trimmed, an inline parent keeps one space. Component tags count as inline. `<pre>` and `<textarea>` keep their content exactly except
+the first newline after the start tag, which the HTML parser drops, and `<script>` and `<style>` are never touched.
+
+## Browser-only code
+
+The JVM output leaves out what only runs in the browser:
+
+- `mount` and `effect` statements, element listeners, `@this` and the listeners of bindings.
+- Every statement of the script that uses a browser API, directly or through another statement left out: a name imported from `web.*`, `js.*`,
+  `org.w3c.*`, `kotlinx.browser.*`, `kotlin.js.*` or `seskar.*`, a global of Kotlin/JS (`console`, `js`, `Date`, `Promise`, `JSON`, `jsTypeOf`,
+  `undefined`) or a fully qualified `web.` name. Those imports are left out too. A star import of such a package is an error, because the names it brings
+  are unknown.
+- The body of a component event handler that uses a browser API: the prop keeps an empty lambda.
+
+Markup, props and styles that need one of the names left out are errors, since static rendering has to run them. Loop variables and lambda parameters shadow
+those names. A prop whose type or default uses a browser API is an error. The detection reads one file, so a helper declared in a `src@js` Kotlin file isn't
+recognized: the Kotlin compiler reports its use in static code.
+
+## Generated code
+
+Each component is one `@Composable` function named after the file, with a parameter per prop in order, and a callback after each `prop var`. A `prop var`
+becomes a local delegated to the parameter and its callback (`var value by bindable(value, onValueChange)`).
+
+- An element whose output never changes is one `StaticHtml` string, scope classes included. Adjacent texts and expressions are one `Text`.
+- Attributes are written in source order, `class` and `style` merged with the scope class, `@style` and the custom properties. An element with a spread
+  writes every attribute in one map, later entries overriding earlier ones.
+- Listeners, bindings and element hooks come after the attributes, so a bound input has its `type`, `min` and `max` first. A listener with a parameter is
+  typed from its event and element (`PointerEvent`, an `<input>` event with an `HTMLInputElement` target).
+- A `;` goes before the cleanup lambda at the end of a `mount`, `effect` or `@this` block, which Kotlin would otherwise read as an argument of the line
+  before.
+
+## Styles
+
+Every compound of a selector gets the scope class of the component, a hash of its module and path, except `:global(...)` parts and `&`. `@keyframes` and
+`<style global>` are not scoped. Only the elements a selector can match get the class: their tag, static classes and ids fit one compound, or they have
+dynamic or spread attributes.
+
+A value that reads only `const val` names (declared in a `.kt` file of the build) is inlined by the Kotlin compiler in the stylesheet constant. Any other
+value becomes a custom property holding its whole token (`${progress * 100}%`, or the whole `url(...)`), set on the outermost elements of the component that
+render something. A runtime value in a selector, an at-rule, a property name, a CSS string or `<style global>` is an error. The output is minified.
+
+## Static HTML
+
+`isStatic()` tells whether an element prints the same HTML on every composition, and `toHtml()` writes it with the same bytes as the runtime's HTML writer:
+`appendEscaped`, void elements, raw text for `script` and `style`, and the extra newline after `<pre>`, `<textarea>` and `<listing>`. A test composes a corpus
+through the runtime and compares the two outputs.
+
+## Limits
+
+- `@await` and `@head` are parsed and reported as errors, they aren't possible yet because the emitter does not support them.
+- `@@` on an element works for `value` and `checked` only, other properties, radios and `@@value` on `<select>` aren't possible yet because the runtime has
+  no binding for them. `@@value` binds a `String`.
+- `@html` next to other content isn't possible, it replaces the whole content of its element.
+- Custom events aren't possible yet because the runtime listens through `on<event>` properties.
+- A component placed directly in a `<table>` must render its own `<tbody>`, `<thead>` or `<tfoot>`: the compiler reads one file at a time, so it can't
+  check the rows a component renders.
+- Dynamic SVG and MathML aren't possible yet because their elements need `createElementNS`.
+- Mapping the errors of the Kotlin compiler back to the `.lithe` file isn't possible yet because the generated files keep no line information.
+- Shipping no JavaScript for static pages isn't possible yet: every site build links and hydrates the whole app.
+- Removing HTML comments isn't possible yet because the build has no option for it.

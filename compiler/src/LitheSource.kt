@@ -4,4 +4,21 @@ package io.github.ayfri.lithe.compiler
 data class LitheSource(val path: String, val text: String) {
 	/** `Counter.lithe` gives the component `Counter`, like a `.svelte` file name gives its component name. */
 	val componentName = path.substringAfterLast('/').substringAfterLast('\\').removeSuffix(".lithe")
+
+	/** The text without BOM and with `\n` line ends, every offset and span of the compiler points into it. Line numbers match the original text. */
+	val content = text.removePrefix(Char(0xFEFF).toString()).replace("\r\n", "\n").replace('\r', '\n')
+
+	/** The path with `/` separators, the stable identity of the component for hot reload. */
+	val id = path.replace('\\', '/')
+
+	/** The folders after the first path segment, like a Kotlin package: `src/ui/Counter.lithe` is `ui`, `src/Counter.lithe` is the root package. */
+	val packageName = id.split('/').drop(1).dropLast(1).joinToString(".")
+
+	private val lineStarts by lazy { listOf(0) + content.indices.filter { content[it] == '\n' }.map { it + 1 } }
+
+	/** Line and column of [offset], 1-based, columns counted in UTF-16 units (a tab is one column). */
+	fun position(offset: Int): Position {
+		val line = lineStarts.binarySearch(offset).let { if (it >= 0) it else -it - 2 }
+		return Position(line + 1, offset - lineStarts[line] + 1)
+	}
 }
