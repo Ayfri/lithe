@@ -36,7 +36,11 @@ class KotlinJsBuild(
 	private val generated: Map<KotlinModule, List<Path>> = emptyMap(),
 ) : KotlinCompile(modules, toolchain, mavenCache), Build {
 	private val klibs = work.resolve("klib")
-	private val linkCache = work.resolve("cache")
+	/**
+	 * The incremental cache of the compiler 2.4.21 doesn't notice a change of `-Xes-long-as-bigint`, and linking over one made without it would mix the two
+	 * kinds of `Long`, so the folder is named after it.
+	 */
+	private val linkCache = work.resolve("cache-bigint")
 
 	/** The linked app: what the server serves, or after a successful [release] build its folder in the shared cache. */
 	var output: Path = work.resolve("out")
@@ -133,8 +137,13 @@ class KotlinJsBuild(
 		arguments.compilerArguments[JsCompilerLinkingArguments.MODULE_KIND] = JsModuleKind.ES
 		arguments.compilerArguments[JsCompilerLinkingArguments.TARGET] = JsEcmaVersion.ES2015
 		arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.MAIN] = JsMainCallMode.CALL
-		if (release) arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.X_IR_DCE] = true
-		else {
+		/** In both builds, so a `Long` is the same value in each. It drops the classes that emulate 64-bit integers. */
+		arguments.compilerArguments[JsCompilerLinkingArguments.X_ES_LONG_AS_BIGINT] = true
+		if (release) {
+			arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.X_IR_DCE] = true
+			arguments.compilerArguments[JsCompilerLinkingArguments.X_IR_MINIMIZED_MEMBER_NAMES] = true
+			arguments.compilerArguments[JsCompilerLinkingArguments.X_IR_GENERATE_INLINE_ANONYMOUS_FUNCTIONS] = true
+		} else {
 			arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.X_CACHE_DIRECTORY] = linkCache
 			arguments.compilerArguments[JsCompilerLinkingArguments.X_IR_PER_MODULE] = true
 		}

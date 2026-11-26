@@ -41,6 +41,9 @@ internal expect val reactive: ReactiveContext
 /** Calls [flush] soon: in a microtask in the browser. */
 internal expect fun scheduleFlush()
 
+/** [effects] sorted by creation order. Each platform sorts its own way: the sort of the Kotlin library brings a merge sort and comparators into a client. */
+internal expect fun inCreationOrder(effects: ArrayList<Effect>): List<Effect>
+
 /** One subscription of [target] to [source]. It sits in the list of what the target reads, in reading order, and in the list of what reads the source. */
 internal class Link(val source: Signal<*>, val target: Reaction) {
 	/** The generation of the target that read the source last. It is an older one while the target runs and hasn't read the source again yet. */
@@ -300,7 +303,8 @@ internal open class Scope {
 internal class Effect(private val deferred: Boolean, private val block: () -> Unit) : Scope(), Reaction {
 	constructor(block: () -> Unit) : this(false, block)
 
-	private val id = reactive.nextId++
+	/** The creation order. */
+	val id = reactive.nextId++
 	override var status = DIRTY
 	override var firstSource: Link? = null
 	override var lastRead: Link? = null
@@ -308,7 +312,8 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 	private var queued = false
 
 	init {
-		reactive.owner?.adopt(::dispose)
+		/** A lambda here and below: a function reference builds a reflection object, which brings reflection support into a client. */
+		reactive.owner?.adopt { dispose() }
 		if (!disposed) start()
 	}
 
@@ -364,11 +369,9 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 			val context = reactive
 			val batch = context.queue
 			context.queue = ArrayList()
-			if (context.unordered) {
-				context.unordered = false
-				batch.sortBy { it.id }
-			}
-			return batch
+			if (!context.unordered) return batch
+			context.unordered = false
+			return inCreationOrder(batch)
 		}
 	}
 }
@@ -418,7 +421,7 @@ private inline fun attempt(failure: Throwable?, block: () -> Unit): Throwable? =
 internal fun afterRender(block: () -> Unit) {
 	val scope = Scope()
 	val context = reactive
-	context.owner?.adopt(scope::dispose)
+	context.owner?.adopt { scope.dispose() }
 	context.after.add { if (!scope.disposed) scope.run(block) }
 	requestFlush()
 }

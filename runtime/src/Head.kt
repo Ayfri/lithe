@@ -29,7 +29,7 @@ private val META_KEYS = listOf("name", "property", "http-equiv")
 internal fun headKey(tag: String, attribute: (String) -> String?): String? = when (tag) {
 	"title" -> tag
 	"meta" -> META_KEYS.firstNotNullOfOrNull { name -> attribute(name)?.let { "meta $name=$it" } }
-	"link" -> "link canonical".takeIf { attribute("rel").equals("canonical", ignoreCase = true) }
+	"link" -> "link canonical".takeIf { attribute("rel")?.lowercase() == "canonical" }
 	else -> null
 }
 

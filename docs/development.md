@@ -40,6 +40,18 @@ The other files of `resources/` are copied next to them. The libraries, and the 
 come from the toolchain cache, so the module is built once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe`
 file of the module and of the modules it depends on to Kotlin, in `build/lithe/<module>/generated`, and prints the warnings of the Lithe compiler.
 
+### Link
+
+The release link takes the whole program, removes dead code and applies compiler flags that nothing in an app has to set:
+
+| Flag                                       | Effect                                                                                          |
+|--------------------------------------------|-------------------------------------------------------------------------------------------------|
+| `-Xes-long-as-bigint`                      | A `Long` is a JavaScript `bigint`, so the classes that emulate 64-bit integers are not shipped. The dev server sets it too, a `Long` is the same value in both builds. |
+| `-Xir-minimized-member-names`              | Short names for members.                                                                        |
+| `-Xir-generate-inline-anonymous-functions` | A lambda is written where it is used instead of through a named function of its own.             |
+
+Together they take the client of `todo` from 72.4 KB to 60.4 KB minified (measured on 2026-11-26).
+
 ### Minification
 
 [esbuild](https://esbuild.github.io) 0.28.2 minifies the linked client. The first site build downloads its native binary (about 4.8 MB) from the npm registry

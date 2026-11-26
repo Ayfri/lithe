@@ -16,6 +16,9 @@ import web.dom.Text as DomText
 /** Reports an error like an uncaught one, without stopping what runs. */
 private external fun reportError(error: Throwable)
 
+/** The native method: the `String` functions of the Kotlin library, `startsWith` and `substring` included, add 2 KB to the minified client of `markup`. */
+private fun String.jsStartsWith(prefix: String, position: Int): Boolean = asDynamic().startsWith(prefix, position).unsafeCast<Boolean>()
+
 /** The nodes from [first] to [last] included, set by [DomUi.range]. */
 internal open class NodeRange {
 	lateinit var first: Node
@@ -81,12 +84,19 @@ internal class DomUi(root: Element) : Ui() {
 		if (hydrating) {
 			removeNonElements()
 			val node = next
-			if (node is Element && html.startsWith(node.localName, 1) && html[1 + node.localName.length] in " >") {
+			if (node is Element && startsWithTag(html, node.localName)) {
 				next = node.nextSibling
 				return
 			}
 		}
 		insert(document.importNode(parsed(html), true))
+	}
+
+	/** Whether [html] starts with `<tag ` or `<tag>`. */
+	private fun startsWithTag(html: String, tag: String): Boolean {
+		if (!html.jsStartsWith(tag, 1)) return false
+		val after = html[tag.length + 1]
+		return after == ' ' || after == '>'
 	}
 
 	override fun choose(branch: () -> Int, content: (Int) -> Unit) = rebuild(branch) { if (it >= 0) content(it) }
@@ -113,7 +123,7 @@ internal class DomUi(root: Element) : Ui() {
 	override fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit) {
 		val list = Derived(items)
 		val block = EachBlock(this, anchor(), key, content)
-		onDispose(block::dispose)
+		onDispose { block.dispose() }
 		Effect {
 			val values = list.value
 			untracked { block.show(values) }
@@ -207,7 +217,7 @@ internal class DomUi(root: Element) : Ui() {
 		val node = next
 		if (hydrating && node is DomText && value.isNotEmpty()) {
 			/** The parser merges adjacent text nodes, so the head is split off and the remainder stays for the next claim. */
-			if (node.data.length > value.length && node.data.startsWith(value)) node.splitText(value.length)
+			if (node.data.length > value.length && node.data.jsStartsWith(value, 0)) node.splitText(value.length)
 			if (node.data != value) node.data = value
 			next = node.nextSibling
 			return node
@@ -291,7 +301,8 @@ internal class DomUi(root: Element) : Ui() {
 		const val PENDING = 1
 		const val LOADED = 2
 		const val FAILED = 3
-		val template by lazy { document.createElement("template").unsafeCast<HTMLTemplateElement>() }
+		/** Not `by lazy`, which brings Kotlin's property references into a client that has no other. */
+		val template = document.createElement("template").unsafeCast<HTMLTemplateElement>()
 
 		/** The node of each static chunk parsed so far: cloning it is cheaper than parsing it again, and a list uses a chunk once per row. */
 		val chunks = JsMap<String, Node>()
