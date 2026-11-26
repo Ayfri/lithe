@@ -3,14 +3,27 @@ package io.github.ayfri.lithe
 import web.dom.Element
 import web.events.Event
 
-/** The attributes of a DOM element, [created] is false for one adopted from the server HTML. */
-internal class DomElementScope(val element: Element, private val created: Boolean) : ElementScope() {
+/** The attributes of a DOM element of the tag [tag], [created] is false for one adopted from the server HTML. */
+internal class DomElementScope(val element: Element, private val tag: String, private val created: Boolean) : ElementScope() {
 	override fun attr(name: String, value: String?) {
-		if (created) element.setOrRemove(name, value)
+		if (created) write(name, value)
 	}
 
 	override fun attr(name: String, value: () -> String?) {
-		Effect { element.setOrRemove(name, value()) }
+		/** The last written value, so an update that changes nothing doesn't read the DOM. */
+		var written: String? = null
+		var first = true
+		Effect {
+			val next = value()
+			when {
+				!first -> if (next != written) write(name, next) else syncControl(name, next)
+				/** A new element has no attribute to compare with or to remove. */
+				created -> if (next != null) write(name, next)
+				else -> update(name, next)
+			}
+			first = false
+			written = next
+		}
 	}
 
 	override fun attributes(values: () -> Map<String, String?>) {
@@ -18,7 +31,7 @@ internal class DomElementScope(val element: Element, private val created: Boolea
 		Effect {
 			val next = values()
 			for (name in previous.keys) if (name !in next) element.removeAttribute(name)
-			for ((name, value) in next) element.setOrRemove(name, value)
+			for ((name, value) in next) update(name, value)
 			previous = next
 		}
 	}
@@ -27,6 +40,27 @@ internal class DomElementScope(val element: Element, private val created: Boolea
 	override fun on(type: String, listener: () -> Unit) {
 		element.asDynamic()["on$type"] = listener
 	}
+
+	/** [write], unless the element already has the attribute value. */
+	private fun update(name: String, value: String?) {
+		if (value != null && element.getAttribute(name) == value) syncControl(name, value) else write(name, value)
+	}
+
+	private fun write(name: String, value: String?) {
+		if (value == null) element.removeAttribute(name) else element.setAttribute(name, value)
+		syncControl(name, value)
+	}
+
+	/** The `value`, `checked` and `selected` attributes are only defaults once the user touched a control, so the property follows them. */
+	private fun syncControl(name: String, value: String?) {
+		if (tag != "input" && tag != "option") return
+		val control = element.unsafeCast<FormControl>()
+		when {
+			tag == "option" -> if (name == "selected") control.selected = value != null
+			name == "value" -> if (control.type != "file" && control.value != value.orEmpty()) control.value = value.orEmpty()
+			name == "checked" -> control.checked = value != null
+		}
+	}
 }
 
 internal val ElementScope.element get() = (this as DomElementScope).element
@@ -34,15 +68,4 @@ internal val ElementScope.element get() = (this as DomElementScope).element
 /** Like [ElementScope.on], the listener receives the event: `onEvent<MouseEvent>("click") { event -> }`. */
 fun <E : Event> ElementScope.onEvent(type: String, listener: (E) -> Unit) {
 	element.asDynamic()["on$type"] = listener
-}
-
-private fun Element.setOrRemove(name: String, value: String?) {
-	if (value == null) removeAttribute(name) else if (getAttribute(name) != value) setAttribute(name, value)
-	/** The `value` and `checked` attributes are only defaults once the user touched a control, so the property follows them. */
-	if (localName != "input") return
-	val input = unsafeCast<FormControl>()
-	when (name) {
-		"value" -> if (input.type != "file" && input.value != value.orEmpty()) input.value = value.orEmpty()
-		"checked" -> input.checked = value != null
-	}
 }

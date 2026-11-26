@@ -26,6 +26,9 @@ Effects, derived values and cleanups belong to the scope that created them: the 
 of a `@for`. Leaving the page disposes the scope, which stops its effects and runs its cleanups. A derived value that something outside of the scope still
 reads goes on following its sources, which is what a top-level `derived` needs: the first component that reads it creates it.
 
+A disposed scope owns nothing more: what a block creates after disposing its own scope is disposed at once, and what it reads leaves no subscription. A
+derived value read after its scope left, by a late callback for instance, computes without staying subscribed to its sources.
+
 State writes are applied in a microtask, so the writes of one handler update the DOM once, before the next paint. Effects run in the order they were
 created, so a block runs before what it contains: a branch that disappears is removed before its content reads state that no longer holds. `mount` and
 `effect` blocks run after the DOM updates of the same pass. A block that throws doesn't stop the others, the first failure is thrown at the end of the
@@ -63,8 +66,9 @@ fun Counter() {
 - `Choose(branch, content)` builds the content of the branch `branch` returns, nothing for a negative one, and rebuilds when the number changes.
 - `Key(value, content)` builds `content` again from scratch each time `value` returns something that doesn't equal the last one. Static rendering builds it
   once without reading `value`. It can't be used inside `Head`.
-- `Each(items, key, content)` builds `content` once per item, which it reads through an accessor. With a `key`, reordering moves the nodes of an item, and
-  a new value for the same key updates the item in place. Without a key an item is identified by its position. Two items with the same key are an error.
+- `Each(items, key, content)` builds `content` once per item, which it reads through an accessor. With a `key`, reordering moves the nodes of as few items
+  as possible (swapping two moves two), and a new value for the same key updates the item in place. Without a key an item is identified by its position. Two
+  items with the same key are an error, which leaves the list as it was.
 - `loopItems(x)` gives the list `Each` takes from what a `for` loop accepts: an `Iterable`, a `Map`, an array, a `Sequence` or a `CharSequence`.
 - `Await(load, pending, catch, content)` builds `content` with the value the suspend lambda `load` returns, which it reads through an accessor, `pending`
   while it loads and `catch` when it throws, see [Await](#await). It can't be used inside `Head`.
@@ -76,8 +80,8 @@ fun Counter() {
 
 - `attr(name, value)` sets an attribute that never changes. The server HTML has it, so the browser only writes it on an element it creates. `null` leaves it
   out and `""` renders it bare (`<button disabled>`).
-- `attr(name) { value }` sets an attribute that follows the state it reads. On `<input>`, `value` and `checked` also write the property, which is what the
-  control shows once the user touched it.
+- `attr(name) { value }` sets an attribute that follows the state it reads, and writes it when the value changes. On `<input>`, `value` and `checked` also
+  write the property, which is what the control shows once the user touched it, and so does `selected` on `<option>`.
 - `attrValue(name) { value }` takes any value: `null` and `false` remove the attribute, `true` makes it bare, anything else is its `textOf`.
 - `attributes { map }` writes every attribute of an element that spreads a map, and removes the names that left it.
 - `textOf(value)` renders `null` as nothing and prints numbers like JavaScript on both platforms (`30.0` is `30`), so the server and the browser agree.
@@ -86,7 +90,7 @@ fun Counter() {
 - `on(type, listener)` assigns the `on<type>` property of the element (`onclick`). `onEvent<E>(type) { event -> }` (JS) passes the event. Listeners are
   absent from the server output.
 - `bindValue({ value }) { }` and `bindChecked({ checked }) { }` (JS) bind a control both ways: the property follows the state, the `input` or `change` event
-  writes it back.
+  writes it back. What the user typed or checked in a server rendered control before the page hydrated is written to the state instead of being replaced.
 - `thisRef { }` (JS) sets a reference when the element is built, before any `mount` of the same pass runs, and clears it when the element leaves.
   `setup { element -> }` runs once the element is in the page, and its `onDispose` blocks run when the element leaves.
 
@@ -126,13 +130,19 @@ The DOM code walks the existing DOM in document order with a cursor on the next 
   differs the node is adopted whole and rewritten. An empty `Text` creates an empty text node, since the server writes nothing for it.
 - A comment is adopted when the cursor is a comment.
 - A static node is adopted when the cursor is an element whose tag matches the start of the HTML, after the non-element nodes in front of it are removed too.
-  Otherwise the HTML is parsed through a `<template>`, which parses any context including table rows. The children of a static node are never walked or
-  cleaned, and neither are those of a `RawElement`, which only writes its content when it was not adopted or when the value changes.
+  Otherwise it is cloned from the HTML parsed through a `<template>`, which parses any context including table rows, once per distinct chunk: the HTML of a
+  `StaticHtml` is meant to be a constant. The children of a static node are never walked or cleaned, and neither are those of a `RawElement`, which only
+  writes its content when it was not adopted or when the value changes.
 - The children nothing claimed are removed when the cursor leaves an element, and those of the root before any effect runs, so the nodes a `mount` block
   adds stay.
 
-A branch and the items of a loop are delimited by empty text nodes, which the browser adds while hydrating. Nodes created after hydration are inserted
-before those anchors.
+A branch, a list and the content of an `Await` are delimited by empty text nodes, which the browser adds while hydrating. Nodes created after hydration
+are inserted before those anchors. An item of a list has no node of its own: it is the range from its first to its last node, which stay the same since
+what can change inside it sits between anchors. An item that builds no node gets an empty text node. Code that replaces the first or last element of an
+item, like a library that swaps an element for an icon, breaks the list.
+
+A list that changes keeps the items at both ends that didn't move, then moves only those outside a longest sequence still in order. Emptying a list that is
+the only content of its element removes every node in one write.
 
 Mismatch policy: structure is always repaired, state-driven text and attributes are rewritten. Two things are not repaired: attributes present only in the
 server HTML, and the content of a static chunk when another chunk with the same tag sits at the same position. Both mean that the server and the client
@@ -254,6 +264,9 @@ directly, and site builds [minify](development.md#minification) the result.
 - **`kotlin-browser` types.** Components get typed events and elements and current web APIs, which the DOM bindings of the standard library lack.
 - **No hydration markers.** The server writes the HTML a person would write, the client matches it by walking the tree. Markers would add bytes to every
   page.
+- **Linked subscriptions.** The reactive graph links each source to its readers through linked lists, in the style of alien-signals: a run that reads
+  what the previous one read allocates nothing, and leaving a source takes the same time whatever the number of its readers. With arrays, selecting a row
+  of a 10,000 row table took 179 ms, against 20 ms with links (see [Table operations](#table-operations)).
 - **Property event handlers.** See `on` above. Listener modifiers (`once`, `passive`) will switch to `addEventListener` with an `AbortSignal`.
 - **Compose stays usable, outside the runtime.** Lithe nodes are plain DOM nodes and `hydrate` takes any element, so `runtime-compose` is two short
   functions, and the runtime has no Compose dependency, see [Compose](#compose).
@@ -279,6 +292,33 @@ every build passes the same behavior checks. Values are medians.
 Changes measured without a visible effect on hydration (60 interleaved loads each), so they are not in the runtime: skipping the property reference
 Kotlin/JS builds on every read of a `by` variable, skipping the space normalizing of class lists, computing the root `style` custom properties with one
 join, and a disposable interface in place of bound references like `::dispose`.
+
+### Table operations
+
+Measured on 2026-11-26 on the same machine, headless Chrome, with the [benchmarks](development.md#benchmarks), against the same page written with
+Svelte 5.59.2 and hydrated. Times are medians in ms of the script (the handler and the DOM writes, without style and layout) over 20 runs, 10 for the
+rows marked 10k.
+
+| Operation                  | Lithe | Svelte |
+|----------------------------|------:|-------:|
+| Hydrate 1k rows (40 loads) |  30.6 |   15.6 |
+| Create 1k rows             |  16.6 |    7.5 |
+| Replace 1k rows            |  23.3 |   13.2 |
+| Update every 10th row      |   1.2 |    1.0 |
+| Select a row               |   2.3 |    1.0 |
+| Swap two rows              |   0.6 |    0.6 |
+| Move the last row first    |   0.7 |    0.6 |
+| Reverse 1k rows            |   8.5 |   47.5 |
+| Remove a row               |   0.7 |    0.6 |
+| Append 1k rows             |  12.6 |    8.1 |
+| Clear 1k rows              |   7.4 |    6.8 |
+| Create 10k rows            | 136.1 |   74.6 |
+| Select a row of 10k        |  20.2 |    6.5 |
+| Clear 10k rows             |  72.3 |   67.8 |
+| Heap with 10k rows (MB)    |  16.4 |   13.0 |
+| `app.mjs` (gzip, bytes)    | 24,512 | 24,689 |
+
+Creating rows is where Lithe is behind: it creates each element and its attributes one call at a time, where Svelte clones a parsed template per row.
 
 ## Bundle size
 

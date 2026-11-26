@@ -25,7 +25,7 @@ internal object DocumentHead {
 	/** Where one block builds its elements, [hydrating] is true while the server rendered what is being built. */
 	fun block(hydrating: () -> Boolean): Ui = BlockUi(blocks++, hydrating)
 
-	private fun elements() = document.head.querySelectorAll(":scope > *").let { nodes -> List(nodes.length) { nodes[it] as Element } }
+	private fun elements() = document.head.querySelectorAll(":scope > *").let { nodes -> List(nodes.length) { nodes[it] } }
 
 	/** Puts [element] in the head, and returns what takes it out. */
 	private fun add(block: Int, element: Element, hydrating: Boolean): () -> Unit {
@@ -72,7 +72,7 @@ internal object DocumentHead {
 		private inline fun build(tag: String, noinline attrs: ElementScope.() -> Unit, content: () -> Unit) {
 			current = document.createElement(tag)
 			val element = current
-			DomElementScope(element, created = true).attrs()
+			DomElementScope(element, tag, created = true).attrs()
 			content()
 			onDispose(add(block, element, hydrating()))
 		}

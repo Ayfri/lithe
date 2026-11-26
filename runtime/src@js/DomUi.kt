@@ -1,9 +1,11 @@
 package io.github.ayfri.lithe
 
+import js.collections.JsMap
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import web.components.HTMLTemplateElement
+import web.dom.ChildNode
 import web.dom.Element
 import web.dom.Node
 import web.dom.document
@@ -14,10 +16,16 @@ import web.dom.Text as DomText
 /** Reports an error like an uncaught one, without stopping what runs. */
 private external fun reportError(error: Throwable)
 
+/** The nodes from [first] to [last] included, set by [DomUi.range]. */
+internal open class NodeRange {
+	lateinit var first: Node
+	lateinit var last: Node
+}
+
 /**
  * Builds the DOM. While hydrating, it adopts the server's nodes in document order instead of creating them: [next] is the next node to claim in the
- * current parent, and after hydration the node new ones are inserted before. A range of nodes that can change, a branch or a list item, sits between two
- * empty text nodes that stay in place.
+ * current parent, and after hydration the node new ones are inserted before. A branch or a list, whose nodes can change, sits between two empty text
+ * nodes that stay in place.
  */
 internal class DomUi(root: Element) : Ui() {
 	private var hydrating = true
@@ -30,7 +38,7 @@ internal class DomUi(root: Element) : Ui() {
 	override fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) {
 		val adopted = adopt(tag)
 		val element = adopted ?: document.createElement(tag)
-		DomElementScope(element, created = adopted == null).attrs()
+		DomElementScope(element, tag, created = adopted == null).attrs()
 		inside(element, content)
 		if (adopted == null) insert(element)
 	}
@@ -38,7 +46,7 @@ internal class DomUi(root: Element) : Ui() {
 	override fun rawElement(tag: String, attrs: ElementScope.() -> Unit, html: () -> String) {
 		val adopted = adopt(tag)
 		val element = adopted ?: document.createElement(tag)
-		DomElementScope(element, created = adopted == null).attrs()
+		DomElementScope(element, tag, created = adopted == null).attrs()
 		/** An adopted element keeps what the server wrote until the value changes, its children are never walked. */
 		var keep = adopted != null
 		Effect {
@@ -78,9 +86,7 @@ internal class DomUi(root: Element) : Ui() {
 				return
 			}
 		}
-		/** A template parses any context, including table rows. */
-		template.innerHTML = HtmlSource(html)
-		insert(template.content.firstChild!!)
+		insert(document.importNode(parsed(html), true))
 	}
 
 	override fun choose(branch: () -> Int, content: (Int) -> Unit) = rebuild(branch) { if (it >= 0) content(it) }
@@ -91,7 +97,7 @@ internal class DomUi(root: Element) : Ui() {
 	private fun <T> rebuild(value: () -> T, content: (T) -> Unit) {
 		val derived = Derived(value)
 		val start = anchor()
-		var end: DomText? = null
+		var end: Node? = null
 		Effect {
 			val current = derived.value
 			val render = { untracked { content(current) } }
@@ -106,56 +112,11 @@ internal class DomUi(root: Element) : Ui() {
 
 	override fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit) {
 		val list = Derived(items)
-		val start = anchor()
-		var end: DomText? = null
-		var rows = LinkedHashMap<Any?, Row<T>>()
-		fun keyOf(index: Int, item: T) = if (key == null) index else key(item)
-		fun create(item: T): Row<T> {
-			val scope = Scope()
-			val state = State(item)
-			val first = anchor()
-			scope.run { content { state.value } }
-			return Row(scope, state, first, anchor())
-		}
-		onDispose {
-			for (row in rows.values) row.scope.dispose()
-			end?.let { removeBetween(start, it) }
-		}
+		val block = EachBlock(this, anchor(), key, content)
+		onDispose(block::dispose)
 		Effect {
 			val values = list.value
-			untracked {
-				val tail = end
-				if (tail == null) {
-					values.forEachIndexed { index, item -> check(rows.put(keyOf(index, item), create(item)) == null) { DUPLICATE_KEY } }
-					end = anchor()
-					return@untracked
-				}
-				val keys = values.mapIndexed(::keyOf)
-				val kept = keys.toHashSet()
-				check(kept.size == keys.size) { DUPLICATE_KEY }
-				for ((rowKey, row) in rows) if (rowKey !in kept) {
-					row.scope.dispose()
-					removeBetween(row.first, row.last)
-					row.first.remove()
-					row.last.remove()
-				}
-				val updated = LinkedHashMap<Any?, Row<T>>()
-				/** From the end, so every row only has to sit right before the one after it. */
-				var before: Node = tail
-				for (index in values.indices.reversed()) {
-					val row = rows[keys[index]]?.also {
-						it.state.value = values[index]
-						if (it.last.nextSibling != before) move(it.first, it.last, before)
-					} ?: run {
-						lateinit var created: Row<T>
-						at(before) { created = create(values[index]) }
-						created
-					}
-					updated[keys[index]] = row
-					before = row.first
-				}
-				rows = updated
-			}
+			untracked { block.show(values) }
 		}
 	}
 
@@ -189,7 +150,7 @@ internal class DomUi(root: Element) : Ui() {
 			if (state == SERVER) return@rebuild
 			val replaced = server
 			server = null
-			replaced?.forEach { it.parentNode?.removeChild(it) }
+			replaced?.forEach { it.unsafeCast<ChildNode>().remove() }
 			replacing = replaced != null
 			try {
 				when (state) {
@@ -210,6 +171,8 @@ internal class DomUi(root: Element) : Ui() {
 	private fun skipAwait(): List<Node>? {
 		var node = next
 		if (node !is DomComment || node.data != "[") return null
+		/** The server nodes go away later, so a range that starts here, like a list row, needs a first node that stays. */
+		anchor()
 		val nodes = ArrayList<Node>()
 		var depth = 0
 		do {
@@ -252,10 +215,19 @@ internal class DomUi(root: Element) : Ui() {
 		return document.createTextNode(value).also(::insert)
 	}
 
-	private fun anchor() = document.createTextNode("").also(::insert)
+	fun anchor(): Node = document.createTextNode("").also(::insert)
 
 	private fun insert(node: Node) {
 		parent.insertBefore(node, next)
+	}
+
+	/** Runs [content] and sets [range] to the nodes it built, or to an anchor when it built none. */
+	fun range(range: NodeRange, content: () -> Unit) {
+		val before = if (next == null) parent.lastChild else next!!.previousSibling
+		content()
+		val built = if (before == null) parent.firstChild else before.nextSibling
+		range.first = if (built == null || built == next) anchor() else built
+		range.last = if (next == null) parent.lastChild!! else next!!.previousSibling!!
 	}
 
 	/** Builds the children of [element], and while hydrating removes the server children nothing claimed. */
@@ -271,7 +243,7 @@ internal class DomUi(root: Element) : Ui() {
 	}
 
 	/** Runs [content] later, creating nodes before [anchor]. */
-	private inline fun at(anchor: Node, content: () -> Unit) {
+	fun <T> at(anchor: Node, content: () -> T): T {
 		val outerHydrating = hydrating
 		val outerParent = parent
 		val outerNext = next
@@ -279,7 +251,7 @@ internal class DomUi(root: Element) : Ui() {
 		parent = anchor.parentNode!!
 		next = anchor
 		try {
-			content()
+			return content()
 		} finally {
 			hydrating = outerHydrating
 			parent = outerParent
@@ -291,50 +263,43 @@ internal class DomUi(root: Element) : Ui() {
 		var node = next
 		while (node != null && node !is Element) {
 			val following = node.nextSibling
-			parent.removeChild(node)
+			node.unsafeCast<ChildNode>().remove()
 			node = following
 		}
 		next = node
 	}
 
 	private fun removeRest() {
-		var node = next
-		while (node != null) {
-			val following = node.nextSibling
-			parent.removeChild(node)
-			node = following
-		}
+		removeUntil(next, null)
 		next = null
 	}
 
-	private fun removeBetween(start: Node, end: Node) {
-		var node = start.nextSibling
+	fun removeBetween(start: Node, end: Node) = removeUntil(start.nextSibling, end)
+
+	/** Removes [first] and its following siblings, up to [end] excluded. */
+	private fun removeUntil(first: Node?, end: Node?) {
+		var node = first
 		while (node != null && node != end) {
 			val following = node.nextSibling
-			node.parentNode?.removeChild(node)
+			node.unsafeCast<ChildNode>().remove()
 			node = following
 		}
 	}
 
-	private fun move(first: Node, last: Node, before: Node) {
-		val target = before.parentNode!!
-		var node = first
-		while (true) {
-			val following = node.nextSibling
-			target.insertBefore(node, before)
-			if (node == last) return
-			node = following!!
-		}
-	}
-
-	private class Row<T>(val scope: Scope, val state: State<T>, val first: DomText, val last: DomText)
-
 	private companion object {
-		const val DUPLICATE_KEY = "Two items of a `@for` have the same key."
 		const val SERVER = 0
 		const val PENDING = 1
 		const val LOADED = 2
 		const val FAILED = 3
 		val template by lazy { document.createElement("template").unsafeCast<HTMLTemplateElement>() }
+
+		/** The node of each static chunk parsed so far: cloning it is cheaper than parsing it again, and a list uses a chunk once per row. */
+		val chunks = JsMap<String, Node>()
+
+		/** A template parses any context, including table rows. */
+		fun parsed(html: String): Node = chunks.get(html) ?: run {
+			template.innerHTML = HtmlSource(html)
+			template.content.firstChild!!.also { chunks.set(html, it) }
+		}
 	}
 }

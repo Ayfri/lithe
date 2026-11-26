@@ -33,7 +33,7 @@ class ReactivityTest {
 		flush()
 		assertEquals(listOf("2", "4"), log)
 		scope.dispose()
-		assertEquals(0, shared.sources.size, "nothing reads it anymore, so it lets go of its sources")
+		assertEquals(0, shared.computation.sourceCount(), "nothing reads it anymore, so it lets go of its sources")
 	}
 
 	@Test
@@ -279,9 +279,9 @@ class ReactivityTest {
 			val quadrupled by derived { doubled * 2 }
 			Effect { log += "$quadrupled"; Effect { log += "$doubled $count" } }
 		}
-		assertEquals(2, source.observers.size)
+		assertEquals(2, source.observerCount())
 		scope.dispose()
-		assertEquals(0, source.observers.size)
+		assertEquals(0, source.observerCount())
 	}
 
 	@Test
