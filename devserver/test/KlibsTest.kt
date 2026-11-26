@@ -17,9 +17,9 @@ class KlibsTest {
 
 	@Test
 	fun resolvedVersionWinsOverTheRequestedOne() {
-		val resolved = klib("org.jetbrains.kotlin", "kotlin-stdlib-js", "2.4.20")
+		val resolved = klib("org.jetbrains.kotlin", "kotlin-stdlib-js", "2.4.21")
 		klib("org.jetbrains.kotlin", "kotlin-stdlib-js", "2.3.20")
-		val tree = "╰─── org.jetbrains.kotlin:kotlin-stdlib-js:2.3.20 -> 2.4.20"
+		val tree = "╰─── org.jetbrains.kotlin:kotlin-stdlib-js:2.3.20 -> 2.4.21"
 		assertEquals(listOf(resolved), klibsOf(tree, cache))
 	}
 
@@ -36,15 +36,15 @@ class KlibsTest {
 
 	@Test
 	fun excludedArtifactsAreSkippedWithTheirSubtree() {
-		val stdlib = klib("org.jetbrains.kotlin", "kotlin-stdlib-js", "2.4.20")
+		val stdlib = klib("org.jetbrains.kotlin", "kotlin-stdlib-js", "2.4.21")
 		val resources = klib("org.jetbrains.compose.components", "components-resources-js", "1.12.1")
 		val ui = klib("org.jetbrains.compose.ui", "ui-js", "1.12.1")
 		val tree = """
 			├─── org.jetbrains.compose.components:components-resources-js:1.12.1
 			│    ├─── org.jetbrains.compose.ui:ui-js:1.12.1
 			│    │    ╰─── org.jetbrains.compose.ui:ui-text-js:1.12.1
-			│    ╰─── org.jetbrains.kotlin:kotlin-stdlib-js:2.4.20
-			╰─── org.jetbrains.kotlin:kotlin-stdlib-js:2.4.20
+			│    ╰─── org.jetbrains.kotlin:kotlin-stdlib-js:2.4.21
+			╰─── org.jetbrains.kotlin:kotlin-stdlib-js:2.4.21
 		""".trimIndent()
 		assertEquals(listOf(stdlib), klibsOf(tree, cache, setOf("components-resources-js")))
 		assertEquals(listOf(resources, ui, stdlib), klibsOf(tree, cache))

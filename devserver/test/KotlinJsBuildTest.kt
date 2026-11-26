@@ -30,7 +30,7 @@ class KotlinJsBuildTest {
 	private fun start(): KotlinJsBuild {
 		val wrapper = repo.resolve(if (System.getProperty("os.name").startsWith("Windows")) "kotlin.bat" else "kotlin")
 		assumeTrue(Files.isRegularFile(wrapper) && Files.isDirectory(repo.resolve("examples/hello")), "No toolchain project at $repo")
-		for (name in listOf("kotlin", "kotlin.bat")) repo.resolve(name).toFile().copyTo(project.resolve(name).toFile())
+		for (name in listOf("kotlin", "kotlin.bat", "kotlin.module-template.yaml")) repo.resolve(name).toFile().copyTo(project.resolve(name).toFile())
 		for (module in listOf("runtime", "examples/hello")) repo.resolve(module).toFile().copyRecursively(project.resolve(module).toFile())
 		project.resolve("project.yaml").writeText("modules:\n  - examples/hello\n  - runtime\n")
 		val options = DevServerOptions.parse(listOf("--module", "examples/hello", "--project", project.toString()), project)

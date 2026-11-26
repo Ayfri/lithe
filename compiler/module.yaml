@@ -1,5 +1,8 @@
 product: jvm/lib
 
+apply:
+  - ../kotlin.module-template.yaml
+
 test-dependencies:
   - ../runtime
 

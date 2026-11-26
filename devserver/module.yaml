@@ -1,5 +1,8 @@
 product: jvm/app
 
+apply:
+  - ../kotlin.module-template.yaml
+
 dependencies:
-  - org.jetbrains.kotlin:kotlin-build-tools-api:2.4.20
-  - org.jetbrains.kotlin:kotlin-build-tools-impl:2.4.20: runtime-only
+  - org.jetbrains.kotlin:kotlin-build-tools-api:2.4.21
+  - org.jetbrains.kotlin:kotlin-build-tools-impl:2.4.21: runtime-only
