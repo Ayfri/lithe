@@ -431,9 +431,8 @@ with its arguments. The markup follows the arguments: when a value passed to `@r
 
 ## Head
 
-`@head { }` holds elements for the page's `<head>`: title, meta tags, canonical link, OpenGraph. Any component can use it, static rendering moves its
-content into the page's `<head>`. When several components set the same `<title>`, or a `<meta>` with the same `name` or `property`, the most deeply
-nested component wins. Values that read state update in the browser when the state changes.
+`@head { }` holds elements for the page's `<head>`: title, meta tags, canonical link, OpenGraph, JSON-LD. Any component can use it, static rendering
+moves its content into the page's `<head>`, and values that read state update in the browser when the state changes.
 
 ```html
 <script compose>
@@ -448,6 +447,20 @@ nested component wins. Values that read state update in the browser when the sta
 
 <article>...</article>
 ```
+
+- `@head` goes at the top level of the markup, outside every element and block. A condition goes inside it.
+- It holds `<title>`, `<meta>`, `<link>`, `<script>` and `<style>`, in `@if` and `@for` blocks if needed. Those elements take text and attributes, no
+  event, binding or spread. The component's `<style>` block doesn't apply to them. `<base>` and `<meta charset>` go in `resources/index.html`, because the
+  browser reads them before the rest of the head.
+- These elements replace one another: the `<title>`, a `<meta>` with the same `name`, `property` or `http-equiv`, and the canonical `<link>`. Their
+  `name`, `property`, `http-equiv` and `rel` are constant.
+- When several components set the same one, the most deeply nested component wins, and between two components that don't contain each other, the last
+  rendered one. The one component that wins keeps all its elements, so it can list several `og:image`, but a page has a single title. When it leaves, the
+  one it replaced comes back.
+- The element of the page's template comes back too once no component sets its key, unless static rendering set that key: the build then takes the
+  template's element out of the page, and bringing it back isn't possible yet because the browser never receives it.
+- Every other element is added as it is. It can't hold Kotlin values, which isn't possible yet because the browser finds the server element by its
+  content.
 
 ## Style
 

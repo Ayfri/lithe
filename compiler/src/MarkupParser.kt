@@ -189,13 +189,16 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 	/** The content of a raw text element, which is never parsed, up to its end tag which is consumed. */
 	private fun rawContent(tag: String, tagStart: Int): Span {
 		val start = pos
-		val end = Regex("</${Regex.escape(tag)}(?=[\\s>])", RegexOption.IGNORE_CASE).find(text, start)
+		/** What ends the element in HTML, so the content can be written into the page as it is. */
+		val end = Regex("</${Regex.escape(tag)}(?=[\\s/>])", RegexOption.IGNORE_CASE).find(text, start)
 		if (end == null) {
 			error(Span(tagStart, tagStart + tag.length + 1), "`<$tag>` is never closed")
 			pos = text.length
 			return Span(start, text.length)
 		}
-		pos = text.indexOf('>', end.range.first).let { if (it < 0) text.length else it + 1 }
+		pos = end.range.last + 1
+		skipWhitespace()
+		expect('>')
 		return Span(start, end.range.first)
 	}
 

@@ -61,6 +61,7 @@ fun Counter() {
 - `Each(items, key, content)` builds `content` once per item, which it reads through an accessor. With a `key`, reordering moves the nodes of an item, and
   a new value for the same key updates the item in place. Without a key an item is identified by its position. Two items with the same key are an error.
 - `loopItems(x)` gives the list `Each` takes from what a `for` loop accepts: an `Iterable`, a `Map`, an array, a `Sequence` or a `CharSequence`.
+- `Head(content)` builds elements of the document `<head>`, see [Head](#head).
 
 `@Markup` marks the type of a prop that receives markup. The compiler gives each of its parameters as an accessor.
 
@@ -84,7 +85,9 @@ fun Counter() {
 
 ## Server rendering
 
-`renderToString(content)` (JVM) runs `content` and writes the HTML as it goes:
+`renderPage(content)` (JVM) runs `content` and writes the HTML as it goes. It returns the `body`, the `head` (the elements of the `Head` blocks, one per
+line) and `removeReplaced(template)`, which takes out of a page template the head elements that `head` sets too. `renderToString(content)` is the body
+alone.
 
 - Text escapes `&` and `<`, attribute values (always double-quoted) escape `&` and `"`. `appendEscaped` is public so that a compiler producing `StaticHtml`
   strings writes the same bytes.
@@ -126,7 +129,8 @@ before those anchors.
 
 Mismatch policy: structure is always repaired, state-driven text and attributes are rewritten. Two things are not repaired: attributes present only in the
 server HTML, and the content of a static chunk when another chunk with the same tag sits at the same position. Both mean that the server and the client
-rendered different pages.
+rendered different pages. Since an element is adopted by its tag, a list that is shorter in the server HTML lets a row take the following element of the
+same tag, which then keeps the attributes the server gave it.
 
 ### HTML that parses back to the same tree
 
@@ -136,6 +140,20 @@ Hydration relies on the browser parsing the server HTML into the tree that was r
 - A `<p>` is closed by a following block element, nested `<a>` and `<form>` elements are split by the parser.
 - The children of `<noscript>` and `<template>` are `StaticHtml`, their content is not part of the DOM tree.
 - Dynamic SVG isn't possible yet because elements need `createElementNS`. Static SVG works through `StaticHtml`.
+
+## Head
+
+`Head(content)` builds the elements of `content` for the `<head>` of the page, the [`@head` block](syntax.md#head) of a component. Each call is a block,
+numbered in the order it runs. A component calls it before building its markup, so the block of a component comes before those of the components it
+contains. Among the elements with the same key (the `title`, a `meta` by `name`, `property` or `http-equiv`, the canonical `link`), those of the highest
+block stay, and a single title.
+
+- On the JVM, `renderPage` returns the elements that stay in `head`. A [site build](development.md#static-sites) writes them at the end of the template's
+  `<head>`, without the template's own elements of the same keys.
+- In the browser, each block builds its elements apart from the page and puts the winning ones in `document.head`. There is no marker: while hydrating,
+  the server elements of a key are replaced by the client ones, and an element without a key takes over the server element equal to it, so a script
+  doesn't run twice. The elements the page has for a key that a block first sets after hydration come back once no block sets it. A key set during static
+  rendering has none to bring back, since the site build removed it from the template.
 
 ## Compose
 
@@ -203,8 +221,8 @@ directly, and site builds [minify](development.md#minification) the result.
 
 ## Decisions
 
-- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 205 ms to hydrate on a
-  CPU slowed 4 times, against 20.8 KB and 60 ms for this runtime (see [Performance](#performance)).
+- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 206 ms to hydrate on a
+  CPU slowed 4 times, against 20.8 KB and 61 ms for this runtime (see [Performance](#performance)).
 - **A component runs once.** Only the lambdas that read state run again, so there is no re-rendering to memoize against. A plain `val` that reads state
   keeps its first value, which the compiler reports.
 - **Context parameter over a global.** `Ui` is a context parameter: components stay plain functions, and the JVM renders several pages at once.
@@ -224,12 +242,12 @@ every build passes the same behavior checks. Values are medians.
 
 | Build   | Brotli     | CPU | Hydrate | Navigation to hydrated | Click to DOM | Navigation to hydrated, slow 4G |
 |---------|-----------:|----:|--------:|-----------------------:|-------------:|--------------------------------:|
-| Lithe   |  20,758 B  | 1x  | 10.3 ms |                66.1 ms |       2.3 ms |                        481.6 ms |
-| Svelte  |  21,988 B  | 1x  |  7.2 ms |                63.4 ms |       2.0 ms |                        481.2 ms |
-| Compose | 119,700 B  | 1x  | 36.3 ms |                97.8 ms |      12.1 ms |                       1013.4 ms |
-| Lithe   |  20,758 B  | 4x  | 60.3 ms |               125.9 ms |      15.1 ms |                        578.8 ms |
-| Svelte  |  21,988 B  | 4x  | 41.5 ms |               103.7 ms |      13.9 ms |                        561.7 ms |
-| Compose | 119,700 B  | 4x  | 197.9 ms |              424.2 ms |      69.3 ms |                       1200.3 ms |
+| Lithe   |  20,808 B  | 1x  |  9.5 ms |                64.4 ms |       2.2 ms |                        477.7 ms |
+| Svelte  |  21,988 B  | 1x  |  6.8 ms |                61.4 ms |       1.9 ms |                        479.8 ms |
+| Compose | 119,700 B  | 1x  | 37.2 ms |               100.6 ms |      12.1 ms |                       1005.7 ms |
+| Lithe   |  20,808 B  | 4x  | 60.8 ms |               125.9 ms |      15.8 ms |                        581.1 ms |
+| Svelte  |  21,988 B  | 4x  | 42.8 ms |               107.4 ms |      15.3 ms |                        562.6 ms |
+| Compose | 119,700 B  | 4x  | 205.8 ms |              442.7 ms |      70.7 ms |                       1198.8 ms |
 
 40 loads on localhost, 15 on Chrome's slow 4G preset (150 ms round trip, 1.6 Mbit/s).
 
@@ -251,7 +269,7 @@ Measured on 2026-11-26 with Kotlin 2.4.21 and esbuild 0.28.2, on the smallest ex
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |    130,148 | 24,733 | 20,591 |  257,688 | 42,520 | 34,430 |
-| `esbuild --minify` alone                            |     52,436 | 15,633 | 14,010 |  102,610 | 27,352 | 23,686 |
-| **As the site build writes it**                     |     39,565 | 13,558 | 12,099 |   76,178 | 23,566 | 20,758 |
-| Same, with the numbered fields renamed too (unsafe) |     36,526 | 13,129 | 11,685 |   70,450 | 22,756 | 20,096 |
+| As linked                                           |    130,204 | 24,752 | 20,609 |  258,236 | 42,709 | 34,522 |
+| `esbuild --minify` alone                            |     52,477 | 15,644 | 14,041 |  102,847 | 27,443 | 23,793 |
+| **As the site build writes it**                     |     39,606 | 13,575 | 12,112 |   76,416 | 23,645 | 20,808 |
+| Same, with the numbered fields renamed too (unsafe) |     36,553 | 13,135 | 11,692 |   70,664 | 22,852 | 20,238 |

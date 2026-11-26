@@ -35,6 +35,9 @@ internal class Emitter(
 	/** The outermost elements of the markup, which carry the custom properties of the style block. */
 	private val roots: MutableSet<ElementNode> = Collections.newSetFromMap(IdentityHashMap())
 
+	/** Inside `@head`, where every element is built on its own and no style applies. */
+	private var inHead = false
+
 	fun emit(): String {
 		if (stylesheet?.variables?.isNotEmpty() == true) findRoots(file.markup)
 		if (platform == Platform.Jvm) stylesheet?.let(::styles)
@@ -106,7 +109,16 @@ internal class Emitter(
 			code(statement.code)
 			writer.line(scriptLine(statement))
 		}
-		nodes(file.markup)
+		val (heads, markup) = file.markup.partition { it is HeadNode }
+		/** Before the markup, so a block runs before the ones of the components it contains, which then win over it. */
+		for (head in heads) head(head as HeadNode)
+		nodes(markup)
+	}
+
+	private fun head(node: HeadNode) {
+		inHead = true
+		writer.block("${use("Head")} {") { nodes(node.children) }
+		inHead = false
 	}
 
 	private fun scriptLine(statement: Statement): String {
@@ -129,6 +141,7 @@ internal class Emitter(
 
 	private fun findRoots(nodes: List<Node>) {
 		for (node in nodes) {
+			if (node is HeadNode) continue
 			if (node !is ElementNode) node.withChildren { it.also(::findRoots) }
 			else if (node.tag !in UNRENDERED) roots += node
 		}
@@ -260,7 +273,7 @@ internal class Emitter(
 	}
 
 	private fun element(element: ElementNode) {
-		if (element.isStatic() && element !in roots) {
+		if (!inHead && element.isStatic() && element !in roots) {
 			writer.line("${use("StaticHtml")}(${literal(scoped(element).toHtml())})")
 			return
 		}
@@ -306,7 +319,7 @@ internal class Emitter(
 
 	/** The attribute calls of an element, in source order: a constant one is written once, a [dynamic] one follows the state it reads. */
 	private fun attributeLines(element: ElementNode): List<String> {
-		val scope = stylesheet?.takeIf { it.scopes(element) }?.scope
+		val scope = stylesheet?.takeIf { !inHead && it.scopes(element) }?.scope
 		val spread = element.attributes.any { it is SpreadAttr }
 		val declarations = styleDeclarations(element)
 		val lines = ArrayList<String>()

@@ -44,10 +44,8 @@ private fun StringBuilder.writeElement(element: ElementNode) {
 
 	val contentStart = length
 	for (child in element.children) when (child) {
-		is TextNode -> if (tag in RAW_TEXT_ELEMENTS) {
-			require(!child.value.contains("</$tag", ignoreCase = true)) { "The content of <$tag> can't contain its own end tag." }
-			append(child.value)
-		} else appendEscaped(child.value, attribute = false)
+		/** The parser ends a raw text element at its end tag, so its text never holds one. */
+		is TextNode -> if (tag in RAW_TEXT_ELEMENTS) append(child.value) else appendEscaped(child.value, attribute = false)
 		is CommentNode -> append("<!--").append(child.text).append("-->")
 		is ElementNode -> writeElement(child)
 		else -> error("toHtml needs a static element")

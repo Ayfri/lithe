@@ -67,7 +67,7 @@ class SiteBuild(
 		render.createDirectories()
 		KotlinJvmBuild(modules, toolchain, mavenCache, jvmSources).use { jvm ->
 			val classpath = jvm.classpath() ?: return false
-			timed("render") { render(classpath, render) }
+			timed("render") { render(classpath, render, template) }
 		}
 
 		val client = KotlinJsBuild(modules, work.resolve("js"), toolchain, mavenCache, release = true, outputName = "app", generated = jsSources)
@@ -75,7 +75,7 @@ class SiteBuild(
 		contextOf<StringBuilder>().appendLine(link.log)
 		if (!link.ok) return false
 
-		page(html, render, client.output)
+		page(render, client.output)
 		return true
 	}
 
@@ -100,26 +100,33 @@ class SiteBuild(
 		return components.takeUnless { failed }
 	}
 
-	/** The JVM entry point: writes the rendered app and the stylesheet of every component, sorted by path, into the folder it is given. */
+	/**
+	 * The JVM entry point: writes the rendered app, its head elements, the template without the ones they replace and the stylesheet of every component,
+	 * sorted by path, into the folder it is given.
+	 */
 	private fun server(components: List<Component>): String {
 		val styles = components.sortedBy { "${it.module.name}/${it.source.id}" }.mapNotNull { component ->
 			component.compiled.stylesheet?.let { name -> listOf(component.source.packageName, name).filter { it.isNotEmpty() }.joinToString(".") }
 		}
 		return """
-			import io.github.ayfri.lithe.renderToString
+			import io.github.ayfri.lithe.renderPage
 			import java.io.File
 
 			fun main(args: Array<String>) {
-				File(args[0], "app.html").writeText(renderToString { App() })
+				val page = renderPage { App() }
+				File(args[0], "app.html").writeText(page.body)
+				File(args[0], "head.html").writeText(page.head)
+				File(args[0], "template.html").writeText(page.removeReplaced(File(args[1]).readText()))
 				File(args[0], "app.css").writeText(listOf<String>(${styles.joinToString()}).joinToString(""))
 			}
 		""".trimIndent()
 	}
 
 	context(log: StringBuilder)
-	private fun render(classpath: List<Path>, output: Path) {
+	private fun render(classpath: List<Path>, output: Path, template: Path) {
 		val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
-		val process = ProcessBuilder(java, "-Dfile.encoding=UTF-8", "-cp", classpath.joinToString(System.getProperty("path.separator")), "LitheServerKt", "$output")
+		val cp = classpath.joinToString(System.getProperty("path.separator"))
+		val process = ProcessBuilder(java, "-Dfile.encoding=UTF-8", "-cp", cp, "LitheServerKt", "$output", "$template")
 			.redirectErrorStream(true)
 			.start()
 		process.outputStream.close()
@@ -128,7 +135,7 @@ class SiteBuild(
 		log.append(messages)
 	}
 
-	private fun page(template: String, render: Path, script: Path) {
+	private fun page(render: Path, script: Path) {
 		dist.toFile().deleteRecursively()
 		dist.createDirectories()
 		val resources = app.dir.resolve("resources")
@@ -142,9 +149,11 @@ class SiteBuild(
 		Files.copy(script.resolve("app.mjs"), dist.resolve("app.mjs"))
 
 		val links = (if (css.isEmpty()) "" else "<link rel=\"stylesheet\" href=\"app.css\">\n") + "<script type=\"module\" src=\"app.mjs\"></script>\n"
-		val head = template.indexOf("</head>")
-		val page = template.substring(0, head) + links + template.substring(head)
-		dist.resolve("index.html").writeText(page.replace(APP, render.resolve("app.html").readText()))
+		val template = render.resolve("template.html").readText()
+		val end = template.indexOf("</head>")
+		/** The placeholder is only replaced after the head, whose elements can hold any text. */
+		val body = template.substring(end).replace(APP, render.resolve("app.html").readText())
+		dist.resolve("index.html").writeText(template.substring(0, end) + render.resolve("head.html").readText() + links + body)
 	}
 
 	private companion object {

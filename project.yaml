@@ -9,6 +9,7 @@ modules:
   - examples/features/compose
   - examples/features/effects
   - examples/features/flow
+  - examples/features/head
   - examples/features/markup
   - examples/features/state
   - examples/features/styles

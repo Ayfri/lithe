@@ -71,7 +71,9 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
 - Elements: duplicate attributes, a `value` attribute on `<textarea>` or `<select>`, and custom events (`@my-event`).
 - `@@value` sits on a text input or a `<textarea>`, `@@checked` on a checkbox, without the attribute or the event they own.
 - `@html` is the only child of an element.
-- The file name: an uppercase identifier that is not one of `Text`, `Element`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Ui` and `Markup`.
+- `@head` at the top level of the markup, with its elements, attributes and constant keys (see [Head](syntax.md#head)).
+- The file name: an uppercase identifier that is not one of `Text`, `Element`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Head`, `Ui` and
+  `Markup`.
 - The tree the browser parses back (see [Runtime](runtime.md#html-that-parses-back-to-the-same-tree)): nested `<a>`, `<button>` or `<form>`, a block
   element inside `<p>`, a `<li>`, `<dt>`, `<dd>`, `<option>` or heading the browser would close, `<tr>`, `<td>` and `<th>` outside their table parts, text or
   other elements directly in a table part, elements inside `<textarea>` or `<title>`, dynamic content inside `<noscript>`, `<template>`, `<svg>` or `<math>`.
@@ -136,6 +138,8 @@ fun Counter(
 - `@if` is a `Choose` over the branch index. Kotlin can't smart cast a delegated name, so a branch that checks one (`x != null`, `x is T`, and the `else` of
   `x == null` or `x !is T`) redeclares it with the checked type: `val x by derived { x!! }`.
 - `@for` is an `Each` over `loopItems(items)`, and each name of the pattern is a delegate of the item accessor.
+- Each `@head` is a `Head` call before the markup, so the block of a component runs before the ones of the components it contains. Its elements are never
+  `StaticHtml` and get no scope class.
 - The keys of `effect(a, b) { }` go in a lambda, `effect({ listOf<Any?>(a, b) }) { }`, so they are read again on every change.
 - A `;` goes before the cleanup lambda at the end of a `mount`, `effect` or `@this` block, which Kotlin would otherwise read as an argument of the line
   before.
@@ -158,7 +162,8 @@ through the runtime and compares the two outputs.
 
 ## Limits
 
-- `@await` and `@head` are parsed and reported as errors, they aren't possible yet because the emitter does not support them.
+- `@await` is parsed and reported as an error, it isn't possible yet because the emitter does not support it.
+- An element of `@head` that has no key (see [Head](syntax.md#head)) can't hold Kotlin values yet.
 - `@@` on an element works for `value` and `checked` only, other properties, radios and `@@value` on `<select>` aren't possible yet because the runtime has
   no binding for them. `@@value` binds a `String`.
 - `@html` next to other content isn't possible, it replaces the whole content of its element.

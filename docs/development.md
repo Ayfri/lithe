@@ -32,7 +32,7 @@ An app that renders to a static site is a `kmp/lib` module with the `jvm` and `j
 
 | File         | Content                                                                    |
 |--------------|----------------------------------------------------------------------------|
-| `index.html` | The page with the app rendered at build time, and the links of the two files below. |
+| `index.html` | The page with the app rendered at build time, its [`@head`](syntax.md#head) elements, which replace those of the template, and the links of the two files below. |
 | `app.css`    | The scoped styles of every component, only when a component has a style block. |
 | `app.mjs`    | The client, which hydrates the page. Linked with dead code removal and [minified](#minification). |
 
@@ -48,7 +48,7 @@ into the build cache and checks it against the registry checksum, so neither Nod
 - The polyfills of the ES2015 link are removed, because every Baseline browser has those functions. A polyfill the build doesn't know fails it, so a needed
   one is never dropped silently.
 - `--bundle` tree shakes and `--minify --target=es2022` minifies.
-- `--mangle-props=_k\$$` shortens the members Kotlin renames. Its numbered fields (`_1`) keep their names, which costs 0.7 KB (Brotli) on `todo`: the pattern
+- `--mangle-props=_k\$$` shortens the members Kotlin renames. Its numbered fields (`_1`) keep their names, which costs 0.6 KB (Brotli) on `todo`: the pattern
   that matches them also renames data keys like `address_line_1`, and a component reading such a key from JSON would break.
 
 esbuild is chosen over SWC for its speed, for about 2 KB of difference in output size on a Kotlin/JS site. A site ships no source map. The
@@ -80,7 +80,7 @@ warm JVM, after 2 warm-up builds, with an edit to the app before each one.
 | `markup` | 3,506 ms |     2,652 ms |        87 ms |           222 ms |                       464 ms |
 | `todo`   | 4,580 ms |     2,887 ms |       105 ms |           335 ms |                     1,132 ms |
 
-A `cli` run starts a new JVM, which compiles everything cold: a build of `markup` with an empty cache takes 27.4 s to 28.1 s (3 runs), of which about 1.4 s
+A `cli` run starts a new JVM, which compiles everything cold: a build of `markup` with an empty cache takes 28.3 s to 28.4 s (3 runs), of which about 1.4 s
 download and run esbuild.
 
 ## End to end tests
@@ -100,8 +100,8 @@ The tests are skipped when no Chrome is found, `CHROME` sets its path. A missing
 every example to `build/lithe/e2e-metrics.md`.
 
 The examples build in parallel, and a page is only tested and measured while none builds. An example whose inputs are unchanged since the last run reuses the
-[build cache](#build-cache): on the machine above, with every example but `compose`, a run takes 48 s to 51 s with an empty cache (3 runs) and a median
-of 9.2 s when nothing changed (8.8 s to 9.4 s, 10 runs).
+[build cache](#build-cache): on the machine above, a run of every test takes 66 s to 69 s with an empty cache (3 runs) and a median of 14.5 s when nothing
+changed (14.2 s to 15.2 s, 10 runs).
 `./kotlin test -m e2e --include-classes='*FlowTest'` runs one example.
 
 ## Tests on Kotlin/JS

@@ -17,7 +17,54 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		checkComponentName()
 		checkProps(file.props)
 		propNames = file.props.mapTo(HashSet()) { it.name }
-		return file.copy(markup = nodes(file.markup, Place()))
+		return file.copy(markup = file.markup.map { if (it is HeadNode) it.also { head -> headContent(head.children) } else node(it, Place()) })
+	}
+
+	/** `@head` holds elements of the document head, which the browser finds and replaces one by one. */
+	private fun headContent(nodes: List<Node>) {
+		for (node in nodes) when (node) {
+			is ElementNode -> headElement(node)
+			is IfNode, is ForNode -> node.withChildren { it.also(::headContent) }
+			is CommentNode -> Unit
+			/** Whitespace is still there, it is collapsed after the checks. */
+			is TextNode if node.value.isBlank() -> Unit
+			else -> diagnostics.error(node.span, "`@head` only holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}, `@if` and `@for`")
+		}
+	}
+
+	private fun headElement(element: ElementNode) {
+		val tag = element.tag
+		/** Static rendering writes the elements of `@head` at the end of the head, which is too late for these two. */
+		val early = if (tag == "base") "<base>" else "<meta charset>".takeIf { tag == "meta" && element.attributes.any { it.name == "charset" } }
+		if (early != null) {
+			diagnostics.error(element.span, "`$early` goes in `resources/index.html` because the browser reads it before the rest of the head")
+			return
+		}
+		if (tag !in HEAD_ELEMENTS) {
+			diagnostics.error(element.span, "`<$tag>` isn't possible in `@head`, which holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}")
+			return
+		}
+		val errors = diagnostics.list.size
+		checkDuplicates(element.attributes)
+		if (element.children.any { it !is TextNode && it !is ExprNode }) diagnostics.error(element.span, "`<$tag>` only holds text in `@head`")
+		for (attribute in element.attributes) {
+			if (attribute !is StaticAttr && attribute !is ExprAttr && attribute !is InterpolatedAttr) {
+				val described = if (attribute is SpreadAttr) "`{*...}`" else "`${attribute.name}`"
+				diagnostics.error(attribute.span, "$described isn't possible in `@head`, whose elements only take attributes")
+			} else if (attribute.name in HEAD_KEYS && attribute !is StaticAttr) {
+				diagnostics.error(attribute.span, "`${attribute.name}` has to be constant in `@head` because it tells which elements replace one another")
+			}
+		}
+		fun constant(name: String) = element.attributes.firstOrNull { it.name == name } as? StaticAttr
+		/** The keys of the runtime, see `headKey`. */
+		val keyed = tag == "title" || tag == "meta" && META_KEYS.any { constant(it) != null } ||
+			tag == "link" && constant("rel")?.value.equals("canonical", ignoreCase = true)
+		/** An element that already has an error would only get a second one about the same attribute. */
+		if (diagnostics.list.size == errors && !keyed && !element.isStatic()) diagnostics.error(
+			element.span,
+			"a `<$tag>` that changes isn't possible here yet because the browser finds the server element by its content, only `<title>`, " +
+				"`<meta>` with a `name`, `property` or `http-equiv` and the canonical `<link>` can hold Kotlin values",
+		)
 	}
 
 	private fun checkComponentName() {
@@ -51,7 +98,10 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			}
 			is HtmlNode -> diagnostics.error(node.span, "`@html` must be the only child of an element because it replaces the whole content of that element")
 			is AwaitNode -> diagnostics.error(node.span, "`@await` isn't possible yet because the compiler doesn't emit it before phase 2")
-			is HeadNode -> diagnostics.error(node.span, "`@head` isn't possible yet because the compiler doesn't emit it before phase 2")
+			is HeadNode -> {
+				diagnostics.error(node.span, "`@head` goes at the top level of the markup, outside every element and block, put a condition inside it")
+				return node
+			}
 			is TextNode, is ExprNode, is CommentNode, is IfNode, is ForNode -> Unit
 		}
 		return node.withChildren { nodes(it, place) }
@@ -196,7 +246,10 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	private companion object {
 		val COMPONENT_NAME = Regex("[A-Z][A-Za-z0-9_]*")
 		val PROP_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
-		val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Ui", "Markup")
+		val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Head", "Ui", "Markup")
+		val HEAD_ELEMENTS = setOf("title", "meta", "link", "script", "style")
+		val META_KEYS = setOf("name", "property", "http-equiv")
+		val HEAD_KEYS = META_KEYS + "rel"
 		val NO_NESTING = setOf("a", "button", "form")
 		val STATIC_ONLY = setOf("noscript", "template", "svg", "math")
 		val ROW_SECTIONS = setOf("thead", "tbody", "tfoot", "caption", "colgroup")

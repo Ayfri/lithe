@@ -118,12 +118,45 @@ class AnalyzerTest {
 	}
 
 	@Test
+	fun headHoldsMetadataAtTheTopLevelOfTheMarkup() {
+		val valid = """
+			@head {
+				<!-- a comment -->
+				<title>{a} - b</title>
+				<meta name="description" content={a}>
+				<link rel="canonical" href={a}>
+				<link rel="preload" href="/a.woff2" as="font" crossorigin>
+				<script type="application/ld+json">{"a": 1}</script>
+				<style>p { color: red }</style>
+				@if (a != "") { <meta property="og:title" content="{a}!"> }
+				@for (item in items) { <meta property="og:image" content={item}> }
+			}
+		"""
+		assertEquals(emptyList(), errors(valid))
+		for (invalid in listOf(
+			"<div>@head { <title>x</title> }</div>",
+			"@if (a) { @head { <title>x</title> } }",
+			"@head { <div></div> }",
+			"@head { text }",
+			"@head { {a} }",
+			"@head { <B /> }",
+			"@head { <title>@if (a) { x }</title> }",
+			"@head { <meta name={a} content=\"x\"> }",
+			"@head { <meta {*attributes}> }",
+			"@head { <title @click={f()}>x</title> }",
+			"@head { <link rel=\"preload\" href={a}> }",
+			"@head { <meta content={a}> }",
+			"@head { <meta charset=\"utf-8\"> }",
+			"@head { <base href=\"/\"> }",
+		)) assertEquals(1, errors(invalid).size, invalid)
+	}
+
+	@Test
 	fun unsupportedFeaturesNameTheMissingPiece() {
 		assertEquals(
 			listOf("1:1: `@await` isn't possible yet because the compiler doesn't emit it before phase 2"),
 			errors("@await (x) { <p></p> }"),
 		)
-		assertEquals(1, errors("@head { <title>x</title> }").size)
 		assertEquals(1, errors("<input @@foo={a}>").size)
 		assertEquals(1, errors("<input @@value={a} @input={b}>").size)
 		assertEquals(1, errors("<input type=\"checkbox\" @@checked={a} @change={b}>").size)

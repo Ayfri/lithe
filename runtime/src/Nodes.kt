@@ -13,6 +13,7 @@ abstract class Ui internal constructor() {
 	internal abstract fun staticHtml(html: String)
 	internal abstract fun choose(branch: () -> Int, content: (Int) -> Unit)
 	internal abstract fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit)
+	internal abstract fun head(content: context(Ui) () -> Unit)
 }
 
 /** The attributes and listeners of one element. */

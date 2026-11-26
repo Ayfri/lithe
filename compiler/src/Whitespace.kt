@@ -25,7 +25,9 @@ private val BLOCK_ELEMENTS = setOf(
  * Only ASCII whitespace counts, a no-break space stays. Component tags count as inline.
  */
 fun collapse(nodes: List<Node>, context: WhitespaceContext): List<Node> {
-	val merged = mergeText(nodes)
+	/** `@head` renders nothing where it is written, so the whitespace around it collapses as if it wasn't there, and it goes last. */
+	val (heads, content) = nodes.partition { it is HeadNode }
+	val merged = mergeText(content)
 	val result = ArrayList<Node>()
 	for ((index, node) in merged.withIndex()) {
 		if (node !is TextNode) {
@@ -42,7 +44,7 @@ fun collapse(nodes: List<Node>, context: WhitespaceContext): List<Node> {
 		if (unrendered && value == " ") value = ""
 		if (value.isNotEmpty()) result += node.copy(value = value)
 	}
-	return result
+	return result + heads.map { head -> head.withChildren { collapse(it, WhitespaceContext.Container) } }
 }
 
 private fun isBlock(node: Node?) = node is ElementNode && node.tag in BLOCK_ELEMENTS

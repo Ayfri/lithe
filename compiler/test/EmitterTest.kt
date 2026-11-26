@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class EmitterTest {
 	private fun compiled(text: String): CompiledComponent {
@@ -128,6 +129,19 @@ class EmitterTest {
 		assertContains(component.js, "on(\"keydown\") {")
 		assertContains(component.js, "thisRef<web.html.HTMLInputElement> { input = it }")
 		assertContains(component.js, "bindValue({ draft }) { draft = it }")
+	}
+
+	@Test
+	fun headRunsBeforeTheMarkupWithoutStyleScope() {
+		val component = compiled("<B />\n@head {\n\t<title>x</title>\n\t<meta name=\"a\" content=\"b\">\n}\n<p>y</p>\n<style>* { color: red }</style>")
+		val body = component.jvm.substringAfter("fun A() {")
+		assertTrue(body.indexOf("Head {") < body.indexOf("B()"), body)
+		assertContains(body, "Element(\"title\") {")
+		assertContains(body, "attr(\"content\", \"b\")")
+		assertFalse("StaticHtml(\"<meta" in body, body)
+		val head = body.substringAfter("Head {").substringBefore("B()")
+		assertFalse("l-" in head, head)
+		assertContains(component.js, "import io.github.ayfri.lithe.Head")
 	}
 
 	@Test

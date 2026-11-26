@@ -15,6 +15,8 @@ import web.dom.Text as DomText
  */
 internal class DomUi(root: Element) : Ui() {
 	private var hydrating = true
+	/** An empty root is rendered from scratch, so nothing of the page was written for it. */
+	private val serverRendered = root.firstChild != null
 	private var parent: Node = root
 	private var next: Node? = root.firstChild
 
@@ -144,6 +146,8 @@ internal class DomUi(root: Element) : Ui() {
 			}
 		}
 	}
+
+	override fun head(content: context(Ui) () -> Unit) = content(DocumentHead.block { hydrating && serverRendered })
 
 	/** Removes what hydration did not claim, then stops adopting. */
 	fun finishHydration() {

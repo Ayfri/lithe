@@ -1,29 +1,24 @@
 package io.github.ayfri.lithe
 
 private val VOID_ELEMENTS = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
-private val RAW_TEXT_ELEMENTS = setOf("script", "style")
+/** What ends each raw text element in HTML: its name followed by whitespace, `/` or `>`. One at the very end is refused too. */
+private val RAW_TEXT_END_TAGS = listOf("script", "style").associateWith { Regex("</$it(?![^\\t\\n\\u000C\\r />])", RegexOption.IGNORE_CASE) }
 private val NEWLINE_DROPPING_ELEMENTS = setOf("pre", "textarea", "listing")
 private const val FORBIDDEN_IN_NAMES = "\"'<>/="
 
-/** Writes the HTML of a page into [out] as the components run. */
-internal class HtmlUi(private val out: StringBuilder) : Ui() {
-	/** The tag whose content is not escaped, inside `<script>` and `<style>`. */
-	private var rawTag: String? = null
+/** Writes the HTML of a page into [out] as the components run, and collects its `@head` blocks in [pageHead]. */
+internal class HtmlUi(private val out: StringBuilder, val pageHead: HtmlHead = HtmlHead()) : Ui() {
+	/** Text is not escaped inside `<script>` and `<style>`. */
+	private var inRawText = false
 
-	override fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) = write(tag, attrs, content)
+	override fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) = write(tag, attributesOf(attrs), content)
 
-	override fun rawElement(tag: String, attrs: ElementScope.() -> Unit, html: () -> String) = write(tag, attrs) {
-		val value = html()
-		if (rawTag != null) checkRawText(value) else Unit
-		out.append(value)
-	}
+	override fun rawElement(tag: String, attrs: ElementScope.() -> Unit, html: () -> String) = rawElement(tag, attributesOf(attrs), html)
+
+	fun rawElement(tag: String, attributes: Map<String, String>, html: () -> String) = write(tag, attributes) { out.append(html()) }
 
 	override fun text(value: String) {
-		if (rawTag == null) out.appendEscaped(value, attribute = false)
-		else {
-			checkRawText(value)
-			out.append(value)
-		}
+		if (inRawText) out.append(value) else out.appendEscaped(value, attribute = false)
 	}
 
 	override fun text(value: () -> String) = text(value())
@@ -45,8 +40,9 @@ internal class HtmlUi(private val out: StringBuilder) : Ui() {
 		for (item in items()) content { item }
 	}
 
-	private inline fun write(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) {
-		val attributes = HtmlElementScope().apply(attrs).values
+	override fun head(content: context(Ui) () -> Unit) = pageHead.block(content)
+
+	fun write(tag: String, attributes: Map<String, String>, content: () -> Unit) {
 		out.append('<').append(tag)
 		for ((name, value) in attributes) {
 			/** The names of a spread map can come from data, and any of these characters would end the name and start more markup. */
@@ -58,19 +54,21 @@ internal class HtmlUi(private val out: StringBuilder) : Ui() {
 		if (tag in VOID_ELEMENTS) return
 
 		val start = out.length
-		val outer = rawTag
-		if (tag in RAW_TEXT_ELEMENTS) rawTag = tag
+		val outer = inRawText
+		val endTag = RAW_TEXT_END_TAGS[tag]
+		if (endTag != null) inRawText = true
 		content()
-		rawTag = outer
+		inRawText = outer
+		/** The whole content, since several texts can spell the end tag together. */
+		if (endTag != null) require(endTag.find(out, start) == null) { "The content of <$tag> can't contain its own end tag." }
 		/** The parser drops one newline right after these start tags, so a content that starts with one needs a second. */
 		if (tag in NEWLINE_DROPPING_ELEMENTS && out.length > start && out[start] == '\n') out.insert(start, '\n')
 		out.append("</").append(tag).append('>')
 	}
-
-	private fun checkRawText(text: String) {
-		require(!text.contains("</$rawTag", ignoreCase = true)) { "The content of <$rawTag> can't contain its own end tag." }
-	}
 }
+
+/** The attributes [attrs] gives an element, with the values they have now. */
+internal fun attributesOf(attrs: ElementScope.() -> Unit): Map<String, String> = HtmlElementScope().apply(attrs).values
 
 private class HtmlElementScope : ElementScope() {
 	val values = LinkedHashMap<String, String>()

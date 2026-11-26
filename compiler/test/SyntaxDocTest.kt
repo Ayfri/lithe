@@ -19,7 +19,7 @@ class SyntaxDocTest {
 		assertTrue(snippets.size > 20)
 		val report = snippets.filterNot(::isFragment).mapIndexedNotNull { index, snippet ->
 			val errors = parse(LitheSource("src/Snippet$index.lithe", snippet)).diagnostics.map { it.toString() }
-				.filterNot { it.contains("`@await` isn't possible yet") || it.contains("`@head` isn't possible yet") }
+				.filterNot { it.contains("`@await` isn't possible yet") }
 			if (errors.isEmpty()) null else errors.joinToString("\n", prefix = "$snippet\n")
 		}
 		assertEquals("", report.joinToString("\n"))
