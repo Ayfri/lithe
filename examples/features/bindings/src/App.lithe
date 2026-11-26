@@ -5,6 +5,7 @@
 	var volume by state("30")
 	var plain by state("start")
 	var rating by state(1)
+	var size by state("s")
 </script>
 
 <input id="name" aria-label="Name" value={::name}>
@@ -20,6 +21,14 @@
 	accepted = false
 	plain = "reset"
 }>Reset</button>
+
+<!-- A select follows the state through the selected attribute of its options -->
+<select id="size" aria-label="Size">
+	@for (option in listOf("s", "m", "l"), key = option) {
+		<option value={option} selected={size == option}>{option}</option>
+	}
+</select>
+<button id="medium" type="button" @click={size = "m"}>Medium</button>
 
 <Rating value={::rating} />
 <button id="max" type="button" @click={rating = 5}>Max</button>
