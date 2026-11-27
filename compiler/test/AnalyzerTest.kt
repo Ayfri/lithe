@@ -60,7 +60,8 @@ class AnalyzerTest {
 
 	@Test
 	fun dynamicContentInNonDomSubtreesIsAnError() {
-		assertEquals(listOf("1:1: Dynamic SVG isn't possible yet because its elements need `createElementNS`"), errors("<svg><circle r={x}></circle></svg>"))
+		assertEquals(emptyList(), errors("<svg><circle r={x}></circle><foreignObject><div>{x}</div></foreignObject></svg><math><mi><b>{x}</b></mi></math>"))
+		assertEquals(listOf("1:6: `<div>` can't sit inside `<svg>` because the browser moves it out, so the page would not match what was rendered"), errors("<svg><div></div></svg>"))
 		assertEquals(1, errors("<noscript>{x}</noscript>").size)
 		assertEquals(emptyList(), errors("<svg><circle r=\"3\"></circle></svg>"))
 	}

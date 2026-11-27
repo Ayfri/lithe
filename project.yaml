@@ -20,6 +20,7 @@ modules:
   - examples/features/state
   - examples/features/static
   - examples/features/styles
+  - examples/features/svg
   - examples/features/templates
   - examples/hello
   - examples/todo

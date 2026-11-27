@@ -160,7 +160,14 @@ Hydration relies on the browser parsing the server HTML into the tree that was r
 - A `<table>` holds its rows through a `<tbody>`, the parser inserts one otherwise.
 - A `<p>` is closed by a following block element, nested `<a>` and `<form>` elements are split by the parser.
 - The children of `<noscript>` and `<template>` are `StaticHtml`, their content is not part of the DOM tree.
-- Dynamic SVG isn't possible yet because elements need `createElementNS`. Static SVG works through `StaticHtml`.
+- The parser moves HTML elements like `<div>` or `<p>` out of `<svg>` and `<math>`, except in the [elements that hold HTML](#svg-and-mathml).
+
+### SVG and MathML
+
+The browser only draws an element of SVG or MathML that is in their namespace, so an element is created in the one of the place it goes to: `<svg>` and
+`<math>` start theirs and their descendants stay in it. The content of `<foreignObject>`, `<desc>` and `<title>` in SVG, and of `<mi>`, `<mn>`, `<mo>`,
+`<ms>` and `<mtext>` in MathML, is HTML again. A component needs no knowledge of where it is rendered. A static chunk is parsed inside an `<svg>` or
+`<math>` when it goes into one.
 
 ## Await
 

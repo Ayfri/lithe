@@ -101,8 +101,8 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
   `Head`, `Ui` and `Markup`.
 - The tree the browser parses back (see [Runtime](runtime.md#html-that-parses-back-to-the-same-tree)): nested `<a>`, `<button>` or `<form>`, a block
   element inside `<p>`, a `<li>`, `<dt>`, `<dd>`, `<option>` or heading the browser would close, `<tr>`, `<td>` and `<th>` outside their table parts, text or
-  other elements directly in a table part, elements inside `<textarea>` or `<title>`, dynamic content inside `<noscript>`, `<template>`, `<svg>` or `<math>`.
-  Rows directly inside a `<table>` get a `<tbody>`, like the browser builds one.
+  other elements directly in a table part, elements inside `<textarea>` or `<title>`, an HTML element like `<div>` inside `<svg>` or `<math>`, and dynamic
+  content inside `<noscript>` or `<template>`. Rows directly inside a `<table>` get a `<tbody>`, like the browser builds one.
 
 ## Whitespace
 
@@ -212,7 +212,6 @@ through the runtime and compares the two outputs.
 - `@html` next to other content isn't possible, it replaces the whole content of its element.
 - A component placed directly in a `<table>` must render its own `<tbody>`, `<thead>` or `<tfoot>`: the compiler reads one file at a time, so it can't
   check the rows a component renders.
-- Dynamic SVG and MathML aren't possible yet because their elements need `createElementNS`.
 - Mapping the errors of the Kotlin compiler back to the `.lithe` file isn't possible yet because the generated files keep no line information.
 - Hydrating only the interactive parts of a page isn't possible yet: a page with one thing that can change links and hydrates the whole app. A
   [static page](development.md#static-pages) ships no JavaScript.

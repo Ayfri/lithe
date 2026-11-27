@@ -324,12 +324,8 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		val tag = element.tag
 		checkDuplicates(element.attributes)
 		checkNesting(element, place)
-		if (tag in STATIC_ONLY && place.ancestors.none { it in STATIC_ONLY } && !element.isStatic()) {
-			diagnostics.error(
-				element.span,
-				if (tag == "noscript" || tag == "template") "dynamic content inside `<$tag>` isn't possible because it is not part of the DOM tree"
-				else "Dynamic ${if (tag == "svg") "SVG" else "MathML"} isn't possible yet because its elements need `createElementNS`",
-			)
+		if (tag in NOT_RENDERED && place.ancestors.none { it in NOT_RENDERED } && !element.isStatic()) {
+			diagnostics.error(element.span, "dynamic content inside `<$tag>` isn't possible because it is not part of the DOM tree")
 		}
 		checkBindings(element)
 		if ((tag == "textarea" || tag == "select") && element.attributes.any { it.name == "value" && it !is BindAttr }) {
@@ -363,6 +359,8 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			if (open != null) error("`<$tag>` can't sit inside `<$open>` because the browser closes `<$open>` before it")
 		}
 		if (tag in HEADINGS && place.parent in HEADINGS) error("`<$tag>` can't sit inside `<${place.parent}>` because the browser closes the heading before it")
+		val language = place.ancestors.lastOrNull { it in FOREIGN || it in HTML_HOSTS }
+		if (language in FOREIGN && tag in FOREIGN_CLOSERS) error("`<$tag>` can't sit inside `<$language>` because the browser moves it out")
 		val parents = REQUIRED_PARENTS[tag]
 		if (parents != null && place.parent != null && place.parent !in parents && place.parent !in TABLE_CHILDREN) {
 			error("`<$tag>` must sit in ${parents.joinToString(" or ") { "`<$it>`" }} because the browser drops or moves it elsewhere")
@@ -482,7 +480,18 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		val META_KEYS = setOf("name", "property", "http-equiv")
 		val HEAD_KEYS = META_KEYS + "rel"
 		val NO_NESTING = setOf("a", "button", "form")
-		val STATIC_ONLY = setOf("noscript", "template", "svg", "math")
+		/** Elements whose content is no part of the DOM tree. */
+		val NOT_RENDERED = setOf("noscript", "template")
+		val FOREIGN = setOf("svg", "math")
+		/** The elements of SVG and MathML that hold HTML again. */
+		val HTML_HOSTS = setOf("foreignObject", "desc", "title", "mi", "mn", "mo", "ms", "mtext")
+		/** The HTML start tags the parser moves out of SVG and MathML. */
+		val FOREIGN_CLOSERS = (
+			"b big blockquote body br center code dd div dl dt em embed h1 h2 h3 h4 h5 h6 head hr i img li listing menu meta nobr ol p pre ruby s small " +
+				"span strong strike sub sup table tt u ul var"
+			).split(' ').toSet()
+		/** Where a tag is always an element, since no component renders there. */
+		val STATIC_ONLY = NOT_RENDERED + FOREIGN
 		val ROW_SECTIONS = setOf("thead", "tbody", "tfoot", "caption", "colgroup")
 		val WINDOW_BINDINGS = setOf("innerWidth", "innerHeight", "scrollX", "scrollY")
 		/** A radio only hears `change` when it gets checked, so binding it would never see it unchecked. */

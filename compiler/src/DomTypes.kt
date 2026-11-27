@@ -24,6 +24,19 @@ internal object DomTypes {
 			"ul:html.HTMLUListElement video:html.HTMLVideoElement",
 	)
 
+	/** The SVG elements HTML has no element of the same name as, from `SvgTagName`. */
+	private val SVG_ELEMENTS = (
+		"animate animateMotion animateTransform circle clipPath defs desc ellipse filter foreignObject g image line linearGradient marker mask metadata " +
+			"path pattern polygon polyline radialGradient rect set stop svg switch symbol text textPath use view feBlend feColorMatrix feComponentTransfer " +
+			"feComposite feConvolveMatrix feDiffuseLighting feDisplacementMap feDistantLight feDropShadow feFlood feGaussianBlur feImage feMerge " +
+			"feMergeNode feMorphology feOffset fePointLight feSpecularLighting feSpotLight feTile feTurbulence"
+		).split(' ').associateWith { tag ->
+			val name = if (tag.startsWith("fe")) "FE" + tag.drop(2) else tag.replaceFirstChar { it.uppercase() }
+			"svg.SVG${if (tag == "svg") "SVG" else name}Element"
+		} + mapOf("mpath" to "svg.SVGMPathElement", "tspan" to "svg.SVGTSpanElement")
+
+	private val MATHML_ELEMENTS = "math mfrac mi mn mo mrow mspace msqrt msub msup mtable mtd mtext mtr munder mover".split(' ').toSet()
+
 	private val EVENTS = table(
 		"abort:uievents.UIEvent animationcancel:animations.AnimationEvent animationend:animations.AnimationEvent " +
 			"animationiteration:animations.AnimationEvent animationstart:animations.AnimationEvent auxclick:pointer.PointerEvent beforeinput:input.InputEvent " +
@@ -75,7 +88,8 @@ internal object DomTypes {
 	/** Form controls have no element children, so an event on them targets the control itself. */
 	private val OWN_TARGET = setOf("input", "select", "textarea")
 
-	fun element(tag: String) = "web.${ELEMENTS[tag] ?: "html.HTMLElement"}"
+	fun element(tag: String) =
+		"web.${ELEMENTS[tag] ?: SVG_ELEMENTS[tag] ?: if (tag in MATHML_ELEMENTS) "mathml.MathMLElement" else "html.HTMLElement"}"
 
 	/** An event browsers don't send is a custom one, whose `detail` the handler can read. */
 	fun event(name: String) = "web.${EVENTS[name] ?: if (sends(name)) "events.Event" else "events.CustomEvent<*>"}"

@@ -175,6 +175,20 @@ Markup is HTML. `{expr}` inserts a Kotlin expression as escaped text, in text co
 
 Any Kotlin expression works inside `{}`, `if`/`else` and `when` included.
 
+### SVG and MathML
+
+`<svg>` and `<math>` are written in the markup like any element, with expressions, blocks, events and components inside. Attributes keep their case
+(`viewBox`), and links take `href`, not `xlink:href`.
+
+```html
+<svg viewBox="0 0 100 20">
+	@for (point in points, key = point.id) {
+		<circle cx={point.x} cy="10" r="4" @click={selected = point.id} />
+	}
+	<Marker x={position} />
+</svg>
+```
+
 ### Values
 
 `null` renders nothing, in text and inside a quoted value. Numbers print like in JavaScript on both sides (`30.0` is `30`), so the page built at build time
