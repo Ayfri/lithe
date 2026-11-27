@@ -42,4 +42,14 @@ class StateTest : ExampleTest("examples/features/state") {
 		assertEquals("Note: #top", text("#note"))
 		assertEquals("", string("location.hash"))
 	}
+
+	@Test
+	fun aWriteToADerivedValueHoldsUntilItsSourceChanges() = page {
+		assertEquals("run 0", string("document.querySelector('#name').value"))
+		type("#name", "mine")
+		assertEquals("mine", text("#named"))
+		click("#add")
+		assertEquals("run 1", text("#named"))
+		assertEquals("run 1", string("document.querySelector('#name').value"))
+	}
 }

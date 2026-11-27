@@ -9,14 +9,14 @@
 	fun note(title: () -> String) = Note(title = title)
 
 	/** Two tabs share `counter`, which keeps its state between them. */
-	val view by derived { if (tab < 2) ::counter else ::note }
+	val view: @Markup (String) -> Unit by derived { if (tab < 2) ::counter else ::note }
 	val pages = mapOf("a" to { Note(title = { "page a" }) }, "b" to { Note(title = { "page b" }) })
 </script>
 
-@head {
+<head>
 	@val heading = "$user - blocks"
 	<title>{heading}</title>
-}
+</head>
 
 <button id="user" type="button" @click={user = if (user == "ada") "grace" else "ada"}>User</button>
 <button id="tab" type="button" @click={tab = (tab + 1) % 3}>Tab</button>
@@ -31,7 +31,7 @@
 
 <view title={label} />
 
-@val current = pages.getValue(page)
+@val current: @Markup () -> Unit = pages.getValue(page)
 <current />
 
 <ul id="list">

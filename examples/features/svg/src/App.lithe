@@ -1,0 +1,39 @@
+<script kotlin>
+	var points by state(listOf(10, 30))
+	var hits by state(0)
+	var dot by state("")
+</script>
+
+<button id="add" type="button" @click={points = points + (points.size * 20 + 10)}>Add</button>
+<svg viewBox="0 0 120 30" width="240">
+	@for (x in points, key = x) {
+		<circle cx={x} cy="10" r="5" @click={
+			hits++
+			dot = it.currentTarget.r.baseVal.value.toString()
+		} />
+	}
+	@if (points.size > 2) {
+		<Mark />
+		<g class="group"><text x="0" y="28">{points.size}</text></g>
+	}
+	<foreignObject x="60" y="15" width="60" height="15">
+		<p>{hits}</p>
+		@if (hits > 0) {
+			<span>hit</span>
+		}
+	</foreignObject>
+</svg>
+<math>
+	@if (points.size > 2) {
+		<mi>n</mi>
+		<mo>=</mo>
+	}
+	<mn>{points.size}</mn>
+	<mtext>
+		@if (points.size > 2) {
+			<b>static</b>
+			<i data-count={points.size}>dynamic</i>
+		}
+	</mtext>
+</math>
+<p id="dot">Radius: {dot}</p>

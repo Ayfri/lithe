@@ -1,0 +1,10 @@
+<script kotlin>
+	import web.html.HTMLButtonElement
+
+	prop val label: String
+	*prop val attributes: Attributes<HTMLButtonElement>
+
+	var presses by state(0)
+</script>
+
+<button class="action" type="button" {*attributes} @click={presses++}>{label} {presses}</button>

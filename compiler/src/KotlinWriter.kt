@@ -1,13 +1,32 @@
 package io.github.ayfri.lithe.compiler
 
-/** Writes indented Kotlin. The lines of a multi-line fragment after its first one keep their own indentation, raw strings must not move. */
-internal class KotlinWriter {
+/**
+ * Writes indented Kotlin. The lines of a multi-line fragment after its first one keep their own indentation, raw strings must not move. With
+ * [sourceMaps], what it writes holds the marks [mapped] reads.
+ */
+internal class KotlinWriter(private val sourceMaps: Boolean) {
 	private val out = StringBuilder()
 	private var depth = 0
+	/** The offset of the source the lines written now come from. */
+	private var origin = 0
 
 	fun line(text: String = "") {
 		if (text.isNotEmpty()) repeat(depth) { out.append('\t') }
-		out.append(text).append('\n')
+		out.append(origin(origin)).append(text).append('\n')
+	}
+
+	/** [code] as the one the source holds at [offset]. */
+	fun copied(code: String, offset: Int) = if (sourceMaps) mark(code, offset) else code
+
+	/** What starts a line that comes from the source at [offset]. */
+	fun origin(offset: Int) = if (sourceMaps) originMark(offset) else ""
+
+	/** Runs [body], whose lines come from the source at [offset]. */
+	fun from(offset: Int, body: () -> Unit) {
+		val outer = origin
+		origin = offset
+		body()
+		origin = outer
 	}
 
 	fun block(open: String, close: String = "}", body: () -> Unit) {

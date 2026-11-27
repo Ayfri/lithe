@@ -8,6 +8,7 @@ import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.Executors
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 
@@ -16,7 +17,18 @@ class DevServer(private val options: DevServerOptions, private val build: Build?
 	private val hub = EventHub("${ProcessHandle.current().pid()}-${System.nanoTime()}")
 	private val files = StaticFiles(options.roots)
 	private val watcher = SourceWatcher(options.watch, options.debounce, ::onChange)
-	private val clientJs by lazy { DevServer::class.java.getResourceAsStream("/client.js")!!.use { it.readBytes() } }
+	/** The client gets the project directory as a JavaScript string, to link the files of a build log to an editor. */
+	private val clientJs by lazy {
+		val client = DevServer::class.java.getResourceAsStream("/client.js")!!.use { it.readBytes().decodeToString() }
+		val project = options.projectDir.invariantSeparatorsPathString.replace("\\", "\\\\").replace("\"", "\\\"")
+		client.replace("{{project}}", project).toByteArray()
+	}
+
+	/** The time of the last successful build, which tells how long the next one may take. */
+	private var expected: Long? = null
+
+	/** The first successful build starts from cold compilers and takes several times longer than the next ones, so it tells nothing. */
+	private var warm = false
 	private val executor = Executors.newVirtualThreadPerTaskExecutor()
 	private lateinit var server: HttpServer
 
@@ -58,11 +70,14 @@ class DevServer(private val options: DevServerOptions, private val build: Build?
 		hub.changed(changeEvent(changed))
 	}
 
-	/** Runs the build, prints how long it took and returns whether it passed. A failure is pushed to the tabs. */
+	/** Runs the build, prints how long it took and returns whether it passed. The tabs are told when it starts, and its failure. */
 	private fun rebuild(build: Build): Boolean {
+		hub.buildStarted(expected)
 		val result = build.run()
 		println("Build ${if (result.ok) "ok" else "failed"} in ${result.millis} ms")
 		if (!result.ok) hub.buildFailed(result.log)
+		else if (warm) expected = result.millis
+		else warm = true
 		return result.ok
 	}
 

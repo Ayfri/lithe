@@ -4,16 +4,24 @@ package io.github.ayfri.lithe.compiler
  * Checks what the parser leaves open: props, fills, attributes, markup the browser would parse into another tree than the one rendered (see
  * docs/runtime.md, "HTML that parses back to the same tree") and features the compiler does not emit yet. Rewrites the markup where the browser would.
  */
-class Analyzer(private val source: LitheSource, private val diagnostics: Diagnostics, private var states: StateDeclarations = StateDeclarations()) {
+class Analyzer(
+	private val source: LitheSource,
+	private val diagnostics: Diagnostics,
+	private var states: StateDeclarations = StateDeclarations(),
+	private val components: Map<String, ComponentProps?> = emptyMap(),
+) {
 	/**
 	 * Where a list of nodes ends up: [ancestors] are the enclosing element tags, [parent] is the element that receives the nodes, null at the root and in
-	 * component content since only the component knows where it renders them. [names] are the declarations a tag can call, [locals] the ones of the markup,
-	 * [functions] the `@fun` among them, [types] the class of a name when it is written down, and [top] is true outside every element and block.
+	 * component content since only the component knows where it renders them. [names] are what the file declares, [markup] the ones a tag can render,
+	 * [composables] the ones among them that hold a `@Composable`, [locals] the ones of the markup, [functions] the `@fun` among them, [types] the class
+	 * of a name when it is written down, and [top] is true outside every element and block.
 	 */
 	private data class Place(
 		val ancestors: List<String> = emptyList(),
 		val parent: String? = null,
 		val names: Set<String> = emptySet(),
+		val markup: Set<String> = emptySet(),
+		val composables: Set<String> = emptySet(),
 		val locals: Set<String> = emptySet(),
 		val functions: Set<String> = emptySet(),
 		val types: Map<String, String> = emptyMap(),
@@ -22,16 +30,32 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		/** [declared] shadow what had their names, and [type] is the class of a single one. */
 		fun declaring(declared: Collection<String>, type: String? = null): Place {
 			if (declared.isEmpty()) return this
-			val known = types - declared.toSet()
+			val shadowed = declared.toSet()
+			val known = types - shadowed
 			val types = if (type == null) known else known + (declared.single() to type)
-			return copy(names = names + declared, locals = locals + declared, functions = functions - declared.toSet(), types = types)
+			return copy(
+				names = names + declared, markup = markup - shadowed, composables = composables - shadowed, locals = locals + declared,
+				functions = functions - shadowed, types = types,
+			)
 		}
 
-		fun function(name: String) = declaring(listOf(name)).let { it.copy(functions = it.functions + name) }
+		/** A declaration of the markup, which a tag renders when its [type] is a `@Markup` or `@Composable` one. */
+		fun value(name: String, type: String?, className: String?) = declaring(listOf(name), className).let {
+			when {
+				type == null -> it
+				isComposableType(type) -> it.copy(markup = it.markup + name, composables = it.composables + name)
+				isMarkupType(type) -> it.copy(markup = it.markup + name)
+				else -> it
+			}
+		}
+
+		fun function(name: String) = declaring(listOf(name)).let { it.copy(markup = it.markup + name, functions = it.functions + name) }
 	}
 
 	private var propNames = emptySet<String>()
 	private var markupProps = emptySet<String>()
+	private var imports = emptyList<Import>()
+	private var rest: RestProp? = null
 
 	/** The statements of the script, set by [analyze]. */
 	var script = emptyList<Statement>()
@@ -40,6 +64,8 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	fun analyze(file: LitheFile): LitheFile {
 		checkComponentName()
 		checkProps(file.props)
+		imports = file.imports
+		rest = file.props.firstOrNull { it.rest }?.let(::restProp)
 		propNames = file.props.mapTo(HashSet()) { it.name }
 		markupProps = file.props.filter { isMarkupType(it.type.code) }.mapTo(HashSet()) { it.name }
 		/** The parser reported what is wrong in the script, so this second reading stays silent. */
@@ -53,8 +79,12 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			if (type != null) types[match.groupValues[1]] = type.substringAfterLast('.')
 		}
 		val names = propNames + script.flatMap { it.declares } + file.imports.map { it.simpleName }
+		val composables = file.props.filter { isComposableType(it.type.code) }.map { it.name } +
+			script.filter { composableDeclaration(it) != null }.flatMap { it.declares }
+		val markup = markupProps + script.filter(::declaresMarkup).flatMap { it.declares } + composables
 		bindable = file.props.filter { it.mutable }.map { it.name }.toSet()
-		return file.copy(markup = nodes(file.markup, Place(names = names, types = types, top = true)))
+		val root = Place(names = names, markup = markup, composables = composables.toSet(), types = types, top = true)
+		return file.copy(markup = nodes(file.markup, root))
 	}
 
 	/** The `prop var` names, which a binding assigns like the state variables. */
@@ -64,7 +94,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 
 	/**
 	 * What `::name` or `receiver::name` binds, or null when the reference is a plain value: a binding needs a `prop var`, or a variable the compiler knows
-	 * to be a `by state()`, which for a property takes the class of its receiver.
+	 * to be a `var` by `state` or `derived`, which for a property takes the class of its receiver.
 	 */
 	private fun bindingTarget(code: String, place: Place): String? {
 		val (receiver, name) = REFERENCE.matchEntire(code)?.destructured ?: return null
@@ -87,8 +117,8 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		if (target != null) return BindAttr(attribute.name, Kotlin(target, attribute.expr.span), attribute.span)
 		diagnostics.error(
 			attribute.span,
-			"`${attribute.name}={${attribute.expr.code}}` can't bind: only a `prop var`, a `var by state()`, or such a property of a class or `object` the " +
-				"compiler can tell from the receiver, is bound",
+			"`${attribute.name}={${attribute.expr.code}}` can't bind: only a `prop var`, a `var` by `state` or `derived`, or such a property of a class or " +
+				"`object` the compiler can tell from the receiver, is bound",
 		)
 		return attribute
 	}
@@ -96,7 +126,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	private fun styleEntry(item: Kotlin) = if (!IDENTIFIER.matches(item.code)) StyleEntry.Expr(item)
 	else StyleEntry.Shorthand(item.code, item.code.replace(UPPERCASE) { "-" + it.value.lowercase() })
 
-	/** `@head` holds elements of the document head, which the browser finds and replaces one by one. */
+	/** `<head>` holds elements of the document head, which the browser finds and replaces one by one. */
 	private fun headContent(nodes: List<Node>) {
 		for (node in nodes) when (node) {
 			is ElementNode -> headElement(node)
@@ -104,32 +134,32 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			is CommentNode, is ValNode -> Unit
 			/** Whitespace is still there, it is collapsed after the checks. */
 			is TextNode if node.value.isBlank() -> Unit
-			is AwaitNode -> diagnostics.error(node.span, "`@await` isn't possible in `@head`, put the `@head` in a component inside the `@await`")
-			else -> diagnostics.error(node.span, "`@head` only holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}, `@if`, `@when`, `@for` and `@val`")
+			is AwaitNode -> diagnostics.error(node.span, "`@await` isn't possible in `<head>`, put the `<head>` in a component inside the `@await`")
+			else -> diagnostics.error(node.span, "`<head>` only holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}, `@if`, `@when`, `@for` and `@val`")
 		}
 	}
 
 	private fun headElement(element: ElementNode) {
 		val tag = element.tag
-		/** Static rendering writes the elements of `@head` at the end of the head, which is too late for these two. */
+		/** Static rendering writes the elements of `<head>` at the end of the head, which is too late for these two. */
 		val early = if (tag == "base") "<base>" else "<meta charset>".takeIf { tag == "meta" && element.attributes.any { it.name == "charset" } }
 		if (early != null) {
 			diagnostics.error(element.span, "`$early` goes in `resources/index.html` because the browser reads it before the rest of the head")
 			return
 		}
 		if (tag !in HEAD_ELEMENTS) {
-			diagnostics.error(element.span, "`<$tag>` isn't possible in `@head`, which holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}")
+			diagnostics.error(element.span, "`<${element.label}>` isn't possible in `<head>`, which holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}")
 			return
 		}
 		val errors = diagnostics.list.size
 		checkDuplicates(element.attributes)
-		if (element.children.any { it !is TextNode && it !is ExprNode }) diagnostics.error(element.span, "`<$tag>` only holds text in `@head`")
+		if (element.children.any { it !is TextNode && it !is ExprNode }) diagnostics.error(element.span, "`<$tag>` only holds text in `<head>`")
 		for (attribute in element.attributes) {
 			if (attribute !is StaticAttr && attribute !is ExprAttr && attribute !is InterpolatedAttr && attribute !is ListAttr) {
 				val described = if (attribute is SpreadAttr) "`{*...}`" else "`${attribute.name}`"
-				diagnostics.error(attribute.span, "$described isn't possible in `@head`, whose elements only take attributes")
+				diagnostics.error(attribute.span, "$described isn't possible in `<head>`, whose elements only take attributes")
 			} else if (attribute.name in HEAD_KEYS && attribute !is StaticAttr) {
-				diagnostics.error(attribute.span, "`${attribute.name}` has to be constant in `@head` because it tells which elements replace one another")
+				diagnostics.error(attribute.span, "`${attribute.name}` has to be constant in `<head>` because it tells which elements replace one another")
 			}
 		}
 		fun constant(name: String) = element.attributes.firstOrNull { it.name == name } as? StaticAttr
@@ -161,6 +191,16 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			val callback = changeCallback(prop.name)
 			props.firstOrNull { it.name == callback }?.let { diagnostics.error(it.span, "`$callback` is the change callback generated for `prop var ${prop.name}`") }
 		}
+		val rests = props.filter { it.rest }
+		for (prop in rests.drop(1)) diagnostics.error(prop.span, "a component has one `*prop`, which receives every attribute no other prop takes")
+		for (prop in rests) {
+			if (prop.mutable) diagnostics.error(prop.span, "a `*prop` is a `val` because the parent builds what it holds")
+			if (prop.default != null) diagnostics.error(prop.span, "a `*prop` takes no default because it is empty when the parent gives nothing")
+			if (restProp(prop) == null) diagnostics.error(
+				prop.type.span,
+				"a `*prop` is typed with the element that takes the attributes, such as `Attributes<HTMLButtonElement>` or `Attributes<HTMLElement>`",
+			)
+		}
 	}
 
 	/** A `@val` is visible to the nodes after it, a `@fun` to its whole list. */
@@ -174,14 +214,14 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			node(child, scope).also { node ->
 				if (node !is ValNode) return@also
 				val type = node.type?.let { className(it.code) } ?: CONSTRUCTOR_CALL.find(node.value.code)?.groupValues?.get(1)
-				scope = scope.declaring(listOf(node.name), type)
+				scope = scope.value(node.name, node.type?.code, type)
 			}
 		}
 	}
 
 	private fun node(source: Node, place: Place): Node {
 		val node = when {
-			source is ElementNode && callsVariable(source, place) -> variable(source)
+			source is ElementNode && callsVariable(source, place) -> variable(source, place)
 			source is RenderNode && source.args == null -> bareName(source, place)
 			else -> source
 		}
@@ -190,15 +230,22 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		when (node) {
 			is ElementNode -> return element(node, place)
 			is ComponentNode -> {
-				val attributes = node.attributes.map { attribute ->
+				val target = resolve(node.name)
+				val (given, own) = if (target == null) emptyList<Attribute>() to node.attributes
+				else node.attributes.partition { goesToRest(it, target) }
+				/** The `style` an element receives lists declarations, like one written on it. */
+				val rest = given.map { if (it.name == "style") elementAttribute(it, place) else it }
+				val attributes = own.map { attribute ->
 					if (attribute !is ExprAttr) return@map attribute
-					val target = bindingTarget(attribute.expr.code, place) ?: return@map attribute
-					BindAttr(attribute.name, Kotlin(target, attribute.expr.span), attribute.span)
+					val bound = bindingTarget(attribute.expr.code, place) ?: return@map attribute
+					BindAttr(attribute.name, Kotlin(bound, attribute.expr.span), attribute.span)
 				}
 				component(node.copy(attributes = attributes))
-				val content = node.children.filterIsInstance<FunNode>().fold(inside.copy(parent = null)) { scope, function -> scope.function(function.name) }
+				if (target != null) restArguments(node, target, attributes, rest, place)
+				val content = inside.copy(parent = null)
 				val fills = node.fills.map { it.copy(children = nodes(it.children, content.declaring(identifiers(it.params?.code.orEmpty())))) }
-				return node.copy(attributes = attributes, children = nodes(node.children, content), fills = fills)
+				val arguments = target?.takeIf { rest.isNotEmpty() }?.let { RestArguments(it.rest, rest) }
+				return node.copy(attributes = attributes, children = nodes(node.children, content), fills = fills, rest = arguments)
 			}
 			is ForNode -> {
 				val header = LOOP_HEADER.find(node.header.code)
@@ -218,7 +265,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 				if (node.name in BLOCK_NAMES) diagnostics.error(node.span, "local markup can't be called `${node.name}` because `@${node.name}` is a block, rename it")
 				/** It renders wherever it is called, so only the names come from around it. */
 				var body = inside.copy(ancestors = emptyList(), parent = null).function(node.name)
-				for (param in node.params) body = body.declaring(listOf(param.name), className(param.type.code))
+				for (param in node.params) body = body.value(param.name, param.type.code, className(param.type.code))
 				return node.copy(children = nodes(node.children, body))
 			}
 			is WhenNode -> {
@@ -228,7 +275,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			}
 			is HeadNode -> {
 				if (place.top) headContent(node.children)
-				else diagnostics.error(node.span, "`@head` goes at the top level of the markup, outside every element and block, put a condition inside it")
+				else diagnostics.error(node.span, "`<head>` goes at the top level of the markup, outside every element and block, put a condition inside it")
 				return node
 			}
 			is RenderNode -> if (node.name !in propNames && node.name !in place.functions) {
@@ -248,6 +295,12 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		return node.withChildren { nodes(it, inside) }
 	}
 
+	private fun customEventWarning(event: EventAttr) {
+		val name = event.event
+		val meant = name.lowercase().removePrefix("on").takeIf(DomTypes::sends)?.let { ", write `@$it`" }.orEmpty()
+		diagnostics.warning(event.span, "`@$name` only runs for a custom event, because browsers send none called `$name`$meant")
+	}
+
 	/** `@name` without parentheses is text, unless it names markup, whose forgotten parentheses would otherwise show on the page. */
 	private fun bareName(node: RenderNode, place: Place): Node {
 		if (node.name !in markupProps && node.name !in place.functions) return TextNode("@${node.name}", node.span)
@@ -259,8 +312,17 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	private fun callsVariable(element: ElementNode, place: Place) =
 		element.tag in place.names && element.tag !in HTML_ELEMENTS && !element.rawText && place.ancestors.none { it in STATIC_ONLY }
 
-	private fun variable(element: ElementNode): VariableNode {
+	private fun variable(element: ElementNode, place: Place): VariableNode {
 		val name = element.tag
+		if (name !in place.markup) diagnostics.error(
+			element.span,
+			"`<$name>` can't render `$name` because only a `@fun` or a name declared with a `@Markup` or `@Composable` type is rendered by a tag",
+		)
+		val composable = name in place.composables
+		if (composable && (place.parent in TABLE_CHILDREN || "p" in place.ancestors)) diagnostics.error(
+			element.span,
+			"`<$name>` composes into a `<div>`, which can't sit inside `<p>` or directly in a table part",
+		)
 		checkDuplicates(element.attributes)
 		if (element.children.any { it !is CommentNode && !(it is TextNode && it.value.isBlank()) }) {
 			diagnostics.error(element.span, "`<$name>` calls the variable `$name`, so it takes no content")
@@ -271,7 +333,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 				diagnostics.error(attribute.span, "$described isn't possible on `<$name>` because it calls a variable, which takes its attributes as arguments")
 			}
 		}
-		return VariableNode(name, element.attributes, element.span)
+		return VariableNode(name, element.attributes, element.span, composable)
 	}
 
 	/** The nodes the HTML parser moves out of [parent], or reads as plain text there. Blocks are transparent, their content is checked on its own. */
@@ -284,7 +346,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		val isText = node is ExprNode || node is TextNode && node.value.isNotBlank()
 		if (isText) diagnostics.error(node.span, "text can't sit directly in `<$parent>` because the browser moves it out of the table")
 		if (node is ElementNode && node.tag !in allowed) {
-			diagnostics.error(node.span, "`<${node.tag}>` can't sit directly in `<$parent>` because the browser would build another tree than the one rendered")
+			diagnostics.error(node.span, "`<${node.label}>` can't sit directly in `<$parent>` because the browser would build another tree than the one rendered")
 		}
 	}
 
@@ -293,27 +355,19 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		val tag = element.tag
 		checkDuplicates(element.attributes)
 		checkNesting(element, place)
-		if (tag in STATIC_ONLY && place.ancestors.none { it in STATIC_ONLY } && !element.isStatic()) {
-			diagnostics.error(
-				element.span,
-				if (tag == "noscript" || tag == "template") "dynamic content inside `<$tag>` isn't possible because it is not part of the DOM tree"
-				else "Dynamic ${if (tag == "svg") "SVG" else "MathML"} isn't possible yet because its elements need `createElementNS`",
-			)
+		if (tag in NOT_RENDERED && place.ancestors.none { it in NOT_RENDERED } && !element.isStatic()) {
+			diagnostics.error(element.span, "dynamic content inside `<$tag>` isn't possible because it is not part of the DOM tree")
 		}
 		checkBindings(element)
+		checkRestSpread(element, place)
 		if ((tag == "textarea" || tag == "select") && element.attributes.any { it.name == "value" && it !is BindAttr }) {
 			val instead = if (tag == "textarea") "write it as the content or bind it with `value={::name}`" else "set `selected` on its option"
 			diagnostics.error(element.span, "`<$tag>` has no `value` attribute, $instead")
 		}
 		for (event in element.attributes.filterIsInstance<EventAttr>()) {
 			val name = event.event
-			if ('-' in name) {
-				diagnostics.error(event.span, "`@$name` isn't possible yet because custom events need `addEventListener`, which the runtime doesn't use")
-			} else if ('-' !in tag && !DomTypes.hears(name)) {
-				/** A custom element can define the property, so this is only a warning. */
-				val meant = name.lowercase().removePrefix("on").takeIf(DomTypes::hears)?.let { ", write `@$it`" }.orEmpty()
-				diagnostics.warning(event.span, "`@$name` never runs on `<$tag>` because elements have no `on$name` property$meant")
-			}
+			/** Custom elements and names with a `-` are how custom events are told, so only the rest can be a typo. */
+			if ('-' !in tag && '-' !in name && !DomTypes.sends(name)) customEventWarning(event)
 		}
 		if (tag == "img" && element.attributes.none { it.name == "alt" || it is SpreadAttr }) diagnostics.warning(
 			element.span,
@@ -327,6 +381,13 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		return element.copy(children = if (html != null) listOf(html) else nodes(children, inner))
 	}
 
+	private fun checkRestSpread(element: ElementNode, place: Place) {
+		val prop = rest?.takeIf { it.tags.isNotEmpty() && it.name !in place.locals && element.dynamic == null && element.tag !in it.tags } ?: return
+		for (spread in element.attributes.filterIsInstance<SpreadAttr>().filter { it.expr.code.trim() == prop.name }) {
+			diagnostics.error(spread.span, "`{*${prop.name}}` holds the attributes of ${prop.described}, which `<${element.tag}>` doesn't take")
+		}
+	}
+
 	private fun checkNesting(element: ElementNode, place: Place) {
 		val tag = element.tag
 		fun error(reason: String) = diagnostics.error(element.span, "$reason, so the page would not match what was rendered")
@@ -337,6 +398,8 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			if (open != null) error("`<$tag>` can't sit inside `<$open>` because the browser closes `<$open>` before it")
 		}
 		if (tag in HEADINGS && place.parent in HEADINGS) error("`<$tag>` can't sit inside `<${place.parent}>` because the browser closes the heading before it")
+		val language = place.ancestors.lastOrNull { it in FOREIGN || it in HTML_HOSTS }
+		if (language in FOREIGN && tag in FOREIGN_CLOSERS) error("`<$tag>` can't sit inside `<$language>` because the browser moves it out")
 		val parents = REQUIRED_PARENTS[tag]
 		if (parents != null && place.parent != null && place.parent !in parents && place.parent !in TABLE_CHILDREN) {
 			error("`<$tag>` must sit in ${parents.joinToString(" or ") { "`<$it>`" }} because the browser drops or moves it elsewhere")
@@ -364,6 +427,42 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		}
 	}
 
+	/** The component a tag [name] calls, in the order Kotlin resolves it, when it has a rest prop. */
+	private fun resolve(name: String): ComponentProps? {
+		if (components.isEmpty()) return null
+		fun path(import: Import) = import.code.code.removePrefix("import").substringBefore(" as ").trim()
+		imports.firstOrNull { it.simpleName == name }?.let { return components[path(it)] }
+		val own = qualified(source.packageName, name)
+		if (own in components) return components[own]
+		return imports.filter { it.simpleName == "*" }.firstNotNullOfOrNull { components[path(it).removeSuffix("*") + name] }
+	}
+
+	/** Spreads, references and raw content stay component attributes, which are errors whether the component has a rest prop or not. */
+	private fun goesToRest(attribute: Attribute, target: ComponentProps): Boolean = when (attribute) {
+		is StaticAttr, is ExprAttr, is InterpolatedAttr, is ListAttr, is EventAttr -> propName(attribute) !in target.names
+		is StyleAttr -> true
+		is BindAttr, is SpreadAttr, is ThisAttr, is RawAttr -> false
+	}
+
+	private fun restArguments(node: ComponentNode, target: ComponentProps, own: List<Attribute>, rest: List<Attribute>, place: Place) {
+		checkDuplicates(rest)
+		val prop = target.rest
+		own.firstOrNull { propName(it) == prop.name }?.takeIf { rest.isNotEmpty() }?.let {
+			diagnostics.error(it.span, "`${prop.name}` is given by name, so `<${node.name}>` takes no other attribute for it")
+		}
+		for (attribute in rest) {
+			if (attribute is EventAttr) {
+				if ('-' !in attribute.event && !DomTypes.sends(attribute.event)) customEventWarning(attribute)
+			} else if (!prop.takes(attribute.name)) diagnostics.error(
+				attribute.span,
+				"`<${node.name}>` has no prop `${attribute.name}`, and ${prop.described}, which takes its other attributes, has no attribute of that name",
+			) else if (attribute is ExprAttr && bindingTarget(attribute.expr.code, place) != null) diagnostics.error(
+				attribute.span,
+				"`${attribute.name}` can't be bound because `<${node.name}>` has no prop of that name, and attributes of a `*prop` are only read",
+			)
+		}
+	}
+
 	private fun component(component: ComponentNode) {
 		checkDuplicates(component.attributes)
 		for (attribute in component.attributes) {
@@ -385,17 +484,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			if (!names.add(fill.name)) diagnostics.error(fill.span, "`${fill.name}` is filled twice")
 			if (component.attributes.any { propName(it) == fill.name }) diagnostics.error(fill.span, "`${fill.name}` is given both as an attribute and as a fill")
 		}
-		/** A `@fun` directly between the tags fills the prop of its name. */
-		for (function in component.children.filterIsInstance<FunNode>()) {
-			if (!names.add(function.name)) diagnostics.error(function.span, "`${function.name}` is filled twice")
-			if (component.attributes.any { propName(it) == function.name }) {
-				diagnostics.error(function.span, "`${function.name}` is given both as an attribute and as a fill")
-			}
-			if (function.params.any { it.default != null }) {
-				diagnostics.error(function.span, "`@fun ${function.name}` fills a prop of `<${component.name}>`, so its parameters can't have a default value")
-			}
-		}
-		if ("children" in names && component.children.any { it !is FunNode && !(it is TextNode && it.value.isBlank()) }) {
+		if ("children" in names && component.children.any { !(it is TextNode && it.value.isBlank()) }) {
 			diagnostics.error(component.span, "the default children are given twice, by a `{ params -> }` lambda and by loose content")
 		}
 	}
@@ -451,12 +540,23 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 				"(?::\\s*((?:[A-Za-z_]\\w*\\.)*[A-Z]\\w*)(?:<[^=]*>)?\\??\\s*(?:=|by\\b|$)|=\\s*(?:[a-z]\\w*\\.)*([A-Z]\\w*)\\s*(?:<[^()]*>)?\\()",
 		)
 		/** The `@` words of the markup, which `@fun` can't take. */
-		val BLOCK_NAMES = setOf("key", "await", "pending", "catch", "html", "raw", "head")
+		val BLOCK_NAMES = setOf("key", "await", "pending", "catch", "html", "raw")
 		val HEAD_ELEMENTS = setOf("title", "meta", "link", "script", "style")
 		val META_KEYS = setOf("name", "property", "http-equiv")
 		val HEAD_KEYS = META_KEYS + "rel"
 		val NO_NESTING = setOf("a", "button", "form")
-		val STATIC_ONLY = setOf("noscript", "template", "svg", "math")
+		/** Elements whose content is no part of the DOM tree. */
+		val NOT_RENDERED = setOf("noscript", "template")
+		val FOREIGN = setOf("svg", "math")
+		/** The elements of SVG and MathML that hold HTML again. */
+		val HTML_HOSTS = setOf("foreignObject", "desc", "title", "mi", "mn", "mo", "ms", "mtext")
+		/** The HTML start tags the parser moves out of SVG and MathML. */
+		val FOREIGN_CLOSERS = (
+			"b big blockquote body br center code dd div dl dt em embed h1 h2 h3 h4 h5 h6 head hr i img li listing menu meta nobr ol p pre ruby s small " +
+				"span strong strike sub sup table tt u ul var"
+			).split(' ').toSet()
+		/** Where a tag is always an element, since no component renders there. */
+		val STATIC_ONLY = NOT_RENDERED + FOREIGN
 		val ROW_SECTIONS = setOf("thead", "tbody", "tfoot", "caption", "colgroup")
 		/** A radio only hears `change` when it gets checked, so binding it would never see it unchecked. */
 		val BIND_EVENTS = mapOf("value" to "input", "checked" to "change")

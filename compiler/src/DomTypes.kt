@@ -24,12 +24,27 @@ internal object DomTypes {
 			"ul:html.HTMLUListElement video:html.HTMLVideoElement",
 	)
 
+	/** The SVG elements HTML has no element of the same name as, from `SvgTagName`. */
+	private val SVG_ELEMENTS = (
+		"animate animateMotion animateTransform circle clipPath defs desc ellipse filter foreignObject g image line linearGradient marker mask metadata " +
+			"path pattern polygon polyline radialGradient rect set stop svg switch symbol text textPath use view feBlend feColorMatrix feComponentTransfer " +
+			"feComposite feConvolveMatrix feDiffuseLighting feDisplacementMap feDistantLight feDropShadow feFlood feGaussianBlur feImage feMerge " +
+			"feMergeNode feMorphology feOffset fePointLight feSpecularLighting feSpotLight feTile feTurbulence"
+		).split(' ').associateWith { tag ->
+			val name = if (tag.startsWith("fe")) "FE" + tag.drop(2) else tag.replaceFirstChar { it.uppercase() }
+			"svg.SVG${if (tag == "svg") "SVG" else name}Element"
+		} + mapOf("mpath" to "svg.SVGMPathElement", "tspan" to "svg.SVGTSpanElement")
+
+	private val MATHML_ELEMENTS = "math mfrac mi mn mo mrow mspace msqrt msub msup mtable mtd mtext mtr munder mover".split(' ').toSet()
+
 	private val EVENTS = table(
 		"abort:uievents.UIEvent animationcancel:animations.AnimationEvent animationend:animations.AnimationEvent " +
 			"animationiteration:animations.AnimationEvent animationstart:animations.AnimationEvent auxclick:pointer.PointerEvent beforeinput:input.InputEvent " +
-			"beforetoggle:popover.ToggleEvent blur:focus.FocusEvent click:pointer.PointerEvent command:command.CommandEvent contextmenu:pointer.PointerEvent " +
-			"copy:clipboard.ClipboardEvent cut:clipboard.ClipboardEvent dblclick:mouse.MouseEvent drag:dnd.DragEvent dragend:dnd.DragEvent " +
-			"dragenter:dnd.DragEvent dragleave:dnd.DragEvent dragover:dnd.DragEvent dragstart:dnd.DragEvent drop:dnd.DragEvent focus:focus.FocusEvent " +
+			"beforetoggle:popover.ToggleEvent blur:focus.FocusEvent click:pointer.PointerEvent command:command.CommandEvent " +
+			"compositionend:input.CompositionEvent compositionstart:input.CompositionEvent compositionupdate:input.CompositionEvent " +
+			"contextmenu:pointer.PointerEvent copy:clipboard.ClipboardEvent cut:clipboard.ClipboardEvent dblclick:mouse.MouseEvent drag:dnd.DragEvent " +
+			"dragend:dnd.DragEvent dragenter:dnd.DragEvent dragleave:dnd.DragEvent dragover:dnd.DragEvent dragstart:dnd.DragEvent drop:dnd.DragEvent " +
+			"focus:focus.FocusEvent focusin:focus.FocusEvent focusout:focus.FocusEvent " +
 			"formdata:form.FormDataEvent gotpointercapture:pointer.PointerEvent input:input.InputEvent keydown:keyboard.KeyboardEvent " +
 			"keyup:keyboard.KeyboardEvent lostpointercapture:pointer.PointerEvent mousedown:mouse.MouseEvent mouseenter:mouse.MouseEvent " +
 			"mouseleave:mouse.MouseEvent mousemove:mouse.MouseEvent mouseout:mouse.MouseEvent mouseover:mouse.MouseEvent mouseup:mouse.MouseEvent " +
@@ -53,18 +68,29 @@ internal object DomTypes {
 			"touchend touchmove touchstart transitioncancel transitionend transitionrun transitionstart volumechange waiting waitingforkey wheel"
 		).split(' ').toSet()
 
-	/** Whether an element can have a listener of the event [name]. */
-	fun hears(name: String) = name in LISTENABLE
+	/** The events browsers send but elements have no `on...` property for. */
+	private val PROPERTYLESS = setOf("compositionend", "compositionstart", "compositionupdate", "focusin", "focusout")
+
+	/** Whether elements have an `on<name>` property, which is how a listener of the event is set. Any other event takes `addEventListener`. */
+	fun hasProperty(name: String) = name in LISTENABLE
+
+	/** Whether browsers send an event called [name] to elements. */
+	fun sends(name: String) = name in LISTENABLE || name in PROPERTYLESS
 
 	/** Form controls have no element children, so an event on them targets the control itself. */
 	private val OWN_TARGET = setOf("input", "select", "textarea")
 
-	fun element(tag: String) = "web.${ELEMENTS[tag] ?: "html.HTMLElement"}"
+	fun element(tag: String) =
+		"web.${ELEMENTS[tag] ?: SVG_ELEMENTS[tag] ?: if (tag in MATHML_ELEMENTS) "mathml.MathMLElement" else "html.HTMLElement"}"
 
-	fun event(name: String) = "web.${EVENTS[name] ?: "events.Event"}"
+	/** An event browsers don't send is a custom one, whose `detail` the handler can read. */
+	fun event(name: String) = "web.${EVENTS[name] ?: if (sends(name)) "events.Event" else "events.CustomEvent<*>"}"
 
 	/** The type of the `target` of an event heard on a [tag] element. */
 	fun target(tag: String) = if (tag in OWN_TARGET) element(tag) else "web.events.EventTarget"
+
+	/** The HTML elements whose type is [type], `HTMLTableCellElement` for `td` and `th`. */
+	fun tags(type: String): Set<String> = ELEMENTS.filterValues { it.substringAfter('.') == type }.keys
 
 	private fun table(entries: String) = entries.split(' ').associate { it.substringBefore(':') to it.substringAfter(':') }
 }

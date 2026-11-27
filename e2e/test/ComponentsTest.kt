@@ -8,6 +8,26 @@ class ComponentsTest : ExampleTest("examples/features/components", styled = true
 		"[...document.querySelectorAll('.badge')].map(b => [b.textContent, b.className.replace(/ l-\\w+/, ''), b.dataset.tone, b.dataset.count ?? ''].join(',')).join(';')",
 	)
 
+	private fun Page.button(id: String) = string(
+		"(b => [b.textContent, b.className, b.title, b.dataset.tone ?? '', b.type, b.disabled].join(','))(document.getElementById('$id'))",
+	)
+
+	@Test
+	fun attributesWithoutAPropReachTheElementThatSpreadsThem() = page {
+		assertEquals("Save 0,action,Save ,info,button,false", button("save"))
+		assertEquals("Send 0,primary,,,button,true", button("send"))
+		click("#save")
+		assertEquals("Saves: 1", text("#saves"))
+		click("#pick")
+		click("#grow")
+		assertEquals("Save 1,action,Save Users,ok,button,false", button("save"), "the listeners of both components ran and the values follow")
+		assertEquals("Send 0,primary,,,button,false", button("send"))
+		click("#submit")
+		assertEquals("Submit 1,action,,,button,false", button("submit"), "a component passes its whole rest prop on")
+		assertEquals("Saves: 2", text("#saves"))
+		assertEquals("--tone:ok", string("document.getElementById('submit').getAttribute('style')"), "a style given to a rest prop follows the state")
+	}
+
 	@Test
 	fun propsEventsAndChildrenFlowBetweenComponents() = page {
 		assertEquals("default,badge info,info,;custom info,badge info strong,info,;object,badge warn,warn,2", badges())

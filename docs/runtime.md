@@ -11,7 +11,8 @@ A component function runs once. What can change is a lambda, which the browser r
 - `state(initial)` is a reactive variable, used as `var count by state(0)`. Writing a value equal to the current one does nothing.
 - `derived { }` is a value computed from state, `val doubled by derived { count * 2 }`. It computes when something reads it and one of its sources changed,
   and its readers only run again when the result differs. A computation that throws throws to whatever reads the value, and runs again once one of its
-  sources changes.
+  sources changes. A write replaces the value until the next change of a source. A value whose scope left lets go of its sources while nothing reads it:
+  a written one then holds while the computation gives what it gave at the write, and the same goes for static rendering.
 - `ref<T>()` holds an element reference.
 - `prop(accessor, default)` and `bindable(accessor, onChange)` are the locals of props. A prop is a `() -> T` accessor, so a component follows what its
   parent passes. A bound `prop var` writes through the callback and reads the parent's value back. Without a binding a write stays local until the value
@@ -58,6 +59,8 @@ fun Counter() {
 ```
 
 - `Element(tag, attrs, content)` builds one element.
+- `tagName(name)` gives back the name of an element that comes from a value, and fails for one that could start more markup, `script` and `style`
+  included.
 - `RawElement(tag, attrs, html)` builds an element whose content is `html`, unescaped, for `@html` and for `<script>` and `<style>` with dynamic
   attributes.
 - `Text(value)` builds a text node that never changes, `Text { value }` one that follows the state it reads. `Comment(text)` builds a comment.
@@ -84,11 +87,20 @@ fun Counter() {
   write the property, which is what the control shows once the user touched it, and so does `selected` on `<option>`.
 - `attrValue(name) { value }` takes any value: `null` and `false` remove the attribute, `true` makes it bare, anything else is its `textOf`.
 - `attributes { map }` writes every attribute of an element that spreads a map, and removes the names that left it.
+- `Attributes<E>` is what a [rest prop](syntax.md#rest-prop) holds: a `Map<String, String?>` that computes each value when read, and `listen(element)`,
+  which adds the listeners the parent gave.
 - `textOf(value)` renders `null` as nothing and prints numbers like JavaScript on both platforms (`30.0` is `30`), so the server and the browser agree.
   `spaced` builds the value of a list (`null` and blank entries dropped, single spaces), `styleEntry` and `joinStyles` build `style` values.
 - `"even" on condition` is the string when the condition holds and `""` otherwise, for the entries of a list.
-- `on(type, listener)` assigns the `on<type>` property of the element (`onclick`). `onEvent<E>(type) { event -> }` (JS) passes the event. Listeners are
-  absent from the server output.
+- `on(type, listener)` assigns the `on<type>` property of the element (`onclick`). `onEvent<E>(type) { event -> }` (JS) passes the event.
+  `addListener<E>(type) { event -> }` (JS) is for the events that have no such property, custom ones and `focusout` for instance. Listeners are absent
+  from the server output.
+- `target.addListener<E>(type) { event -> }` (JS) listens on any `EventTarget`, like the window, until what called it leaves the page.
+- `io.github.ayfri.lithe.dom` (JS) holds one function per typed event of the window, the document and elements (`window.onkeydown { }`), which calls
+  `addListener`. `EventListenersTest` of the builder generates them from the sources of the Kotlin browser wrappers. A build only ships the ones it calls.
+- The same package holds the [values of the page](syntax.md#window-document-and-body), such as `window.innerWidth()` and `window.scrollY()`. Each returns a
+  state that takes the real value once the component is in the page and after each change. Writing a scroll one scrolls the page, except on its first run,
+  because the browser restores the position on reload.
 - `bindValue({ value }) { }` and `bindChecked({ checked }) { }` (JS) bind a control both ways: the property follows the state, the `input` or `change` event
   writes it back. What the user typed or checked in a server rendered control before the page hydrated is written to the state instead of being replaced.
 - `thisRef { }` (JS) sets a reference when the element is built, before any `mount` of the same pass runs, and clears it when the element leaves.
@@ -156,7 +168,14 @@ Hydration relies on the browser parsing the server HTML into the tree that was r
 - A `<table>` holds its rows through a `<tbody>`, the parser inserts one otherwise.
 - A `<p>` is closed by a following block element, nested `<a>` and `<form>` elements are split by the parser.
 - The children of `<noscript>` and `<template>` are `StaticHtml`, their content is not part of the DOM tree.
-- Dynamic SVG isn't possible yet because elements need `createElementNS`. Static SVG works through `StaticHtml`.
+- The parser moves HTML elements like `<div>` or `<p>` out of `<svg>` and `<math>`, except in the [elements that hold HTML](#svg-and-mathml).
+
+### SVG and MathML
+
+The browser only draws an element of SVG or MathML that is in their namespace, so an element is created in the one of the place it goes to: `<svg>` and
+`<math>` start theirs and their descendants stay in it. The content of `<foreignObject>`, `<desc>` and `<title>` in SVG, and of `<mi>`, `<mn>`, `<mo>`,
+`<ms>` and `<mtext>` in MathML, is HTML again. A component needs no knowledge of where it is rendered. A static chunk is parsed inside an `<svg>` or
+`<math>` when it goes into one.
 
 ## Await
 
@@ -172,7 +191,7 @@ Hydration relies on the browser parsing the server HTML into the tree that was r
 
 ## Head
 
-`Head(content)` builds the elements of `content` for the `<head>` of the page, the [`@head` block](syntax.md#head) of a component. Each call is a block,
+`Head(content)` builds the elements of `content` for the head of the page, the [`<head>`](syntax.md#head) of a component. Each call is a block,
 numbered in the order it runs. A component calls it before building its markup, so the block of a component comes before those of the components it
 contains. Among the elements with the same key (the `title`, a `meta` by `name`, `property` or `http-equiv`, the canonical `link`), those of the highest
 block stay, and a single title.
@@ -207,6 +226,8 @@ Its package is `io.github.ayfri.lithe.compose`, browser code that static renderi
   element. It only works inside a component, a `mount`, an `effect` or a `@mount` block.
 - `Lithe { }` is a composable that mounts a component in a `div` of its own, which takes the attributes given as `Lithe({ classes("card") }) { }`. The
   component is disposed when the `div` leaves the composition.
+- `composeState { value }` is a Compose state that follows the Lithe state the block reads, so a composition that reads it recomposes. The
+  [composable tags](syntax.md#composables) pass their arguments this way.
 
 `examples/features/compose` shows both directions:
 
@@ -227,13 +248,14 @@ fun Counter(nested: context(Ui) () -> Unit) {
 }
 ```
 
-Compose is most of the download of such a site: the example's client is 127.5 KB (Brotli), against 16.9 KB for `todo`, as of [Bundle size](#bundle-size).
+Compose is most of the download of such a site: the example's client is 129.0 KB (Brotli), against 17.2 KB for `todo`, as of [Bundle size](#bundle-size).
 
 What isn't possible yet:
 
-- Sharing state: Compose `mutableStateOf` doesn't update Lithe markup, and a Lithe `state` doesn't recompose a composable, because each tracks only its own
-  reads. `Lithe { }` keeps the content of its first composition. Values cross through callbacks, `key(value) { Lithe { } }`, which mounts a new component, or
-  a Lithe `state` that the composable writes.
+- Reading one kind of state from the other without a bridge: Compose `mutableStateOf` doesn't update Lithe markup, and a Lithe `state` read inside a
+  composable doesn't recompose it, because each tracks only its own reads. From Lithe to Compose, `composeState` and composable tags are the bridge.
+  `Lithe { }` keeps the content of its first composition, so values cross back through callbacks, `key(value) { Lithe { } }`, which mounts a new component,
+  or a Lithe `state` that the composable writes.
 - Calling a component from a `.kt` file of a module that the toolchain also builds, because only Lithe builds generate the Kotlin of a component. The
   example passes it as a lambda from the `.lithe` file.
 - Using `.lithe` files in a Gradle project such as a Kobweb app, because there is no Gradle plugin and the runtime isn't published. The tests cover
@@ -256,8 +278,8 @@ directly, and site builds [minify](development.md#minification) the result.
 
 ## Decisions
 
-- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 233 ms to hydrate on a
-  CPU slowed 4 times, against 16.9 KB and 59 ms for this runtime (see [Performance](#performance)).
+- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 242 ms to hydrate on a
+  CPU slowed 4 times, against 17.1 KB and 65 ms for this runtime (see [Performance](#performance)).
 - **A component runs once.** Only the lambdas that read state run again, so there is no re-rendering to memoize against. A plain `val` that reads state
   keeps its first value, which the compiler reports.
 - **Context parameter over a global.** `Ui` is a context parameter: components stay plain functions, and the JVM renders several pages at once.
@@ -268,7 +290,8 @@ directly, and site builds [minify](development.md#minification) the result.
   what the previous one read allocates nothing, and leaving a source takes the same time whatever the number of its readers. The measurement behind the
   choice, on 2026-11-26 with nothing else changed: selecting a row of a 10,000 row table takes 179 ms with arrays and 20 ms with links.
   [Table operations](#table-operations) has the time of the whole runtime.
-- **Property event handlers.** See `on` above. Listener modifiers (`once`, `passive`) will switch to `addEventListener` with an `AbortSignal`.
+- **Property event handlers.** See `on` above, `addEventListener` only serves the events that have no property. Listener modifiers (`once`, `passive`)
+  will switch to `addEventListener` with an `AbortSignal`.
 - **Compose stays usable, outside the runtime.** Lithe nodes are plain DOM nodes and `hydrate` takes any element, so `runtime-compose` is two short
   functions, and the runtime has no Compose dependency, see [Compose](#compose).
 
@@ -284,12 +307,12 @@ browser context, the builds take turns, and every build passes the same behavior
 
 | Build   | Brotli     | CPU | Hydrate  | Navigation to hydrated | Click to DOM | Navigation to hydrated, slow 4G |
 |---------|-----------:|----:|---------:|-----------------------:|-------------:|--------------------------------:|
-| Lithe   |  16,933 B  | 1x  |   9.3 ms |                66.2 ms |       2.0 ms |                        462.8 ms |
-| Svelte  |  21,988 B  | 1x  |   7.3 ms |                64.9 ms |       2.0 ms |                        482.5 ms |
-| Compose | 119,700 B  | 1x  |  41.2 ms |               101.9 ms |      12.5 ms |                       1012.7 ms |
-| Lithe   |  16,933 B  | 4x  |  59.4 ms |               125.0 ms |      14.2 ms |                        599.5 ms |
-| Svelte  |  21,988 B  | 4x  |  48.2 ms |               114.7 ms |      15.4 ms |                        587.9 ms |
-| Compose | 119,700 B  | 4x  | 232.5 ms |               486.4 ms |      73.3 ms |                       1235.7 ms |
+| Lithe   |  17,134 B  | 1x  |  10.3 ms |                75.1 ms |       2.2 ms |                        463.7 ms |
+| Svelte  |  21,988 B  | 1x  |   8.6 ms |                74.3 ms |       2.2 ms |                        482.4 ms |
+| Compose | 119,700 B  | 1x  |  44.5 ms |               115.0 ms |      14.0 ms |                       1017.6 ms |
+| Lithe   |  17,134 B  | 4x  |  65.3 ms |               136.0 ms |      15.2 ms |                        620.1 ms |
+| Svelte  |  21,988 B  | 4x  |  52.2 ms |               122.8 ms |      16.9 ms |                        595.2 ms |
+| Compose | 119,700 B  | 4x  | 241.9 ms |               507.0 ms |      85.0 ms |                       1257.3 ms |
 
 40 loads on localhost, 15 on Chrome's slow 4G preset (150 ms round trip, 1.6 Mbit/s).
 
@@ -321,7 +344,7 @@ rows marked 10k, averaged over two benchmark runs of each page, taking turns.
 | Select a row of 10k        |  11.0 |    5.7 |
 | Clear 10k rows             |  65.5 |   66.8 |
 | Heap with 10k rows (MB)    |  13.8 |   13.0 |
-| `app.mjs` (gzip, bytes)    | 19,823 | 24,689 |
+| `app.mjs` (gzip, bytes)    | 20,054 | 24,689 |
 
 Creating rows is where Lithe is behind: it creates each element and its attributes one call at a time, where Svelte clones a parsed template per row.
 
@@ -339,12 +362,12 @@ Measured on 2026-11-27 with Kotlin 2.4.21 and esbuild 0.28.2, on `examples/featu
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |     51,227 | 10,517 |  9,266 |  175,613 | 32,053 | 26,660 |
-| `esbuild --bundle --minify` alone                   |     17,343 |  6,555 |  5,855 |   57,473 | 19,439 | 17,238 |
-| **As the site build writes it**                     |     17,189 |  6,503 |  5,812 |   56,534 | 19,084 | 16,884 |
+| As linked                                           |     52,819 | 10,869 |  9,565 |  177,617 | 32,563 | 27,036 |
+| `esbuild --bundle --minify` alone                   |     18,090 |  6,806 |  6,082 |   58,398 | 19,777 | 17,519 |
+| **As the site build writes it**                     |     17,925 |  6,754 |  6,037 |   57,448 | 19,416 | 17,197 |
 
 A [static page](development.md#static-pages) ships nothing at all. A client only carries the blocks its components use: the link drops `@for`, `@await`,
-`@head` and the others when nothing calls them.
+`<head>` and the others when nothing calls them.
 
 The runtime's browser code stays away from the parts of the Kotlin library that are large for what they do: a `Regex` (a whole engine), `sortBy`, the text
 functions of `String` like `startsWith`, and function references like `::dispose` (reflection support). The [link flags](development.md#link) take care of

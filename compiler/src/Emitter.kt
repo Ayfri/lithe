@@ -20,8 +20,9 @@ internal class Emitter(
 	private val names: ReactiveNames,
 	private val stylesheet: Stylesheet?,
 	private val diagnostics: Diagnostics,
+	sourceMaps: Boolean,
 ) {
-	private val writer = KotlinWriter()
+	private val writer = KotlinWriter(sourceMaps)
 	private val imports = sortedSetOf("$RUNTIME.Ui")
 	private val referenced = HashSet<String>()
 
@@ -37,27 +38,34 @@ internal class Emitter(
 	/** The outermost elements of the markup, which carry the custom properties of the style block. */
 	private val roots: MutableSet<ElementNode> = Collections.newSetFromMap(IdentityHashMap())
 
-	/** Inside `@head`, where every element is built on its own and no style applies. */
+	/** Inside `<head>`, where every element is built on its own and no style applies. */
 	private var inHead = false
 
 	/** The lists of the `@for` blocks with an `@else` and the values of `val` conditions and subjects, numbered so that two can share a scope. */
 	private var lists = 0
 	private var ifs = 0
 	private var whens = 0
+	private var tags = 0
 
+	/** The Kotlin file, with the marks of [mapped] when it has source maps. */
 	fun emit(): String {
 		if (stylesheet?.variables?.isNotEmpty() == true) findRoots(file.markup)
 		if (platform == Platform.Jvm) stylesheet?.let(::styles)
 		component()
 		val body = writer.toString()
 		for (name in RUNTIME_NAMES) if (name in referenced) imports += "$RUNTIME.$name"
-		if (platform == Platform.Js) for (name in BROWSER_NAMES) if (name in referenced) imports += "$RUNTIME.$name"
-		val kept = file.imports.filterNot { platform == Platform.Jvm && it in browser.browserImports }.map { it.code.code }
-		val generated = imports.map { "import $it" }.filterNot { it in kept }
+		if (platform == Platform.Js) {
+			for (name in BROWSER_NAMES) if (name in referenced) imports += "$RUNTIME.$name"
+			/** The listeners and page values, `window.onkeydown { }`, are extensions: a star import brings them without telling their receivers apart. */
+			imports += "$RUNTIME.dom.*"
+		}
+		val kept = file.imports.filterNot { platform == Platform.Jvm && it in browser.browserImports }.map { it.code }
+		val written = kept.mapTo(HashSet()) { it.code }
+		val generated = imports.map { "import $it" }.filterNot { it in written }
 		return buildString {
 			append("@file:Suppress($SUPPRESSED)\n\n")
 			if (source.packageName.isNotEmpty()) append("package ").append(source.packageName.split('.').joinToString(".", transform = ::identifier)).append("\n\n")
-			for (line in generated + kept) append(line).append('\n')
+			for (line in generated + kept.map { writer.origin(it.span.start) + writer.copied(it.code, it.span.start) }) append(line).append('\n')
 			append('\n').append(body)
 		}
 	}
@@ -79,7 +87,7 @@ internal class Emitter(
 		if (file.props.isEmpty()) writer.block("fun $name() {") { body() }
 		else {
 			writer.block("fun $name(", ") {") {
-				for (prop in file.props) parameters(prop)
+				for (prop in file.props) writer.from(prop.span.start) { parameters(prop) }
 			}
 			writer.indented { body() }
 			writer.line("}")
@@ -90,35 +98,59 @@ internal class Emitter(
 	private fun parameters(prop: Prop) {
 		val name = identifier(prop.name)
 		val type = propType(prop)
-		if (prop.default == null) writer.line("$name: () -> $type,")
+		if (prop.default == null && !prop.rest) writer.line("$name: () -> $type,")
 		else writer.line("$name: (() -> $type)? = null,")
 		if (prop.mutable) writer.line("${changeCallback(prop.name)}: (() -> ($type) -> Unit)? = null,")
 	}
 
-	private fun propType(prop: Prop) = markupType(code(prop.type))
+	/** The element type of a rest prop only exists in the browser, so static rendering writes `Nothing` for it. */
+	private fun propType(prop: Prop): String {
+		val rest = restProp(prop.takeIf { it.rest } ?: return platformType(code(prop.type))) ?: error("rejected by the analyzer: $prop")
+		return "${use("Attributes")}<${if (platform == Platform.Js) rest.element else "Nothing"}>"
+	}
+
+	/** The name of the rest prop, unless a local of the markup shadows it. */
+	private val restName by lazy { file.props.firstOrNull { it.rest }?.name }
+
+	private fun Attribute.spreadsRest() = this is SpreadAttr && restName != null && restName !in locals && expr.code.trim() == restName
+
+	/** A composable type is `Any?` in static rendering, which never composes and may not know what the type names. */
+	private fun platformType(type: String) = if (platform == Platform.Jvm && isComposableType(type)) "Any?" else markupType(type)
 
 	/** Delegates every prop to its accessor, so the script and the markup read it like a variable. */
 	private fun declareProps() {
-		for (prop in file.props) {
+		for (prop in file.props) writer.from(prop.span.start) {
 			val name = identifier(prop.name)
 			val type = propType(prop)
-			val accessor = prop.default?.let { "${use("prop")}($name) { ${code(it)} }" } ?: name
+			val default = if (prop.rest) "${use("Attributes")}()" else prop.default?.let { defaultValue(prop, it) }
+			val accessor = default?.let { "${use("prop")}($name) { $it }" } ?: name
 			use("getValue")
 			if (prop.mutable) writer.line("var $name: $type by ${use("bindable")}($accessor, ${changeCallback(prop.name)})")
 			else writer.line("val $name: $type by $accessor")
 		}
 	}
 
+	private fun defaultValue(prop: Prop, default: Kotlin) =
+		if (platform == Platform.Jvm && isComposableType(prop.type.code)) "null" else code(default)
+
 	private fun body() {
 		declareProps()
 		for (statement in script) {
 			if (platform == Platform.Jvm && statement !in browser.kept) continue
+			val start = statement.code.span.start
+			val standIn = if (platform == Platform.Jvm) browser.standIns[statement] else null
+			if (standIn != null) {
+				use("state")
+				writer.from(start) { writer.line(standIn) }
+				continue
+			}
+			/** For its checks, the statement is written below. */
 			code(statement.code)
-			writer.line(statement.code.code)
+			writer.from(start) { writer.line(writer.copied(scriptCode(statement), start)) }
 		}
 		val (heads, markup) = file.markup.partition { it is HeadNode }
 		/** Before the markup, so a block runs before the ones of the components it contains, which then win over it. */
-		for (head in heads) head(head as HeadNode)
+		for (head in heads) writer.from(head.span.start) { head(head as HeadNode) }
 		nodes(markup)
 	}
 
@@ -144,10 +176,10 @@ internal class Emitter(
 			val node = list[index]
 			if (node is TextNode || node is ExprNode) {
 				val run = list.subList(index, list.size).takeWhile { it is TextNode || it is ExprNode }
-				text(run)
+				writer.from(node.span.start) { text(run) }
 				index += run.size
 			} else {
-				node(node)
+				writer.from(node.span.start) { node(node) }
 				index++
 			}
 		}
@@ -231,14 +263,15 @@ internal class Emitter(
 
 	/** A value that the test of a block and its branches read, computed once: a `derived` on the JVM computes at each read, so it is `lazy` there. */
 	private fun shared(name: String, narrowed: List<Narrowing>, expr: Kotlin) {
-		val delegate = if (platform == Platform.Jvm) "lazy" else use("derived").also { use("getValue") }
-		val head = "val $name by $delegate {"
+		val head = "val $name by ${sharedDelegate()} {"
 		if (narrowed.isEmpty()) writer.line("$head ${code(expr)} }")
 		else writer.block(head) {
 			for (narrowing in narrowed) writer.line("val ${identifier(narrowing.name)} = ${narrowing.value}")
 			writer.line(code(expr))
 		}
 	}
+
+	private fun sharedDelegate() = if (platform == Platform.Jvm) "lazy" else use("derived").also { use("getValue") }
 
 	private fun branch(branch: Branch, narrowings: List<Narrowing>, bound: Bound?) = withLocals(listOfNotNull(bound?.name)) {
 		val used = used(branch.span)
@@ -366,8 +399,8 @@ internal class Emitter(
 
 	/** Visible to the rest of its list, [nodes] restores the names around it. */
 	private fun declare(node: ValNode) {
-		val type = node.type?.let { ": ${code(it)}" }.orEmpty()
-		val value = code(node.value)
+		val type = node.type?.let { ": ${platformType(code(it))}" }.orEmpty()
+		val value = if (platform == Platform.Jvm && node.type?.let { isComposableType(it.code) } == true) "null" else code(node.value)
 		use("getValue")
 		writer.line("val ${identifier(node.name)}$type by ${use("derived")} { $value }")
 		locals = locals + node.name
@@ -415,7 +448,7 @@ internal class Emitter(
 			is RenderNode -> node.name == name || node.args?.let(::refers) == true
 			is VariableNode -> node.name == name || passes(node.attributes)
 			is ElementNode -> passes(node.attributes)
-			is ComponentNode -> passes(node.attributes)
+			is ComponentNode -> passes(node.attributes) || node.rest?.let { passes(it.attributes) } == true
 			else -> false
 		}
 		if (own) return true
@@ -433,15 +466,16 @@ internal class Emitter(
 		fun body() = withLocals(node.params.map { it.name }) {
 			for (param in node.params) {
 				use("getValue")
-				writer.line("val ${identifier(param.name)}: ${markupType(param.type.code)} by ${identifier(param.name)}")
+				writer.line("val ${identifier(param.name)}: ${platformType(param.type.code)} by ${identifier(param.name)}")
 			}
 			nodes(node.children)
 		}
 		if (node.params.isEmpty()) return writer.block("fun $name() {") { body() }
 		writer.block("fun $name(", ") {") {
 			for (param in node.params) {
-				val default = param.default?.let { " = { ${code(it)} }" }.orEmpty()
-				writer.line("${identifier(param.name)}: () -> ${markupType(code(param.type))}$default,")
+				val composable = platform == Platform.Jvm && isComposableType(param.type.code)
+				val default = param.default?.let { " = { ${if (composable) "null" else code(it)} }" }.orEmpty()
+				writer.line("${identifier(param.name)}: () -> ${platformType(code(param.type))}$default,")
 			}
 		}
 		writer.indented { body() }
@@ -450,12 +484,36 @@ internal class Emitter(
 
 	/** A delegated name can hold another function later, which `Key` then calls in place of the last one. */
 	private fun variable(node: VariableNode) {
+		if (node.composable) return composable(node)
 		val start = node.span.start + 1
 		/** The tag name is code like any other, so static rendering checks it too. */
-		val name = identifier(code(Kotlin(node.name, Span(start, start + node.name.length))))
+		val name = code(Kotlin(identifier(node.name), Span(start, start + node.name.length)))
 		fun call() = if (node.attributes.isEmpty()) writer.line("$name()")
 		else writer.block("$name(", ")") { for (attribute in node.attributes) argument(attribute, named = false) }
 		if (node.name in delegated) writer.block("${use("Key")}({ $name }) {") { call() } else call()
+	}
+
+	/**
+	 * One composition in a host of its own, whose Compose states follow the composable and each argument, so a change recomposes it and what it remembers
+	 * stays. Static rendering writes the empty host, since composables only run in the browser.
+	 */
+	private fun composable(node: VariableNode) {
+		val host = "${use("Element")}(${literal("div")}"
+		val style = "attr(${literal("style")}, ${literal("display:contents")})"
+		if (platform == Platform.Jvm) return writer.block("$host, {", "})") { writer.line(style) }
+		writer.block("$host, {", "})") {
+			writer.line(style)
+			writer.block("${use("setup")}<web.html.HTMLDivElement> { __host ->") {
+				val start = node.span.start + 1
+				val name = code(Kotlin(identifier(node.name), Span(start, start + node.name.length)))
+				writer.line("val __composable = $COMPOSE.composeState { $name }")
+				node.attributes.forEachIndexed { index, attribute ->
+					writer.block("val __argument$index = $COMPOSE.composeState(", ")") { argument(attribute, named = false) }
+				}
+				val arguments = node.attributes.indices.joinToString { "__argument$it.value" }
+				writer.line("$COMPOSE.composeInto(__host) { __composable.value($arguments) }")
+			}
+		}
 	}
 
 	/** Declares the names of a `(a, b)` pattern, each one reads its component of what [accessor] returns. */
@@ -478,9 +536,13 @@ internal class Emitter(
 			scanner.listItems(arguments.span).joinToString { span ->
 				val argument = source.content.at(span)
 				val named = NAMED_ARGUMENT.find(argument)
-				val value = argument.substring(named?.range?.last?.plus(1) ?: 0).trim()
+				val start = named?.range?.last?.plus(1) ?: 0
+				val rest = argument.substring(start)
+				val value = rest.trim()
+				val copy = writer.copied(value, span.start + start + rest.length - rest.trimStart().length)
+				val name = named?.value?.trim()?.let { writer.copied(it, span.start + argument.length - argument.trimStart().length) + " " }.orEmpty()
 				/** A trailing line comment would swallow the closing brace. */
-				"${named?.value?.trim()?.plus(" ").orEmpty()}{ $value${if ("//" in value) "\n" else ""} }"
+				"$name{ $copy${if ("//" in value) "\n" else ""} }"
 			}
 		}
 		writer.line("$call(${args.orEmpty()})")
@@ -491,7 +553,15 @@ internal class Emitter(
 			writer.line("${use("StaticHtml")}(${literal(scoped(element).toHtml())})")
 			return
 		}
-		val tag = literal(element.tag)
+		val dynamic = element.dynamic ?: return element(element, literal(element.tag))
+		/** `Key` builds the element again when its name changes. */
+		val name = "__tag${tags++}"
+		writer.line("val $name by ${sharedDelegate()} { ${use("tagName")}(${code(dynamic)}) }")
+		writer.block("${use("Key")}({ $name }) {") { element(element, name) }
+	}
+
+	/** An element that is built on its own, [tag] is the code of its name. */
+	private fun element(element: ElementNode, tag: String) {
 		val attributes = attributeLines(element)
 		val html = element.children.singleOrNull() as? HtmlNode
 		val raw = element.rawText && element.tag in RAW_TEXT_ELEMENTS
@@ -503,7 +573,7 @@ internal class Emitter(
 		}
 		val bound = element.attributes.filterIsInstance<BindAttr>().firstOrNull { element.tag == "textarea" }
 		val hasChildren = rawContent == null && (bound != null || element.children.isNotEmpty())
-		val hooks = platform == Platform.Js && element.attributes.any { it is EventAttr || it is BindAttr || it is ThisAttr }
+		val hooks = platform == Platform.Js && element.attributes.any { it is EventAttr || it is BindAttr || it is ThisAttr || it.spreadsRest() }
 		val tail = when {
 			rawContent != null -> " { $rawContent }"
 			hasChildren -> " {"
@@ -597,17 +667,17 @@ internal class Emitter(
 		}
 	}
 
+	/** The `styleEntry` calls of a `style={...}`. */
+	private fun styleEntries(attribute: StyleAttr): List<String> = attribute.entries.map { entry ->
+		when (entry) {
+			is StyleEntry.Shorthand -> "${use("styleEntry")}(${literal(entry.kebab)}, ${code(Kotlin(entry.ident, attribute.span))})"
+			is StyleEntry.Expr -> "${use("styleEntry")}(${code(entry.expr)})"
+		}
+	}
+
 	/** The `styleEntry` calls of `style={...}` and of the custom properties of the style block. */
 	private fun styleDeclarations(element: ElementNode): List<String> {
-		val declarations = ArrayList<String>()
-		for (attribute in element.attributes.filterIsInstance<StyleAttr>()) {
-			for (entry in attribute.entries) {
-				declarations += when (entry) {
-					is StyleEntry.Shorthand -> "${use("styleEntry")}(${literal(entry.kebab)}, ${code(Kotlin(entry.ident, attribute.span))})"
-					is StyleEntry.Expr -> "${use("styleEntry")}(${code(entry.expr)})"
-				}
-			}
-		}
+		val declarations = element.attributes.filterIsInstance<StyleAttr>().flatMap(::styleEntries)
 		if (element !in roots) return declarations
 		return declarations + stylesheet!!.variables.map { variable ->
 			val single = (variable.parts.singleOrNull() as? VariablePart.Value)?.value
@@ -627,15 +697,15 @@ internal class Emitter(
 	private fun listeners(element: ElementNode) {
 		val type = DomTypes.element(element.tag)
 		for (attribute in element.attributes.filterIsInstance<EventAttr>()) {
-			/** A body that reads `it` reads the event, which takes the listener that gives it. */
-			val params = attribute.params?.code?.removeSurrounding("(", ")")?.trim() ?: "it".takeIf { it in used(attribute.body.span) }
-			val body = code(attribute.body)
-			if (params == null) writer.block("on(${literal(attribute.event)}) {") { writer.line(body) }
-			else writer.block("${use("onEvent")}<${DomTypes.event(attribute.event)}>(${literal(attribute.event)}) { $params ->") {
-				/** The cast gives `currentTarget` and, on form controls, `target` the type of the element. */
-				if (IDENTIFIER.matches(params) && params != "_") writer.line("$params as web.events.HasTargets<$type, ${DomTypes.target(element.tag)}>")
-				writer.line(body)
-			}
+			val params = params(attribute)
+			val property = DomTypes.hasProperty(attribute.event)
+			if (params == null && property) writer.block("on(${literal(attribute.event)}) {") { writer.line(code(attribute.body)) }
+			else listener(
+				use(if (property) "onEvent" else "addListener"), DomTypes.event(attribute.event), attribute, params, type, DomTypes.target(element.tag),
+			)
+		}
+		for (spread in element.attributes.filterIsInstance<SpreadAttr>().filter { it.spreadsRest() }) {
+			writer.line("${spread.expr.code.trim()}.listen(this)")
 		}
 		for (attribute in element.attributes.filterIsInstance<BindAttr>()) {
 			val function = use(if (attribute.property == "value") "bindValue" else "bindChecked")
@@ -652,27 +722,31 @@ internal class Emitter(
 		}
 	}
 
-	/** A `@fun` between the tags is declared around the call, which passes its reference as the prop of its name. */
-	private fun component(component: ComponentNode) {
-		val functions = component.children.filterIsInstance<FunNode>()
-		if (functions.isEmpty()) call(component, component.children, functions)
-		else writer.block("run {") {
-			withLocals(emptyList()) {
-				for (function in hoisted(functions)) function(function as FunNode)
-				call(component, component.children - functions.toSet(), functions)
-			}
+	/** The names a handler gives the event: a body that reads `it` reads the event. */
+	private fun params(attribute: EventAttr) =
+		attribute.params?.code?.removeSurrounding("(", ")")?.trim() ?: "it".takeIf { it in used(attribute.body.span) }
+
+	/** A call of the listener [function] for an [event] type, [current] and [target] are the types of what it is heard on and sent to. */
+	private fun listener(function: String, event: String, attribute: EventAttr, params: String?, current: String, target: String) {
+		val body = code(attribute.body)
+		val head = "$function<$event>(${literal(attribute.event)}) {"
+		writer.block(if (params == null) head else "$head $params ->") {
+			/** The cast gives `currentTarget` and, on form controls, `target` the type of the element. */
+			if (params != null && IDENTIFIER.matches(params) && params != "_") writer.line("$params as web.events.HasTargets<$current, $target>")
+			writer.line(body)
 		}
 	}
 
-	private fun call(component: ComponentNode, children: List<Node>, functions: List<FunNode>) {
-		val content = children.takeIf { nodes -> nodes.any { it !is CommentNode } }
-		if (component.attributes.isEmpty() && component.fills.isEmpty() && functions.isEmpty() && content == null) {
-			writer.line("${component.name}()")
+	private fun component(component: ComponentNode) {
+		val content = component.children.takeIf { nodes -> nodes.any { it !is CommentNode } }
+		val name = writer.copied(component.name, component.span.start + 1)
+		if (component.attributes.isEmpty() && component.rest == null && component.fills.isEmpty() && content == null) {
+			writer.line("$name()")
 			return
 		}
-		writer.block("${component.name}(", ")") {
+		writer.block("$name(", ")") {
 			for (attribute in component.attributes) argument(attribute)
-			for (function in functions) writer.line("${identifier(function.name)} = { ::${identifier(function.name)} },")
+			component.rest?.let(::restArgument)
 			for (fill in component.fills) {
 				val pattern = fill.params?.code?.trim().orEmpty()
 				val declared = identifiers(pattern)
@@ -681,13 +755,15 @@ internal class Emitter(
 					?.let { splitCommas(pattern).map { name -> name.trim().let { if (it == "_") it else "__$it" } } }.orEmpty()
 				withLocals(declared) {
 					val head = if (parameters.isEmpty()) "" else " ${parameters.joinToString()} ->"
-					writer.block("${identifier(fill.name)} = { {$head", "} },") {
-						if (destructured) destructure(pattern, "__item")
-						else for (name in declared) {
-							use("getValue")
-							writer.line("val $name by __$name")
+					writer.from(fill.span.start) {
+						writer.block("${identifier(fill.name)} = { {$head", "} },") {
+							if (destructured) destructure(pattern, "__item")
+							else for (name in declared) {
+								use("getValue")
+								writer.line("val $name by __$name")
+							}
+							nodes(fill.children)
 						}
-						nodes(fill.children)
 					}
 				}
 			}
@@ -696,7 +772,40 @@ internal class Emitter(
 	}
 
 	/** One argument of a call: [named] after its attribute for a component, passed by position to a variable. */
-	private fun argument(attribute: Attribute, named: Boolean = true) {
+	/** An `Attributes` of the values, and in the browser the listeners the element that spreads it adds, typed like the ones of that element. */
+	private fun restArgument(rest: RestArguments) {
+		val values = rest.attributes.filterNot { it is EventAttr }
+		val events = if (platform == Platform.Js) rest.attributes.filterIsInstance<EventAttr>() else emptyList()
+		writer.block("${identifier(rest.prop.name)} = {", "},") {
+			writer.block("${use("Attributes")}(", if (events.isEmpty()) ")" else ") {") {
+				writer.block("mapOf(", "),") {
+					for (attribute in values) writer.from(attribute.span.start) {
+						writer.line("${literal(attribute.name)} to { ${restValue(attribute)} },")
+					}
+				}
+			}
+			if (events.isEmpty()) return@block
+			writer.indented {
+				for (event in events) writer.from(event.span.start) {
+					val type = rest.prop.element
+					val target = DomTypes.target(rest.prop.tags.firstOrNull().orEmpty())
+					listener(use("addListener"), DomTypes.event(event.event), event, params(event), type, target)
+				}
+			}
+			writer.line("}")
+		}
+	}
+
+	private fun restValue(attribute: Attribute): String = when (attribute) {
+		is StyleAttr -> "${use("joinStyles")}(${styleEntries(attribute).joinToString()})"
+		is ExprAttr -> {
+			val raw = attribute.name.startsWith("aria-") || attribute.name.startsWith("data-")
+			if (raw) value(attribute) else "${use("attributeValue")}(${code(attribute.expr)})"
+		}
+		else -> value(attribute)
+	}
+
+	private fun argument(attribute: Attribute, named: Boolean = true) = writer.from(attribute.span.start) {
 		fun prefix(name: String) = if (named) "${identifier(name)} = " else ""
 		when (attribute) {
 			is StaticAttr -> writer.line("${prefix(attribute.name)}{ ${attribute.value?.let(::literal) ?: "true"} },")
@@ -734,8 +843,9 @@ internal class Emitter(
 				"this isn't possible during static rendering because it needs the browser API `$cause`, use it in `mount`, `effect` or an event handler",
 			)
 		}
+		val marked = writer.copied(fragment.code, fragment.span.start)
 		/** A trailing line comment would swallow what follows the fragment. */
-		return if ("//" in fragment.code) fragment.code + "\n" else fragment.code
+		return if ("//" in fragment.code) marked + "\n" else marked
 	}
 
 	/** Imports a runtime function and gives its name. */
@@ -762,6 +872,9 @@ internal class Emitter(
 
 	private companion object {
 		const val RUNTIME = "io.github.ayfri.lithe"
+
+		/** The functions of `runtime-compose`, written in full since only the modules that compose depend on it. */
+		const val COMPOSE = "$RUNTIME.compose"
 		const val SUPPRESSED = "\"USELESS_CAST\", \"UNCHECKED_CAST\", \"UNCHECKED_CAST_TO_EXTERNAL_INTERFACE\", \"UNUSED_VARIABLE\", \"NAME_SHADOWING\", " +
 			"\"REDUNDANT_ELSE_IN_WHEN\""
 

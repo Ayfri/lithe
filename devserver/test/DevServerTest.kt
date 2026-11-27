@@ -6,7 +6,11 @@ import java.io.BufferedReader
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit.SECONDS
+import kotlin.concurrent.thread
 import kotlin.io.path.createDirectories
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -14,6 +18,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -113,6 +118,7 @@ class DevServerTest {
 		assertEquals(200, response.status)
 		assertEquals("text/javascript; charset=utf-8", response.headers["content-type"])
 		assertEquals("no-store", response.headers["cache-control"])
+		assertContains(response.body, "const project = \"${root.invariantSeparatorsPathString}\"")
 	}
 
 	@Test
@@ -178,6 +184,7 @@ class DevServerTest {
 		val tab = stream(server)
 		val before = tab.hello()
 		server.initialBuild()
+		assertEquals("event: building", tab.nextEvent())
 		assertEquals("event: reload", tab.nextEvent())
 		assertNotEquals(before, stream(server).hello())
 	}
@@ -197,11 +204,44 @@ class DevServerTest {
 		val live = stream(server)
 		live.readUntil("event: hello")
 		server.onChange(setOf(root.resolve("main.kt")))
+		assertEquals("event: building", live.nextEvent())
 		assertEquals("event: reload", live.nextEvent())
 		val late = stream(server)
 		late.readUntil("event: hello")
 		server.onChange(setOf(root.resolve("style.css")))
+		assertEquals("event: building", late.nextEvent())
 		assertEquals("event: css", late.nextEvent())
+	}
+
+	@Test
+	fun tabsAreToldABuildRunsEvenWhenTheyConnectDuringIt() {
+		val started = CountDownLatch(1)
+		val release = CountDownLatch(1)
+		val server = serve(Build {
+			started.countDown()
+			release.await()
+			BuildResult(true, "", 1)
+		})
+		val live = stream(server)
+		live.readUntil("event: hello")
+		val change = thread { server.onChange(setOf(root.resolve("main.kt"))) }
+		assertTrue(started.await(5, SECONDS))
+		assertEquals("event: building", live.nextEvent())
+		val late = stream(server)
+		assertEquals("event: hello", late.nextEvent())
+		assertEquals("event: building", late.nextEvent())
+		release.countDown()
+		change.join()
+		assertEquals("event: reload", late.nextEvent())
+		val after = stream(server)
+		after.readUntil("event: hello")
+		/** The first successful build is cold and tells nothing, the next one gives the time that fills the indicator. */
+		fun announced(): List<String> {
+			server.onChange(setOf(root.resolve("main.kt")))
+			return after.readUntil("event: building") + after.readUntil("")
+		}
+		assertTrue("data: " in announced())
+		assertTrue("data: 1" in announced())
 	}
 
 	@Test
@@ -213,8 +253,10 @@ class DevServerTest {
 		server.onChange(setOf(resources.resolve("style.css")))
 		assertEquals("event: css", tab.nextEvent())
 		server.onChange(setOf(module.resolve("src/main.kt")))
+		assertEquals("event: building", tab.nextEvent())
 		assertEquals("event: build-error", tab.nextEvent())
 		server.onChange(setOf(resources.resolve("style.css")))
+		assertEquals("event: building", tab.nextEvent())
 		assertEquals("event: build-error", tab.nextEvent())
 	}
 }

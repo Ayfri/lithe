@@ -11,7 +11,7 @@ toolchain and a JDK into the user cache. `kotlin.module-template.yaml` sets the 
 | `./kotlin test -m runtime -p jvm`         | Run the tests of one module on one platform. |
 | `./kotlin run -m cli -- examples/todo`    | Build the static site of an app, see [Static sites](#static-sites). |
 | `./kotlin build -m hello -v release`      | Link the `hello` example, see [Browser target](runtime.md#browser-target). |
-| `./kotlin run -m devserver -- --module examples/hello` | Serve `hello` with live reload, see [Dev server](dev-server.md). |
+| `./kotlin run -m devserver -- --module examples/todo` | Serve `todo` with live reload, see [Dev server](dev-server.md). |
 | `./kotlin show modules`                   | List the modules.                       |
 | `./kotlin show dependencies --module=runtime` | Print the resolved dependency graph. |
 
@@ -28,17 +28,35 @@ An app that renders to a static site is a `kmp/lib` module with the `jvm` and `j
 <main id="app">{{lithe.app}}</main>
 ```
 
-`./kotlin run -m cli -- <module dir>` writes the site to `build/lithe/<module>/dist`:
+`./kotlin run -m cli -- <module dir>` writes the site to `build/lithe/<module>/dist`, a production build. Its options:
+
+| Option             | Effect                                                                                              |
+|--------------------|-----------------------------------------------------------------------------------------------------|
+| `--source-maps`    | The errors of the Kotlin compiler point at the `.lithe` files, see [Compiler errors](#compiler-errors). |
+| `--strip-comments` | The HTML comments of the components are left out of the page.                                       |
 
 | File         | Content                                                                    |
 |--------------|----------------------------------------------------------------------------|
-| `index.html` | The page with the app rendered at build time, its [`@head`](syntax.md#head) elements, which replace those of the template, and the links of the two files below. |
+| `index.html` | The page with the app rendered at build time, its [`<head>`](syntax.md#head) elements, which replace those of the template, and the links of the two files below. |
 | `app.css`    | The scoped styles of every component, only when a component has a style block. |
 | `app.mjs`    | The client, which hydrates the page. Linked with dead code removal and [minified](#minification). A [static page](#static-pages) has none. |
 
 The other files of `resources/` are copied next to them. The libraries, and the Compose compiler plugin for a module that [uses Compose](runtime.md#compose),
 come from the toolchain cache, so the module is built once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe`
 file of the module and of the modules it depends on to Kotlin, in `build/lithe/<module>/generated`, and prints the warnings of the Lithe compiler.
+
+### Compiler errors
+
+The errors of the Kotlin compiler name the generated files. With `--source-maps`, they point at the `.lithe` file, like the ones of the Lithe compiler:
+
+```
+app/src/App.lithe:12:8: Unresolved reference 'nope'.
+```
+
+Paths are relative to the project directory.
+
+Source maps are off by default because they make the compilation of the components about 10% slower, and a build with errors is the only one that needs
+them. They only concern the build log: a site ships no source map for the browser either way.
 
 ### Static pages
 
@@ -48,7 +66,8 @@ release link, most of the [build time](#build-time). The build log says when it 
 
 - declares only props without `var`, whose default is a constant if they have one, and script `val`s holding a constant, so no `state`, function, effect
   or other statement;
-- has no event, binding, `@ref`, `@mount`, `@for`, `@when`, `@key`, `@await`, `@fun`, spread attribute, variable tag or runtime value in its style block;
+- has no event, binding, `@ref`, `@mount`, `@for`, `@when`, `@key`, `@await`, `@fun`, spread attribute other than its own `*prop`, variable
+  tag or runtime value in its style block;
 - writes only constants in its markup: literals, those `val`s, props and `@val`s, joined by operators.
 
 A call (`format(date)`), a member (`user.name`), a string template or an `if` expression isn't constant, because it could read state or run browser code.
@@ -94,7 +113,8 @@ Builds keep their intermediate outputs in `build/lithe-cache`, addressed by a ha
 | `esbuild`            | The pinned version of esbuild.                                                                       |
 
 Static rendering always runs, because the app can read files or the clock while it renders. Each step keeps its 8 latest outputs, and deleting the folder is
-always safe. The [dev server](dev-server.md) only shares the `dependencies-<app>` step, it compiles and links incrementally in its own folder.
+always safe. The [dev server](dev-server.md) only shares the `dependencies-<app>` step, and `jvm-<module>` for a site: it compiles and links the client
+incrementally in its own folder.
 
 ### Build time
 

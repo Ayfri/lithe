@@ -37,6 +37,82 @@ class ReactivityTest {
 	}
 
 	@Test
+	fun aWriteToADerivedValueHoldsUntilASourceChanges() {
+		var items by state(listOf("a", "b"))
+		var selected by derived { items.first() }
+		effect { log += selected }
+		selected = "b"
+		flush()
+		/** Other items, even with the same first one. */
+		items = listOf("a", "c")
+		flush()
+		selected = "c"
+		flush()
+		items = listOf("d")
+		flush()
+		assertEquals(listOf("a", "b", "a", "c", "d"), log)
+	}
+
+	@Test
+	fun aWriteWinsOverTheSourceChangesMadeBeforeIt() {
+		var count by state(1)
+		var written by derived { count }
+		var read by derived { count }
+		assertEquals(1, read)
+		count = 2
+		written = 10
+		read = 20
+		assertEquals(10, written)
+		assertEquals(20, read)
+		count = 3
+		assertEquals(3, written)
+		assertEquals(3, read)
+	}
+
+	@Test
+	fun aWriteHoldsWhileTheSourceOfASourceStaysTheSame() {
+		var count by state(1)
+		val parity by derived { count % 2 }
+		var label by derived { "$parity" }
+		label = "kept"
+		count = 3
+		assertEquals("kept", label)
+		count = 4
+		assertEquals("0", label)
+	}
+
+	/** Without readers, a value whose scope left lets go of its sources, and only compares what it computes with what the write replaced. */
+	@Test
+	fun aWriteToADerivedValueOutlivesTheScopeThatCreatedIt() {
+		var count by state(1)
+		val creator = Scope()
+		val shared = creator.run { derived { count * 2 } }
+		creator.dispose()
+		shared.value = 7
+		assertEquals(7, shared.value)
+		assertEquals(0, shared.computation.sourceCount())
+		count = 2
+		assertEquals(4, shared.value)
+		count = 1
+		assertEquals(2, shared.value)
+	}
+
+	@Test
+	fun aWriteShowsDuringStaticRendering() {
+		var count by state(1)
+		var doubled by derived { count * 2 }
+		reactive.detached = true
+		try {
+			doubled = 7
+			assertEquals(7, doubled)
+			count = 2
+			assertEquals(4, doubled)
+		} finally {
+			reactive.detached = false
+		}
+	}
+
+	@Test
 	fun writingAnEqualValueDoesNothing() {
 		var items by state(listOf(1, 2))
 		effect { log += "$items" }
@@ -309,5 +385,28 @@ class ReactivityTest {
 		parent = 1
 		flush()
 		assertEquals(listOf("1", "7", "2", "1"), log)
+	}
+
+	@Test
+	fun writingAnUnboundPropTheValueItHasRunsNothing() {
+		var local by bindable({ 1 }, null)
+		effect {
+			log += "$local"
+			local = local
+		}
+		flush()
+		assertEquals(listOf("1"), log)
+	}
+
+	@Test
+	fun anUnboundPropKeepsAWriteWhileTheParentPassesTheSameValue() {
+		var count by state(1)
+		var local by bindable({ count > 0 }, null)
+		effect { log += "$local" }
+		local = false
+		flush()
+		count = 2
+		flush()
+		assertEquals(listOf("true", "false"), log)
 	}
 }

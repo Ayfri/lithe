@@ -1,0 +1,40 @@
+<script kotlin>
+	import web.dom.document
+	import web.window.window
+
+	var picked by state("")
+	var inside by state(false)
+	var listening by state(true)
+	var keys by state("")
+	var visibility by state("")
+	var focused by state("")
+
+	val width by window.innerWidth()
+	var scroll by window.scrollY()
+	val hidden by document.hidden()
+	val tall by document.body.clientHeight()
+	val active by document.activeElement()
+
+	document.onvisibilitychange { visibility += "changed;" }
+	effect { focused = active?.tagName.orEmpty() }
+</script>
+
+<p id="width">Width: {width}</p>
+<p id="tall">Body height: {tall}</p>
+<p id="hidden">Hidden: {hidden}</p>
+<button id="top" type="button" @click={scroll = 40.0}>Scroll to 40</button>
+<p id="scroll">Scroll: {scroll}</p>
+<p id="visibility">{visibility}</p>
+<button id="listen" type="button" @click={listening = !listening}>Listen</button>
+@if (listening) {
+	<Keys @key={keys += it} />
+}
+<p id="keys">Keys: {keys}</p>
+
+<div id="list" @item-picked={picked += it.detail.toString()} @focusin={inside = true} @focusout={inside = false}>
+	<input id="field" aria-label="Field">
+</div>
+<p id="picked">Picked: {picked}</p>
+<p id="inside">Focus inside: {inside}</p>
+<p id="focused">Focused: {focused}</p>
+<div style="height:200vh"></div>

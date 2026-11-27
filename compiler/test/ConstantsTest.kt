@@ -73,7 +73,7 @@ class ConstantsTest {
 				val next = year + 1
 			</script>
 			<!-- comment -->
-			@head { <title>{title}</title> }
+			<head><title>{title}</title></head>
 			@if (next > year) { <Card title="x" year={next}><Badge /></Card> }
 			@val label = title + "!"
 			<p class={"a", label} style={"color" to "red"}>@children()</p>
@@ -89,7 +89,7 @@ class ConstantsTest {
 				val year = 2026
 				val next = year + 1
 			</script>
-			@head { <title>{title}</title> }
+			<head><title>{title}</title></head>
 			@if (next > year) { <Card title="x" year={next}><Badge /></Card> }
 			@val label = title + "!"
 			<p class={"a", label}>@children()</p>

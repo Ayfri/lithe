@@ -1,5 +1,24 @@
 package io.github.ayfri.lithe
 
+/**
+ * What a parent gives the `*prop val attributes: Attributes<E>` of a component: the attributes and listeners it has no prop for, [E] being the element
+ * they are for. As a map it computes each value when read, so what reads it follows the state the values read. `{*attributes}` writes it on an element and
+ * calls [listen].
+ */
+class Attributes<out E>(
+	private val reads: Map<String, () -> String?> = emptyMap(),
+	private val listeners: ElementScope.() -> Unit = {},
+) : AbstractMap<String, String?>() {
+	override val entries: Set<Map.Entry<String, String?>> get() = reads.mapValues { it.value() }.entries
+
+	override fun containsKey(key: String) = key in reads
+
+	override fun get(key: String) = reads[key]?.invoke()
+
+	/** Adds the listeners of the parent to [element], next to the ones it has. */
+	fun listen(element: ElementScope) = element.listeners()
+}
+
 infix fun String.on(condition: Boolean): String = if (condition) this else ""
 
 /**

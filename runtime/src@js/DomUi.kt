@@ -40,7 +40,7 @@ internal class DomUi(root: Element) : Ui() {
 
 	override fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) {
 		val adopted = adopt(tag)
-		val element = adopted ?: document.createElement(tag)
+		val element = adopted ?: create(tag)
 		DomElementScope(element, tag, created = adopted == null).attrs()
 		inside(element, content)
 		if (adopted == null) insert(element)
@@ -48,7 +48,7 @@ internal class DomUi(root: Element) : Ui() {
 
 	override fun rawElement(tag: String, attrs: ElementScope.() -> Unit, html: () -> String) {
 		val adopted = adopt(tag)
-		val element = adopted ?: document.createElement(tag)
+		val element = adopted ?: create(tag)
 		DomElementScope(element, tag, created = adopted == null).attrs()
 		/** An adopted element keeps what the server wrote until the value changes, its children are never walked. */
 		var keep = adopted != null
@@ -89,7 +89,37 @@ internal class DomUi(root: Element) : Ui() {
 				return
 			}
 		}
-		insert(document.importNode(parsed(html), true))
+		/** The parser only gives a chunk the namespace of SVG or MathML inside their root. */
+		val namespace = foreignNamespace()
+		val chunk = if (namespace == null) parsed(html) else {
+			val root = if (namespace == SVG) "svg" else "math"
+			parsed("<$root>$html</$root>").firstChild!!
+		}
+		insert(document.importNode(chunk, true))
+	}
+
+	/** An element in the namespace of the place it goes to: the browser only draws SVG and MathML elements that are in theirs. */
+	private fun create(tag: String): Element {
+		val namespace = when (tag) {
+			"svg" -> SVG
+			"math" -> MATHML
+			else -> foreignNamespace()
+		} ?: return document.createElement(tag)
+		return document.asDynamic().createElementNS(namespace, tag).unsafeCast<Element>()
+	}
+
+	/**
+	 * The namespace of what the current parent holds when that is SVG or MathML, null when it holds HTML. `<foreignObject>` and the text elements of
+	 * MathML hold HTML again, like the parser reads them.
+	 */
+	private fun foreignNamespace(): String? {
+		val element: dynamic = parent
+		val namespace = element.namespaceURI.unsafeCast<String>()
+		if (namespace == HTML) return null
+		return when (element.localName.unsafeCast<String>()) {
+			"foreignObject", "desc", "title", "mi", "mn", "mo", "ms", "mtext" -> null
+			else -> namespace
+		}
 	}
 
 	/** Whether [html] starts with `<tag ` or `<tag>`. */
@@ -174,7 +204,7 @@ internal class DomUi(root: Element) : Ui() {
 		}
 	}
 
-	/** The `@head` blocks built in place of server nodes take over the server's head elements, as the ones built while hydrating do. */
+	/** The `<head>` blocks built in place of server nodes take over the server's head elements, as the ones built while hydrating do. */
 	override fun head(content: context(Ui) () -> Unit) = content(DocumentHead.block { (hydrating || replacing) && serverRendered })
 
 	/** Moves past the nodes the server wrote for an `@await`, from its `[` comment to the matching `]`, and gives them. */
@@ -301,6 +331,9 @@ internal class DomUi(root: Element) : Ui() {
 		const val PENDING = 1
 		const val LOADED = 2
 		const val FAILED = 3
+		const val HTML = "http://www.w3.org/1999/xhtml"
+		const val SVG = "http://www.w3.org/2000/svg"
+		const val MATHML = "http://www.w3.org/1998/Math/MathML"
 		/** Not `by lazy`, which brings Kotlin's property references into a client that has no other. */
 		val template = document.createElement("template").unsafeCast<HTMLTemplateElement>()
 

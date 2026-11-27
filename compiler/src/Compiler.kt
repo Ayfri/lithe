@@ -2,22 +2,39 @@ package io.github.ayfri.lithe.compiler
 
 /**
  * [constants] are the names of the `const val` declarations the module sees, which style blocks inline. [module] keeps the scope classes of two modules
- * apart when their components have the same path. [states] is what the `.kt` files declare with `by state()`, which bindings need.
+ * apart when their components have the same path. [states] is the variables of the `.kt` files that bindings can write. Without [comments] the HTML
+ * comments of the markup are left out of the page. [sourceMaps] tells where the generated Kotlin comes from, which slows the compilation. [components]
+ * is the [componentIndex] of the build, without which no component receives other attributes than its props.
  */
-class CompileOptions(val constants: Set<String> = emptySet(), val module: String = "", val states: StateDeclarations = StateDeclarations())
+class CompileOptions(
+	val constants: Set<String> = emptySet(),
+	val module: String = "",
+	val states: StateDeclarations = StateDeclarations(),
+	val comments: Boolean = true,
+	val sourceMaps: Boolean = false,
+	val components: Map<String, ComponentProps?> = emptyMap(),
+)
 
 /**
- * The Kotlin of a component: [js] runs in the browser, [jvm] renders it at build time. [stylesheet] names the constant of [jvm] that holds the CSS,
+ * The Kotlin of a component: [js] runs in the browser and [jvm] renders it at build time. [stylesheet] names the constant of [jvm] that holds the CSS,
  * null without a style block. [inert] is null for a component that needs the browser, and otherwise names the components it renders, see [inertUses].
+ * [jsMap] and [jvmMap] tell where the lines of [js] and [jvm] come from, null without source maps.
  */
-class CompiledComponent(val js: String, val jvm: String, val stylesheet: String?, val inert: Set<String>?)
+class CompiledComponent(
+	val js: String,
+	val jvm: String,
+	val stylesheet: String?,
+	val inert: Set<String>?,
+	val jsMap: SourceMap?,
+	val jvmMap: SourceMap?,
+)
 
 /** [component] is null when [diagnostics] holds an error, warnings alone don't stop the compilation. */
 class CompileResult(val diagnostics: List<Diagnostic>, val component: CompiledComponent?)
 
 /** Compiles a `.lithe` file to the Kotlin of both platforms. */
 fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): CompileResult {
-	val parsed = parse(source, options.states)
+	val parsed = parse(source, options.states, options.comments, options.components)
 	if (parsed.diagnostics.any { !it.warning }) return CompileResult(parsed.diagnostics, null)
 
 	val file = parsed.file
@@ -26,7 +43,8 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	val scanner = KotlinScanner(source.content, diagnostics)
 	val script = parsed.script
 	val browser = BrowserCode(source.content, scanner, file.imports, script, diagnostics)
-	for (prop in file.props) {
+	/** The JVM output replaces the type of a rest prop, and the type and default of a composable one, so they may use browser APIs. */
+	for (prop in file.props.filterNot { it.rest || isComposableType(it.type.code) }) {
 		val cause = browser.cause(prop.type.span) ?: prop.default?.let { browser.cause(it.span) } ?: continue
 		diagnostics.error(prop.span, "a prop that uses the browser API `$cause` isn't possible yet because static rendering has no browser types")
 	}
@@ -38,9 +56,11 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
 
 	val (js, jvm) = listOf(Platform.Js, Platform.Jvm).map {
-		Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics).emit()
+		val code = Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics, options.sourceMaps).emit()
+		if (options.sourceMaps) mapped(code, source) else code to null
 	}
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
 	val inert = inertUses(file, script, stylesheet)
-	return CompileResult(diagnostics.list, CompiledComponent(js, jvm, stylesheet?.let { stylesName(source) }, inert))
+	val styles = stylesheet?.let { stylesName(source) }
+	return CompileResult(diagnostics.list, CompiledComponent(js.first, jvm.first, styles, inert, js.second, jvm.second))
 }

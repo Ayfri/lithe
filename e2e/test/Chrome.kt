@@ -38,11 +38,14 @@ class Chrome private constructor(executable: Path) : AutoCloseable {
 	/** Chrome writes the port it picked in this file once the protocol listens. */
 	private val port: Int = profile.resolve("DevToolsActivePort").let { file ->
 		val deadline = System.nanoTime() + SECONDS.toNanos(TIMEOUT_SECONDS)
-		while (!file.exists() || file.readLines().isEmpty()) {
+		/** Reading fails while the file is missing, empty, or still held by Chrome, which Windows reports as an error. */
+		var found: Int? = null
+		while (found == null) {
 			check(System.nanoTime() < deadline) { "Chrome did not open its DevTools port" }
 			Thread.sleep(50)
+			found = runCatching { file.readLines().first().toInt() }.getOrNull()
 		}
-		file.readLines().first().toInt()
+		found
 	}
 
 	/** A new tab. */

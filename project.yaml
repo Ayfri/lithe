@@ -11,6 +11,7 @@ modules:
   - examples/features/components
   - examples/features/compose
   - examples/features/effects
+  - examples/features/events
   - examples/features/flow
   - examples/features/head
   - examples/features/lists
@@ -19,6 +20,8 @@ modules:
   - examples/features/state
   - examples/features/static
   - examples/features/styles
+  - examples/features/svg
+  - examples/features/tags
   - examples/features/templates
   - examples/hello
   - examples/todo

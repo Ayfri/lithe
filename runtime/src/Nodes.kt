@@ -42,6 +42,16 @@ abstract class ElementScope internal constructor() {
 context(ui: Ui)
 fun Element(tag: String, attrs: ElementScope.() -> Unit = {}, content: () -> Unit = {}) = ui.element(tag, attrs, content)
 
+/**
+ * The name of a `<{expression}>` element, which can come from data: letters, digits and `-` after a lowercase letter, so it can't start more markup.
+ * `script` and `style` aren't ones either, their content is not escaped.
+ */
+fun tagName(name: String): String {
+	val valid = name.isNotEmpty() && name[0] in 'a'..'z' && name.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' }
+	require(valid && !name.equals("script", ignoreCase = true) && !name.equals("style", ignoreCase = true)) { "`$name` isn't an element name." }
+	return name
+}
+
 /** An element whose content is [html], written without escaping. */
 context(ui: Ui)
 fun RawElement(tag: String, attrs: ElementScope.() -> Unit = {}, html: () -> String) = ui.rawElement(tag, attrs, html)

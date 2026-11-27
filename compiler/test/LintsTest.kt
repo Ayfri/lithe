@@ -24,7 +24,7 @@ class LintsTest {
 		val text = """
 			<script kotlin>
 				prop val children: @Markup () -> Unit
-				val view = { x: Int -> }
+				val view: @Markup (Int) -> Unit = {}
 				val colour = "red"
 				var input by ref<web.html.HTMLInputElement>()
 				val (first, second) = 1 to 2
@@ -58,16 +58,19 @@ class LintsTest {
 	}
 
 	@Test
-	fun listenersOfEventsNoElementHasWarn() {
+	fun listenersOfEventsBrowsersDontSendWarn() {
 		assertEquals(
-			listOf("1:6: warning: `@focusout` never runs on `<div>` because elements have no `onfocusout` property"),
-			warnings("<div @focusout={}></div>"),
+			listOf("1:6: warning: `@clik` only runs for a custom event, because browsers send none called `clik`"),
+			warnings("<div @clik={}></div>"),
 		)
 		assertEquals(
-			listOf("1:9: warning: `@onClick` never runs on `<button>` because elements have no `ononClick` property, write `@click`"),
+			listOf("1:9: warning: `@onClick` only runs for a custom event, because browsers send none called `onClick`, write `@click`"),
 			warnings("<button @onClick={}></button>"),
 		)
-		assertEquals(emptyList(), warnings("<video @encrypted={} @play={} @keypress={}></video>\n<my-element @ready={}></my-element>"))
+		assertEquals(
+			emptyList(),
+			warnings("<video @encrypted={} @play={} @keypress={}></video>\n<div @focusout={} @sl-change={}></div>\n<my-element @ready={}></my-element>"),
+		)
 	}
 
 	@Test

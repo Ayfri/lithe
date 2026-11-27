@@ -1,0 +1,14 @@
+<script kotlin>
+	var level by state(2)
+	var clicks by state(0)
+</script>
+
+<button id="deeper" type="button" @click={level++}>Deeper</button>
+<{"h$level"} id="title" class="title" @click={clicks++}>Level {level}, {clicks} clicks</>
+<svg viewBox="0 0 20 20" width="40">
+	<{if (level > 2) "rect" else "circle"} class="shape" cx="10" cy="10" r="8" width="16" height="16" />
+</svg>
+
+<style>
+	h3 { color: rgb(70, 130, 180); }
+</style>

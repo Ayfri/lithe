@@ -1,0 +1,7 @@
+<script kotlin>
+	import androidx.compose.runtime.Composable
+
+	prop val view: @Composable () -> Unit
+</script>
+
+<view />

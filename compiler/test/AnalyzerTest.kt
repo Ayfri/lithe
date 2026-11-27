@@ -60,7 +60,8 @@ class AnalyzerTest {
 
 	@Test
 	fun dynamicContentInNonDomSubtreesIsAnError() {
-		assertEquals(listOf("1:1: Dynamic SVG isn't possible yet because its elements need `createElementNS`"), errors("<svg><circle r={x}></circle></svg>"))
+		assertEquals(emptyList(), errors("<svg><circle r={x}></circle><foreignObject><div>{x}</div></foreignObject></svg><math><mi><b>{x}</b></mi></math>"))
+		assertEquals(listOf("1:6: `<div>` can't sit inside `<svg>` because the browser moves it out, so the page would not match what was rendered"), errors("<svg><div></div></svg>"))
 		assertEquals(1, errors("<noscript>{x}</noscript>").size)
 		assertEquals(emptyList(), errors("<svg><circle r=\"3\"></circle></svg>"))
 	}
@@ -108,7 +109,6 @@ class AnalyzerTest {
 			"<input value={::a} value=\"x\">", "<textarea value={::a}>x</textarea>",
 		)) assertEquals(1, errors(STATES + markup).size, markup)
 		assertEquals(1, errors("$STATES<input type=\"radio\" checked={::b}>").size)
-		assertEquals(1, errors("<div @my-event={f()}></div>").size)
 		assertEquals(emptyList(), errors("$STATES<textarea value={::a}></textarea><input type=\"checkbox\" checked={::b}><input type=\"number\" value={::c}>"))
 	}
 
@@ -128,7 +128,7 @@ class AnalyzerTest {
 	@Test
 	fun headHoldsMetadataAtTheTopLevelOfTheMarkup() {
 		val valid = """
-			@head {
+			<head>
 				<!-- a comment -->
 				<title>{a} - b</title>
 				<meta name="description" content={a}>
@@ -138,31 +138,34 @@ class AnalyzerTest {
 				<style>p { color: red }</style>
 				@if (a != "") { <meta property="og:title" content="{a}!"> }
 				@for (item in items) { <meta property="og:image" content={item}> }
-			}
+			</head>
+			<head />
 		"""
 		assertEquals(emptyList(), errors(valid))
 		for (invalid in listOf(
-			"<div>@head { <title>x</title> }</div>",
-			"@if (a) { @head { <title>x</title> } }",
-			"@head { <div></div> }",
-			"@head { text }",
-			"@head { {a} }",
-			"@head { <B /> }",
-			"@head { <title>@if (a) { x }</title> }",
-			"@head { <meta name={a} content=\"x\"> }",
-			"@head { <meta {*attributes}> }",
-			"@head { <title @click={f()}>x</title> }",
-			"@head { <link rel=\"preload\" href={a}> }",
-			"@head { <meta content={a}> }",
-			"@head { <meta charset=\"utf-8\"> }",
-			"@head { <base href=\"/\"> }",
+			"<div><head><title>x</title></head></div>",
+			"@if (a) { <head><title>x</title></head> }",
+			"<head lang=\"en\"></head>",
+			"<head><head></head></head>",
+			"<head><div></div></head>",
+			"<head> text </head>",
+			"<head>{a}</head>",
+			"<head><B /></head>",
+			"<head><title>@if (a) { x }</title></head>",
+			"<head><meta name={a} content=\"x\"></head>",
+			"<head><meta {*attributes}></head>",
+			"<head><title @click={f()}>x</title></head>",
+			"<head><link rel=\"preload\" href={a}></head>",
+			"<head><meta content={a}></head>",
+			"<head><meta charset=\"utf-8\"></head>",
+			"<head><base href=\"/\"></head>",
 		)) assertEquals(1, errors(invalid).size, invalid)
 	}
 
 	@Test
 	fun unsupportedFeaturesNameTheMissingPiece() {
 		assertEquals(emptyList(), errors("@await (x) { <p></p> }"))
-		for (invalid in listOf("<textarea>@await (x) { y }</textarea>", "@head { @await (x) { <title>y</title> } }")) {
+		for (invalid in listOf("<textarea>@await (x) { y }</textarea>", "<head>@await (x) { <title>y</title> }</head>")) {
 			assertEquals(1, errors(invalid).size, invalid)
 		}
 		for (name in listOf("key", "await", "pending", "catch")) {

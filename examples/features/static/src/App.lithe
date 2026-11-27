@@ -5,7 +5,7 @@
 	val year = 2026
 </script>
 
-@head { <title>{title}</title> }
+<head><title>{title}</title></head>
 
 <h1 id="title">{title}</h1>
 <Card heading="No JavaScript" year={year}>

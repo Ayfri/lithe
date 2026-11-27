@@ -77,6 +77,48 @@ context(_: Ui)
 fun Slider(value: (() -> Int)? = null, onValueChange: (() -> (Int) -> Unit)? = null)
 ```
 
+### Rest prop
+
+A `*prop` receives the attributes and events a parent gives that no other prop takes. Its type names the element they are for, and
+[`{*attributes}`](#spread) writes them on one:
+
+```html
+<!-- ui/Button.lithe -->
+<script kotlin>
+	import web.html.HTMLButtonElement
+
+	prop val label: String
+	*prop val attributes: Attributes<HTMLButtonElement>
+</script>
+
+<button class="action" {*attributes}>{label}</button>
+```
+
+```html
+<script kotlin>
+	import ui.Button
+
+	var saving by state(false)
+</script>
+
+<Button label="Save" disabled={saving} data-kind="primary" @click={save(it.clientX)} />
+```
+
+- The parent is checked against the element: `href` on this `<Button>` is a compile error, because `<button>` has no such attribute. The allowed names are
+  the ones the HTML specification gives the element, the ones every element has, `data-*` and `aria-*`. Values aren't typed: they are written like the
+  ones of an attribute, so `true` makes a bare one and `false` or `null` leaves it out.
+- An event is typed from the element (`it.currentTarget` is an `HTMLButtonElement`). It is added next to the listener the element has for the same event,
+  so both run.
+- The spread follows the usual rule, the later one wins: the parent's `class` replaces the `class="action"` written before the spread, and an attribute
+  written after the spread overrides the parent's. The scope class of the styles stays.
+- `style={...}` lists declarations like on an element.
+- `attributes` reads as a `Map<String, String?>`: `attributes["title"]` follows the parent's value.
+- `Attributes<HTMLElement>` takes the attributes every element has, and spreads on any element. A type shared by several tags takes theirs, such as
+  `HTMLTableCellElement` for `<td>` and `<th>`.
+- A component has one `*prop`, a `val` without default. SVG element types aren't possible yet.
+- Another component receives the whole of it by name, `<Button label="x" {attributes} />`, when its `*prop` has the same name. Spreading it on a component
+  or binding one of its attributes isn't possible.
+
 ### State
 
 State is explicit: `var x by state(initial)` declares a reactive variable. The markup, `derived` blocks and effects that read it update when it changes.
@@ -90,6 +132,16 @@ var count by state(0)
 val doubled by derived { count * 2 }
 val label by derived { describe(count) }
 ```
+
+A `var` by `derived` can be written, and binds like state. What is written stays until one of the values the block read changes, then the block computes
+the value again:
+
+```kotlin
+var items by state(listOf("a", "b"))
+var selected by derived { items.first() } // `selected = "b"` holds until `items` changes
+```
+
+During static rendering, which can't tell what changed, a written value holds while the block still computes what it computed at the write.
 
 `state` and `derived` work in any `.kt` file too, at the top level or in a class or an `object`, which is how components share state:
 
@@ -175,6 +227,37 @@ Markup is HTML. `{expr}` inserts a Kotlin expression as escaped text, in text co
 
 Any Kotlin expression works inside `{}`, `if`/`else` and `when` included.
 
+### SVG and MathML
+
+`<svg>` and `<math>` are written in the markup like any element, with expressions, blocks, events and components inside. Attributes keep their case
+(`viewBox`), and links take `href`, not `xlink:href`.
+
+```html
+<svg viewBox="0 0 100 20">
+	@for (point in points, key = point.id) {
+		<circle cx={point.x} cy="10" r="4" @click={selected = point.id} />
+	}
+	<Marker x={position} />
+</svg>
+```
+
+### Dynamic tags
+
+`<{expression}>` is an element whose name is the value of the expression. It ends with `</>`, or with `/>` without content.
+
+```html
+<{"h$level"} class="title">{title}</>
+<{if (href == null) "button" else "a"} {href} @click={select()}>{label}</>
+```
+
+- It takes the attributes, events and content of an element, and its events are typed for an `HTMLElement`. Bindings and `@raw` aren't possible on it.
+- A new name builds the element again, with its content: components inside start over.
+- A type selector of the style block, like `h2 { }`, applies to it like to any element.
+- The name is letters, digits and `-` after a lowercase letter, and isn't `script` or `style`: anything else fails, because it could come from data.
+  Outside of `<svg>` and `<math>` it is written in lowercase, because the browser lowercases the names of HTML.
+- The compiler can't know the element, so keeping to HTML the browser parses back the same way is up to the component: no content in a void element like
+  `br`, and no block element inside `<p>`.
+
 ### Values
 
 `null` renders nothing, in text and inside a quoted value. Numbers print like in JavaScript on both sides (`30.0` is `30`), so the page built at build time
@@ -195,7 +278,7 @@ With `ready = true`, `open = false` and `url = null`, this renders `<button aria
 Runs of spaces, tabs and newlines in markup collapse to a single space in the output, and whitespace between block-level tags is removed, so the
 indentation of a `.lithe` file costs nothing. `<pre>` and `<textarea>` keep their content exactly.
 
-HTML comments `<!-- -->` are kept in the output by default, a build option removes them.
+HTML comments `<!-- -->` are kept in the output by default, a [build option](development.md#static-sites) removes them.
 
 ### Literal text
 
@@ -266,7 +349,7 @@ in quotes: `style="color: red"`, `style="{css}"`.
 ### Spread
 
 `{*attrs}` writes every entry of a `Map<String, String?>` as an attribute, a `null` value leaves the attribute out. Attributes written after the spread
-override its entries.
+override its entries. The [rest prop](#rest-prop) of a component spreads the same way, with its listeners.
 
 ```html
 <script kotlin>
@@ -291,6 +374,16 @@ Events have no modifiers: `preventDefault()`, `stopPropagation()` and the like a
 The event object is typed per event and element: `@click` gives a `PointerEvent`, `@input` on an `<input>` gives an `InputEvent` whose target is an
 `HTMLInputElement`, so `it.target.value` is a typed `String`. `currentTarget` has the type of the element on every element, `target` on `<input>`,
 `<textarea>` and `<select>`, which have no element children. The handler's result is ignored, so a handler can be any expression.
+
+Any event name works, custom events included, like the ones of web components. The name is written as it is dispatched, and an event browsers don't send
+is a `CustomEvent`, whose `detail` the handler reads:
+
+```html
+<sl-select @sl-change={size = it.detail.toString()}></sl-select>
+<ul @item-picked={picked++} @focusout={open = false}>...</ul>
+```
+
+On an element whose tag has no `-`, a name without one that browsers don't send is a warning, because it is usually a typo.
 
 A component declares its own events as function props, and `@name={...}` on a component passes the `name` prop:
 
@@ -361,12 +454,63 @@ On a component, `prop={::variable}` binds one of its `prop var`.
 
 Only what the markup can follow is bound:
 
-- `::name` is a prop var, or a `var ... by state()` of the script or of the top level of a `.kt` file.
-- `receiver::name` is a `var name by state()` of a class or an `object`. The compiler has to see which one from the receiver: an `object`, or a prop, a loop
+- `::name` is a prop var, or a `var` by `state`, `derived` or a [scroll position](#window-document-and-body) of the script or of the top level of a `.kt`
+  file.
+- `receiver::name` is such a `var` of a class or an `object`. The compiler has to see which one from the receiver: an `object`, or a prop, a loop
   variable, a `@val` or a script `val` declared with its type or built by calling the class (`val form = Form()`).
 
 An element that gets any other reference as `value` or `checked` is a compile error. A component receives it as the value it is, so `sortBy={User::name}`
 passes the reference.
+
+### Window, document and body
+
+The script listens to the window, the document and any element with one function per event, named `on` and the event: `window.onkeydown { }`. The event is
+`it`, typed. The listener leaves with what added it, so one of a component rendered by an `@if` only listens while it shows.
+
+```html
+<script kotlin>
+	import web.dom.document
+	import web.window.window
+
+	val width by window.innerWidth()
+	var scroll by window.scrollY()
+
+	window.onkeydown { if (it.key == "Escape") close() }
+	document.onvisibilitychange { pause() }
+	document.body.onmouseleave { showExitOffer() }
+</script>
+
+<button @click={scroll = 0.0}>Back to top, from {scroll} on a {width} px window</button>
+```
+
+- There is a function for every event Kotlin's browser types declare for the window, the document and elements. A custom event takes
+  `addListener<CustomEvent<*>>("item-picked") { }` on the same targets.
+- A block calls the function, and `=` writes the property of the same name: `window.onclick = ...` is a single handler that never leaves on its own.
+- They work in the script of a component, `mount`, `effect` and `@mount`. Elsewhere, such as in an event handler, nothing would remove the listener, so
+  calling one is an error.
+- A `.kt` file of the browser sources imports them from `io.github.ayfri.lithe.dom`. A component has that import already.
+
+These values follow the page, as a `val` or, for the scroll position, a `var` that scrolls the page when written:
+
+| Value                         | Type       | Static rendering |
+|-------------------------------|------------|------------------|
+| `window.innerWidth()`         | `Int`      | `0`              |
+| `window.innerHeight()`        | `Int`      | `0`              |
+| `window.scrollX()`            | `Double`   | `0.0`, writable  |
+| `window.scrollY()`            | `Double`   | `0.0`, writable  |
+| `document.hidden()`           | `Boolean`  | `false`          |
+| `document.activeElement()`    | `Element?` | Browser only     |
+| `document.fullscreenElement()`| `Element?` | Browser only     |
+| `document.body.clientWidth()` | `Int`      | `0`              |
+| `document.body.clientHeight()`| `Int`      | `0`              |
+
+- With `()` the value follows the page, without it `window.innerWidth` reads it once.
+- Static rendering knows them only when a declaration of the script is the call itself, `val width by window.innerWidth()`. The page takes the real value
+  once the component is in it.
+- `activeElement()` and `fullscreenElement()` can't be read by the markup because static rendering has no element types, so they serve `effect` and event
+  handlers.
+- `clientWidth()` and `clientHeight()` work on any HTML element, such as `it.clientWidth()` in `@mount`.
+- `{::scroll}` binds a scroll position declared as a `var`.
 
 ### Raw HTML
 
@@ -463,7 +607,7 @@ its place. Until then that part of the page is plain HTML: it has no events and 
 the replacement. An `@await` inside another one starts again once the outer one has built its block. `@pending` only shows for content the browser creates. When the expression throws and there is no `@catch`, what shows stays and the error is
 reported in the console.
 
-`@await` isn't possible inside `<textarea>`, `<title>` and `@head`.
+`@await` isn't possible inside `<textarea>`, `<title>` and `<head>`.
 
 ### Local values
 
@@ -501,18 +645,7 @@ longer one goes in parentheses.
   written. Two of them can't render each other.
 - A tag can call it too (`<price amount={total} />`), see [components in variables](#components-in-variables).
 - `::name` passes it to a component as a `@Markup` prop: `<Table row={::row} />`.
-- Declared directly between a component's tags, it fills the prop of that name, and takes no default value:
-
-```html
-<Table items={users}>
-	@fun header() {
-		<th>Name</th>
-	}
-	@fun row(user: User) {
-		<td>{user.name}</td>
-	}
-</Table>
-```
+- Between a component's tags it is local to that content, like in any block. [`@name { }`](#passing-children) is what fills a prop.
 
 ## Children
 
@@ -533,8 +666,7 @@ The content between a component's tags is its default children. A lambda with pa
 } </List>
 ```
 
-`@name { ... }` inside a component's tags fills the children prop called `name`, so a component can take several of them. A [`@fun`](#local-markup) there
-does the same with typed parameters.
+`@name { ... }` inside a component's tags fills the children prop called `name`, so a component can take several of them.
 
 ```html
 <Table items={users}>
@@ -570,56 +702,87 @@ updates.
 
 ## Components in variables
 
-A lowercase tag that names something the file declares or imports calls what it holds: a prop, a declaration of the script, a loop variable, a parameter of a
-children block, a `@val` or a `@fun`. Names of HTML elements are the exception.
+A lowercase tag that names markup renders it. Markup is a [`@fun`](#local-markup), or a name declared with a `@Markup` or
+[`@Composable`](#composables) type: a prop, a parameter of a `@fun`, a `@val` or a declaration of the script. Names of HTML elements are the exception.
 
 ```html
 <script kotlin>
 	prop val user: User
 
 	var editing by state(false)
-
-	fun profile(user: () -> User) = Profile(user = user)
-	fun editor(user: () -> User) = Editor(user = user)
-
-	val view by derived { if (editing) ::editor else ::profile }
 </script>
+
+@fun profile(user: User) {
+	<Profile {user} />
+}
+
+@fun editor(user: User) {
+	<Editor {user} />
+}
+
+@val view: @Markup (User) -> Unit = if (editing) ::editor else ::profile
 
 <button @click={editing = !editing}>Edit</button>
 <view {user} />
 ```
 
 - The attributes are passed in the order they are written, and their names aren't passed: `<view {user} />` calls `view({ user })`. Each argument is an
-  accessor, like a prop of a component, so what receives it follows the value. A `@Markup` prop is such a function too.
-- A component can't be referenced directly (`::Profile`) because it takes a context parameter, so the variable holds a function or a lambda that calls it.
-- When the name is a prop, a `by` declaration, a loop variable or a `@val`, its content is built again each time it holds another function.
+  accessor, like a prop of a component, so what receives it follows the value.
+- A tag naming anything else the file declares or imports is an error, a parameter of a children block included because it has no written type.
+- A component can't be referenced directly (`::Profile`) because it takes a context parameter, so a `@fun` calls it.
+- When the name is a prop, a `by` declaration or a `@val`, its content is built again each time it holds other markup.
 - The tag takes no content, spread, `@ref` or `@mount`. A `::name` is passed as the reference it is, without binding.
+- A [composable](#composables) differs: it takes plain values, and it keeps its composition while they change.
 - A tag named like an HTML element is always that element: `<canvas>` or `<header>` write HTML even when a variable has the name, so a variable used as
-  a tag needs another one. Tags inside `@head`, `<svg>`, `<math>`, `<template>` and `<noscript>` are always elements too.
+  a tag needs another one. Tags inside `<head>`, `<svg>`, `<math>`, `<template>` and `<noscript>` are always elements too.
+
+### Composables
+
+In a module that [enables Compose](runtime.md#compose), a tag composes a name declared with a `@Composable` type.
+
+```html
+<script kotlin>
+	import androidx.compose.runtime.Composable
+
+	var count by state(0)
+
+	val total: @Composable (Int, String) -> Unit = { value, label -> widgets.Total(value, label) }
+</script>
+
+<button @click={count++}>Add</button>
+<total {count} label="Total" />
+```
+
+- The attributes are passed in the order they are written, as values: `<total {count} label="Total" />` calls `total(count, "Total")` in a composition.
+- The composition recomposes when an argument changes, so what the composable `remember`s stays. A name that holds another composable shows that one.
+- The composition lives in a `<div style="display:contents">`, which can't sit inside `<p>` or directly in a table part.
+- Static rendering writes the empty `<div>`, because composables only run in the browser. A declaration with a `@Composable` type is browser code, and
+  a prop of such a type is passed by name: `<Slot view={total} />`.
+- The type takes no receiver.
 
 ## Head
 
-`@head { }` holds elements for the page's `<head>`: title, meta tags, canonical link, OpenGraph, JSON-LD. Any component can use it, static rendering
-moves its content into the page's `<head>`, and values that read state update in the browser when the state changes.
+`<head>` holds elements for the page's head: title, meta tags, canonical link, OpenGraph, JSON-LD. Any component can use it, static rendering moves its
+content into the page's head, and values that read state update in the browser when the state changes.
 
 ```html
 <script kotlin>
 	prop val post: Post
 </script>
 
-@head {
+<head>
 	<title>{post.title} - Blog</title>
 	<meta name="description" content={post.summary}>
 	<link rel="canonical" href={post.url}>
-}
+</head>
 
 <article>...</article>
 ```
 
-- `@head` goes at the top level of the markup, outside every element and block. A condition goes inside it.
-- It holds `<title>`, `<meta>`, `<link>`, `<script>` and `<style>`, in `@if` and `@for` blocks if needed, with `@val`. Those elements take text and attributes, no
-  event, binding or spread. The component's `<style>` block doesn't apply to them. `<base>` and `<meta charset>` go in `resources/index.html`, because the
-  browser reads them before the rest of the head.
+- `<head>` goes at the top level of the markup, outside every element and block, and takes no attribute. A condition goes inside it.
+- It holds `<title>`, `<meta>`, `<link>`, `<script>` and `<style>`, in `@if` and `@for` blocks if needed, with `@val`. Those elements take text and
+  attributes, no event, binding or spread. The component's `<style>` block doesn't apply to them. `<base>` and `<meta charset>` go in
+  `resources/index.html`, because the browser reads them before the rest of the head.
 - These elements replace one another: the `<title>`, a `<meta>` with the same `name`, `property` or `http-equiv`, and the canonical `<link>`. Their
   `name`, `property`, `http-equiv` and `rel` are constant.
 - When several components set the same one, the most deeply nested component wins, and between two components that don't contain each other, the last
@@ -707,6 +870,6 @@ applies to the whole page, and it goes to the same static stylesheet.
 
 - Inside a tag: `@ref={...}` is an element reference, `@mount={...}` runs with the element once it is in the page, `@raw` marks literal content, and any
   other `@event={...}` is an event.
-- In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@pending`, `@catch`, `@html`, `@raw` and `@head` are blocks, `@val` declares a local value,
+- In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@pending`, `@catch`, `@html` and `@raw` are blocks, `@val` declares a local value,
   `@fun` local markup, `@name(...)` renders the children prop or the `@fun` called `name`, and `@name { ... }` between a component's tags fills a children
   prop. Any other `@name` is text. A children prop can't be called `key`.

@@ -1,0 +1,96 @@
+package io.github.ayfri.lithe.devserver
+
+import io.github.ayfri.lithe.builder.SiteBuild
+import io.github.ayfri.lithe.builder.Toolchain
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.exists
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** The development build of a site with the real toolchain, on a copy of the runtime and a module written here. */
+class SiteBuildTest {
+	/** The toolchain runs tests from the module directory. */
+	private val repo = Path.of("").toAbsolutePath().let { if (it.resolve("examples").toFile().isDirectory) it else it.parent }
+	private val project = Files.createTempDirectory("lithe-site")
+	private var build: SiteBuild? = null
+
+	@AfterTest
+	fun close() {
+		build?.destroy()
+	}
+
+	private fun write(path: String, text: String) = project.resolve(path).also { it.parent.createDirectories() }.writeText(text)
+
+	private fun start(): SiteBuild {
+		val wrapper = repo.resolve(if (System.getProperty("os.name").startsWith("Windows")) "kotlin.bat" else "kotlin")
+		assumeTrue(Files.isRegularFile(wrapper) && Files.isDirectory(repo.resolve("runtime")), "No toolchain project at $repo")
+		for (name in listOf("kotlin", "kotlin.bat", "kotlin.module-template.yaml")) repo.resolve(name).toFile().copyTo(project.resolve(name).toFile())
+		repo.resolve("runtime").toFile().copyRecursively(project.resolve("runtime").toFile())
+		write("project.yaml", "modules:\n  - site\n  - runtime\n")
+		write(
+			"site/module.yaml",
+			"product:\n  type: kmp/lib\n  platforms: [jvm, js]\n\napply:\n  - ../kotlin.module-template.yaml\n\ndependencies:\n  - ../runtime\n",
+		)
+		write("site/resources/index.html", "<!doctype html><html><head></head><body><main id=\"app\">{{lithe.app}}</main></body></html>")
+		write("site/src/App.lithe", "<script kotlin>\n\tvar count by state(0)\n</script>\n\n<button @click={count++}>First {count}</button>\n")
+		val options = DevServerOptions.parse(listOf("--module", "site", "--project", project.toString()), project)
+		assumeTrue(Files.isDirectory(options.toolchainCache.resolve(".m2.cache")), "No toolchain cache at ${options.toolchainCache}")
+		assertTrue(options.site)
+		val toolchain = Toolchain(options.wrapper, options.projectDir)
+		val cache = options.toolchainCache.resolve(".m2.cache")
+		return SiteBuild(options.moduleDir!!, options.projectDir, toolchain, cache, sourceMaps = true, release = false).also {
+			build = it
+			assertTrue(options.roots == listOf(it.dist), "${options.roots}")
+		}
+	}
+
+	@Test
+	fun buildsAPageAndRebuildsOnlyWhatChanged() {
+		val build = start()
+		val app = project.resolve("site/src/App.lithe")
+		val page = build.dist.resolve("index.html")
+
+		val first = build.run()
+		assertTrue(first.ok, first.log)
+		assertContains(page.readText(), "First 0")
+		assertContains(page.readText(), "src=\"app.mjs\"")
+		assertTrue(build.dist.resolve("app.mjs").exists())
+
+		val unchanged = build.run()
+		assertTrue(unchanged.ok, unchanged.log)
+		assertFalse("compile js" in unchanged.log || "link js" in unchanged.log, unchanged.log)
+
+		app.writeText(app.readText().replace("First", "Second"))
+		val edited = build.run()
+		assertTrue(edited.ok, edited.log)
+		assertContains(page.readText(), "Second 0")
+		assertContains(edited.log, "compile js site")
+		assertFalse("compile js runtime" in edited.log, edited.log)
+
+		write("site/src/Extra.lithe", "<p>extra</p>\n")
+		assertTrue(build.run().ok)
+		val generated = project.resolve("build/lithe-dev/site/generated/js/site/Extra.lithe.kt")
+		assertTrue(generated.exists())
+		Files.delete(project.resolve("site/src/Extra.lithe"))
+		assertTrue(build.run().ok)
+		assertFalse(generated.exists())
+
+		app.writeText(app.readText().replace("{count}</button>", "{missing}</button>"))
+		val broken = build.run()
+		assertFalse(broken.ok)
+		assertContains(broken.log, "site/src/App.lithe:5:")
+		assertContains(page.readText(), "Second 0")
+
+		app.writeText(app.readText().replace("{missing}", "{count}"))
+		val fixed = build.run()
+		assertTrue(fixed.ok, fixed.log)
+	}
+}

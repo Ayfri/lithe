@@ -1,8 +1,31 @@
 package io.github.ayfri.lithe.compiler
 
 private const val MARKUP = "@Markup"
+private const val COMPOSABLE = "@(?:androidx\\.compose\\.runtime\\.)?Composable\\b"
 
 internal fun isMarkupType(type: String) = MARKUP in type
+
+private val COMPOSABLE_TYPE = Regex(COMPOSABLE)
+
+internal fun isComposableType(type: String) = COMPOSABLE_TYPE.containsMatchIn(type)
+
+private val COMPOSABLE_DECLARATION = Regex("((?:(?:private|internal)\\s+)?(?:val|var)\\s+[A-Za-z_]\\w*)\\s*:\\s*\\(?\\s*$COMPOSABLE")
+
+/** The `val name` of a script declaration with a `@Composable` type, which a tag composes, or null for any other statement. */
+internal fun composableDeclaration(statement: Statement) = COMPOSABLE_DECLARATION.matchAt(statement.declaration, 0)?.groupValues?.get(1)
+
+/** A script declaration with a `@Markup` type, which a tag renders: `val view: @Markup () -> Unit`. */
+private val MARKUP_DECLARATION = Regex("(?:(?:private|internal)\\s+)?(?:val|var)\\s+[A-Za-z_]\\w*\\s*:\\s*\\(?\\s*@Markup\\b")
+
+internal fun declaresMarkup(statement: Statement) = MARKUP_DECLARATION.matchesAt(statement.declaration, 0)
+
+/** The code of [statement], where a `@Markup` type of its declaration is the one of accessors, like in a prop. */
+internal fun scriptCode(statement: Statement): String {
+	val code = statement.code.code
+	if (!declaresMarkup(statement)) return code
+	/** The comments and annotations in front of the declaration are kept as they are. */
+	return code.removeSuffix(statement.declaration) + markupType(statement.declaration)
+}
 
 /**
  * The Kotlin type of a `@Markup` prop: the annotation is dropped and every parameter becomes an accessor, so the markup follows the values it receives.

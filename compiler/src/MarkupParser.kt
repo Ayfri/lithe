@@ -52,7 +52,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 					flush()
 					nodes += comment()
 				}
-				char == '<' && peek(1) == '/' && peek(2).isLetter() -> {
+				char == '<' && peek(1) == '/' && (peek(2).isLetter() || peek(2) == '>') -> {
 					val name = END_TAG.matchAt(text, pos)!!.groupValues[1]
 					flush()
 					if (name in openTags) return nodes
@@ -62,6 +62,10 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 				char == '<' && peek(1).isLetter() -> {
 					flush()
 					tag()?.let { nodes += it }
+				}
+				char == '<' && peek(1) == '{' -> {
+					flush()
+					dynamicTag()?.let { nodes += it }
 				}
 				char == '{' -> {
 					flush()
@@ -129,6 +133,8 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		val nameStart = pos
 		while (isIdentifierPart(peek()) || peek() == '-') pos++
 		val name = text.substring(nameStart, pos)
+		if (peek() == ':') error(Span(start, pos + 1), "`$name:` isn't a valid tag name")
+		if (name == "head") return headElement(start)
 		val component = name[0].isUpperCase()
 		if (if (component) '-' in name else '_' in name) error(Span(start, pos), "`$name` isn't a valid tag name")
 		val head = head()
@@ -160,6 +166,28 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		}
 	}
 
+	/** `<{expression} ...>content</>`, an element whose name is a value. */
+	private fun dynamicTag(): Node? {
+		val start = pos
+		val end = scanner.closing(start + 1)
+		if (end < 0) return abort().let { null }
+		val name = kotlin(Span(start + 2, end))
+		pos = end + 1
+		if (name.code.isEmpty()) error(Span(start, pos), "the name of a `<{...}>` tag can't be empty")
+		val head = head()
+		if (head.attributes.any { it is RawAttr }) error(Span(start, pos), "`@raw` isn't possible on `<{...}>`")
+		val children = if (head.selfClosing) emptyList() else children("", start, null)
+		return ElementNode("", head.attributes.filterNot { it is RawAttr }, children, false, Span(start, pos), name)
+	}
+
+	/** `<head>` holds elements of the head of the document, wherever its component renders, after `<head`. */
+	private fun headElement(start: Int): Node {
+		val head = head()
+		head.attributes.firstOrNull()?.let { error(it.span, "`<head>` takes no attribute") }
+		val children = if (head.selfClosing) emptyList() else children("head", start, null)
+		return HeadNode(children, Span(start, pos))
+	}
+
 	private fun scriptBlock(attributes: List<Attribute>, content: Span, span: Span) {
 		when {
 			nesting > 0 -> error(span, "`<script kotlin>` goes at the top level of the file")
@@ -181,7 +209,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			pos = end.range.last + 1
 			skipWhitespace()
 			expect('>')
-		} else if (!aborted) error(Span(start, start + tag.length + 1), "`<$tag>` is never closed")
+		} else if (!aborted) error(Span(start, start + tag.length + 1), "`<${tag.ifEmpty { "{...}" }}>` is never closed")
 		return children
 	}
 
@@ -372,7 +400,6 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 				null
 			}
 			name == "raw" && opensBlock() -> rawBlock(start)
-			name == "head" && opensBlock() -> HeadNode(braceBody().children, Span(start, pos))
 			peek() == '(' -> RenderNode(name, kotlin(parens()), Span(start, pos))
 			peek().isWhitespace() && opensBlock() -> {
 				val fill = fill(name, start)
@@ -603,7 +630,8 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 	}
 
 	private companion object {
-		val END_TAG = Regex("</([A-Za-z][A-Za-z0-9_.-]*)")
+		/** The name is empty for the `</>` of a `<{...}>` element. */
+		val END_TAG = Regex("</((?:[A-Za-z][A-Za-z0-9_.:-]*)?)")
 		val REFERENCE = Regex("(?:[A-Za-z_]\\w*\\s*)?::\\s*[A-Za-z_]\\w*")
 		val PARAMETER = Regex("([A-Za-z_]\\w*)\\s*:")
 		val KEY = Regex("key\\s*=(?!=)")

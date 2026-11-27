@@ -10,13 +10,11 @@ import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain
 import java.nio.file.Path
 
 /** Compiles [modules] and their [generated] sources to class folders in the shared cache, for static rendering. */
-class KotlinJvmBuild(
-	modules: List<KotlinModule>,
-	toolchain: Toolchain,
-	mavenCache: Path,
-	private val generated: Map<KotlinModule, List<Path>>,
-) : KotlinCompile(modules, toolchain, mavenCache) {
+class KotlinJvmBuild(modules: List<KotlinModule>, toolchain: Toolchain, mavenCache: Path) : KotlinCompile(modules, toolchain, mavenCache) {
 	private val jvm = toolchains.getToolchain(JvmPlatformToolchain::class.java)
+
+	/** The sources the build compiles with the ones of each module. */
+	var generated = emptyMap<KotlinModule, List<Path>>()
 
 	/** The classpath that runs the app, or null with the errors in the build log. */
 	context(_: StringBuilder)

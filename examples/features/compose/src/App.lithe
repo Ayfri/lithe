@@ -1,8 +1,16 @@
 <script kotlin>
+	import androidx.compose.runtime.Composable
 	import io.github.ayfri.lithe.compose.composeInto
 
 	var count by state(0)
+
+	val total: @Composable (Int, String) -> Unit = { value, label -> widgets.Total(value, label) }
+	val even: @Composable () -> Unit = { widgets.Parity("even") }
+	val odd: @Composable () -> Unit = { widgets.Parity("odd") }
+	val parity: @Composable () -> Unit by derived { if (count % 2 == 0) even else odd }
 </script>
 
 <button id="lithe" type="button" @click={count++}>Lithe {count}</button>
 <div id="island" @mount={ composeInto(it) { widgets.Counter { Badge() } } }></div>
+<total {count} label="Total" />
+<Slot view={parity} />

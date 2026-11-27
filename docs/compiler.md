@@ -31,15 +31,15 @@ block comments and backtick identifiers, so a `}` inside a string never closes a
 
 Every error is a `Diagnostic`, printed as `path:line:column: message`. Lines and columns start at 1, columns count UTF-16 units and a tab is one column. The
 parser reports an error where it happens and goes on, so one run reports several errors, in source order. The only exception is a Kotlin fragment that never
-closes (`{` without its `}`): the parse stops there, because nothing after it can be trusted.
+closes (`{` without its `}`): the parse stops there, because nothing after it can be trusted. [Errors](errors.md) lists every message.
 
 A warning is printed with `warning:` before its message and doesn't stop the compilation:
 
 - A prop, or a script `val`, `var` or `fun`, whose name appears nowhere else in the file is never used. The check reads the whole text, so a name in a comment
   or a string counts, and a destructuring or an `operator fun` is never reported.
 - A `var` by `state` that nothing assigns, increments, binds (`::name`) or fills with `@ref` never changes, so a `val` without `state` is enough.
-- `@name` on an element that has no `on<name>` property never runs (`@focusout`, `@onClick`). Elements with a `-` in their tag can define their own and are
-  not reported.
+- `@name` for an event browsers don't send only runs for a custom event, so it is usually a typo (`@onClick`). Elements with a `-` in their tag and names
+  with a `-` are how custom events are told, and are not reported.
 - An `<img>` without `alt` says nothing to screen readers and search engines, `alt=""` marks a decorative image.
 - A plain `val` of the script computed from a prop, a `by` declaration or a function that reads one keeps its first value, so the compiler suggests
   `by derived { }`. A value that is a lambda is not reported, since it reads when it is called.
@@ -47,16 +47,19 @@ A warning is printed with `warning:` before its message and doesn't stop the com
   effect. A callback is any lambda other than the ones of control flow, of the standard functions that call it at once (`let`, `forEach`, `map`...), of
   `untracked` and of `onDispose`. A name the block assigns is not reported.
 
-Type errors in the Kotlin of a component are reported by the Kotlin compiler against the generated file.
+Type errors in the Kotlin of a component are reported by the Kotlin compiler against the generated file. With the `sourceMaps` option, off by default,
+each generated file comes with a `SourceMap`, `jsMap` and `jvmMap` of the `CompiledComponent`, which gives the place of the `.lithe` source behind a line
+and column of it: the exact column for the Kotlin the file holds, and what the compiler wrote around it maps to the tag, attribute or statement it comes
+from. A [site build](development.md#compiler-errors) rewrites the places of its log with it.
 
 ## What the parser reads
 
-- **Script.** `<script kotlin>` goes at the top level, once, with no other attribute. `import` lines come first, `prop val|var name: Type = default` ends at
-  the first line end outside brackets and strings, and every other line is kept verbatim. A prop named like a Kotlin keyword gets backticks in the generated
+- **Script.** `<script kotlin>` goes at the top level, once, with no other attribute. `import` lines come first, `prop val|var name: Type = default`, with
+  a `*` before it for a rest prop, ends at the first line end outside brackets and strings, and every other line is kept verbatim. A prop named like a Kotlin keyword gets backticks in the generated
   code. `package` and `prop` inside a nested block are errors, and so is a default value that continues on the next line without parentheses.
 - **Text.** `{` starts an expression. `@` starts a block when no identifier character comes before it and an identifier comes after (`mail@example.com` and
-  `@ 5pm` are text). `}` closes a block only when the parser is directly in its content, anywhere else it is text. `<` followed by a letter starts a tag,
-  anything else is text. Character references are the numbers (`&#38;`, `&#x26;`) and `amp lt gt quot apos nbsp copy reg hellip mdash ndash laquo raquo`:
+  `@ 5pm` are text). `}` closes a block only when the parser is directly in its content, anywhere else it is text. `<` followed by a letter or `{` starts a
+  tag, anything else is text. Character references are the numbers (`&#38;`, `&#x26;`) and `amp lt gt quot apos nbsp copy reg hellip mdash ndash laquo raquo`:
   an unknown name (`&foo;`) is an error and a bare `&` is text. Attribute values decode them too.
 - **Blocks.** `@if`, `@when`, `@for`, `@key` and `@await` accept whitespace before `(`. `@html(expr)` and `@name(args)` take none: `@header (note)` is the
   text ` (note)` after `@header`. `@else if` and `@else` are found past whitespace and newlines. In a `@for` header, the first part is the loop and
@@ -69,6 +72,7 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
 - **Tags.** Elements are lowercase, components start with an uppercase letter. Attributes are bare names, `name="..."`, `name='...'`, `name=value`,
   `name={expr}`, `{name}`, `{::name}`, `{receiver::name}`, `{*expr}`, `@ref={}`, `@mount={}`, `@raw` and `@event={}`. `/>` closes any element. Void
   elements have no end tag. An end tag that matches an ancestor closes the elements still open in between, each one reported as never closed.
+- **Dynamic tags.** `<{expression}>` is an element too, closed by `</>` or `/>`.
 - **Attribute values.** `{expr}` is the dynamic part of a quoted value, `$` is text. A braced value with commas outside of brackets, strings and type
   arguments is a list, which keeps every entry in the tree: dropping `null` and blank ones is the job of the code that is emitted.
 - **Raw text.** The content of `<script>`, `<style>` and elements with `@raw` is never parsed. It ends at the first end tag with the same name, in any case.
@@ -78,29 +82,32 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
 
 - Props: duplicates, a prop named like the change callback of a `prop var` (`onValueChange`), and a children prop named `key`, `await`, `pending` or
   `catch`.
-- Variable tags: a lowercase tag is a call when it names a prop, a script declaration, an import, a loop variable, a fill parameter, an earlier `@val` or
-  a `@fun`, is no element of HTML (nor `svg` or `math`), has no `@raw` and sits outside `<svg>`, `<math>`, `<template>`, `<noscript>` and `@head`. It takes
-  no content, spread, `@ref` or `@mount`.
+- Variable tags: a lowercase tag is a call when it names something the file declares or imports, is no element of HTML (nor `svg` or `math`), has no
+  `@raw` and sits outside `<svg>`, `<math>`, `<template>`, `<noscript>` and `<head>`. What it names has to be a `@fun`, or a prop, `@fun` parameter,
+  earlier `@val` or script declaration with a `@Markup` or `@Composable` type. It takes no content, spread, `@ref` or `@mount`. A composable one can't sit
+  inside `<p>` or directly in a table part, because it composes into a `<div>`.
 - `@name(...)` renders a prop or a `@fun` in scope. `@name` without parentheses is text, and an error when it names a markup prop or a `@fun`. Nothing
   declares `children` on its own, it is an explicit prop.
 - Bindings: `::name` and `receiver::name` bind when they name state the markup can follow (see [Two-way binding](syntax.md#two-way-binding)). The build
-  reads the `.kt` files of every module for their top-level `var ... by state()` and the ones of their classes and objects. An element rejects any other
-  reference as `value` or `checked`, a component receives it as a value.
+  reads the `.kt` files of every module for their top-level `var` by `state` or `derived`, and the ones of their classes and objects. An element rejects
+  any other reference as `value` or `checked`, a component receives it as a value.
 - Components: fills given twice, a fill with the name of an attribute, a default lambda mixed with other content, attribute names that are not Kotlin
-  identifiers, `{*spread}`, `@ref`, `@mount` and `@raw`, which need an element, and a default value on a `@fun` that fills a prop. A bare attribute is
-  `true`.
+  identifiers, and `{*spread}`, `@ref`, `@mount` and `@raw`, which need an element. A bare attribute is `true`.
+- Rest props: one `*prop val` per component, without default, typed `Attributes<E>` with an HTML element type. `compile` receives the `componentIndex` of
+  the build, and the attributes of a tag its component has no prop for go to its rest prop: each one has to be an attribute of the element, per the
+  attribute index of the HTML specification, or an event. A spread of the rest prop sits on an element of its type.
 - `@fun`: one name per block, and a name that is no block of the markup.
-- Elements: duplicate attributes, a `value` attribute on `<textarea>` or `<select>`, and custom events (`@my-event`).
+- Elements: duplicate attributes, and a `value` attribute on `<textarea>` or `<select>`.
 - A bound `value` sits on a text input or a `<textarea>`, a bound `checked` on a checkbox, without the event they own.
 - `@html` is the only child of an element.
-- `@head` at the top level of the markup, with its elements, attributes and constant keys (see [Head](syntax.md#head)).
-- `@await` outside `<textarea>`, `<title>` and `@head`.
+- `<head>` at the top level of the markup, with its elements, attributes and constant keys (see [Head](syntax.md#head)).
+- `@await` outside `<textarea>`, `<title>` and `<head>`.
 - The file name: an uppercase identifier that is not one of `Text`, `Element`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Key`, `Await`,
   `Head`, `Ui` and `Markup`.
 - The tree the browser parses back (see [Runtime](runtime.md#html-that-parses-back-to-the-same-tree)): nested `<a>`, `<button>` or `<form>`, a block
   element inside `<p>`, a `<li>`, `<dt>`, `<dd>`, `<option>` or heading the browser would close, `<tr>`, `<td>` and `<th>` outside their table parts, text or
-  other elements directly in a table part, elements inside `<textarea>` or `<title>`, dynamic content inside `<noscript>`, `<template>`, `<svg>` or `<math>`.
-  Rows directly inside a `<table>` get a `<tbody>`, like the browser builds one.
+  other elements directly in a table part, elements inside `<textarea>` or `<title>`, an HTML element like `<div>` inside `<svg>` or `<math>`, and dynamic
+  content inside `<noscript>` or `<template>`. Rows directly inside a `<table>` get a `<tbody>`, like the browser builds one.
 
 ## Whitespace
 
@@ -119,6 +126,11 @@ The JVM output leaves out what only runs in the browser:
   global of Kotlin/JS (`console`, `js`, `Date`, `Promise`, `JSON`, `jsTypeOf`, `undefined`) or a fully qualified `web.` name. Those imports are left out too. A star import of such a package is an error, because the names it brings
   are unknown.
 - The body of a component event handler that uses a browser API: the prop keeps an empty lambda.
+
+A declaration that follows a [value of the page](syntax.md#window-document-and-body), such as `val width by window.innerWidth()`, stays as a state of the
+value static rendering takes (`val width by state(0)`). `document.activeElement()` and `fullscreenElement()` have none, so they are left out like the
+rest. A declaration with a `@Composable` type stays as `val name: Any? = null`, and a prop, parameter or `@val` of such a type is `Any?`, so the markup
+and the components that pass it compile.
 
 Markup, props and styles that need one of the names left out are errors, since static rendering has to run them. Loop variables and lambda parameters shadow
 those names. A prop whose type or default uses a browser API is an error. The detection reads one file, so a helper declared in a `src@js` Kotlin file isn't
@@ -150,8 +162,11 @@ fun Counter(
 ```
 
 - A required prop is `name: () -> T`. A default value is computed once, unless it reads state.
-- A `@Markup` prop type is rewritten so each of its parameters is an accessor (`@Markup (User) -> Unit` is `(() -> User) -> Unit`). Component arguments,
-  fills and `@name(args)` pass lambdas, and a fill reads each parameter through a delegate, so markup follows the values it receives.
+- A rest prop is `(() -> Attributes<E>)? = null`, empty when the parent gives nothing, and `E` is `Nothing` in the JVM output. A parent builds an
+  `Attributes` with a lambda per attribute and, in the JavaScript output, a block that adds its listeners, which the element that spreads it runs.
+- A `@Markup` type of a prop, a `@fun` parameter, a `@val` or a script declaration is rewritten so each of its parameters is an accessor
+  (`@Markup (User) -> Unit` is `(() -> User) -> Unit`). Component arguments, fills and `@name(args)` pass lambdas, and a fill reads each parameter through
+  a delegate, so markup follows the values it receives.
 - An element whose output never changes is one `StaticHtml` string, scope classes included. Adjacent texts and expressions are one `Text`. A text or an
   attribute without any expression, or whose expressions are constant, is written once, the others are lambdas. A constant expression joins literals and the
   names of script `val`s that hold one with operators: a call, a member, a template or a keyword makes it a lambda, because it could read state.
@@ -160,7 +175,8 @@ fun Counter(
 - Attributes are written in source order, `class` merged with the scope class, `style` with the custom properties. A list is one `spaced(...)` call. An
   element with a spread writes every attribute in one map, later entries overriding earlier ones.
 - Listeners, bindings and element hooks come after the attributes, so a bound input has its `type`, `min` and `max` first. A listener that reads `it` or
-  names its parameter is typed from its event and element (`PointerEvent`, an `<input>` event with an `HTMLInputElement` target).
+  names its parameter is typed from its event and element (`PointerEvent`, an `<input>` event with an `HTMLInputElement` target). An event elements have
+  no `on<name>` property for is an `addListener`.
 - `@if` is a `Choose` over the branch index. Kotlin can't smart cast a delegated name, so a branch that checks one (`x != null`, `x is T`, and the `else` of
   `x == null` or `x !is T`) redeclares it with the checked type: `val x by derived { x!! }`.
 - `@if (val name = expr)` computes `expr` before the `Choose`, which tests it against `null`, and the branch reads it as `name`. The value is a `derived`
@@ -168,7 +184,7 @@ fun Counter(
 - `@when` is a `Choose` over the index a Kotlin `when` returns. A `val` subject is computed the same way before it. A branch that reads the subject
   redeclares it with the type of its `is` condition, or without `null` after a `null` branch.
 - `@fun` is a local function whose parameters are accessors. Kotlin local functions only see what is above them, so each one is written as early as what it
-  reads allows. Directly between the tags of a component, it is declared in a `run` block around the call, which passes `::name`.
+  reads allows.
 - `@for` is an `Each` over `loopItems(items)`, and each name of the pattern is a delegate of the item accessor. With an `@else`, the list goes in a
   local `__list0` that a `Choose` tests and the `Each` reads: derived in the browser, a plain `val` in the JVM output so the expression runs once.
 - `@key` is a `Key` over its value, and `@val` a `val name by derived { value }`.
@@ -176,7 +192,12 @@ fun Counter(
   delegates of the accessors the runtime gives. The expression of `@await` and the ones of `val` conditions and subjects are written once.
 - A variable tag calls the name with one accessor per attribute, in order: `<view {user} />` is `view({ user })`. A delegated name is wrapped in
   `Key({ view })`, so another function replaces the content.
-- Each `@head` is a `Head` call before the markup, so the block of a component runs before the ones of the components it contains. Its elements are never
+- A composable tag is a `<div style="display:contents">`. In the JavaScript output its `setup` block makes a `composeState` of the name and of each
+  argument, and calls them in a `composeInto`.
+- A `<{...}>` element is a `Key` over its name, checked by `tagName`, around an `Element` of that name. It is never `StaticHtml`, and every type selector
+  matches it.
+- The JavaScript output imports `io.github.ayfri.lithe.dom.*`, the listener functions and page values of the runtime.
+- Each `<head>` is a `Head` call before the markup, so the block of a component runs before the ones of the components it contains. Its elements are never
   `StaticHtml` and get no scope class.
 - Script statements are written as they are.
 
@@ -200,16 +221,14 @@ through the runtime and compares the two outputs.
 
 - An `@await` expression that needs a browser API isn't possible because static rendering runs it, declare a loader once in `src@jvm` and once in
   `src@js`.
-- An element of `@head` that has no key (see [Head](syntax.md#head)) can't hold Kotlin values yet.
+- An element of `<head>` that has no key (see [Head](syntax.md#head)) can't hold Kotlin values yet.
 - An element binds `value` and `checked` only: other properties, radios and a bound `value` on `<select>` aren't possible yet because the runtime has no
   binding for them. A bound `value` is a `String`.
 - Two `@fun` that render each other aren't possible because Kotlin local functions only see the ones above them.
 - `@html` next to other content isn't possible, it replaces the whole content of its element.
-- Custom events aren't possible yet because the runtime listens through `on<event>` properties.
 - A component placed directly in a `<table>` must render its own `<tbody>`, `<thead>` or `<tfoot>`: the compiler reads one file at a time, so it can't
   check the rows a component renders.
-- Dynamic SVG and MathML aren't possible yet because their elements need `createElementNS`.
-- Mapping the errors of the Kotlin compiler back to the `.lithe` file isn't possible yet because the generated files keep no line information.
+- The stack trace of an exception thrown during static rendering names the generated files, since only the build log of the Kotlin compiler is mapped back
+  to the `.lithe` files.
 - Hydrating only the interactive parts of a page isn't possible yet: a page with one thing that can change links and hydrates the whole app. A
   [static page](development.md#static-pages) ships no JavaScript.
-- Removing HTML comments isn't possible yet because the build has no option for it.

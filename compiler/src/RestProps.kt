@@ -1,0 +1,100 @@
+package io.github.ayfri.lithe.compiler
+
+/**
+ * The rest prop of a component, `*prop val attributes: Attributes<HTMLButtonElement>`: its [name], the [element] type it takes the attributes of,
+ * qualified, and the [tags] of that type, empty for `HTMLElement`, which only takes the attributes every element has.
+ */
+class RestProp(val name: String, val element: String, val tags: Set<String>) {
+	/** Whether the elements of the type take an attribute called [name]. */
+	fun takes(name: String): Boolean {
+		val lower = name.lowercase()
+		return lower in GLOBAL_ATTRIBUTES || lower.startsWith("data-") || lower.startsWith("aria-") || tags.any { lower in ATTRIBUTES[it].orEmpty() }
+	}
+
+	/** The elements as an error names them. */
+	val described get() = if (tags.isEmpty()) "an HTML element" else tags.joinToString(" or ") { "`<$it>`" }
+}
+
+/** What the parents of a component with a [rest] prop need to know about it: an attribute named like none of its [names] goes to the rest. */
+class ComponentProps(val names: Set<String>, val rest: RestProp)
+
+/**
+ * Every component of a build by qualified name, with what a parent needs when it has a rest prop and null otherwise, so that a parent resolves a name to
+ * the component Kotlin calls.
+ */
+fun componentIndex(sources: Iterable<LitheSource>): Map<String, ComponentProps?> = sources.associate { source ->
+	/** Only a file that may declare a rest prop is parsed here, its errors are reported when it compiles. */
+	val props = if ("*prop" in source.content) MarkupParser(source, Diagnostics(source)).parse().props else emptyList()
+	val rest = props.firstOrNull { it.rest }?.let { restProp(it) }
+	qualified(source.packageName, source.componentName) to rest?.let { ComponentProps(props.mapTo(HashSet()) { it.name }, it) }
+}
+
+internal fun qualified(packageName: String, name: String) = if (packageName.isEmpty()) name else "$packageName.$name"
+
+private val REST_TYPE = Regex("Attributes\\s*<\\s*(?:web\\.\\w+\\.)?(HTML\\w*Element)\\s*>")
+
+/** The rest prop [prop] declares, or null when its type isn't `Attributes` of an HTML element. */
+internal fun restProp(prop: Prop): RestProp? {
+	val type = REST_TYPE.matchEntire(prop.type.code.trim())?.groupValues?.get(1) ?: return null
+	if (type == "HTMLElement") return RestProp(prop.name, "web.html.HTMLElement", emptySet())
+	val tags = DomTypes.tags(type)
+	return if (tags.isEmpty()) null else RestProp(prop.name, DomTypes.element(tags.first()), tags)
+}
+
+/** The attribute index of the HTML specification (https://html.spec.whatwg.org/multipage/indices.html#attributes-3), read on 2026-11-27. */
+private val GLOBAL_ATTRIBUTES = (
+	"accesskey autocapitalize autocorrect autofocus class contenteditable customelementregistry dir draggable enterkeyhint headingoffset headingreset " +
+		"hidden id inert inputmode is itemid itemprop itemref itemscope itemtype lang nonce popover role slot spellcheck style tabindex title translate " +
+		"writingsuggestions"
+	).split(' ').toSet()
+
+private val ATTRIBUTES = listOf(
+	"a:download href hreflang ping referrerpolicy rel target type",
+	"area:alt coords download href ping referrerpolicy rel shape target",
+	"audio:autoplay controls crossorigin loading loop muted preload src",
+	"base:href target",
+	"blockquote:cite",
+	"button:command commandfor disabled form formaction formenctype formmethod formnovalidate formtarget name popovertarget popovertargetaction type value",
+	"canvas:height width",
+	"col:span",
+	"colgroup:span",
+	"data:value",
+	"del:cite datetime",
+	"details:name open",
+	"dialog:closedby open",
+	"embed:height src type width",
+	"fieldset:disabled form name",
+	"form:accept-charset action autocomplete enctype method name novalidate target",
+	"iframe:allow allowfullscreen height loading name referrerpolicy sandbox src srcdoc width",
+	"img:alt controls crossorigin decoding fetchpriority height ismap loading referrerpolicy sizes src srcset usemap width",
+	"input:accept alpha alt autocomplete checked colorspace dirname disabled form formaction formenctype formmethod formnovalidate formtarget height " +
+		"list max maxlength min minlength multiple name pattern placeholder popovertarget popovertargetaction readonly required size src step switch type " +
+		"value width",
+	"ins:cite datetime",
+	"label:for",
+	"li:value",
+	"link:as blocking color crossorigin disabled fetchpriority href hreflang imagesizes imagesrcset integrity media referrerpolicy rel sizes type",
+	"map:name",
+	"meta:charset content http-equiv media name",
+	"meter:high low max min optimum value",
+	"object:data form height name type width",
+	"ol:reversed start type",
+	"optgroup:disabled label",
+	"option:disabled label selected value",
+	"output:for form name",
+	"picture:height width",
+	"progress:max value",
+	"q:cite",
+	"script:async blocking crossorigin defer fetchpriority integrity nomodule referrerpolicy src type",
+	"select:autocomplete disabled form multiple name required size",
+	"slot:name",
+	"source:height media sizes src srcset type width",
+	"style:blocking media",
+	"td:colspan headers rowspan",
+	"template:for shadowrootclonable shadowrootcustomelementregistry shadowrootdelegatesfocus shadowrootmode shadowrootserializable shadowrootslotassignment",
+	"textarea:autocomplete cols dirname disabled form maxlength minlength name placeholder readonly required rows wrap",
+	"th:abbr colspan headers rowspan scope",
+	"time:datetime",
+	"track:default kind label src srclang",
+	"video:autoplay controls crossorigin height loading loop muted playsinline poster preload src width",
+).associate { entry -> entry.substringBefore(':') to entry.substringAfter(':').split(' ').toSet() }

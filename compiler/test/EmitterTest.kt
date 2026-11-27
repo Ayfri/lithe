@@ -99,19 +99,26 @@ class EmitterTest {
 
 	@Test
 	fun referencesBindStateVariablesAndStatePropertiesOnly() {
-		val states = stateDeclarations("var shared by state(0)\nobject Settings { var volume by state(0)\n var title = \"\" }\nclass Form { var name by state(\"\") }")
+		val states = stateDeclarations(
+			"var shared by state(0)\nvar chosen by derived { shared }\nval total by derived { shared }\n" +
+				"object Settings { var volume by state(0)\n var title = \"\" }\nclass Form { var name by state(\"\") }",
+		)
+		assertEquals(setOf("shared", "chosen"), states.topLevel)
 		val component = compiled(
 			"""
 			<script kotlin>
 				prop var value: String = ""
 				prop val form: Form
 				var draft by state("")
+				var picked: String by derived { draft }
 				val local = Form()
 				val typed: Form = make()
 			</script>
 
 			<input value={::value}>
 			<input value={::draft}>
+			<input value={::picked}>
+			<input value={::chosen}>
 			<input value={::shared}>
 			<input value={Settings::volume}>
 			<input value={form::name}>
@@ -122,7 +129,7 @@ class EmitterTest {
 			""",
 			CompileOptions(states = states),
 		)
-		for (target in listOf("value", "draft", "shared", "Settings.volume", "form.name", "local.name", "typed.name", "row.name")) {
+		for (target in listOf("value", "draft", "picked", "chosen", "shared", "Settings.volume", "form.name", "local.name", "typed.name", "row.name")) {
 			assertContains(component.js, "bindValue({ $target }) { $target = it }")
 		}
 		for (expected in listOf(
@@ -288,27 +295,20 @@ class EmitterTest {
 		assertEquals(emptyList(), errors("@fun label() { <b>{a}</b> a@b.com }\n@fun b() { <label>@label()</label> }"))
 	}
 
+	/** Only `@name { }` fills a prop, a `@fun` between the tags is local to the content like anywhere else. */
 	@Test
-	fun localMarkupBetweenTheTagsOfAComponentFillsItsProps() {
+	fun localMarkupBetweenTheTagsOfAComponentStaysInItsContent() {
 		val js = compiled(
 			"""
-			<Table items={users}>
-				@fun header() { <th></th> }
-				@fun row(user: User) { <td>{user.name}</td> }
-			</Table>
 			<Card>
-				@fun title() { <b></b> }
-				<p>content</p>
+				@fun title(big: Boolean = false) { <b>{big}</b> }
+				<p>@title()</p>
 			</Card>
 			""",
 		).js
-		assertContains(js, "run {\n\t\tfun header() {")
-		assertContains(js, "Table(\n\t\t\titems = { users },\n\t\t\theader = { ::header },\n\t\t\trow = { ::row },\n\t\t)")
-		assertContains(js, "title = { ::title },\n\t\t\tchildren = { {")
-		for (invalid in listOf(
-			"<T row={x}>@fun row() { }</T>", "<T>@row { a } @fun row() { }</T>", "<T>@fun row(a: Int = 1) { }</T>",
-			"<T>@fun children() { } loose</T>",
-		)) assertEquals(1, errors(invalid).size, invalid)
+		assertContains(js, "Card(\n\t\tchildren = { {\n\t\t\tfun title(")
+		assertFalse("title = {" in js)
+		assertEquals(1, errors("<T>@row { a } loose @children { }</T>").size)
 	}
 
 	@Test
@@ -400,8 +400,9 @@ class EmitterTest {
 				prop val footer: String
 				var on by state(false)
 
-				fun first(label: () -> String) = Text(label)
-				val view by derived { ::first }
+				val first: @Markup (Boolean, (Boolean) -> Unit) -> Unit = { _, _ -> }
+				// Picks what shows.
+				val view: @Markup (String) -> Unit by derived { ::show }
 			</script>
 
 			<banner title="a" />
@@ -409,14 +410,16 @@ class EmitterTest {
 			<first {on} @pick={on = it}></first>
 			<footer></footer>
 			<table><tbody><first /></tbody></table>
-			@for (row in listOf(view)) { <row /> }
+			@fun wrap(row: @Markup () -> Unit) { <row /> }
 			<row />
-			@val local = view
+			@val local: @Markup (String) -> Unit = view
 			<local value={::on} />
 			<svg><view></view></svg>
 			""",
 		)
 		val js = component.js
+		assertContains(js, "// Picks what shows.\n\tval view: (() -> String) -> Unit by derived { ::show }")
+		assertContains(js, "val local: (() -> String) -> Unit by derived { view }")
 		assertContains(js, "Key({ banner }) {\n\t\tbanner(\n\t\t\t{ \"a\" },\n\t\t)\n\t}")
 		assertContains(js, "Key({ view }) {\n\t\tview(\n\t\t\t{ \"b\" },\n\t\t)")
 		assertContains(js, "\tfirst(\n\t\t{ on },\n\t\t{ {\n\t\t\ton = it\n")
@@ -429,12 +432,24 @@ class EmitterTest {
 	}
 
 	@Test
+	fun tagsOnlyRenderMarkup() {
+		val script = "<script kotlin>\nimport ui.icon\nprop val title: String\nfun item() {}\nval view = ::item\n</script>\n"
+		for (markup in listOf(
+			"<icon />", "<title2 />@val title2 = 1\n<title2 />", "<item />", "<view />", "@for (row in rows) { <row /> }", "<C> { cell -> <cell /> } </C>",
+			"@fun a(b: Int) { <b2 /> }@val b2 = 1\n<b2 />",
+		)) assertTrue(errors(script + markup).any { "is rendered by a tag" in it }, markup)
+	}
+
+	@Test
 	fun variableTagsRejectWhatACallCantTake() {
-		val script = "<script kotlin>\nfun item() {}\n</script>\n"
+		val script = "<script kotlin>\nval item: @Markup () -> Unit = {}\n</script>\n"
 		assertEquals(1, errors("$script<item>text</item>").size)
 		for (attribute in listOf("{*a}", "@ref={b}", "@mount={c()}")) assertEquals(1, errors("$script<item $attribute />").size, attribute)
 		assertEquals(emptyList(), errors("$script<item> <!-- empty --> </item>"))
-		assertEquals(1, errors("<script kotlin>\nimport web.storage.localStorage\nfun store() { localStorage.clear() }\n</script>\n<store />").size)
+		assertEquals(
+			1,
+			errors("<script kotlin>\nimport web.storage.localStorage\nval store: @Markup () -> Unit = { localStorage.clear() }\n</script>\n<store />").size,
+		)
 	}
 
 	@Test
@@ -474,7 +489,7 @@ class EmitterTest {
 
 	@Test
 	fun headRunsBeforeTheMarkupWithoutStyleScope() {
-		val component = compiled("<B />\n@head {\n\t<title>x</title>\n\t<meta name=\"a\" content=\"b\">\n}\n<p>y</p>\n<style>* { color: red }</style>")
+		val component = compiled("<B />\n<head>\n\t<title>x</title>\n\t<meta name=\"a\" content=\"b\">\n</head>\n<p>y</p>\n<style>* { color: red }</style>")
 		val body = component.jvm.substringAfter("fun A() {")
 		assertTrue(body.indexOf("Head {") < body.indexOf("B()"), body)
 		assertContains(body, "Element(\"title\") {")
@@ -567,6 +582,196 @@ class EmitterTest {
 		assertFalse("_ as " in js)
 		assertContains(js, "onEvent<web.input.InputEvent>(\"input\") { it ->\n\t\t\tit as web.events.HasTargets<web.html.HTMLTextAreaElement, web.html.HTMLTextAreaElement>")
 		assertContains(js, "on(\"click\") {\n\t\t\tc()")
+	}
+
+	@Test
+	fun eventsWithoutAPropertyAreAddedAsListeners() {
+		val component = compiled("<div @sl-change={log(it.detail)} @focusout={leave()}></div>")
+		assertContains(component.js, "import io.github.ayfri.lithe.addListener\n")
+		assertContains(component.js, "addListener<web.events.CustomEvent<*>>(\"sl-change\") { it ->\n\t\t\tit as web.events.HasTargets<web.html.HTMLDivElement, web.events.EventTarget>")
+		assertContains(component.js, "addListener<web.focus.FocusEvent>(\"focusout\") {\n\t\t\tleave()")
+		assertFalse("addListener" in component.jvm)
+	}
+
+	@Test
+	fun attributesWithoutAPropGoToTheRestPropOfTheComponent() {
+		val button = LitheSource(
+			"src/ui/Button.lithe",
+			"<script kotlin>\nprop val label: String\n*prop val attributes: Attributes<HTMLButtonElement>\n</script>\n<button {*attributes}>{label}</button>",
+		)
+		val options = CompileOptions(components = componentIndex(listOf(button)))
+		val child = compiled(button.content, options)
+		for (expected in listOf(
+			"attributes: (() -> Attributes<web.html.HTMLButtonElement>)? = null,", "prop(attributes) { Attributes() }", "putAll(attributes)",
+			"attributes.listen(this)",
+		)) assertContains(child.js, expected)
+		assertContains(child.jvm, "attributes: (() -> Attributes<Nothing>)? = null,")
+		assertFalse("listen" in child.jvm)
+		/** What a parent gives is constant when the parent is inert, so the component needs no browser of its own. */
+		assertEquals(emptySet(), child.inert)
+
+		fun parent(markup: String) = compile(LitheSource("src/App.lithe", "<script kotlin>\nimport ui.Button\n</script>\n$markup"), options)
+		val given = parent("<Button label=\"a\" disabled class={\"b\", \"c\"} data-x={1} style={\"color\" to \"red\"} @click={log(it.clientX)} />").component!!
+		for (expected in listOf(
+			"label = { \"a\" },", "\"disabled\" to { \"\" },", "\"class\" to { spaced(\"b\", \"c\") },", "\"data-x\" to { textOrNull(1) },",
+			"\"style\" to { joinStyles(", "addListener<web.pointer.PointerEvent>(\"click\") { it ->",
+			"it as web.events.HasTargets<web.html.HTMLButtonElement, web.events.EventTarget>",
+		)) assertContains(given.js, expected)
+		assertFalse("addListener" in given.jvm)
+		assertEquals(null, given.inert)
+		assertEquals(setOf("Button"), parent("<Button label=\"a\" title=\"t\" />").component!!.inert)
+		assertEquals("Button(\n", parent("<Button label=\"a\" />").component!!.js.substringAfter("fun App() {\n\t").substringBefore('\t'))
+		assertFalse("Attributes(" in parent("<Button label=\"a\" />").component!!.js)
+
+		for (invalid in listOf(
+			"<Button label=\"a\" href=\"/\" />", "<Button label=\"a\" lable=\"b\" />", "<Button label=\"a\" attributes={x} title=\"t\" />",
+			"<Button label=\"a\" {*x} />", "<Button label=\"a\" title=\"t\" title=\"u\" />",
+		)) assertEquals(1, parent(invalid).diagnostics.size, "$invalid ${parent(invalid).diagnostics}")
+	}
+
+	@Test
+	fun aRestPropIsTypedAndOnItsElement() {
+		for (invalid in listOf(
+			"*prop val a: Map<String, String>", "*prop val a: Attributes<Button>", "*prop var a: Attributes<HTMLElement>",
+			"*prop val a: Attributes<HTMLElement> = Attributes()", "*prop val a: Attributes<HTMLElement>\n*prop val b: Attributes<HTMLElement>",
+		)) assertEquals(1, errors("<script kotlin>\n$invalid\n</script>").size, invalid)
+		val link = "<script kotlin>\n*prop val a: Attributes<HTMLAnchorElement>\n</script>\n"
+		assertEquals(emptyList(), errors("$link<a {*a}></a>"))
+		assertEquals(1, errors("$link<div {*a}></div>").size)
+		assertEquals(emptyList(), errors("<script kotlin>\n*prop val a: Attributes<HTMLElement>\n</script>\n<div {*a}></div>"))
+	}
+
+	@Test
+	fun aComposableTagComposesIntoAHostOfItsOwn() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				import androidx.compose.runtime.Composable
+
+				prop val outer: @Composable () -> Unit
+				var count by state(0)
+				val badge: @Composable (Int) -> Unit = { widgets.Badge(it) }
+			</script>
+
+			<badge {count} />
+			<outer />
+			""",
+		)
+		for (expected in listOf(
+			"attr(\"style\", \"display:contents\")", "val __composable = io.github.ayfri.lithe.compose.composeState { badge }",
+			"val __argument0 = io.github.ayfri.lithe.compose.composeState(", "__composable.value(__argument0.value)", "composeState { outer }",
+		)) assertContains(component.js, expected)
+		for (expected in listOf("val badge: Any? = null", "outer: () -> Any?", "attr(\"style\", \"display:contents\")")) {
+			assertContains(component.jvm, expected)
+		}
+		for (dropped in listOf("composeInto", "widgets", "composeState")) assertFalse(dropped in component.jvm, dropped)
+		assertEquals(null, component.inert)
+
+		for (invalid in listOf("<p><badge /></p>", "<table><tbody><badge /></tbody></table>")) assertEquals(
+			1,
+			errors("<script kotlin>\nval badge: @Composable () -> Unit = {}\n</script>\n$invalid").size,
+			invalid,
+		)
+	}
+
+	@Test
+	fun pageListenersAreBrowserCode() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				import web.dom.document
+				import web.window.window
+
+				window.onkeydown { log(it.key) }
+				document.onvisibilitychange { log("hidden") }
+				document.body.onmouseenter { log("in") }
+			</script>
+
+			<p>y</p>
+			""",
+		)
+		assertContains(component.js, "import io.github.ayfri.lithe.dom.*")
+		for (kept in listOf("window.onkeydown", "document.onvisibilitychange", "document.body.onmouseenter")) assertContains(component.js, kept)
+		for (dropped in listOf("onkeydown", "onvisibilitychange", "onmouseenter", "lithe.dom")) assertFalse(dropped in component.jvm, dropped)
+		assertEquals(null, component.inert)
+	}
+
+	@Test
+	fun staticRenderingHoldsAStandInForThePageValues() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				import web.dom.document
+				import web.window.window
+
+				val width by window.innerWidth()
+				var y: Double by window.scrollY() // the position
+				private val hidden by document.hidden()
+				val tall by document . body . clientHeight()
+				val label by derived { "${'$'}width ${'$'}y" }
+			</script>
+
+			<input value={::y} type="number">
+			<p>{label} {hidden} {tall}</p>
+			""",
+		)
+		for (expected in listOf(
+			"val width by state(0)", "var y: Double by state(0.0)", "private val hidden by state(false)", "val tall by state(0)", "val label by derived",
+		)) assertContains(component.jvm, expected)
+		for (dropped in listOf("window", "document")) assertFalse(dropped in component.jvm, dropped)
+		assertContains(component.js, "val width by window.innerWidth()")
+		assertEquals(null, component.inert)
+	}
+
+	@Test
+	fun elementValuesOfThePageAreBrowserCode() {
+		val errors = errors("<script kotlin>\nimport web.dom.document\nval focused by document.activeElement()\n</script>\n<p>{focused == null}</p>")
+		assertEquals(1, errors.size, "$errors")
+		assertContains(errors.single(), "the browser API `document`")
+		/** A `window` of the file's own gets no stand-in. */
+		val own = compiled("<script kotlin>\nval window = Frame()\nval width by window.innerWidth()\n</script>\n<p>{width}</p>")
+		assertContains(own.jvm, "val width by window.innerWidth()")
+	}
+
+	@Test
+	fun commentsCanBeLeftOutOfThePage() {
+		val markup = "<!-- top -->\n<div>a <!-- inside --> b</div>\n<C><!-- content --></C>\n@if (x) { <!-- branch --><i></i> }"
+		assertContains(compiled(markup).jvm, "<!--")
+		val stripped = compiled(markup, CompileOptions(comments = false))
+		for (output in listOf(stripped.js, stripped.jvm)) {
+			assertFalse("Comment" in output || "<!--" in output, output)
+			assertContains(output, "<div>a b</div>")
+		}
+	}
+
+	@Test
+	fun dynamicTagsRebuildTheirElementWhenTheNameChanges() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				prop val level: Int
+			</script>
+
+			<{"h${'$'}level"} class="title" @click={pick()}>Level {level}</>
+			<{kind} />
+
+			<style>h2 { color: red; }</style>
+			""",
+		)
+		assertContains(component.js, "val __tag0 by derived { tagName(\"h\$level\") }\n\tKey({ __tag0 }) {\n\t\tElement(__tag0, {")
+		assertContains(component.js, "on(\"click\") {")
+		assertContains(component.jvm, "val __tag0 by lazy { tagName(\"h\$level\") }")
+		assertContains(component.jvm, "val __tag1 by lazy { tagName(kind) }")
+		assertTrue("l-" in component.jvm.substringAfter("Element(__tag0"), "a type selector can match any name")
+		assertEquals(null, component.inert)
+	}
+
+	@Test
+	fun dynamicTagsNeedANameAndTheirEnd() {
+		assertEquals(listOf("src/A.lithe:1:1: `<{...}>` is never closed"), errors("<{x}>text"))
+		assertEquals(1, errors("<{}></>").size)
+		assertEquals(1, errors("<div></></div>").size)
+		assertEquals(1, errors("<table><{x}></></table>").size)
 	}
 
 	@Test
