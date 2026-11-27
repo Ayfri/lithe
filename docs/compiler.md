@@ -54,8 +54,8 @@ from. A [site build](development.md#compiler-errors) rewrites the places of its 
 
 ## What the parser reads
 
-- **Script.** `<script kotlin>` goes at the top level, once, with no other attribute. `import` lines come first, `prop val|var name: Type = default` ends at
-  the first line end outside brackets and strings, and every other line is kept verbatim. A prop named like a Kotlin keyword gets backticks in the generated
+- **Script.** `<script kotlin>` goes at the top level, once, with no other attribute. `import` lines come first, `prop val|var name: Type = default`, with
+  a `*` before it for a rest prop, ends at the first line end outside brackets and strings, and every other line is kept verbatim. A prop named like a Kotlin keyword gets backticks in the generated
   code. `package` and `prop` inside a nested block are errors, and so is a default value that continues on the next line without parentheses.
 - **Text.** `{` starts an expression. `@` starts a block when no identifier character comes before it and an identifier comes after (`mail@example.com` and
   `@ 5pm` are text). `}` closes a block only when the parser is directly in its content, anywhere else it is text. `<` followed by a letter or `{` starts a
@@ -93,6 +93,9 @@ from. A [site build](development.md#compiler-errors) rewrites the places of its 
   any other reference as `value` or `checked`, a component receives it as a value.
 - Components: fills given twice, a fill with the name of an attribute, a default lambda mixed with other content, attribute names that are not Kotlin
   identifiers, and `{*spread}`, `@ref`, `@mount` and `@raw`, which need an element. A bare attribute is `true`.
+- Rest props: one `*prop val` per component, without default, typed `Attributes<E>` with an HTML element type. `compile` receives the `componentIndex` of
+  the build, and the attributes of a tag its component has no prop for go to its rest prop: each one has to be an attribute of the element, per the
+  attribute index of the HTML specification, or an event. A spread of the rest prop sits on an element of its type.
 - `@fun`: one name per block, and a name that is no block of the markup.
 - Elements: duplicate attributes, and a `value` attribute on `<textarea>` or `<select>`.
 - A bound `value` sits on a text input or a `<textarea>`, a bound `checked` on a checkbox, without the event they own.
@@ -159,6 +162,8 @@ fun Counter(
 ```
 
 - A required prop is `name: () -> T`. A default value is computed once, unless it reads state.
+- A rest prop is `(() -> Attributes<E>)? = null`, empty when the parent gives nothing, and `E` is `Nothing` in the JVM output. A parent builds an
+  `Attributes` with a lambda per attribute and, in the JavaScript output, a block that adds its listeners, which the element that spreads it runs.
 - A `@Markup` type of a prop, a `@fun` parameter, a `@val` or a script declaration is rewritten so each of its parameters is an accessor
   (`@Markup (User) -> Unit` is `(() -> User) -> Unit`). Component arguments, fills and `@name(args)` pass lambdas, and a fill reads each parameter through
   a delegate, so markup follows the values it receives.

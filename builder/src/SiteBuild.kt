@@ -6,6 +6,7 @@ import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.SourceMap
 import io.github.ayfri.lithe.compiler.StateDeclarations
 import io.github.ayfri.lithe.compiler.compile
+import io.github.ayfri.lithe.compiler.componentIndex
 import io.github.ayfri.lithe.compiler.stateDeclarations
 import java.nio.file.Files
 import java.nio.file.Path
@@ -157,16 +158,18 @@ class SiteBuild(
 		val constants = modules.flatMap { it.sources("jvm") }.flatMap { constants(kotlin.getValue(it)) }.toSet()
 		val states = kotlin.values.fold(StateDeclarations()) { found, code -> found + stateDeclarations(code) }
 		var failed = false
-		val components = modules.flatMap { module ->
-			val options = CompileOptions(constants, module.name, states, comments, sourceMaps)
+		val sources = modules.flatMap { module ->
 			val src = module.dir.resolve("src")
-			files(src).filter { it.extension == "lithe" }.mapNotNull { file ->
-				val path = "src/${file.relativeTo(src).invariantSeparatorsPathString}"
-				val source = LitheSource(path, file.readText())
-				val result = compile(source, options)
-				for (diagnostic in result.diagnostics) log.appendLine(logPath(module, "$diagnostic"))
-				result.component?.let { Component(module, source, it) }.also { if (it == null) failed = true }
+			files(src).filter { it.extension == "lithe" }.map { file ->
+				module to LitheSource("src/${file.relativeTo(src).invariantSeparatorsPathString}", file.readText())
 			}
+		}
+		/** A parent in one module may give attributes to the rest prop of a component in another one. */
+		val index = componentIndex(sources.map { it.second })
+		val components = sources.mapNotNull { (module, source) ->
+			val result = compile(source, CompileOptions(constants, module.name, states, comments, sourceMaps, index))
+			for (diagnostic in result.diagnostics) log.appendLine(logPath(module, "$diagnostic"))
+			result.component?.let { Component(module, source, it) }.also { if (it == null) failed = true }
 		}
 		return components.takeUnless { failed }
 	}

@@ -66,8 +66,8 @@ release link, most of the [build time](#build-time). The build log says when it 
 
 - declares only props without `var`, whose default is a constant if they have one, and script `val`s holding a constant, so no `state`, function, effect
   or other statement;
-- has no event, binding, `@ref`, `@mount`, `@for`, `@when`, `@key`, `@await`, `@fun`, spread attribute, variable tag or runtime value in
-  its style block;
+- has no event, binding, `@ref`, `@mount`, `@for`, `@when`, `@key`, `@await`, `@fun`, spread attribute other than its own `*prop`, variable
+  tag or runtime value in its style block;
 - writes only constants in its markup: literals, those `val`s, props and `@val`s, joined by operators.
 
 A call (`format(date)`), a member (`user.name`), a string template or an `if` expression isn't constant, because it could read state or run browser code.

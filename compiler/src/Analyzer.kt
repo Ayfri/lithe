@@ -4,7 +4,12 @@ package io.github.ayfri.lithe.compiler
  * Checks what the parser leaves open: props, fills, attributes, markup the browser would parse into another tree than the one rendered (see
  * docs/runtime.md, "HTML that parses back to the same tree") and features the compiler does not emit yet. Rewrites the markup where the browser would.
  */
-class Analyzer(private val source: LitheSource, private val diagnostics: Diagnostics, private var states: StateDeclarations = StateDeclarations()) {
+class Analyzer(
+	private val source: LitheSource,
+	private val diagnostics: Diagnostics,
+	private var states: StateDeclarations = StateDeclarations(),
+	private val components: Map<String, ComponentProps?> = emptyMap(),
+) {
 	/**
 	 * Where a list of nodes ends up: [ancestors] are the enclosing element tags, [parent] is the element that receives the nodes, null at the root and in
 	 * component content since only the component knows where it renders them. [names] are what the file declares, [markup] the ones a tag can render,
@@ -49,6 +54,8 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 
 	private var propNames = emptySet<String>()
 	private var markupProps = emptySet<String>()
+	private var imports = emptyList<Import>()
+	private var rest: RestProp? = null
 
 	/** The statements of the script, set by [analyze]. */
 	var script = emptyList<Statement>()
@@ -57,6 +64,8 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	fun analyze(file: LitheFile): LitheFile {
 		checkComponentName()
 		checkProps(file.props)
+		imports = file.imports
+		rest = file.props.firstOrNull { it.rest }?.let(::restProp)
 		propNames = file.props.mapTo(HashSet()) { it.name }
 		markupProps = file.props.filter { isMarkupType(it.type.code) }.mapTo(HashSet()) { it.name }
 		/** The parser reported what is wrong in the script, so this second reading stays silent. */
@@ -182,6 +191,16 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			val callback = changeCallback(prop.name)
 			props.firstOrNull { it.name == callback }?.let { diagnostics.error(it.span, "`$callback` is the change callback generated for `prop var ${prop.name}`") }
 		}
+		val rests = props.filter { it.rest }
+		for (prop in rests.drop(1)) diagnostics.error(prop.span, "a component has one `*prop`, which receives every attribute no other prop takes")
+		for (prop in rests) {
+			if (prop.mutable) diagnostics.error(prop.span, "a `*prop` is a `val` because the parent builds what it holds")
+			if (prop.default != null) diagnostics.error(prop.span, "a `*prop` takes no default because it is empty when the parent gives nothing")
+			if (restProp(prop) == null) diagnostics.error(
+				prop.type.span,
+				"a `*prop` is typed with the element that takes the attributes, such as `Attributes<HTMLButtonElement>` or `Attributes<HTMLElement>`",
+			)
+		}
 	}
 
 	/** A `@val` is visible to the nodes after it, a `@fun` to its whole list. */
@@ -211,15 +230,22 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		when (node) {
 			is ElementNode -> return element(node, place)
 			is ComponentNode -> {
-				val attributes = node.attributes.map { attribute ->
+				val target = resolve(node.name)
+				val (given, own) = if (target == null) emptyList<Attribute>() to node.attributes
+				else node.attributes.partition { goesToRest(it, target) }
+				/** The `style` an element receives lists declarations, like one written on it. */
+				val rest = given.map { if (it.name == "style") elementAttribute(it, place) else it }
+				val attributes = own.map { attribute ->
 					if (attribute !is ExprAttr) return@map attribute
-					val target = bindingTarget(attribute.expr.code, place) ?: return@map attribute
-					BindAttr(attribute.name, Kotlin(target, attribute.expr.span), attribute.span)
+					val bound = bindingTarget(attribute.expr.code, place) ?: return@map attribute
+					BindAttr(attribute.name, Kotlin(bound, attribute.expr.span), attribute.span)
 				}
 				component(node.copy(attributes = attributes))
+				if (target != null) restArguments(node, target, attributes, rest, place)
 				val content = inside.copy(parent = null)
 				val fills = node.fills.map { it.copy(children = nodes(it.children, content.declaring(identifiers(it.params?.code.orEmpty())))) }
-				return node.copy(attributes = attributes, children = nodes(node.children, content), fills = fills)
+				val arguments = target?.takeIf { rest.isNotEmpty() }?.let { RestArguments(it.rest, rest) }
+				return node.copy(attributes = attributes, children = nodes(node.children, content), fills = fills, rest = arguments)
 			}
 			is ForNode -> {
 				val header = LOOP_HEADER.find(node.header.code)
@@ -333,6 +359,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			diagnostics.error(element.span, "dynamic content inside `<$tag>` isn't possible because it is not part of the DOM tree")
 		}
 		checkBindings(element)
+		checkRestSpread(element, place)
 		if ((tag == "textarea" || tag == "select") && element.attributes.any { it.name == "value" && it !is BindAttr }) {
 			val instead = if (tag == "textarea") "write it as the content or bind it with `value={::name}`" else "set `selected` on its option"
 			diagnostics.error(element.span, "`<$tag>` has no `value` attribute, $instead")
@@ -352,6 +379,13 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		val content = children.filterNot { it is TextNode && it.value.isBlank() }
 		val html = content.singleOrNull() as? HtmlNode
 		return element.copy(children = if (html != null) listOf(html) else nodes(children, inner))
+	}
+
+	private fun checkRestSpread(element: ElementNode, place: Place) {
+		val prop = rest?.takeIf { it.tags.isNotEmpty() && it.name !in place.locals && element.dynamic == null && element.tag !in it.tags } ?: return
+		for (spread in element.attributes.filterIsInstance<SpreadAttr>().filter { it.expr.code.trim() == prop.name }) {
+			diagnostics.error(spread.span, "`{*${prop.name}}` holds the attributes of ${prop.described}, which `<${element.tag}>` doesn't take")
+		}
 	}
 
 	private fun checkNesting(element: ElementNode, place: Place) {
@@ -390,6 +424,42 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			} else if (element.tag == "textarea" && element.children.any { !(it is TextNode && it.value.isBlank()) }) {
 				diagnostics.error(bind.span, "a bound `value` can't be on a `<textarea>` with content because the binding already sets it")
 			}
+		}
+	}
+
+	/** The component a tag [name] calls, in the order Kotlin resolves it, when it has a rest prop. */
+	private fun resolve(name: String): ComponentProps? {
+		if (components.isEmpty()) return null
+		fun path(import: Import) = import.code.code.removePrefix("import").substringBefore(" as ").trim()
+		imports.firstOrNull { it.simpleName == name }?.let { return components[path(it)] }
+		val own = qualified(source.packageName, name)
+		if (own in components) return components[own]
+		return imports.filter { it.simpleName == "*" }.firstNotNullOfOrNull { components[path(it).removeSuffix("*") + name] }
+	}
+
+	/** Spreads, references and raw content stay component attributes, which are errors whether the component has a rest prop or not. */
+	private fun goesToRest(attribute: Attribute, target: ComponentProps): Boolean = when (attribute) {
+		is StaticAttr, is ExprAttr, is InterpolatedAttr, is ListAttr, is EventAttr -> propName(attribute) !in target.names
+		is StyleAttr -> true
+		is BindAttr, is SpreadAttr, is ThisAttr, is RawAttr -> false
+	}
+
+	private fun restArguments(node: ComponentNode, target: ComponentProps, own: List<Attribute>, rest: List<Attribute>, place: Place) {
+		checkDuplicates(rest)
+		val prop = target.rest
+		own.firstOrNull { propName(it) == prop.name }?.takeIf { rest.isNotEmpty() }?.let {
+			diagnostics.error(it.span, "`${prop.name}` is given by name, so `<${node.name}>` takes no other attribute for it")
+		}
+		for (attribute in rest) {
+			if (attribute is EventAttr) {
+				if ('-' !in attribute.event && !DomTypes.sends(attribute.event)) customEventWarning(attribute)
+			} else if (!prop.takes(attribute.name)) diagnostics.error(
+				attribute.span,
+				"`<${node.name}>` has no prop `${attribute.name}`, and ${prop.described}, which takes its other attributes, has no attribute of that name",
+			) else if (attribute is ExprAttr && bindingTarget(attribute.expr.code, place) != null) diagnostics.error(
+				attribute.span,
+				"`${attribute.name}` can't be bound because `<${node.name}>` has no prop of that name, and attributes of a `*prop` are only read",
+			)
 		}
 	}
 

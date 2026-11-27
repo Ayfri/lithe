@@ -89,5 +89,8 @@ internal object DomTypes {
 	/** The type of the `target` of an event heard on a [tag] element. */
 	fun target(tag: String) = if (tag in OWN_TARGET) element(tag) else "web.events.EventTarget"
 
+	/** The HTML elements whose type is [type], `HTMLTableCellElement` for `td` and `th`. */
+	fun tags(type: String): Set<String> = ELEMENTS.filterValues { it.substringAfter('.') == type }.keys
+
 	private fun table(entries: String) = entries.split(' ').associate { it.substringBefore(':') to it.substringAfter(':') }
 }

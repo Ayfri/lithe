@@ -87,6 +87,8 @@ fun Counter() {
   write the property, which is what the control shows once the user touched it, and so does `selected` on `<option>`.
 - `attrValue(name) { value }` takes any value: `null` and `false` remove the attribute, `true` makes it bare, anything else is its `textOf`.
 - `attributes { map }` writes every attribute of an element that spreads a map, and removes the names that left it.
+- `Attributes<E>` is what a [rest prop](syntax.md#rest-prop) holds: a `Map<String, String?>` that computes each value when read, and `listen(element)`,
+  which adds the listeners the parent gave.
 - `textOf(value)` renders `null` as nothing and prints numbers like JavaScript on both platforms (`30.0` is `30`), so the server and the browser agree.
   `spaced` builds the value of a list (`null` and blank entries dropped, single spaces), `styleEntry` and `joinStyles` build `style` values.
 - `"even" on condition` is the string when the condition holds and `""` otherwise, for the entries of a list.
@@ -360,9 +362,9 @@ Measured on 2026-11-27 with Kotlin 2.4.21 and esbuild 0.28.2, on `examples/featu
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |     52,819 | 10,869 |  9,565 |  177,617 | 32,558 | 27,067 |
-| `esbuild --bundle --minify` alone                   |     18,090 |  6,806 |  6,082 |   58,398 | 19,774 | 17,528 |
-| **As the site build writes it**                     |     17,925 |  6,754 |  6,037 |   57,448 | 19,413 | 17,199 |
+| As linked                                           |     52,819 | 10,869 |  9,565 |  177,617 | 32,563 | 27,036 |
+| `esbuild --bundle --minify` alone                   |     18,090 |  6,806 |  6,082 |   58,398 | 19,777 | 17,519 |
+| **As the site build writes it**                     |     17,925 |  6,754 |  6,037 |   57,448 | 19,416 | 17,197 |
 
 A [static page](development.md#static-pages) ships nothing at all. A client only carries the blocks its components use: the link drops `@for`, `@await`,
 `<head>` and the others when nothing calls them.

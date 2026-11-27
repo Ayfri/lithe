@@ -28,6 +28,11 @@ An error stops the build, a warning doesn't. A [site build](development.md#stati
 | a prop needs a type, write `prop val name: Type` | The prop has no `: Type`. |
 | the default value continues on the next line, wrap it in parentheses | A default value spans two lines. |
 | props are declared at the top level | A prop is declared inside a function, a class or a block. |
+| a component has one `*prop`, which receives every attribute no other prop takes | A second `*prop`. |
+| a `*prop` is a `val` because the parent builds what it holds | `*prop var`. |
+| a `*prop` takes no default because it is empty when the parent gives nothing | A `*prop` with `=`. |
+| a `*prop` is typed with the element that takes the attributes, such as `Attributes<HTMLButtonElement>` or `Attributes<HTMLElement>` | Any other type, an SVG element included. |
+| `{*name}` holds the attributes of `<tag>`, which `<other>` doesn't take | The rest prop is spread on an element of another type. |
 
 ### Brackets and strings
 
@@ -115,6 +120,9 @@ These come from reading the Kotlin of the script and of the markup.
 | `name` is given both as an attribute and as a fill | The prop gets two values. |
 | the default children are given twice, by a `{ params -> }` lambda and by loose content | Both forms between the tags. |
 | duplicate attribute `name` | The same attribute twice on a tag. |
+| `<Name>` has no prop `attribute`, and `<tag>`, which takes its other attributes, has no attribute of that name | An unknown name given to a component with a [rest prop](syntax.md#rest-prop). |
+| `rest` is given by name, so `<Name>` takes no other attribute for it | The rest prop is passed and loose attributes too. |
+| `attribute` can't be bound because `<Name>` has no prop of that name, and attributes of a `*prop` are only read | `{::name}` for an attribute that goes to the rest prop. |
 
 ### Local markup and variable tags
 

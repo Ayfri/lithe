@@ -26,8 +26,8 @@ data class LitheFile(
 
 data class Import(val code: Kotlin, val simpleName: String)
 
-/** A `prop val|var name: type = default`, [mutable] is true for `prop var`. */
-data class Prop(val name: String, val type: Kotlin, val default: Kotlin?, val mutable: Boolean, val span: Span)
+/** A `prop val|var name: type = default`, [mutable] is true for `prop var` and [rest] for the `*prop` that receives the other attributes. */
+data class Prop(val name: String, val type: Kotlin, val default: Kotlin?, val mutable: Boolean, val span: Span, val rest: Boolean = false)
 
 /** A top-level `<style>` or `<style global>` block, [content] spans the CSS between the tags. */
 data class StyleBlock(val css: String, val span: Span, val global: Boolean, val content: Span)
@@ -59,14 +59,21 @@ data class ElementNode(
 	val label get() = tag.ifEmpty { "{...}" }
 }
 
-/** [children] is the loose content between the tags, [fills] holds the named fills and the default lambda (named `children`). */
+/**
+ * [children] is the loose content between the tags, [fills] holds the named fills and the default lambda (named `children`). The analyzer moves the
+ * attributes a component gives to its rest prop from [attributes] to [rest].
+ */
 data class ComponentNode(
 	val name: String,
 	val attributes: List<Attribute>,
 	val children: List<Node>,
 	val fills: List<Fill>,
 	override val span: Span,
+	val rest: RestArguments? = null,
 ) : Node
+
+/** The attributes and listeners a parent gives to the [prop] of a component. */
+data class RestArguments(val prop: RestProp, val attributes: List<Attribute>)
 
 data class IfNode(val branches: List<Branch>, override val span: Span) : Node
 

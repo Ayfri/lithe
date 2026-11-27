@@ -98,12 +98,21 @@ internal class Emitter(
 	private fun parameters(prop: Prop) {
 		val name = identifier(prop.name)
 		val type = propType(prop)
-		if (prop.default == null) writer.line("$name: () -> $type,")
+		if (prop.default == null && !prop.rest) writer.line("$name: () -> $type,")
 		else writer.line("$name: (() -> $type)? = null,")
 		if (prop.mutable) writer.line("${changeCallback(prop.name)}: (() -> ($type) -> Unit)? = null,")
 	}
 
-	private fun propType(prop: Prop) = platformType(code(prop.type))
+	/** The element type of a rest prop only exists in the browser, so static rendering writes `Nothing` for it. */
+	private fun propType(prop: Prop): String {
+		val rest = restProp(prop.takeIf { it.rest } ?: return platformType(code(prop.type))) ?: error("rejected by the analyzer: $prop")
+		return "${use("Attributes")}<${if (platform == Platform.Js) rest.element else "Nothing"}>"
+	}
+
+	/** The name of the rest prop, unless a local of the markup shadows it. */
+	private val restName by lazy { file.props.firstOrNull { it.rest }?.name }
+
+	private fun Attribute.spreadsRest() = this is SpreadAttr && restName != null && restName !in locals && expr.code.trim() == restName
 
 	/** A composable type is `Any?` in static rendering, which never composes and may not know what the type names. */
 	private fun platformType(type: String) = if (platform == Platform.Jvm && isComposableType(type)) "Any?" else markupType(type)
@@ -113,7 +122,8 @@ internal class Emitter(
 		for (prop in file.props) writer.from(prop.span.start) {
 			val name = identifier(prop.name)
 			val type = propType(prop)
-			val accessor = prop.default?.let { "${use("prop")}($name) { ${defaultValue(prop, it)} }" } ?: name
+			val default = if (prop.rest) "${use("Attributes")}()" else prop.default?.let { defaultValue(prop, it) }
+			val accessor = default?.let { "${use("prop")}($name) { $it }" } ?: name
 			use("getValue")
 			if (prop.mutable) writer.line("var $name: $type by ${use("bindable")}($accessor, ${changeCallback(prop.name)})")
 			else writer.line("val $name: $type by $accessor")
@@ -438,7 +448,7 @@ internal class Emitter(
 			is RenderNode -> node.name == name || node.args?.let(::refers) == true
 			is VariableNode -> node.name == name || passes(node.attributes)
 			is ElementNode -> passes(node.attributes)
-			is ComponentNode -> passes(node.attributes)
+			is ComponentNode -> passes(node.attributes) || node.rest?.let { passes(it.attributes) } == true
 			else -> false
 		}
 		if (own) return true
@@ -563,7 +573,7 @@ internal class Emitter(
 		}
 		val bound = element.attributes.filterIsInstance<BindAttr>().firstOrNull { element.tag == "textarea" }
 		val hasChildren = rawContent == null && (bound != null || element.children.isNotEmpty())
-		val hooks = platform == Platform.Js && element.attributes.any { it is EventAttr || it is BindAttr || it is ThisAttr }
+		val hooks = platform == Platform.Js && element.attributes.any { it is EventAttr || it is BindAttr || it is ThisAttr || it.spreadsRest() }
 		val tail = when {
 			rawContent != null -> " { $rawContent }"
 			hasChildren -> " {"
@@ -657,17 +667,17 @@ internal class Emitter(
 		}
 	}
 
+	/** The `styleEntry` calls of a `style={...}`. */
+	private fun styleEntries(attribute: StyleAttr): List<String> = attribute.entries.map { entry ->
+		when (entry) {
+			is StyleEntry.Shorthand -> "${use("styleEntry")}(${literal(entry.kebab)}, ${code(Kotlin(entry.ident, attribute.span))})"
+			is StyleEntry.Expr -> "${use("styleEntry")}(${code(entry.expr)})"
+		}
+	}
+
 	/** The `styleEntry` calls of `style={...}` and of the custom properties of the style block. */
 	private fun styleDeclarations(element: ElementNode): List<String> {
-		val declarations = ArrayList<String>()
-		for (attribute in element.attributes.filterIsInstance<StyleAttr>()) {
-			for (entry in attribute.entries) {
-				declarations += when (entry) {
-					is StyleEntry.Shorthand -> "${use("styleEntry")}(${literal(entry.kebab)}, ${code(Kotlin(entry.ident, attribute.span))})"
-					is StyleEntry.Expr -> "${use("styleEntry")}(${code(entry.expr)})"
-				}
-			}
-		}
+		val declarations = element.attributes.filterIsInstance<StyleAttr>().flatMap(::styleEntries)
 		if (element !in roots) return declarations
 		return declarations + stylesheet!!.variables.map { variable ->
 			val single = (variable.parts.singleOrNull() as? VariablePart.Value)?.value
@@ -693,6 +703,9 @@ internal class Emitter(
 			else listener(
 				use(if (property) "onEvent" else "addListener"), DomTypes.event(attribute.event), attribute, params, type, DomTypes.target(element.tag),
 			)
+		}
+		for (spread in element.attributes.filterIsInstance<SpreadAttr>().filter { it.spreadsRest() }) {
+			writer.line("${spread.expr.code.trim()}.listen(this)")
 		}
 		for (attribute in element.attributes.filterIsInstance<BindAttr>()) {
 			val function = use(if (attribute.property == "value") "bindValue" else "bindChecked")
@@ -727,12 +740,13 @@ internal class Emitter(
 	private fun component(component: ComponentNode) {
 		val content = component.children.takeIf { nodes -> nodes.any { it !is CommentNode } }
 		val name = writer.copied(component.name, component.span.start + 1)
-		if (component.attributes.isEmpty() && component.fills.isEmpty() && content == null) {
+		if (component.attributes.isEmpty() && component.rest == null && component.fills.isEmpty() && content == null) {
 			writer.line("$name()")
 			return
 		}
 		writer.block("$name(", ")") {
 			for (attribute in component.attributes) argument(attribute)
+			component.rest?.let(::restArgument)
 			for (fill in component.fills) {
 				val pattern = fill.params?.code?.trim().orEmpty()
 				val declared = identifiers(pattern)
@@ -758,6 +772,39 @@ internal class Emitter(
 	}
 
 	/** One argument of a call: [named] after its attribute for a component, passed by position to a variable. */
+	/** An `Attributes` of the values, and in the browser the listeners the element that spreads it adds, typed like the ones of that element. */
+	private fun restArgument(rest: RestArguments) {
+		val values = rest.attributes.filterNot { it is EventAttr }
+		val events = if (platform == Platform.Js) rest.attributes.filterIsInstance<EventAttr>() else emptyList()
+		writer.block("${identifier(rest.prop.name)} = {", "},") {
+			writer.block("${use("Attributes")}(", if (events.isEmpty()) ")" else ") {") {
+				writer.block("mapOf(", "),") {
+					for (attribute in values) writer.from(attribute.span.start) {
+						writer.line("${literal(attribute.name)} to { ${restValue(attribute)} },")
+					}
+				}
+			}
+			if (events.isEmpty()) return@block
+			writer.indented {
+				for (event in events) writer.from(event.span.start) {
+					val type = rest.prop.element
+					val target = DomTypes.target(rest.prop.tags.firstOrNull().orEmpty())
+					listener(use("addListener"), DomTypes.event(event.event), event, params(event), type, target)
+				}
+			}
+			writer.line("}")
+		}
+	}
+
+	private fun restValue(attribute: Attribute): String = when (attribute) {
+		is StyleAttr -> "${use("joinStyles")}(${styleEntries(attribute).joinToString()})"
+		is ExprAttr -> {
+			val raw = attribute.name.startsWith("aria-") || attribute.name.startsWith("data-")
+			if (raw) value(attribute) else "${use("attributeValue")}(${code(attribute.expr)})"
+		}
+		else -> value(attribute)
+	}
+
 	private fun argument(attribute: Attribute, named: Boolean = true) = writer.from(attribute.span.start) {
 		fun prefix(name: String) = if (named) "${identifier(name)} = " else ""
 		when (attribute) {

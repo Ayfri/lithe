@@ -1,8 +1,11 @@
 <script kotlin>
 	import ui.Badge
+	import ui.Button
 	import ui.DataTable
 	import ui.Panel
+	import ui.Submit
 
+	var saves by state(0)
 	var selected by state("")
 	var users by state(listOf("Ada", "Grace"))
 	var tone by state("info")
@@ -36,3 +39,8 @@
 	tone = "ok"
 }>Grow</button>
 <p id="selected">Selected: {selected}</p>
+
+<Button label="Save" id="save" title="Save {selected}" data-tone={tone} @click={saves++} />
+<Button label="Send" id="send" class="primary" disabled={users.size < 3} />
+<Submit id="submit" style={"--tone" to tone} @click={saves++} />
+<p id="saves">Saves: {saves}</p>

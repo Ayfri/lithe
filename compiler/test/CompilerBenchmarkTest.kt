@@ -10,8 +10,23 @@ import kotlin.time.measureTime
 class CompilerBenchmarkTest {
 	private val project = listOf(".", "..").map(::File).first { it.resolve("examples").isDirectory }
 
-	private val examples = project.resolve("examples").walk().filter { it.extension == "lithe" }.sortedBy { it.path }
-		.map { LitheSource("src/${it.name}", it.readText()) }.toList()
+	/** The constants and states of the Kotlin files, see `LitheModules`. */
+	private val constants: Set<String>
+	private val states: StateDeclarations
+
+	init {
+		val files = project.resolve("examples").walk().filter { it.extension == "kt" }.map { it.readText() }.toList()
+		constants = files.flatMap { code -> Regex("const\\s+val\\s+(\\w+)").findAll(code).map { it.groupValues[1] } }.toSet()
+		states = files.fold(StateDeclarations()) { found, code -> found + stateDeclarations(code) }
+	}
+
+	/** Every component of the examples with the options of its own example, which hold its other components and their rest props. */
+	private val examples = project.resolve("examples").walk().filter { it.isDirectory && it.name == "src" }.sortedBy { it.path }.flatMap { src ->
+		val sources = src.walk().filter { it.extension == "lithe" }.sortedBy { it.path }
+			.map { LitheSource("src/${it.relativeTo(src).invariantSeparatorsPath}", it.readText()) }.toList()
+		val options = CompileOptions(constants, states = states, components = componentIndex(sources))
+		sources.map { it to options }
+	}.toList()
 
 	/** 300 sections with a script of 300 declarations, text, expressions, blocks, bindings and a style block. */
 	private val large = LitheSource(
@@ -45,19 +60,13 @@ class CompilerBenchmarkTest {
 		},
 	)
 
-	/** What a site build reads from the Kotlin files, see `SiteBuild`. */
-	private val options = project.resolve("examples").walk().filter { it.extension == "kt" }.map { it.readText() }.toList().let { files ->
-		val constants = files.flatMap { code -> Regex("const\\s+val\\s+(\\w+)").findAll(code).map { it.groupValues[1] } }.toSet()
-		CompileOptions(constants, states = files.fold(StateDeclarations()) { found, code -> found + stateDeclarations(code) })
-	}
-
-	private fun measure(name: String, runs: Int, sources: List<LitheSource>) {
+	private fun measure(name: String, runs: Int, sources: List<Pair<LitheSource, CompileOptions>>) {
 		val times = List(runs * 2) {
 			measureTime {
-				for (source in sources) compile(source, options).let { assertTrue(it.component != null, "${source.path}: ${it.diagnostics}") }
+				for ((source, options) in sources) compile(source, options).let { assertTrue(it.component != null, "${source.path}: ${it.diagnostics}") }
 			}.inWholeMicroseconds / 1000.0
 		}.drop(runs).sorted()
-		val characters = sources.sumOf { it.content.length }
+		val characters = sources.sumOf { it.first.content.length }
 		println("Compile $name, $characters chars: median ${times[times.size / 2]} ms, p10 ${times[times.size / 10]} ms, p90 ${times[times.size * 9 / 10]} ms")
 	}
 
@@ -65,6 +74,6 @@ class CompilerBenchmarkTest {
 	fun compileExamplesAndALargeComponent() {
 		assumeTrue(System.getenv("LITHE_BENCH") != null, "Set LITHE_BENCH to run the benchmarks")
 		measure("${examples.size} example components", 300, examples)
-		measure("a large component", 20, listOf(large))
+		measure("a large component", 20, listOf(large to CompileOptions(constants, states = states)))
 	}
 }

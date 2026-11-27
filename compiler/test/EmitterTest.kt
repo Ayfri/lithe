@@ -594,6 +594,54 @@ class EmitterTest {
 	}
 
 	@Test
+	fun attributesWithoutAPropGoToTheRestPropOfTheComponent() {
+		val button = LitheSource(
+			"src/ui/Button.lithe",
+			"<script kotlin>\nprop val label: String\n*prop val attributes: Attributes<HTMLButtonElement>\n</script>\n<button {*attributes}>{label}</button>",
+		)
+		val options = CompileOptions(components = componentIndex(listOf(button)))
+		val child = compiled(button.content, options)
+		for (expected in listOf(
+			"attributes: (() -> Attributes<web.html.HTMLButtonElement>)? = null,", "prop(attributes) { Attributes() }", "putAll(attributes)",
+			"attributes.listen(this)",
+		)) assertContains(child.js, expected)
+		assertContains(child.jvm, "attributes: (() -> Attributes<Nothing>)? = null,")
+		assertFalse("listen" in child.jvm)
+		/** What a parent gives is constant when the parent is inert, so the component needs no browser of its own. */
+		assertEquals(emptySet(), child.inert)
+
+		fun parent(markup: String) = compile(LitheSource("src/App.lithe", "<script kotlin>\nimport ui.Button\n</script>\n$markup"), options)
+		val given = parent("<Button label=\"a\" disabled class={\"b\", \"c\"} data-x={1} style={\"color\" to \"red\"} @click={log(it.clientX)} />").component!!
+		for (expected in listOf(
+			"label = { \"a\" },", "\"disabled\" to { \"\" },", "\"class\" to { spaced(\"b\", \"c\") },", "\"data-x\" to { textOrNull(1) },",
+			"\"style\" to { joinStyles(", "addListener<web.pointer.PointerEvent>(\"click\") { it ->",
+			"it as web.events.HasTargets<web.html.HTMLButtonElement, web.events.EventTarget>",
+		)) assertContains(given.js, expected)
+		assertFalse("addListener" in given.jvm)
+		assertEquals(null, given.inert)
+		assertEquals(setOf("Button"), parent("<Button label=\"a\" title=\"t\" />").component!!.inert)
+		assertEquals("Button(\n", parent("<Button label=\"a\" />").component!!.js.substringAfter("fun App() {\n\t").substringBefore('\t'))
+		assertFalse("Attributes(" in parent("<Button label=\"a\" />").component!!.js)
+
+		for (invalid in listOf(
+			"<Button label=\"a\" href=\"/\" />", "<Button label=\"a\" lable=\"b\" />", "<Button label=\"a\" attributes={x} title=\"t\" />",
+			"<Button label=\"a\" {*x} />", "<Button label=\"a\" title=\"t\" title=\"u\" />",
+		)) assertEquals(1, parent(invalid).diagnostics.size, "$invalid ${parent(invalid).diagnostics}")
+	}
+
+	@Test
+	fun aRestPropIsTypedAndOnItsElement() {
+		for (invalid in listOf(
+			"*prop val a: Map<String, String>", "*prop val a: Attributes<Button>", "*prop var a: Attributes<HTMLElement>",
+			"*prop val a: Attributes<HTMLElement> = Attributes()", "*prop val a: Attributes<HTMLElement>\n*prop val b: Attributes<HTMLElement>",
+		)) assertEquals(1, errors("<script kotlin>\n$invalid\n</script>").size, invalid)
+		val link = "<script kotlin>\n*prop val a: Attributes<HTMLAnchorElement>\n</script>\n"
+		assertEquals(emptyList(), errors("$link<a {*a}></a>"))
+		assertEquals(1, errors("$link<div {*a}></div>").size)
+		assertEquals(emptyList(), errors("<script kotlin>\n*prop val a: Attributes<HTMLElement>\n</script>\n<div {*a}></div>"))
+	}
+
+	@Test
 	fun aComposableTagComposesIntoAHostOfItsOwn() {
 		val component = compiled(
 			"""

@@ -1,0 +1,7 @@
+<script kotlin>
+	import web.html.HTMLButtonElement
+
+	*prop val attributes: Attributes<HTMLButtonElement>
+</script>
+
+<Button label="Submit" {attributes} />

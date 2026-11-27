@@ -91,10 +91,14 @@ internal fun inertUses(file: LitheFile, script: List<Statement>, stylesheet: Sty
 	}
 
 	val uses = HashSet<String>()
+	/** What a parent gives the rest prop is constant when the parent is inert, so spreading it keeps a component inert. */
+	val rest = file.props.firstOrNull { it.rest }?.name
 	fun inert(nodes: List<Node>, names: Set<String>): Boolean {
 		var scope = names
 		fun constant(code: Kotlin) = Constants.isConstant(code.code, scope::contains)
-		fun constant(attributes: List<Attribute>) = attributes.all { attribute -> Constants.isConstant(attribute) { it in scope } }
+		fun constant(attributes: List<Attribute>) = attributes.all { attribute ->
+			attribute is SpreadAttr && attribute.expr.code.trim() == rest && rest in scope || Constants.isConstant(attribute) { it in scope }
+		}
 		return nodes.all { node ->
 			when (node) {
 				is TextNode, is CommentNode -> true
@@ -103,7 +107,8 @@ internal fun inertUses(file: LitheFile, script: List<Statement>, stylesheet: Sty
 				is ElementNode -> (node.dynamic?.let(::constant) ?: true) && constant(node.attributes) && inert(node.children, scope)
 				is ComponentNode -> {
 					uses += node.name
-					constant(node.attributes) && inert(node.children, scope) && node.fills.all { it.params == null && inert(it.children, scope) }
+					constant(node.attributes) && node.rest?.let { constant(it.attributes) } != false && inert(node.children, scope) &&
+						node.fills.all { it.params == null && inert(it.children, scope) }
 				}
 				is IfNode -> node.branches.all { branch -> (branch.condition?.let(::constant) ?: true) && inert(branch.children, scope) }
 				is ValNode -> constant(node.value).also { scope = scope + node.name }

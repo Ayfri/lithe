@@ -77,6 +77,48 @@ context(_: Ui)
 fun Slider(value: (() -> Int)? = null, onValueChange: (() -> (Int) -> Unit)? = null)
 ```
 
+### Rest prop
+
+A `*prop` receives the attributes and events a parent gives that no other prop takes. Its type names the element they are for, and
+[`{*attributes}`](#spread) writes them on one:
+
+```html
+<!-- ui/Button.lithe -->
+<script kotlin>
+	import web.html.HTMLButtonElement
+
+	prop val label: String
+	*prop val attributes: Attributes<HTMLButtonElement>
+</script>
+
+<button class="action" {*attributes}>{label}</button>
+```
+
+```html
+<script kotlin>
+	import ui.Button
+
+	var saving by state(false)
+</script>
+
+<Button label="Save" disabled={saving} data-kind="primary" @click={save(it.clientX)} />
+```
+
+- The parent is checked against the element: `href` on this `<Button>` is a compile error, because `<button>` has no such attribute. The allowed names are
+  the ones the HTML specification gives the element, the ones every element has, `data-*` and `aria-*`. Values aren't typed: they are written like the
+  ones of an attribute, so `true` makes a bare one and `false` or `null` leaves it out.
+- An event is typed from the element (`it.currentTarget` is an `HTMLButtonElement`). It is added next to the listener the element has for the same event,
+  so both run.
+- The spread follows the usual rule, the later one wins: the parent's `class` replaces the `class="action"` written before the spread, and an attribute
+  written after the spread overrides the parent's. The scope class of the styles stays.
+- `style={...}` lists declarations like on an element.
+- `attributes` reads as a `Map<String, String?>`: `attributes["title"]` follows the parent's value.
+- `Attributes<HTMLElement>` takes the attributes every element has, and spreads on any element. A type shared by several tags takes theirs, such as
+  `HTMLTableCellElement` for `<td>` and `<th>`.
+- A component has one `*prop`, a `val` without default. SVG element types aren't possible yet.
+- Another component receives the whole of it by name, `<Button label="x" {attributes} />`, when its `*prop` has the same name. Spreading it on a component
+  or binding one of its attributes isn't possible.
+
 ### State
 
 State is explicit: `var x by state(initial)` declares a reactive variable. The markup, `derived` blocks and effects that read it update when it changes.
@@ -307,7 +349,7 @@ in quotes: `style="color: red"`, `style="{css}"`.
 ### Spread
 
 `{*attrs}` writes every entry of a `Map<String, String?>` as an attribute, a `null` value leaves the attribute out. Attributes written after the spread
-override its entries.
+override its entries. The [rest prop](#rest-prop) of a component spreads the same way, with its listeners.
 
 ```html
 <script kotlin>

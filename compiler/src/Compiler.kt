@@ -3,7 +3,8 @@ package io.github.ayfri.lithe.compiler
 /**
  * [constants] are the names of the `const val` declarations the module sees, which style blocks inline. [module] keeps the scope classes of two modules
  * apart when their components have the same path. [states] is the variables of the `.kt` files that bindings can write. Without [comments] the HTML
- * comments of the markup are left out of the page. [sourceMaps] tells where the generated Kotlin comes from, which slows the compilation.
+ * comments of the markup are left out of the page. [sourceMaps] tells where the generated Kotlin comes from, which slows the compilation. [components]
+ * is the [componentIndex] of the build, without which no component receives other attributes than its props.
  */
 class CompileOptions(
 	val constants: Set<String> = emptySet(),
@@ -11,6 +12,7 @@ class CompileOptions(
 	val states: StateDeclarations = StateDeclarations(),
 	val comments: Boolean = true,
 	val sourceMaps: Boolean = false,
+	val components: Map<String, ComponentProps?> = emptyMap(),
 )
 
 /**
@@ -32,7 +34,7 @@ class CompileResult(val diagnostics: List<Diagnostic>, val component: CompiledCo
 
 /** Compiles a `.lithe` file to the Kotlin of both platforms. */
 fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): CompileResult {
-	val parsed = parse(source, options.states, options.comments)
+	val parsed = parse(source, options.states, options.comments, options.components)
 	if (parsed.diagnostics.any { !it.warning }) return CompileResult(parsed.diagnostics, null)
 
 	val file = parsed.file
@@ -41,8 +43,8 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	val scanner = KotlinScanner(source.content, diagnostics)
 	val script = parsed.script
 	val browser = BrowserCode(source.content, scanner, file.imports, script, diagnostics)
-	/** The JVM output replaces the type and default of a composable prop, so they may use browser APIs. */
-	for (prop in file.props.filterNot { isComposableType(it.type.code) }) {
+	/** The JVM output replaces the type of a rest prop, and the type and default of a composable one, so they may use browser APIs. */
+	for (prop in file.props.filterNot { it.rest || isComposableType(it.type.code) }) {
 		val cause = browser.cause(prop.type.span) ?: prop.default?.let { browser.cause(it.span) } ?: continue
 		diagnostics.error(prop.span, "a prop that uses the browser API `$cause` isn't possible yet because static rendering has no browser types")
 	}

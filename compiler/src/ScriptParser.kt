@@ -66,7 +66,8 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 		}
 		val parts = scanner.splitTopLevel(Span(colon + 1, line.end), '=')
 		val default = parts.getOrNull(1)?.let { text.kotlinAt(Span(it.start, line.end)) }
-		return Prop(head.groupValues[3], text.kotlinAt(parts[0]), default, head.groupValues[1] == "var", line)
+		val rest = head.value.startsWith('*')
+		return Prop(head.groupValues[3], text.kotlinAt(parts[0]), default, head.groupValues[1] == "var", line, rest)
 	}
 
 	private fun checkNestedProps(line: Span) {
@@ -83,9 +84,10 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 		val COMMENTS = Regex("(?:\\s*(?://[^\\n]*|/\\*[\\s\\S]*?\\*/))*\\s*")
 		val IMPORT = Regex("import[ \\t]+")
 		val PACKAGE = Regex("package[ \\t]+")
-		val PROP = Regex("prop[ \\t]+(val|var)[ \\t]+(`?)([A-Za-z_]\\w*)\\2[ \\t]*")
-		val PROP_START = Regex("prop[ \\t]+(?:val|var)\\b")
-		val NESTED_PROP = Regex("\\n[ \\t]*prop[ \\t]+(?:val|var)[ \\t]")
-		val CONTINUATION = Regex("\\?\\.|\\?:|\\.|&&|\\|\\||==|!=|[-+*%<>]|/(?![/*])")
+		val PROP = Regex("(?:\\*[ \\t]*)?prop[ \\t]+(val|var)[ \\t]+(`?)([A-Za-z_]\\w*)\\2[ \\t]*")
+		val PROP_START = Regex("(?:\\*[ \\t]*)?prop[ \\t]+(?:val|var)\\b")
+		val NESTED_PROP = Regex("\\n[ \\t]*(?:\\*[ \\t]*)?prop[ \\t]+(?:val|var)[ \\t]")
+		/** What continues an expression from the line before, a `*prop` doesn't. */
+		val CONTINUATION = Regex("(?!\\*[ \\t]*prop\\b)(?:\\?\\.|\\?:|\\.|&&|\\|\\||==|!=|[-+*%<>]|/(?![/*]))")
 	}
 }
