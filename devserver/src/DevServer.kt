@@ -55,7 +55,7 @@ class DevServer(private val options: DevServerOptions, private val build: Build?
 	 */
 	fun initialBuild() {
 		val build = build ?: return
-		if (!rebuild(build)) return
+		rebuild(build) ?: return
 		options.roots.last().takeIf { !it.isDirectory() }?.let { error("Build succeeded but $it does not exist, pass --root") }
 		hub.changed(SseEvent("reload", ""))
 	}
@@ -64,21 +64,33 @@ class DevServer(private val options: DevServerOptions, private val build: Build?
 	fun watch() = watcher.run()
 
 	internal fun onChange(changed: Set<Path>) {
+		val build = build ?: return hub.changed(changeEvent(changed))
+		/** No build reads the tests of a module. */
+		val relevant = changed.filterNotTo(LinkedHashSet(), ::isTest)
+		if (relevant.isEmpty()) return
 		/** An error stays up until a build passes, so edits that need no build still run one while it is showing. */
-		val skipBuild = sourceRoot != null && !hub.failing && changed.all { it.startsWith(sourceRoot) }
-		if (build != null && !skipBuild && !rebuild(build)) return
-		hub.changed(changeEvent(changed))
+		if (!hub.failing && (sourceRoot != null && relevant.all { it.startsWith(sourceRoot) } || build.serve(relevant))) {
+			return hub.changed(changeEvent(relevant))
+		}
+		val result = rebuild(build) ?: return
+		hub.changed(changeEvent(result.served ?: relevant))
 	}
 
-	/** Runs the build, prints how long it took and returns whether it passed. The tabs are told when it starts, and its failure. */
-	private fun rebuild(build: Build): Boolean {
+	/** Whether [path] is in a `test`, `test@platform` or `testResources` folder of a watched directory. */
+	private fun isTest(path: Path) = options.watch.any { dir ->
+		val top = if (path.startsWith(dir)) dir.relativize(path).first().toString() else ""
+		top == "test" || top.startsWith("test@") || top.startsWith("testResources")
+	}
+
+	/** Runs the build and prints how long it took, null when it failed. The tabs are told when it starts, and its failure. */
+	private fun rebuild(build: Build): BuildResult? {
 		hub.buildStarted(expected)
 		val result = build.run()
 		println("Build ${if (result.ok) "ok" else "failed"} in ${result.millis} ms")
 		if (!result.ok) hub.buildFailed(result.log)
 		else if (warm) expected = result.millis
 		else warm = true
-		return result.ok
+		return result.takeIf { it.ok }
 	}
 
 	override fun close() {

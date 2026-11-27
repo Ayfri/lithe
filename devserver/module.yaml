@@ -5,3 +5,12 @@ apply:
 
 dependencies:
   - ../builder
+
+settings:
+  jvm:
+    test:
+      # The two tests that build with the real toolchain take most of the time, so the classes run side by side.
+      systemProperties:
+        junit.jupiter.execution.parallel.enabled: "true"
+        junit.jupiter.execution.parallel.mode.default: same_thread
+        junit.jupiter.execution.parallel.mode.classes.default: concurrent

@@ -44,7 +44,8 @@ An app that renders to a static site is a `kmp/lib` module with the `jvm` and `j
 
 The other files of `resources/` are copied next to them. The libraries, and the Compose compiler plugin for a module that [uses Compose](runtime.md#compose),
 come from the toolchain cache, so the module is built once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe`
-file of the module and of the modules it depends on to Kotlin, in `build/lithe/<module>/generated`, and prints the warnings of the Lithe compiler.
+file of the module and of the modules it depends on to Kotlin, in `build/lithe/<module>/generated`, and prints the warnings of the Lithe compiler. The page
+is rendered in the JVM of the build, so what a component prints while it renders shows as the build runs, ahead of the build log.
 
 ### Compiler errors
 
@@ -119,16 +120,15 @@ incrementally in its own folder.
 
 ### Build time
 
-Measured on 2026-11-27 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21. Each row is the median of 10 site builds in one
-warm JVM, after 2 warm-up builds, with an edit to the app before each one.
+Measured on 2026-11-27 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21. Each row is the median of 20 site builds, 10 in
+each of 2 warm JVMs after 2 warm-up builds, with an edit to the app before each one.
 
-| Example  | Total    | Release link | Minification | Static rendering | Compiling the app (JVM + JS) |
-|----------|---------:|-------------:|-------------:|-----------------:|-----------------------------:|
-| `markup` | 3,998 ms |     3,081 ms |        58 ms |           305 ms |                       773 ms |
-| `todo`   | 5,026 ms |     3,365 ms |        67 ms |           382 ms |                     1,341 ms |
+| Example  | Total    | Release link | Minification | Static rendering | Compiling the app (JVM) | Compiling the app (JS) |
+|----------|---------:|-------------:|-------------:|-----------------:|------------------------:|-----------------------:|
+| `markup` | 3,950 ms |     3,277 ms |        81 ms |            26 ms |                  337 ms |                 454 ms |
+| `todo`   | 4,695 ms |     3,524 ms |       107 ms |           119 ms |                  703 ms |                 860 ms |
 
-The page renders while the client links and is minified, so the phases add up to more than the total: against rendering first, that saves about 185 ms on
-`todo` (medians of 12 builds, 3 alternating rounds).
+The JVM output compiles and renders the page while the client compiles, links and is minified, so the phases add up to more than the total.
 
 A `cli` run starts a new JVM, which compiles everything cold: a build of `markup` with an empty cache takes 28.3 s to 28.4 s (3 runs), of which about 1.4 s
 download and run esbuild.

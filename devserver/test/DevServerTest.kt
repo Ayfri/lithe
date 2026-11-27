@@ -39,8 +39,8 @@ class DevServerTest {
 	@AfterTest
 	fun closeAll() = opened.forEach(AutoCloseable::close)
 
-	private fun serve(build: Build? = null, roots: List<Path> = listOf(root), moduleDir: Path? = null) =
-		DevServer(DevServerOptions(roots, emptyList(), root, moduleDir, root.resolve("kotlin"), root, "127.0.0.1", 0, 50.milliseconds), build).also {
+	private fun serve(build: Build? = null, roots: List<Path> = listOf(root), moduleDir: Path? = null, watch: List<Path> = emptyList()) =
+		DevServer(DevServerOptions(roots, watch, root, moduleDir, root.resolve("kotlin"), root, "127.0.0.1", 0, 50.milliseconds), build).also {
 			it.start()
 			opened += it
 		}
@@ -242,6 +242,32 @@ class DevServerTest {
 		}
 		assertTrue("data: " in announced())
 		assertTrue("data: 1" in announced())
+	}
+
+	@Test
+	fun testEditsDoNotBuild() {
+		var builds = 0
+		val server = serve(
+			Build {
+				builds++
+				BuildResult(true, "", 1)
+			},
+			watch = listOf(root),
+		)
+		server.onChange(setOf(root.resolve("test/MainTest.kt"), root.resolve("test@js/DomTest.kt"), root.resolve("testResources/data.json")))
+		assertEquals(0, builds)
+		server.onChange(setOf(root.resolve("src/main.kt")))
+		assertEquals(1, builds)
+	}
+
+	@Test
+	fun theChangedServedFilesDecideTheEvent() {
+		val server = serve(Build { BuildResult(true, "", 1, served = setOf(root.resolve("app.css"))) })
+		val tab = stream(server)
+		tab.readUntil("event: hello")
+		server.onChange(setOf(root.resolve("App.lithe")))
+		assertEquals("event: building", tab.nextEvent())
+		assertContains(tab.readUntil("data: app.css"), "event: css")
 	}
 
 	@Test

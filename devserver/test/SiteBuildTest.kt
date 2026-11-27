@@ -12,6 +12,7 @@ import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -25,6 +26,8 @@ class SiteBuildTest {
 	@AfterTest
 	fun close() {
 		build?.destroy()
+		/** Hundreds of megabytes of klibs and classes. */
+		project.toFile().deleteRecursively()
 	}
 
 	private fun write(path: String, text: String) = project.resolve(path).also { it.parent.createDirectories() }.writeText(text)
@@ -92,5 +95,23 @@ class SiteBuildTest {
 		app.writeText(app.readText().replace("{missing}", "{count}"))
 		val fixed = build.run()
 		assertTrue(fixed.ok, fixed.log)
+
+		app.writeText(app.readText() + "\n<style>\n\tbutton { color: red; }\n</style>\n")
+		assertTrue(build.run().ok)
+		app.writeText(app.readText().replace("red", "blue"))
+		val restyled = build.run()
+		assertEquals(setOf(build.dist.resolve("app.css")), restyled.served, restyled.log)
+
+		val asset = project.resolve("site/resources/extra.css")
+		asset.writeText("body {}")
+		assertTrue(build.serve(setOf(asset)))
+		assertEquals("body {}", build.dist.resolve("extra.css").readText())
+		assertFalse(build.serve(setOf(asset, app)))
+		assertFalse(build.serve(setOf(project.resolve("site/resources/index.html"))))
+
+		Files.delete(asset)
+		val removed = build.run()
+		assertFalse(build.dist.resolve("extra.css").exists())
+		assertEquals(setOf(build.dist), removed.served, removed.log)
 	}
 }
