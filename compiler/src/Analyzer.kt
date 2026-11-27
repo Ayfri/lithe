@@ -427,15 +427,9 @@ class Analyzer(
 		}
 	}
 
-	/** The component a tag [name] calls, in the order Kotlin resolves it, when it has a rest prop. */
-	private fun resolve(name: String): ComponentProps? {
-		if (components.isEmpty()) return null
-		fun path(import: Import) = import.code.code.removePrefix("import").substringBefore(" as ").trim()
-		imports.firstOrNull { it.simpleName == name }?.let { return components[path(it)] }
-		val own = qualified(source.packageName, name)
-		if (own in components) return components[own]
-		return imports.filter { it.simpleName == "*" }.firstNotNullOfOrNull { components[path(it).removeSuffix("*") + name] }
-	}
+	/** The component a tag [name] calls, when it has a rest prop. */
+	private fun resolve(name: String): ComponentProps? =
+		if (components.isEmpty()) null else resolveComponent(name, imports, source.packageName, components.keys)?.let(components::get)
 
 	/** Spreads, references and raw content stay component attributes, which are errors whether the component has a rest prop or not. */
 	private fun goesToRest(attribute: Attribute, target: ComponentProps): Boolean = when (attribute) {

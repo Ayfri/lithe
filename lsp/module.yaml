@@ -1,0 +1,14 @@
+product: jvm/app
+
+apply:
+  - ../kotlin.module-template.yaml
+
+dependencies:
+  - ../compiler
+  - ../workspace
+  - org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0
+
+settings:
+  jvm:
+    # Editors start the server with the Java they find, which is often older than the one of the toolchain.
+    release: 17

@@ -31,6 +31,15 @@ fun componentIndex(sources: Iterable<LitheSource>): Map<String, ComponentProps?>
 
 internal fun qualified(packageName: String, name: String) = if (packageName.isEmpty()) name else "$packageName.$name"
 
+/** The qualified name among [known] of the component a tag [name] calls in a file of [packageName] with [imports], in the order Kotlin resolves it. */
+internal fun resolveComponent(name: String, imports: List<Import>, packageName: String, known: Set<String>): String? {
+	fun path(import: Import) = import.code.code.removePrefix("import").substringBefore(" as ").substringBefore("//").trim()
+	imports.firstOrNull { it.simpleName == name }?.let { return path(it).takeIf(known::contains) }
+	val own = qualified(packageName, name)
+	if (own in known) return own
+	return imports.filter { it.simpleName == "*" }.map { path(it).removeSuffix("*") + name }.firstOrNull(known::contains)
+}
+
 private val REST_TYPE = Regex("Attributes\\s*<\\s*(?:web\\.\\w+\\.)?(HTML\\w*Element)\\s*>")
 
 /** The rest prop [prop] declares, or null when its type isn't `Attributes` of an HTML element. */
@@ -42,13 +51,13 @@ internal fun restProp(prop: Prop): RestProp? {
 }
 
 /** The attribute index of the HTML specification (https://html.spec.whatwg.org/multipage/indices.html#attributes-3), read on 2026-11-27. */
-private val GLOBAL_ATTRIBUTES = (
+internal val GLOBAL_ATTRIBUTES = (
 	"accesskey autocapitalize autocorrect autofocus class contenteditable customelementregistry dir draggable enterkeyhint headingoffset headingreset " +
 		"hidden id inert inputmode is itemid itemprop itemref itemscope itemtype lang nonce popover role slot spellcheck style tabindex title translate " +
 		"writingsuggestions"
 	).split(' ').toSet()
 
-private val ATTRIBUTES = listOf(
+internal val ATTRIBUTES = listOf(
 	"a:download href hreflang ping referrerpolicy rel target type",
 	"area:alt coords download href ping referrerpolicy rel shape target",
 	"audio:autoplay controls crossorigin loading loop muted preload src",
