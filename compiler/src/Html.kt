@@ -32,7 +32,7 @@ fun StringBuilder.appendEscaped(text: String, attribute: Boolean): StringBuilder
 /** True when the node prints the same HTML on every composition: text, comments, and elements with plain attributes and static children. */
 fun Node.isStatic(): Boolean = when (this) {
 	is TextNode, is CommentNode -> true
-	is ElementNode -> attributes.all { it is StaticAttr } && children.all { it.isStatic() }
+	is ElementNode -> dynamic == null && attributes.all { it is StaticAttr } && children.all { it.isStatic() }
 	else -> false
 }
 

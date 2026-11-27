@@ -21,6 +21,7 @@ modules:
   - examples/features/static
   - examples/features/styles
   - examples/features/svg
+  - examples/features/tags
   - examples/features/templates
   - examples/hello
   - examples/todo

@@ -55,8 +55,8 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
   the first line end outside brackets and strings, and every other line is kept verbatim. A prop named like a Kotlin keyword gets backticks in the generated
   code. `package` and `prop` inside a nested block are errors, and so is a default value that continues on the next line without parentheses.
 - **Text.** `{` starts an expression. `@` starts a block when no identifier character comes before it and an identifier comes after (`mail@example.com` and
-  `@ 5pm` are text). `}` closes a block only when the parser is directly in its content, anywhere else it is text. `<` followed by a letter starts a tag,
-  anything else is text. Character references are the numbers (`&#38;`, `&#x26;`) and `amp lt gt quot apos nbsp copy reg hellip mdash ndash laquo raquo`:
+  `@ 5pm` are text). `}` closes a block only when the parser is directly in its content, anywhere else it is text. `<` followed by a letter or `{` starts a
+  tag, anything else is text. Character references are the numbers (`&#38;`, `&#x26;`) and `amp lt gt quot apos nbsp copy reg hellip mdash ndash laquo raquo`:
   an unknown name (`&foo;`) is an error and a bare `&` is text. Attribute values decode them too.
 - **Blocks.** `@if`, `@when`, `@for`, `@key` and `@await` accept whitespace before `(`. `@html(expr)` and `@name(args)` take none: `@header (note)` is the
   text ` (note)` after `@header`. `@else if` and `@else` are found past whitespace and newlines. In a `@for` header, the first part is the loop and
@@ -69,6 +69,7 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
 - **Tags.** Elements are lowercase, components start with an uppercase letter. Attributes are bare names, `name="..."`, `name='...'`, `name=value`,
   `name={expr}`, `{name}`, `{::name}`, `{receiver::name}`, `{*expr}`, `@ref={}`, `@mount={}`, `@raw` and `@event={}`. `/>` closes any element. Void
   elements have no end tag. An end tag that matches an ancestor closes the elements still open in between, each one reported as never closed.
+- **Dynamic tags.** `<{expression}>` is an element too, closed by `</>` or `/>`.
 - **Page tags.** `<lithe:window>`, `<lithe:document>` and `<lithe:body>` are the only tags with a `:`, any other `<lithe:...>` is an error.
 - **Attribute values.** `{expr}` is the dynamic part of a quoted value, `$` is text. A braced value with commas outside of brackets, strings and type
   arguments is a list, which keeps every entry in the tree: dropping `null` and blank ones is the job of the code that is emitted.
@@ -179,6 +180,8 @@ fun Counter(
   delegates of the accessors the runtime gives. The expression of `@await` and the ones of `val` conditions and subjects are written once.
 - A variable tag calls the name with one accessor per attribute, in order: `<view {user} />` is `view({ user })`. A delegated name is wrapped in
   `Key({ view })`, so another function replaces the content.
+- A `<{...}>` element is a `Key` over its name, checked by `tagName`, around an `Element` of that name. It is never `StaticHtml`, and every type selector
+  matches it.
 - A `<lithe:...>` tag is left out of the JVM output. In the browser each event is an `addListener` on the window, the document or the body, and each
   binding a runtime call like `bindScrollY`, after the markup.
 - Each `@head` is a `Head` call before the markup, so the block of a component runs before the ones of the components it contains. Its elements are never

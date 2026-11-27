@@ -58,6 +58,8 @@ fun Counter() {
 ```
 
 - `Element(tag, attrs, content)` builds one element.
+- `tagName(name)` gives back the name of an element that comes from a value, and fails for one that could start more markup, `script` and `style`
+  included.
 - `RawElement(tag, attrs, html)` builds an element whose content is `html`, unescaped, for `@html` and for `<script>` and `<style>` with dynamic
   attributes.
 - `Text(value)` builds a text node that never changes, `Text { value }` one that follows the state it reads. `Comment(text)` builds a comment.

@@ -18,7 +18,8 @@ internal data class CssVariable(val name: String, val parts: List<VariablePart>)
 /** What an element must have for a scoped selector to match it, an empty target matches every element. */
 internal data class SelectorTarget(val tag: String?, val classes: List<String>, val ids: List<String>) {
 	/** True unless the element can't ever match, dynamic and spread attributes can hold any class and id. */
-	fun matches(element: ElementNode) = (tag == null || tag.equals(element.tag, ignoreCase = true)) &&
+	/** A `<{...}>` element can take any tag. */
+	fun matches(element: ElementNode) = (tag == null || element.dynamic != null || tag.equals(element.tag, ignoreCase = true)) &&
 		element.mayHold("class", classes) && element.mayHold("id", ids)
 
 	private fun ElementNode.mayHold(attribute: String, tokens: List<String>): Boolean {

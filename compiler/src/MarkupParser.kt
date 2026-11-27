@@ -52,7 +52,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 					flush()
 					nodes += comment()
 				}
-				char == '<' && peek(1) == '/' && peek(2).isLetter() -> {
+				char == '<' && peek(1) == '/' && (peek(2).isLetter() || peek(2) == '>') -> {
 					val name = END_TAG.matchAt(text, pos)!!.groupValues[1]
 					flush()
 					if (name in openTags) return nodes
@@ -62,6 +62,10 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 				char == '<' && peek(1).isLetter() -> {
 					flush()
 					tag()?.let { nodes += it }
+				}
+				char == '<' && peek(1) == '{' -> {
+					flush()
+					dynamicTag()?.let { nodes += it }
 				}
 				char == '{' -> {
 					flush()
@@ -161,6 +165,20 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		}
 	}
 
+	/** `<{expression} ...>content</>`, an element whose name is a value. */
+	private fun dynamicTag(): Node? {
+		val start = pos
+		val end = scanner.closing(start + 1)
+		if (end < 0) return abort().let { null }
+		val name = kotlin(Span(start + 2, end))
+		pos = end + 1
+		if (name.code.isEmpty()) error(Span(start, pos), "the name of a `<{...}>` tag can't be empty")
+		val head = head()
+		if (head.attributes.any { it is RawAttr }) error(Span(start, pos), "`@raw` isn't possible on `<{...}>`")
+		val children = if (head.selfClosing) emptyList() else children("", start, null)
+		return ElementNode("", head.attributes.filterNot { it is RawAttr }, children, false, Span(start, pos), name)
+	}
+
 	/** `<lithe:window />` and the like, after `<lithe`. */
 	private fun global(start: Int): Node? {
 		pos++
@@ -197,7 +215,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			pos = end.range.last + 1
 			skipWhitespace()
 			expect('>')
-		} else if (!aborted) error(Span(start, start + tag.length + 1), "`<$tag>` is never closed")
+		} else if (!aborted) error(Span(start, start + tag.length + 1), "`<${tag.ifEmpty { "{...}" }}>` is never closed")
 		return children
 	}
 
@@ -619,7 +637,8 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 	}
 
 	private companion object {
-		val END_TAG = Regex("</([A-Za-z][A-Za-z0-9_.:-]*)")
+		/** The name is empty for the `</>` of a `<{...}>` element. */
+		val END_TAG = Regex("</((?:[A-Za-z][A-Za-z0-9_.:-]*)?)")
 		val GLOBAL_TARGETS = setOf("window", "document", "body")
 		val REFERENCE = Regex("(?:[A-Za-z_]\\w*\\s*)?::\\s*[A-Za-z_]\\w*")
 		val PARAMETER = Regex("([A-Za-z_]\\w*)\\s*:")

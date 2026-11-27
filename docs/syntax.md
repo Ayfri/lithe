@@ -189,6 +189,23 @@ Any Kotlin expression works inside `{}`, `if`/`else` and `when` included.
 </svg>
 ```
 
+### Dynamic tags
+
+`<{expression}>` is an element whose name is the value of the expression. It ends with `</>`, or with `/>` without content.
+
+```html
+<{"h$level"} class="title">{title}</>
+<{if (href == null) "button" else "a"} {href} @click={select()}>{label}</>
+```
+
+- It takes the attributes, events and content of an element, and its events are typed for an `HTMLElement`. Bindings and `@raw` aren't possible on it.
+- A new name builds the element again, with its content: components inside start over.
+- A type selector of the style block, like `h2 { }`, applies to it like to any element.
+- The name is letters, digits and `-` after a lowercase letter, and isn't `script` or `style`: anything else fails, because it could come from data.
+  Outside of `<svg>` and `<math>` it is written in lowercase, because the browser lowercases the names of HTML.
+- The compiler can't know the element, so keeping to HTML the browser parses back the same way is up to the component: no content in a void element like
+  `br`, and no block element inside `<p>`.
+
 ### Values
 
 `null` renders nothing, in text and inside a quoted value. Numbers print like in JavaScript on both sides (`30.0` is `30`), so the page built at build time

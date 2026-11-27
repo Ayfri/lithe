@@ -626,6 +626,36 @@ class EmitterTest {
 	}
 
 	@Test
+	fun dynamicTagsRebuildTheirElementWhenTheNameChanges() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				prop val level: Int
+			</script>
+
+			<{"h${'$'}level"} class="title" @click={pick()}>Level {level}</>
+			<{kind} />
+
+			<style>h2 { color: red; }</style>
+			""",
+		)
+		assertContains(component.js, "val __tag0 by derived { tagName(\"h\$level\") }\n\tKey({ __tag0 }) {\n\t\tElement(__tag0, {")
+		assertContains(component.js, "on(\"click\") {")
+		assertContains(component.jvm, "val __tag0 by lazy { tagName(\"h\$level\") }")
+		assertContains(component.jvm, "val __tag1 by lazy { tagName(kind) }")
+		assertTrue("l-" in component.jvm.substringAfter("Element(__tag0"), "a type selector can match any name")
+		assertEquals(null, component.inert)
+	}
+
+	@Test
+	fun dynamicTagsNeedANameAndTheirEnd() {
+		assertEquals(listOf("src/A.lithe:1:1: `<{...}>` is never closed"), errors("<{x}>text"))
+		assertEquals(1, errors("<{}></>").size)
+		assertEquals(1, errors("<div></></div>").size)
+		assertEquals(1, errors("<table><{x}></></table>").size)
+	}
+
+	@Test
 	fun componentsGetPropsCallbacksAndChildren() {
 		val component = compiled(
 			"""

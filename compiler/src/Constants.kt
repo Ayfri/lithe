@@ -100,7 +100,7 @@ internal fun inertUses(file: LitheFile, script: List<Statement>, stylesheet: Sty
 				is TextNode, is CommentNode -> true
 				is ExprNode -> constant(node.expr)
 				is HtmlNode -> constant(node.expr)
-				is ElementNode -> constant(node.attributes) && inert(node.children, scope)
+				is ElementNode -> (node.dynamic?.let(::constant) ?: true) && constant(node.attributes) && inert(node.children, scope)
 				is ComponentNode -> {
 					uses += node.name
 					constant(node.attributes) && inert(node.children, scope) && node.fills.all { it.params == null && inert(it.children, scope) }

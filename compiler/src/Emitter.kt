@@ -44,6 +44,7 @@ internal class Emitter(
 	private var lists = 0
 	private var ifs = 0
 	private var whens = 0
+	private var tags = 0
 
 	fun emit(): String {
 		if (stylesheet?.variables?.isNotEmpty() == true) findRoots(file.markup)
@@ -250,14 +251,15 @@ internal class Emitter(
 
 	/** A value that the test of a block and its branches read, computed once: a `derived` on the JVM computes at each read, so it is `lazy` there. */
 	private fun shared(name: String, narrowed: List<Narrowing>, expr: Kotlin) {
-		val delegate = if (platform == Platform.Jvm) "lazy" else use("derived").also { use("getValue") }
-		val head = "val $name by $delegate {"
+		val head = "val $name by ${sharedDelegate()} {"
 		if (narrowed.isEmpty()) writer.line("$head ${code(expr)} }")
 		else writer.block(head) {
 			for (narrowing in narrowed) writer.line("val ${identifier(narrowing.name)} = ${narrowing.value}")
 			writer.line(code(expr))
 		}
 	}
+
+	private fun sharedDelegate() = if (platform == Platform.Jvm) "lazy" else use("derived").also { use("getValue") }
 
 	private fun branch(branch: Branch, narrowings: List<Narrowing>, bound: Bound?) = withLocals(listOfNotNull(bound?.name)) {
 		val used = used(branch.span)
@@ -510,7 +512,15 @@ internal class Emitter(
 			writer.line("${use("StaticHtml")}(${literal(scoped(element).toHtml())})")
 			return
 		}
-		val tag = literal(element.tag)
+		val dynamic = element.dynamic ?: return element(element, literal(element.tag))
+		/** `Key` builds the element again when its name changes. */
+		val name = "__tag${tags++}"
+		writer.line("val $name by ${sharedDelegate()} { ${use("tagName")}(${code(dynamic)}) }")
+		writer.block("${use("Key")}({ $name }) {") { element(element, name) }
+	}
+
+	/** An element that is built on its own, [tag] is the code of its name. */
+	private fun element(element: ElementNode, tag: String) {
 		val attributes = attributeLines(element)
 		val html = element.children.singleOrNull() as? HtmlNode
 		val raw = element.rawText && element.tag in RAW_TEXT_ELEMENTS

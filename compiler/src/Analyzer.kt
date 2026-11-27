@@ -118,7 +118,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			return
 		}
 		if (tag !in HEAD_ELEMENTS) {
-			diagnostics.error(element.span, "`<$tag>` isn't possible in `@head`, which holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}")
+			diagnostics.error(element.span, "`<${element.label}>` isn't possible in `@head`, which holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}")
 			return
 		}
 		val errors = diagnostics.list.size
@@ -315,7 +315,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		val isText = node is ExprNode || node is TextNode && node.value.isNotBlank()
 		if (isText) diagnostics.error(node.span, "text can't sit directly in `<$parent>` because the browser moves it out of the table")
 		if (node is ElementNode && node.tag !in allowed) {
-			diagnostics.error(node.span, "`<${node.tag}>` can't sit directly in `<$parent>` because the browser would build another tree than the one rendered")
+			diagnostics.error(node.span, "`<${node.label}>` can't sit directly in `<$parent>` because the browser would build another tree than the one rendered")
 		}
 	}
 

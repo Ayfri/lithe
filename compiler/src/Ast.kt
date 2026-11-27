@@ -43,14 +43,21 @@ data class ExprNode(val expr: Kotlin, override val span: Span) : Node
 
 data class CommentNode(val text: String, override val span: Span) : Node
 
-/** [rawText] is true when the content was not parsed (`<script>`, `<style>` and elements with `@raw`), it is then one [TextNode]. */
+/**
+ * [rawText] is true when the content was not parsed (`<script>`, `<style>` and elements with `@raw`), it is then one [TextNode]. [dynamic] is the
+ * expression of a `<{...}>` element, whose [tag] is empty.
+ */
 data class ElementNode(
 	val tag: String,
 	val attributes: List<Attribute>,
 	val children: List<Node>,
 	val rawText: Boolean,
 	override val span: Span,
-) : Node
+	val dynamic: Kotlin? = null,
+) : Node {
+	/** The tag as error messages show it. */
+	val label get() = tag.ifEmpty { "{...}" }
+}
 
 /** [children] is the loose content between the tags, [fills] holds the named fills and the default lambda (named `children`). */
 data class ComponentNode(
