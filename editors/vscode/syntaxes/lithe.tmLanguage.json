@@ -1,0 +1,105 @@
+{
+	"name": "Lithe",
+	"scopeName": "source.lithe",
+	"patterns": [
+		{
+			"name": "meta.tag.script.lithe",
+			"begin": "(<)(script)\\s+(kotlin)\\s*(>)",
+			"beginCaptures": {
+				"1": { "name": "punctuation.definition.tag.begin.html" },
+				"2": { "name": "entity.name.tag.script.html" },
+				"3": { "name": "entity.other.attribute-name.html" },
+				"4": { "name": "punctuation.definition.tag.end.html" }
+			},
+			"end": "(</)(script)\\s*(>)",
+			"endCaptures": {
+				"1": { "name": "punctuation.definition.tag.begin.html" },
+				"2": { "name": "entity.name.tag.script.html" },
+				"3": { "name": "punctuation.definition.tag.end.html" }
+			},
+			"contentName": "meta.embedded.block.kotlin",
+			"patterns": [{ "include": "source.kotlin" }]
+		},
+		{
+			"comment": "The SCSS grammar colors nested rules, which the CSS one reads as properties.",
+			"name": "meta.tag.style.lithe",
+			"begin": "(<)(style)\\b([^>]*)(>)",
+			"beginCaptures": {
+				"1": { "name": "punctuation.definition.tag.begin.html" },
+				"2": { "name": "entity.name.tag.style.html" },
+				"3": { "name": "entity.other.attribute-name.html" },
+				"4": { "name": "punctuation.definition.tag.end.html" }
+			},
+			"end": "(</)(style)\\s*(>)",
+			"endCaptures": {
+				"1": { "name": "punctuation.definition.tag.begin.html" },
+				"2": { "name": "entity.name.tag.style.html" },
+				"3": { "name": "punctuation.definition.tag.end.html" }
+			},
+			"contentName": "source.css.scss",
+			"patterns": [{ "include": "source.css.scss" }]
+		},
+		{ "include": "#component" },
+		{ "include": "text.html.derivative" }
+	],
+	"injections": {
+		"L:source.lithe -meta.embedded -comment -source.css -source.css.scss -source.js -source.json": {
+			"patterns": [{ "include": "#component" }, { "include": "#condition" }, { "include": "#block" }, { "include": "#expression" }]
+		}
+	},
+	"repository": {
+		"component": {
+			"name": "meta.tag.component.lithe",
+			"begin": "(</?)([A-Z]\\w*)",
+			"beginCaptures": {
+				"1": { "name": "punctuation.definition.tag.begin.html" },
+				"2": { "name": "entity.name.tag.html support.class.component.lithe" }
+			},
+			"end": "/?>",
+			"endCaptures": { "0": { "name": "punctuation.definition.tag.end.html" } },
+			"patterns": [
+				{ "match": "[@\\w:.-]+", "name": "entity.other.attribute-name.html" },
+				{ "match": "=", "name": "punctuation.separator.key-value.html" },
+				{ "name": "string.quoted.double.html", "begin": "\"", "end": "\"" }
+			]
+		},
+		"condition": {
+			"begin": "(?<!\\w)(@(?:if|for|when|key|await|catch|html))\\s*(\\()|(?<=@else)\\s+(if)\\s*(\\()",
+			"beginCaptures": {
+				"1": { "name": "keyword.control.lithe" },
+				"2": { "name": "punctuation.section.parens.begin.lithe" },
+				"3": { "name": "keyword.control.lithe" },
+				"4": { "name": "punctuation.section.parens.begin.lithe" }
+			},
+			"end": "\\)",
+			"endCaptures": { "0": { "name": "punctuation.section.parens.end.lithe" } },
+			"contentName": "meta.embedded.expression.lithe",
+			"patterns": [{ "include": "#parentheses" }, { "include": "source.kotlin" }]
+		},
+		"parentheses": {
+			"begin": "\\(",
+			"end": "\\)",
+			"patterns": [{ "include": "#parentheses" }, { "include": "source.kotlin" }]
+		},
+		"block": {
+			"patterns": [
+				{ "match": "(?<!\\w)@(?:if|else|for|when|key|await|pending|catch|html|raw|val|fun)\\b", "name": "keyword.control.lithe" },
+				{ "match": "(?<!\\w)@[A-Za-z_]\\w*(?=\\s*[({])", "name": "entity.name.function.lithe" }
+			]
+		},
+		"expression": {
+			"comment": "A value of an attribute, or braces in the text that don't open a block of markup: one that ends its line, starts with a tag or takes parameters.",
+			"begin": "(?<==)\\{|\\{(?!\\s*(?:$|<|[\\w\\s,()]*->\\s*(?:$|<)))",
+			"beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.lithe" } },
+			"end": "\\}",
+			"endCaptures": { "0": { "name": "punctuation.section.embedded.end.lithe" } },
+			"contentName": "meta.embedded.expression.lithe",
+			"patterns": [{ "include": "#braces" }, { "include": "source.kotlin" }]
+		},
+		"braces": {
+			"begin": "\\{",
+			"end": "\\}",
+			"patterns": [{ "include": "#braces" }, { "include": "source.kotlin" }]
+		}
+	}
+}

@@ -7,4 +7,5 @@
 - [Project layout](project-layout.md): the modules and what each one holds.
 - [Development](development.md): building, testing and running the examples.
 - [Dev server](dev-server.md): serving an app with live reload while editing.
+- [Editors](editors.md): the language server of `.lithe` files, in VS Code and IntelliJ IDEA.
 - [Errors](errors.md): every error and warning, and what causes it.

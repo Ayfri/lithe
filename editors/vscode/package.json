@@ -1,0 +1,76 @@
+{
+	"name": "lithe",
+	"displayName": "Lithe",
+	"description": "Errors, completion, definitions, descriptions and colors for .lithe components.",
+	"version": "0.1.0",
+	"publisher": "ayfri",
+	"private": true,
+	"engines": {
+		"vscode": "^1.91.0"
+	},
+	"categories": [
+		"Programming Languages"
+	],
+	"main": "./dist/extension.js",
+	"contributes": {
+		"languages": [
+			{
+				"id": "lithe",
+				"aliases": [
+					"Lithe"
+				],
+				"extensions": [
+					".lithe"
+				],
+				"configuration": "./language-configuration.json"
+			}
+		],
+		"grammars": [
+			{
+				"language": "lithe",
+				"scopeName": "source.lithe",
+				"path": "./syntaxes/lithe.tmLanguage.json",
+				"embeddedLanguages": {
+					"meta.embedded.block.kotlin": "kotlin",
+					"meta.embedded.expression.lithe": "kotlin",
+					"source.css": "css",
+					"source.css.scss": "scss"
+				}
+			}
+		],
+		"configuration": {
+			"title": "Lithe",
+			"properties": {
+				"lithe.javaHome": {
+					"type": "string",
+					"default": "",
+					"markdownDescription": "The JDK 17 or newer that runs the language server. Empty uses `JAVA_HOME`, then `java` from the `PATH`."
+				},
+				"lithe.server.jar": {
+					"type": "string",
+					"default": "",
+					"markdownDescription": "The language server jar. Empty uses the one in the extension, which `bun run server` builds."
+				}
+			}
+		},
+		"configurationDefaults": {
+			"[lithe]": {
+				"editor.semanticHighlighting.enabled": true
+			}
+		}
+	},
+	"scripts": {
+		"build": "bun build src/extension.ts --target=node --format=cjs --external=vscode --outdir=dist",
+		"check": "tsc --noEmit",
+		"server": "bun scripts/server.ts"
+	},
+	"dependencies": {
+		"vscode-languageclient": "11.0.1"
+	},
+	"devDependencies": {
+		"@types/bun": "^1.4.5",
+		"@types/node": "^26.6.11",
+		"@types/vscode": "1.91.0",
+		"typescript": "^7.0.2"
+	}
+}
