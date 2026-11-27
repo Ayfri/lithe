@@ -28,6 +28,8 @@ class KotlinJsBuildTest {
 	@AfterTest
 	fun close() {
 		if (this::build.isInitialized) build.destroy()
+		/** Hundreds of megabytes of klibs and linked files. */
+		project.toFile().deleteRecursively()
 	}
 
 	private fun start(): KotlinJsBuild {

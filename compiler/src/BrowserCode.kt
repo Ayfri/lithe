@@ -24,7 +24,7 @@ internal class BrowserCode(
 	 * What the JVM output writes instead of the statements that follow a value of the page, see [BrowserValues], and of the declarations of composables,
 	 * which hold nothing there but have to exist since the markup and props name them.
 	 */
-	val standIns: Map<Statement, String> = imports.mapTo(HashSet()) { it.path() }.let { paths ->
+	val standIns: Map<Statement, String> = imports.mapTo(HashSet()) { it.path }.let { paths ->
 		statements.mapNotNull { statement ->
 			val standIn = composableDeclaration(statement)?.let { "$it: Any? = null" } ?: BrowserValues.standIn(statement, paths)
 			standIn?.let { statement to it }
@@ -32,7 +32,7 @@ internal class BrowserCode(
 	}
 
 	/** The imports the JVM output leaves out. */
-	val browserImports: Set<Import> = imports.filterTo(HashSet()) { isBrowserPackage(it.path()) }
+	val browserImports: Set<Import> = imports.filterTo(HashSet()) { isBrowserPackage(it.path) }
 
 	init {
 		for (import in browserImports) {
@@ -72,8 +72,6 @@ internal class BrowserCode(
 		}
 		return null
 	}
-
-	private fun Import.path() = code.code.removePrefix("import").trim()
 
 	private companion object {
 		/** Compose HTML only exists in the browser, so a component that mounts a composable keeps it out of static rendering. */

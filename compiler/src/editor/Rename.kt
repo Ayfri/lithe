@@ -152,7 +152,7 @@ fun rename(
 /** The classes of a style block are renamed where Lithe sees them, which a global one and a name written as a value escape. */
 private fun checkClass(index: FileIndex, declaration: Declaration) {
 	val content = index.file.content
-	val tree = parsed(index.file.source)
+	val tree = index.file.source.tree
 	val global = tree.styles.filter { it.global }.any { declaration.name.start in it.content.start..it.content.end }
 	if (global) throw RenameRefused("`.${declaration.text}` is a global class, which other files may use")
 	val known = index.occurrences.filter { it.symbol == declaration.id }.map { it.span }

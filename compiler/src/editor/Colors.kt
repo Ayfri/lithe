@@ -35,7 +35,7 @@ class ColorValue(val span: Span, val color: Rgba)
  */
 fun colors(source: LitheSource): List<ColorValue> {
 	val content = source.content
-	val file = parsed(source)
+	val file = source.tree
 	val found = ArrayList<ColorValue>()
 	val diagnostics = Diagnostics(source)
 	val scanner = KotlinScanner(content, diagnostics)

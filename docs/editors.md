@@ -77,21 +77,8 @@ renames its file, which needs an editor that supports file operations in edits.
   it depends on. A file outside any module is read on its own.
 - A change reads the modules that hold the changed file again, so answers get slower as those modules grow.
 
-On the `components` example (7 components, 111 lines), with a Ryzen 5 3600, Java 25 and the documentation of an IDE, medians of 60 warm requests over two
-server starts:
-
-| Request               | Time    |
-|-----------------------|---------|
-| Errors after a change | 48 ms   |
-| Completion            | 4.2 ms  |
-| Highlighting          | 0.9 ms  |
-
-The first request after a change reads the changed module again: the errors in this table, or a completion that arrives before them, which then takes about
-50 ms. A server that starts answers its first request after about 0.6 s, and takes about 0.4 s to report the errors of the first file.
-
-With the whole repository open, an editor that asks again for errors, highlighting, inlay hints, structure, folding, colors, fixes and every lens after a
-change gets all of them after 54 ms on the 46 lines of the `components` example and 108 ms on the 472 lines of the `tasks` one, medians of 30 warm rounds
-on the `App.lithe` of each.
+The first request after a change reads the changed module again: the errors, or a completion that arrives before them.
+[Benchmarks](benchmarks.md#language-server) has the time an editor waits for each answer, and for the server to start.
 
 ## Build the server
 

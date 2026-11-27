@@ -32,7 +32,11 @@ abstract class KotlinCompile(
 	private val session = toolchains.createBuildSession()
 	private val policy = toolchains.createInProcessExecutionPolicy()
 
-	override fun close() = session.close()
+	override fun close() {
+		/** A dependency resolution can still run when the dev server stops. */
+		toolchain.destroy()
+		session.close()
+	}
 
 	/**
 	 * The libraries of the app with the file [extension], from `show dependencies` with the extra [arguments]. `compose: enabled` makes the toolchain

@@ -290,7 +290,7 @@ class Analyzer(
 					catch = node.catch?.let { it.copy(children = nodes(it.children, inside.declaring(listOf(it.name)))) },
 				)
 			}
-			is TextNode, is ExprNode, is CommentNode, is IfNode, is KeyNode, is ValNode, is VariableNode -> Unit
+			is TextNode, is ExprNode, is CommentNode, is KeyNode, is ValNode, is VariableNode -> Unit
 		}
 		return node.withChildren { nodes(it, inside) }
 	}

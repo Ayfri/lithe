@@ -6,18 +6,26 @@ import io.github.ayfri.lithe.compiler.SourceMap
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.workspace.KotlinModule
 import io.github.ayfri.lithe.workspace.LitheModules
+import io.github.ayfri.lithe.workspace.filesUnder
 import io.github.ayfri.lithe.workspace.loadModules
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import kotlin.concurrent.thread
 import kotlin.io.path.createDirectories
+import kotlin.io.path.createParentDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.readBytes
 import kotlin.io.path.readText
 import kotlin.io.path.relativeTo
+import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
+
+/** What the browser loads as it is, and static rendering never reads. */
+private val ASSETS = setOf("avif", "css", "gif", "ico", "jpeg", "jpg", "otf", "png", "svg", "ttf", "webp", "woff", "woff2")
 
 /**
  * Builds the static site of the app module [moduleDir] into [dist]: the root component `src/App.lithe` rendered into `resources/index.html`, the scoped
@@ -41,6 +49,7 @@ class SiteBuild(
 ) : Build {
 	private val modules = loadModules(moduleDir)
 	private val app = modules.last()
+	private val resources = app.dir.resolve("resources")
 	private val work = projectDir.resolve("build/${if (release) "lithe" else "lithe-dev"}/${app.name}")
 	private val project = projectDir.toAbsolutePath().normalize()
 
@@ -56,16 +65,30 @@ class SiteBuild(
 	/** The generated files of the components, by their path under [work]. */
 	private val generatedComponents = HashMap<String, Generated>()
 
-	override fun run() = buildResult { build() }.let { it.copy(log = mapToSources(it.log, generatedComponents)) }
+	override fun run(): BuildResult {
+		var served: Set<Path>? = null
+		val result = buildResult { build()?.also { served = it } != null }
+		return result.copy(log = mapToSources(result.log, generatedComponents), served = served)
+	}
+
+	/** An asset of `resources` goes to [dist] as it is, so its edit needs no build. `app.css` is the one of the components. */
+	override fun serve(changed: Set<Path>): Boolean {
+		val assets = changed.all {
+			it.startsWith(resources) && it != resources.resolve("app.css") && it.extension.lowercase() in ASSETS && it.isRegularFile()
+		}
+		if (assets) for (file in changed) Files.copy(file, dist.resolve(file.relativeTo(resources)).createParentDirectories(), REPLACE_EXISTING)
+		return assets
+	}
 
 	override fun destroy() {
 		server.close()
 		client.close()
 	}
 
-	context(_: StringBuilder)
-	private fun build(): Boolean {
-		val template = app.dir.resolve("resources/index.html")
+	/** The files of [dist] the build changed, or null when it failed. */
+	context(log: StringBuilder)
+	private fun build(): Set<Path>? {
+		val template = resources.resolve("index.html")
 		check(template.exists()) { "$template is missing, it is the page the app is rendered into" }
 		val html = template.readText()
 		check(APP in html && "</head>" in html) { "$template needs a `$APP` placeholder and a `</head>` tag" }
@@ -77,7 +100,7 @@ class SiteBuild(
 			val project = LitheModules(modules)
 			kotlinFunctions = project.kotlin.values.flatMapTo(HashSet(), ::functions)
 			components(project)
-		} ?: return false
+		} ?: return null
 		/** A page where nothing can change has no client, which also saves most of the build. */
 		val static = isStatic(components, kotlinFunctions)
 		val jvmSources = HashMap<KotlinModule, MutableList<Path>>()
@@ -86,10 +109,7 @@ class SiteBuild(
 		fun write(sources: MutableMap<KotlinModule, MutableList<Path>>, module: KotlinModule, path: String, code: String) {
 			val file = generated.resolve(path)
 			/** A file that holds the code already is left alone, so a development build only compiles the modules that changed. */
-			if (!file.exists() || file.readText() != code) {
-				file.parent.createDirectories()
-				file.writeText(code)
-			}
+			if (!file.exists() || file.readText() != code) file.createParentDirectories().writeText(code)
 			written.add(file)
 			/** `add`, since a `Path` is an `Iterable<Path>` of its segments, which `+=` would add one by one. */
 			sources.getOrPut(module, ::ArrayList).add(file)
@@ -109,32 +129,28 @@ class SiteBuild(
 		write(jvmSources, app, "jvm/LitheServer.kt", server(components))
 		write(jsSources, app, "js/LitheClient.kt", CLIENT)
 		/** What a removed or renamed component left. */
-		for (file in files(generated)) if (file !in written) Files.delete(file)
+		for (file in filesUnder(generated)) if (file !in written) Files.delete(file)
 
-		val render = work.resolve("render")
-		render.createDirectories()
+		val render = work.resolve("render").createDirectories()
 		server.generated = jvmSources
-		val classpath = server.classpath() ?: return false
-		if (static) {
-			timed("render") { render(classpath, render, template) }
-			contextOf<StringBuilder>().appendLine("The page is static: nothing in it can change, so it ships no JavaScript.")
-			page(render, script = null)
-			return true
-		}
-
-		/** The render is a process of its own, so it runs while this one compiles and links the client. */
-		val messages = StringBuilder()
-		var rendered: Result<Unit>? = null
-		val renderer = thread { rendered = runCatching { context(messages) { timed("render") { render(classpath, render, template) } } } }
 		client.generated = jsSources
-		val link = client.run()
-		renderer.join()
-		contextOf<StringBuilder>().append(messages).appendLine(link.log)
-		rendered!!.getOrThrow()
-		if (!link.ok) return false
-
-		page(render, client.output)
-		return true
+		/** The client builds while the JVM output compiles and renders the page, since neither needs the other. */
+		var linked: Result<BuildResult>? = null
+		val linker = if (static) null else thread { linked = runCatching(client::run) }
+		val rendered = try {
+			server.run("LitheServerKt", "$render", "$template")
+		} finally {
+			linker?.join()
+		}
+		/** The client would repeat the errors of the code both platforms share. */
+		if (!rendered) return null
+		if (static) {
+			log.appendLine("The page is static: nothing in it can change, so it ships no JavaScript.")
+			return page(render, script = null)
+		}
+		val link = linked!!.getOrThrow()
+		log.appendLine(link.log)
+		return if (link.ok) page(render, client.output) else null
 	}
 
 	private data class Component(val module: KotlinModule, val source: LitheSource, val compiled: CompiledComponent)
@@ -155,17 +171,13 @@ class SiteBuild(
 		return true
 	}
 
-	/** Compiles every `.lithe` file of the modules, or null with every error in the build log. */
+	/** Compiles every `.lithe` file of the modules, on every core, or null with every error in the build log. */
 	context(log: StringBuilder)
 	private fun components(project: LitheModules): List<Component>? {
-		var failed = false
-		val components = project.sources.mapNotNull { entry ->
-			val module = entry.module
-			val result = compile(entry.source, project.options(module, comments, sourceMaps))
-			for (diagnostic in result.diagnostics) log.appendLine(logPath(module, "$diagnostic"))
-			result.component?.let { Component(module, entry.source, it) }.also { if (it == null) failed = true }
-		}
-		return components.takeUnless { failed }
+		val results = project.sources.parallelStream().map { it to compile(it.source, project.options(it.module, comments, sourceMaps)) }.toList()
+		for ((entry, result) in results) for (diagnostic in result.diagnostics) log.appendLine(logPath(entry.module, "$diagnostic"))
+		return results.mapNotNull { (entry, result) -> result.component?.let { Component(entry.module, entry.source, it) } }
+			.takeIf { it.size == results.size }
 	}
 
 	/**
@@ -190,35 +202,17 @@ class SiteBuild(
 		""".trimIndent()
 	}
 
-	context(log: StringBuilder)
-	private fun render(classpath: List<Path>, output: Path, template: Path) {
-		val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
-		val cp = classpath.joinToString(System.getProperty("path.separator"))
-		val process = ProcessBuilder(java, "-Dfile.encoding=UTF-8", "-cp", cp, "LitheServerKt", "$output", "$template")
-			.redirectErrorStream(true)
-			.start()
-		process.outputStream.close()
-		val messages = process.inputReader(Charsets.UTF_8).readText()
-		check(process.waitFor() == 0) { "Static rendering failed:\n$messages" }
-		log.append(messages)
-	}
-
-	/** Writes [dist], [script] is the folder of the linked client, the entry of which is `app.mjs`, null for a static page. */
-	private fun page(render: Path, script: Path?) {
-		dist.toFile().deleteRecursively()
-		dist.createDirectories()
-		val resources = app.dir.resolve("resources")
-		for (file in files(resources)) {
-			val target = dist.resolve(file.relativeTo(resources))
-			target.parent.createDirectories()
-			/** Replacing, because on Windows a file the dev server is sending survives the deletion above. */
-			Files.copy(file, target, REPLACE_EXISTING)
-		}
-		val css = render.resolve("app.css").readText()
-		if (css.isNotEmpty()) dist.resolve("app.css").writeText(css)
-		if (script != null) for (file in files(script)) {
-			if (file.extension == "mjs") Files.copy(file, dist.resolve(file.fileName), REPLACE_EXISTING)
-		}
+	/**
+	 * Writes [dist], [script] being the folder of the linked client, whose entry is `app.mjs`, null for a static page. Only the files that differ are
+	 * written, so a page loading meanwhile finds every file and a style edit changes `app.css` alone. Returns those files, with [dist] itself when one
+	 * left.
+	 */
+	private fun page(render: Path, script: Path?): Set<Path> {
+		val files = LinkedHashMap<Path, ByteArray>()
+		for (file in filesUnder(resources)) files[dist.resolve(file.relativeTo(resources))] = file.readBytes()
+		if (script != null) for (file in filesUnder(script)) if (file.extension == "mjs") files[dist.resolve(file.fileName)] = file.readBytes()
+		val css = render.resolve("app.css").readBytes()
+		if (css.isNotEmpty()) files[dist.resolve("app.css")] = css
 
 		val links = (if (css.isEmpty()) "" else "<link rel=\"stylesheet\" href=\"app.css\">\n") +
 			(if (script == null) "" else "<script type=\"module\" src=\"app.mjs\"></script>\n")
@@ -226,7 +220,17 @@ class SiteBuild(
 		val end = template.indexOf("</head>")
 		/** The placeholder is only replaced after the head, whose elements can hold any text. */
 		val body = template.substring(end).replace(APP, render.resolve("app.html").readText())
-		dist.resolve("index.html").writeText(template.substring(0, end) + render.resolve("head.html").readText() + links + body)
+		files[dist.resolve("index.html")] = (template.substring(0, end) + render.resolve("head.html").readText() + links + body).encodeToByteArray()
+
+		/** Compared as text, so a file renamed in another case is written anew on Windows. */
+		val kept = files.keys.mapTo(HashSet(), Path::toString)
+		val stale = filesUnder(dist).filter { it.toString() !in kept }
+		/** A file the dev server is sending can survive on Windows. */
+		for (file in stale) file.toFile().delete()
+		val changed = files.filter { (file, bytes) -> !file.exists() || !file.readBytes().contentEquals(bytes) }
+		for ((file, bytes) in changed) file.createParentDirectories().writeBytes(bytes)
+		/** `plusElement`, since a `Path` is an `Iterable<Path>` of its segments, which `+` would add one by one. */
+		return if (stale.isEmpty()) changed.keys else changed.keys.plusElement(dist)
 	}
 
 	private companion object {
@@ -247,6 +251,3 @@ private val FUNCTION = Regex("\\bfun\\s+(?:<[^>]*>\\s*)?(?:[\\w.]+\\.)?([A-Za-z_
 
 /** The names of the functions a Kotlin file declares. */
 private fun functions(code: String) = FUNCTION.findAll(code).map { it.groupValues[1] }.toList()
-
-private fun files(dir: Path): List<Path> =
-	if (dir.exists()) Files.walk(dir).use { files -> files.filter { Files.isRegularFile(it) }.sorted().toList() } else emptyList()

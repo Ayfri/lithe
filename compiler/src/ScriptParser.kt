@@ -53,9 +53,10 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 	}
 
 	private fun import(line: Span): Import {
-		val path = text.at(line).removePrefix("import").substringBefore("//").substringBefore("/*").trim().removeSuffix(";").trim()
-		val alias = path.substringAfter(" as ", "").trim()
-		return Import(text.kotlinAt(line), alias.ifEmpty { path.substringAfterLast('.') })
+		val written = text.at(line).removePrefix("import").substringBefore("//").substringBefore("/*").trim().removeSuffix(";").trim()
+		val path = written.substringBefore(" as ").trim()
+		val alias = written.substringAfter(" as ", "").trim()
+		return Import(text.kotlinAt(line), path, alias.ifEmpty { path.substringAfterLast('.') })
 	}
 
 	private fun parseProp(line: Span, head: MatchResult): Prop? {

@@ -23,7 +23,8 @@ events.addEventListener("css", e => {
 	stopLoading()
 	const names = new Set(e.data.split("\n"))
 	const links = [...document.querySelectorAll('link[rel="stylesheet"]:not([data-swap])')].filter(link => names.has(new URL(link.href).pathname.split("/").pop()))
-	if (!links.length) return location.reload()
+	/** No name means the build changed no served file. */
+	if (!links.length && e.data) return location.reload()
 	for (const link of links) {
 		/** A swap that has not loaded yet is dropped and redone, so an edit made during it is never lost and no stylesheet is duplicated. */
 		link.swap?.remove()

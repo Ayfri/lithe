@@ -32,6 +32,8 @@ class Toolchain(val wrapper: Path, val workDir: Path) {
 	@Volatile
 	private var current: Process? = null
 
+	/** One command at a time: the two platforms of a site resolve their libraries side by side, and [destroy] stops the one that runs. */
+	@Synchronized
 	fun run(vararg args: String): BuildResult {
 		val start = TimeSource.Monotonic.markNow()
 		val process = ProcessBuilder(wrapper.toString(), *args).directory(workDir.toFile()).redirectErrorStream(true).start()

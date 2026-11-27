@@ -81,7 +81,7 @@ private fun selectorClasses(content: String, span: Span, values: List<CssPiece.V
 private class Indexer(private val file: EditorFile, private val project: Project) {
 	private val content = file.content
 	private val builder = IndexBuilder(file, project)
-	private val tree = parsed(file.source)
+	private val tree = file.source.tree
 	private val own = project.componentOf(file.key) ?: Component(file)
 	private val packageName = file.source.packageName
 	private val classes = HashSet<String>()
@@ -126,8 +126,9 @@ private class Indexer(private val file: EditorFile, private val project: Project
 		styles(top)
 		val markup = builder.scope(whole, top)
 		nodes(tree.markup, markup)
+		val raw = rawBlocks(content)
 		for (match in BLOCK_KEYWORD.findAll(content)) {
-			if (!inRawBlock(content, match.range.first)) builder.token(Span(match.range.first, match.range.last + 1), TokenType.Keyword)
+			if (raw.none { match.range.first in it }) builder.token(Span(match.range.first, match.range.last + 1), TokenType.Keyword)
 		}
 		braces()
 		return builder.build()

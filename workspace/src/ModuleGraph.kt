@@ -10,7 +10,7 @@ class KotlinModule(val dir: Path, val dependencies: List<KotlinModule>) {
 	private val yaml = Files.readString(dir.resolve("module.yaml"))
 
 	/** A `kmp/` product keeps its shared code in `src` and platform code in `src@js` or `src@jvm`, any other product compiles `src` and `src@js` as one. */
-	val multiplatform = "kmp/" in yaml
+	private val multiplatform = "kmp/" in yaml
 	val compose = COMPOSE.containsMatchIn(yaml)
 
 	/** The module file and the templates it applies. */
@@ -18,22 +18,28 @@ class KotlinModule(val dir: Path, val dependencies: List<KotlinModule>) {
 
 	/** Listed on every access: files are added and removed while the server runs. */
 	fun sources(platform: String) = kotlinFiles(dir.resolve("src")) + kotlinFiles(dir.resolve("src@$platform"))
-	val commonSources get() = if (multiplatform) kotlinFiles(dir.resolve("src")) else emptyList()
+
+	/** The compiler arguments that tell which sources are shared between the platforms. */
+	val multiplatformArguments
+		get() = if (!multiplatform) emptyList() else listOf("-Xmulti-platform", "-Xcommon-sources=" + kotlinFiles(dir.resolve("src")).joinToString(","))
 
 	/**
-	 * Changes when a source, one of the [generated] ones or the module file changes: the dev build recompiles the module when it differs from the last
-	 * compiled one.
+	 * Changes when a JavaScript source, one of the [generated] ones or a settings file changes: the dev build recompiles the module when it differs from
+	 * the last compiled one.
 	 */
-	fun stamp(generated: List<Path> = emptyList()) =(sources("js") + generated + dir.resolve("module.yaml").let(::listOf))
-		.map { "$it ${Files.getLastModifiedTime(it).toMillis()} ${Files.size(it)}" }
+	fun stamp(generated: List<Path> = emptyList()) =
+		(sources("js") + generated + settings).map { "$it ${Files.getLastModifiedTime(it).toMillis()} ${Files.size(it)}" }
 
 	private companion object {
 		val COMPOSE = Regex("""(?m)^\s*compose:\s*(enabled|\n\s+enabled:\s*true)\s*$""")
 	}
 }
 
-private fun kotlinFiles(dir: Path): List<Path> =
-	if (Files.isDirectory(dir)) Files.walk(dir).use { files -> files.filter { it.extension == "kt" }.sorted().toList() } else emptyList()
+/** The files under [dir] sorted by path, none when it doesn't exist. */
+fun filesUnder(dir: Path): List<Path> =
+	if (Files.isDirectory(dir)) Files.walk(dir).use { files -> files.filter(Files::isRegularFile).sorted().toList() } else emptyList()
+
+private fun kotlinFiles(dir: Path) = filesUnder(dir).filter { it.extension == "kt" }
 
 private val APPLY_KEY = Regex("""apply:\s*""")
 private val DEPENDENCIES_KEY = Regex("""dependencies(@\w+)?:\s*""")

@@ -1,9 +1,12 @@
 package io.github.ayfri.lithe.builder
 
+import java.nio.file.Path
 import kotlin.time.measureTimedValue
 
-/** The outcome of one build, [log] is what the browser overlay shows when it failed. */
-data class BuildResult(val ok: Boolean, val log: String, val millis: Long)
+/**
+ * The outcome of one build, [log] is what the browser overlay shows when it failed. [served] are the served files it changed, null when it doesn't tell.
+ */
+data class BuildResult(val ok: Boolean, val log: String, val millis: Long, val served: Set<Path>? = null)
 
 /** Runs [steps] with a fresh log and times them, an [IllegalStateException] fails the build with its message. */
 fun buildResult(steps: context(StringBuilder) () -> Boolean): BuildResult {
@@ -30,6 +33,9 @@ inline fun <T> timed(phase: String, block: () -> T): T {
 /** Turns the sources into what the server serves. The watcher thread runs builds one at a time. */
 fun interface Build {
 	fun run(): BuildResult
+
+	/** Serves the edit of the [changed] files without a build when it can, and tells whether it did. */
+	fun serve(changed: Set<Path>) = false
 
 	/** Called when the server closes. */
 	fun destroy() {}

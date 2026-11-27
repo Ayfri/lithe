@@ -24,9 +24,8 @@ Counter.lithe ──(lithe compiler)──> Counter.kt for the JVM + Counter.kt 
 
 Components run on Lithe's own [runtime](runtime.md): reactive signals in the style of Svelte and Solid, where a component runs once and each dynamic part
 of the page updates on its own. Components don't run on the Compose runtime, which recomposes whole functions and needs its machinery on the client: on
-`examples/todo`, the Compose version of the client is 119.7 KB (Brotli) against 17.1 KB, and hydrates about 4 times slower
-([measurements](runtime.md#performance)). Compose Multiplatform UI isn't an option either, because it draws on a canvas through Skia and Wasm: the page has
-no real HTML, and the download is several megabytes.
+`examples/todo`, that client is several times larger and hydrates about 4 times slower ([measurements](benchmarks.md#page-load)). Compose Multiplatform UI
+isn't an option either, because it draws on a canvas through Skia and Wasm: the page has no real HTML, and the download is several megabytes.
 
 Lithe stays compatible with Compose: its builds compile modules that use Compose, and since the output is plain DOM, a component and a Compose HTML
 composable can [mount each other](runtime.md#compose). Only the sites that use Compose ship it.

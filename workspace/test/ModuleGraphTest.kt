@@ -1,6 +1,7 @@
 package io.github.ayfri.lithe.workspace
 
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
 import kotlin.test.Test
@@ -55,16 +56,16 @@ class ModuleGraphTest {
 		app.resolve("src/main.kt").writeText("")
 
 		val library = loadModules(lib).single()
-		assertEquals(true, library.multiplatform)
 		assertEquals(true, library.compose)
 		assertEquals(listOf("Button.kt", "Dom.kt", "Nodes.kt"), library.sources("js").map { it.fileName.toString() }.sorted())
 		assertEquals(listOf("Button.kt", "Html.kt", "Nodes.kt"), library.sources("jvm").map { it.fileName.toString() }.sorted())
-		assertEquals(listOf("Button.kt", "Nodes.kt"), library.commonSources.map { it.fileName.toString() }.sorted())
+		val (flag, common) = library.multiplatformArguments
+		assertEquals("-Xmulti-platform", flag)
+		assertEquals(listOf("Button.kt", "Nodes.kt"), common.removePrefix("-Xcommon-sources=").split(',').map { Path.of(it).fileName.toString() }.sorted())
 
 		val application = loadModules(app).single()
-		assertEquals(false, application.multiplatform)
 		assertEquals(false, application.compose)
-		assertEquals(emptyList(), application.commonSources)
+		assertEquals(emptyList(), application.multiplatformArguments)
 	}
 
 	@Test

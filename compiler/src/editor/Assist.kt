@@ -1,17 +1,6 @@
 package io.github.ayfri.lithe.compiler.editor
 
-import io.github.ayfri.lithe.compiler.ATTRIBUTES
-import io.github.ayfri.lithe.compiler.DomTypes
-import io.github.ayfri.lithe.compiler.GLOBAL_ATTRIBUTES
-import io.github.ayfri.lithe.compiler.HTML_ELEMENTS
-import io.github.ayfri.lithe.compiler.LitheSource
-import io.github.ayfri.lithe.compiler.RestProp
-import io.github.ayfri.lithe.compiler.Span
-import io.github.ayfri.lithe.compiler.VOID_ELEMENTS
-import io.github.ayfri.lithe.compiler.isComposableType
-import io.github.ayfri.lithe.compiler.isMarkupType
-import io.github.ayfri.lithe.compiler.resolveComponent
-import io.github.ayfri.lithe.compiler.restProp
+import io.github.ayfri.lithe.compiler.*
 
 enum class SuggestionKind {
 	Element, Component, Prop, Attribute, Event, Block, Markup, Variable, Value, Function, Class, Parameter, Import, AttributeValue, StyleClass, Property,
@@ -40,7 +29,12 @@ private val SCRIPT_OPEN = Regex("<script\\s+kotlin\\s*>[ \\t]*\\n?")
 private val IMPORT_LINE = Regex("(?m)^[ \\t]*import[ \\t].*\\n")
 
 /** What can be written at [offset] of the file, described by [web] for what HTML and CSS have. */
-fun complete(index: FileIndex, project: Project, offset: Int, web: WebDocumentation = WebDocumentation.None): List<Suggestion> {
+fun complete(
+	index: FileIndex,
+	project: Project,
+	offset: Int,
+	web: WebDocumentation = WebDocumentation.None
+): List<Suggestion> {
 	val source = index.file.source
 	return when (val context = cursorContext(source, offset)) {
 		null -> emptyList()
@@ -49,21 +43,50 @@ fun complete(index: FileIndex, project: Project, offset: Int, web: WebDocumentat
 		/** Without the vendor-prefixed names, and the placeholder the documentation has for custom properties. */
 		is CursorContext.Css -> web.cssNames(context.kind).filterNot { it.startsWith('-') }.map { name ->
 			val insert = if (context.kind == CssKind.Property) "$name: \$0;" else name
-			Suggestion(name, SuggestionKind.Property, context.replace, insert, documentation = { web.css(context.kind, name)?.markdown("CSS `$name`") })
+			Suggestion(
+				name,
+				SuggestionKind.Property,
+				context.replace,
+				insert,
+				documentation = { web.css(context.kind, name)?.markdown("CSS `$name`") })
 		}
+
 		is CursorContext.BlockName -> Block.entries.map {
-			Suggestion("@${it.word}", SuggestionKind.Block, context.replace, it.snippet, it.usage, documentation = { it.description })
-		} + renderable(index, project, offset).map { Suggestion("@${it.text}", SuggestionKind.Markup, context.replace, "${it.text}(\$0)", describe(it)) }
+			Suggestion(
+				"@${it.word}",
+				SuggestionKind.Block,
+				context.replace,
+				it.snippet,
+				it.usage,
+				documentation = { it.description })
+		} + renderable(index, project, offset).map {
+			Suggestion(
+				"@${it.text}",
+				SuggestionKind.Markup,
+				context.replace,
+				"${it.text}(\$0)",
+				describe(it)
+			)
+		}
+
 		is CursorContext.AttributeValue -> ATTRIBUTE_VALUES["${context.tag} ${context.attribute}"].orEmpty()
 			.ifEmpty { ATTRIBUTE_VALUES["* ${context.attribute}"].orEmpty() }
 			.map { Suggestion(it, SuggestionKind.AttributeValue, context.replace) }
+
 		is CursorContext.ClassName -> index.declarations.values.filter { it.kind == SymbolKind.StyleClass }
 			.map { Suggestion(it.text, SuggestionKind.StyleClass, context.replace, detail = "style") }
+
 		is CursorContext.ImportPath -> imports(source, project, context)
 		is CursorContext.Expression -> {
 			/** A `{` still open ends the parse there, so the names around the cursor are read with it closed. */
 			val readable = if (!context.open) index else index(
-				EditorFile(index.file.key, LitheSource(source.path, source.content.substring(0, offset) + "}" + source.content.substring(offset))),
+				EditorFile(
+					index.file.key,
+					LitheSource(
+						source.path,
+						source.content.substring(0, offset) + "}" + source.content.substring(offset)
+					)
+				),
 				project,
 			)
 			names(readable, project, offset, context.replace)
@@ -91,25 +114,40 @@ private fun names(index: FileIndex, project: Project, offset: Int, replace: Span
 	}
 
 /** The names `@name()` renders at [offset]: the `@fun`s and the props with a markup type. */
-private fun renderable(index: FileIndex, project: Project, offset: Int): List<Declaration> = index.visibleAt(offset).mapNotNull { name ->
-	val declaration = index.declaration(name.symbol, project) ?: return@mapNotNull null
-	val prop = (declaration.id as? SymbolId.OfProp)?.let { project.componentOf(it.file)?.prop(it.name) }
-		?: (declaration.id as? SymbolId.OfProp)?.let { id -> Component(index.file).takeIf { index.file.key == id.file }?.prop(id.name) }
-	declaration.takeIf { it.kind == SymbolKind.LocalMarkup || prop != null && (isMarkupType(prop.type.code) || isComposableType(prop.type.code)) }
-}
+private fun renderable(index: FileIndex, project: Project, offset: Int): List<Declaration> =
+	index.visibleAt(offset).mapNotNull { name ->
+		val declaration = index.declaration(name.symbol, project) ?: return@mapNotNull null
+		/** The file being read has its props even when it isn't one of the sources of the project. */
+		val prop = (declaration.id as? SymbolId.OfProp)?.let { id ->
+			(project.componentOf(id.file) ?: Component(index.file).takeIf { index.file.key == id.file })?.prop(id.name)
+		}
+		declaration.takeIf { it.kind == SymbolKind.LocalMarkup || prop != null && (isMarkupType(prop.type.code) || isComposableType(prop.type.code)) }
+	}
 
-private fun tags(index: FileIndex, project: Project, context: CursorContext.TagName, web: WebDocumentation): List<Suggestion> {
+private fun tags(
+	index: FileIndex,
+	project: Project,
+	context: CursorContext.TagName,
+	web: WebDocumentation
+): List<Suggestion> {
 	context.closing?.let { return listOf(Suggestion(it, SuggestionKind.Element, context.replace, "$it>")) }
 	val source = index.file.source
-	val imports = parsed(source).imports
+	val imports = source.tree.imports
 	val known = project.componentsByName.keys
 	val components = project.components.filter { it.file.key != index.file.key }.map { component ->
 		val inScope = resolveComponent(component.name, imports, source.packageName, known) == component.qualifiedName
+
 		/** A name another import takes can't be imported again. */
-		val line = if (inScope || imports.any { it.simpleName == component.name }) null else "import ${component.qualifiedName}"
+		val line =
+			if (inScope || imports.any { it.simpleName == component.name }) null else "import ${component.qualifiedName}"
 		val (text, at) = line?.let { importEdit(source.content, it) } ?: (null to 0)
 		Suggestion(
-			component.name, SuggestionKind.Component, context.replace, detail = component.signature, addImport = text, importAt = at,
+			component.name,
+			SuggestionKind.Component,
+			context.replace,
+			detail = component.signature,
+			addImport = text,
+			importAt = at,
 			documentation = { documentation(component.declaration) },
 		)
 	}
@@ -130,15 +168,28 @@ internal fun importEdit(content: String, line: String): Pair<String, Int> {
 }
 
 private fun imports(source: LitheSource, project: Project, context: CursorContext.ImportPath): List<Suggestion> {
-	val written = parsed(source).imports.map { it.code.code.removePrefix("import").trim() }.toSet()
-	val components = project.components.filter { it.source.packageName != source.packageName && it.source.packageName.isNotEmpty() }
-		.map { Suggestion(it.qualifiedName, SuggestionKind.Component, context.replace, detail = it.signature) }
+	val written = source.tree.imports.mapTo(HashSet()) { it.path }
+	val components =
+		project.components.filter { it.source.packageName != source.packageName && it.source.packageName.isNotEmpty() }
+			.map { Suggestion(it.qualifiedName, SuggestionKind.Component, context.replace, detail = it.signature) }
 	val kotlin = project.kotlinByName.filterKeys { '.' in it }
-		.map { (name, declaration) -> Suggestion(name, SuggestionKind.Class, context.replace, detail = describe(declaration)) }
+		.map { (name, declaration) ->
+			Suggestion(
+				name,
+				SuggestionKind.Class,
+				context.replace,
+				detail = describe(declaration)
+			)
+		}
 	return (components + kotlin).filter { it.label !in written }
 }
 
-private fun attributes(index: FileIndex, project: Project, context: CursorContext.AttributeName, web: WebDocumentation): List<Suggestion> {
+private fun attributes(
+	index: FileIndex,
+	project: Project,
+	context: CursorContext.AttributeName,
+	web: WebDocumentation
+): List<Suggestion> {
 	fun MutableList<Suggestion>.suggest(
 		name: String,
 		kind: SuggestionKind,
@@ -146,7 +197,16 @@ private fun attributes(index: FileIndex, project: Project, context: CursorContex
 		detail: String? = null,
 		documentation: (() -> String?)? = null,
 	) {
-		if (name !in context.present) add(Suggestion(name, kind, context.replace, insert, detail, documentation = documentation))
+		if (name !in context.present) add(
+			Suggestion(
+				name,
+				kind,
+				context.replace,
+				insert,
+				detail,
+				documentation = documentation
+			)
+		)
 	}
 
 	fun MutableList<Suggestion>.events(element: String) {
@@ -161,20 +221,53 @@ private fun attributes(index: FileIndex, project: Project, context: CursorContex
 			for (prop in component.propDeclarations) {
 				val declared = component.prop(prop.text) ?: continue
 				if (declared.rest) continue
-				suggest(prop.text, SuggestionKind.Prop, "${prop.text}={\$0}", declared.type.code) { documentation(prop) }
-				if (declared.mutable) suggest("{::${prop.text}}", SuggestionKind.Prop, "{::\$0${prop.text}}", "binds `${prop.text}`")
+				suggest(
+					prop.text,
+					SuggestionKind.Prop,
+					"${prop.text}={\$0}",
+					declared.type.code
+				) { documentation(prop) }
+				if (declared.mutable) suggest(
+					"{::${prop.text}}",
+					SuggestionKind.Prop,
+					"{::\$0${prop.text}}",
+					"binds `${prop.text}`"
+				)
 			}
 			val rest = component.props.firstOrNull { it.rest }?.let(::restProp) ?: return@buildList
 			for (name in rest.tags.flatMap { ATTRIBUTES[it].orEmpty() }.distinct() + GLOBAL_ATTRIBUTES) {
-				if (component.prop(name) == null) suggest(name, SuggestionKind.Attribute) { restDocumentation(rest, name, component, web) }
+				if (component.prop(name) == null) suggest(name, SuggestionKind.Attribute) {
+					restDocumentation(
+						rest,
+						name,
+						component,
+						web
+					)
+				}
 			}
 			events(rest.element)
 		} else if (context.tag.first().isLowerCase()) {
 			for (name in ATTRIBUTES[context.tag].orEmpty()) {
-				suggest(name, SuggestionKind.Attribute, detail = "<${context.tag}>") { attribute(name, context.tag, web) }
+				suggest(name, SuggestionKind.Attribute, detail = "<${context.tag}>") {
+					attribute(
+						name,
+						context.tag,
+						web
+					)
+				}
 			}
-			for (name in GLOBAL_ATTRIBUTES) suggest(name, SuggestionKind.Attribute) { attribute(name, context.tag, web) }
-			for (directive in Directive.entries) suggest(directive.word, SuggestionKind.Block, directive.snippet) { directive.description }
+			for (name in GLOBAL_ATTRIBUTES) suggest(name, SuggestionKind.Attribute) {
+				attribute(
+					name,
+					context.tag,
+					web
+				)
+			}
+			for (directive in Directive.entries) suggest(
+				directive.word,
+				SuggestionKind.Block,
+				directive.snippet
+			) { directive.description }
 			events(DomTypes.element(context.tag))
 		}
 	}
@@ -183,7 +276,12 @@ private fun attributes(index: FileIndex, project: Project, context: CursorContex
 /** The component a tag [name] of [source] calls. */
 internal fun componentOf(source: LitheSource, name: String, project: Project): Component? {
 	if (name.firstOrNull()?.isUpperCase() != true) return null
-	return resolveComponent(name, parsed(source).imports, source.packageName, project.componentsByName.keys)?.let(project.componentsByName::get)
+	return resolveComponent(
+		name,
+		source.tree.imports,
+		source.packageName,
+		project.componentsByName.keys
+	)?.let(project.componentsByName::get)
 }
 
 /** One line about [declaration]: how it is written. */
@@ -192,7 +290,8 @@ internal fun describe(declaration: Declaration): String = when (declaration.kind
 	SymbolKind.StyleClass -> ".${declaration.text}"
 	else -> {
 		val content = declaration.file.content
-		val start = content.lastIndexOf('\n', declaration.full.start).let { if (declaration.full.start == declaration.name.start) it + 1 else declaration.full.start }
+		val start = content.lastIndexOf('\n', declaration.full.start)
+			.let { if (declaration.full.start == declaration.name.start) it + 1 else declaration.full.start }
 		val end = content.indexOf('\n', start).let { if (it < 0) content.length else it }
 		content.substring(start, end).trim().removeSuffix("{").trim()
 	}
@@ -232,9 +331,18 @@ private fun signature(declaration: Declaration): String {
 }
 
 private val KINDS = mapOf(
-	SymbolKind.Prop to "Prop", SymbolKind.Variable to "Variable", SymbolKind.Value to "Value", SymbolKind.Function to "Function",
-	SymbolKind.Class to "Class", SymbolKind.Interface to "Interface", SymbolKind.Object to "Object", SymbolKind.TypeAlias to "Type alias",
-	SymbolKind.EnumEntry to "Enum entry", SymbolKind.Parameter to "Parameter", SymbolKind.LocalMarkup to "Local markup", SymbolKind.Import to "Import",
+	SymbolKind.Prop to "Prop",
+	SymbolKind.Variable to "Variable",
+	SymbolKind.Value to "Value",
+	SymbolKind.Function to "Function",
+	SymbolKind.Class to "Class",
+	SymbolKind.Interface to "Interface",
+	SymbolKind.Object to "Object",
+	SymbolKind.TypeAlias to "Type alias",
+	SymbolKind.EnumEntry to "Enum entry",
+	SymbolKind.Parameter to "Parameter",
+	SymbolKind.LocalMarkup to "Local markup",
+	SymbolKind.Import to "Import",
 	SymbolKind.StyleClass to "Class of the styles",
 )
 
@@ -252,33 +360,41 @@ internal fun documentation(declaration: Declaration): String {
 			val shown = if (props.isEmpty()) "" else "```kotlin\n$props\n```\n"
 			"${shown}Component `${component.qualifiedName}`"
 		}
+
 		SymbolKind.StyleClass -> {
 			comment = null
 			val start = content.lastIndexOf('\n', declaration.name.start) + 1
 			val end = content.indexOf('}', declaration.name.end).let { if (it < 0) content.length else it + 1 }
 			"```css\n${content.substring(start, end).trimIndent()}\n```\n${KINDS[declaration.kind]}"
 		}
+
 		else -> {
 			comment = commentBefore(content, declaration.full.start)
 			val code = if (declaration.full == declaration.name) describe(declaration)
-			else if (declaration.kind == SymbolKind.Function && !declaration.file.source.path.endsWith(".lithe")) signature(declaration)
+			else if (declaration.kind == SymbolKind.Function && !declaration.file.source.path.endsWith(".lithe")) signature(
+				declaration
+			)
 			else content.substring(declaration.full.start, declaration.full.end).lines().let { lines ->
 				val shown = if (lines.size > 8) lines.take(8) + "…" else lines
 				shown.joinToString("\n").replace("\n\t", "\n")
 			}
-			val owner = if (declaration.kind == SymbolKind.Prop) " of `<${declaration.file.source.componentName}>`" else ""
-			val follows = if (declaration.reactive && declaration.kind != SymbolKind.Prop) ", which the page follows" else ""
+			val owner =
+				if (declaration.kind == SymbolKind.Prop) " of `<${declaration.file.source.componentName}>`" else ""
+			val follows =
+				if (declaration.reactive && declaration.kind != SymbolKind.Prop) ", which the page follows" else ""
 			"```kotlin\n$code\n```\n${KINDS.getValue(declaration.kind)}$owner$follows"
 		}
 	}
 	return if (comment == null) body else "$body\n\n$comment"
 }
 
-private fun element(tag: String, web: WebDocumentation) = web.element(tag)?.markdown("HTML element `<$tag>`") ?: elementDocumentation(tag)
+private fun element(tag: String, web: WebDocumentation) =
+	web.element(tag)?.markdown("HTML element `<$tag>`") ?: elementDocumentation(tag)
 
 private fun attribute(name: String, tag: String?, web: WebDocumentation): String {
 	val global = name in GLOBAL_ATTRIBUTES
-	val title = if (global || tag == null) "HTML attribute `$name`, on every element" else "Attribute `$name` of `<$tag>`"
+	val title =
+		if (global || tag == null) "HTML attribute `$name`, on every element" else "Attribute `$name` of `<$tag>`"
 	return web.attribute(tag.takeUnless { global }, name)?.markdown(title) ?: attributeDocumentation(name, tag, global)
 }
 
@@ -288,14 +404,19 @@ private fun event(name: String, element: String, web: WebDocumentation): String 
 }
 
 private fun restDocumentation(rest: RestProp, name: String, component: Component, web: WebDocumentation) =
-	"Attribute of ${rest.described}, given to the `*${rest.name}` of `<${component.name}>`\n\n" + attribute(name, rest.tags.firstOrNull(), web)
+	"Attribute of ${rest.described}, given to the `*${rest.name}` of `<${component.name}>`\n\n" + attribute(
+		name,
+		rest.tags.firstOrNull(),
+		web
+	)
 
 private val IT = Regex("(?<![\\w.])it(?!\\w)")
 
 /** The listener or `@mount` block whose parameter the `it` at [offset] is. Inside a lambda of the block, `it` is the one of the lambda. */
 internal fun listenerOfIt(index: FileIndex, offset: Int): Listener? {
 	val all = listeners(index.file) + pageListeners(index)
-	val listener = all.filter { it.params == null && offset >= it.body.start && offset <= it.body.end }.minByOrNull { it.body.end - it.body.start }
+	val listener = all.filter { it.params == null && offset >= it.body.start && offset <= it.body.end }
+		.minByOrNull { it.body.end - it.body.start }
 		?: return null
 	val before = index.file.content.substring(listener.body.start, offset)
 	return listener.takeIf { before.count { it == '{' } <= before.count { it == '}' } }
@@ -303,7 +424,8 @@ internal fun listenerOfIt(index: FileIndex, offset: Int): Listener? {
 
 /** The `it` of a listener or of a `@mount` block that names no parameter, whose type the element and the event give. */
 private fun implicitParameter(index: FileIndex, offset: Int): Hover? {
-	val word = IT.findAll(index.file.content).firstOrNull { offset >= it.range.first && offset <= it.range.last + 1 } ?: return null
+	val word = IT.findAll(index.file.content).firstOrNull { offset >= it.range.first && offset <= it.range.last + 1 }
+		?: return null
 	val listener = listenerOfIt(index, word.range.first) ?: return null
 	val described = if (listener.event == null) "`it: ${listener.type}`\n\nThe element, once it is in the page."
 	else "`it: ${listener.type}`\n\nThe `${listener.event}` event."
@@ -325,18 +447,27 @@ fun hover(
 		val declaration = index.declaration(occurrence.symbol, project) ?: return null
 		val target = declaration.target?.let { index.declaration(it, project) } ?: declaration
 		val library = if (target.kind == SymbolKind.Import) imported(source, target.text)?.let(web::library) else null
-		return Hover(occurrence.span, listOfNotNull(library ?: documentation(target), usages(target)).joinToString("\n\n"))
+		return Hover(
+			occurrence.span,
+			listOfNotNull(library ?: documentation(target), usages(target)).joinToString("\n\n")
+		)
 	}
 	implicitParameter(index, offset)?.let { return it }
-	if (inRawBlock(content, offset)) return cssHover(content, offset, web) ?: libraryHover(index, offset, web)
+	if (rawBlocks(content).any { offset in it }) return cssHover(source, offset, web) ?: libraryHover(
+		index,
+		offset,
+		web
+	)
 	libraryHover(index, offset, web)?.let { return it }
 	val word = wordAt(content, offset) ?: return null
 	val name = content.substring(word.start, word.end)
 	val previous = content.getOrNull(word.start - 1)
 	if (previous == '@') {
 		val span = Span(word.start - 1, word.end)
-		Block.entries.firstOrNull { it.word == name }?.let { return Hover(span, "```html\n${it.usage}\n```\n${it.description}") }
-		Directive.entries.firstOrNull { it.word == "@$name" }?.let { return Hover(span, "`${it.word}`: ${it.description}") }
+		Block.entries.firstOrNull { it.word == name }
+			?.let { return Hover(span, "```html\n${it.usage}\n```\n${it.description}") }
+		Directive.entries.firstOrNull { it.word == "@$name" }
+			?.let { return Hover(span, "`${it.word}`: ${it.description}") }
 	}
 	if (previous == '<' || previous == '/' && content.getOrNull(word.start - 2) == '<') {
 		return element(name, web)?.let { Hover(word, it) }
@@ -348,18 +479,21 @@ fun hover(
 		val element = rest?.element ?: if (component == null) DomTypes.element(open.name) else return null
 		return Hover(Span(word.start - 1, word.end), event(name, element, web))
 	}
-	if (component != null) return rest?.takeIf { it.takes(name) }?.let { Hover(word, restDocumentation(it, name, component, web)) }
+	if (component != null) return rest?.takeIf { it.takes(name) }
+		?.let { Hover(word, restDocumentation(it, name, component, web)) }
 	if (name !in GLOBAL_ATTRIBUTES && name !in ATTRIBUTES[open.name].orEmpty()) return null
 	return Hover(word, attribute(name, open.name, web))
 }
 
 /** The qualified name an import of [source] gives the simple name [name]. */
-internal fun imported(source: LitheSource, name: String): String? = parsed(source).imports.firstOrNull { it.simpleName == name }
-	?.let { it.code.code.removePrefix("import").substringBefore(" as ").substringBefore("//").trim() }
+internal fun imported(source: LitheSource, name: String): String? =
+	source.tree.imports.firstOrNull { it.simpleName == name }?.path
 
 /** A name of the Kotlin of the file that nothing of the build declares, or a member of a value, which a library may declare. */
 private fun libraryHover(index: FileIndex, offset: Int, web: WebDocumentation): Hover? {
-	val code = index.tokens.firstOrNull { offset >= it.span.start && offset <= it.span.end && it.type in LIBRARY_TOKENS } ?: return null
+	val code =
+		index.tokens.firstOrNull { offset >= it.span.start && offset <= it.span.end && it.type in LIBRARY_TOKENS }
+			?: return null
 	val content = index.file.content
 	val name = content.substring(code.span.start, code.span.end)
 	val before = content.substring(0, code.span.start).trimEnd()
@@ -372,14 +506,16 @@ private fun libraryHover(index: FileIndex, offset: Int, web: WebDocumentation): 
 	return found?.let { Hover(code.span, it) }
 }
 
-private val LIBRARY_TOKENS = setOf(TokenType.Function, TokenType.Type, TokenType.Variable, TokenType.Method, TokenType.Property)
+private val LIBRARY_TOKENS =
+	setOf(TokenType.Function, TokenType.Type, TokenType.Variable, TokenType.Method, TokenType.Property)
 
 /** What the CSS name at [offset] of a style block is, from how it is written. */
-private fun cssHover(content: String, offset: Int, web: WebDocumentation): Hover? {
-	if (outline(LitheSource("", content)).children.none { it.kind == PartKind.Style && offset >= it.span.start && offset <= it.span.end }) return null
+private fun cssHover(source: LitheSource, offset: Int, web: WebDocumentation): Hover? {
+	if (source.outline.children.none { it.kind == PartKind.Style && offset >= it.span.start && offset <= it.span.end }) return null
+	val content = source.content
 	val word = wordAt(content.replace(':', ' '), offset) ?: return null
 	val name = content.substring(word.start, word.end)
-	val before = content.substring(0, word.start)
+	val before = content.take(word.start)
 	val after = content.substring(word.end).trimStart()
 	val segment = before.substring(maxOf(before.lastIndexOf('{'), before.lastIndexOf(';'), before.lastIndexOf('}')) + 1)
 	val (kind, title) = when {

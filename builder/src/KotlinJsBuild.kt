@@ -20,9 +20,9 @@ import java.nio.file.Path
  * Compiles [modules] to klibs and links the app to ES modules, the entry is `<outputName>.mjs` in [output].
  *
  * The dev build keeps its klibs in [work] and writes one file per Kotlin module with a persistent incremental cache, so each library is linked once and
- * left alone after: with the compiler kept loaded, a Kotlin edit on the `hello` example takes about 1 s of build (median of 12 builds), see
- * docs/dev-server.md. The [release] build links the whole program to one file without the dead code, minifies it with [Esbuild], and reuses every step of
- * the shared cache whose inputs are unchanged.
+ * left alone after: with the compiler kept loaded, a Kotlin edit on the `hello` example reaches the browser in about 1.2 s, see docs/benchmarks.md. The
+ * [release] build links the whole program to one file without the dead code, minifies it with [Esbuild], and reuses every step of the shared cache whose
+ * inputs are unchanged.
  *
  * The toolchain does neither: it starts a new JVM for every build and links one file per source file, which the compiler 2.4.21 emits with broken relative
  * imports for the Compose runtime, so the output of a module that uses Compose does not load in a browser.
@@ -51,9 +51,11 @@ class KotlinJsBuild(
 
 	private val js = toolchains.getToolchain(JsPlatformToolchain::class.java)
 
-	private val compiled = mutableMapOf<KotlinModule, List<String>>()
-	private var resolvedFor: List<List<String>>? = null
-	private var libraries = emptyList<Path>()
+	/** What each module was last compiled from, for the dev build. */
+	private val compiled = HashMap<KotlinModule, List<String>>()
+
+	/** Whether [output] holds the current klibs, false until a link passes. */
+	private var linked = false
 
 	init {
 		if (!release) {
@@ -62,7 +64,10 @@ class KotlinJsBuild(
 		}
 	}
 
-	override fun run() = buildResult { if (release) releaseBuild(libraries()) else devBuild(libraries()) }
+	override fun run() = buildResult {
+		val libraries = resolve("klib", "components-resources-js")
+		if (release) releaseBuild(libraries) else devBuild(libraries)
+	}
 
 	override fun destroy() = close()
 
@@ -91,29 +96,18 @@ class KotlinJsBuild(
 
 	context(_: StringBuilder)
 	private fun devBuild(libraries: List<Path>): Boolean {
-		var relink = !Files.isRegularFile(output.resolve("$outputName.mjs"))
-		val rebuilt = mutableSetOf<KotlinModule>()
 		for (module in modules) {
-			val stamp = module.stamp(generated[module].orEmpty())
-			if (compiled[module] == stamp && module.dependencies.none { it in rebuilt } && Files.isRegularFile(klib(module))) continue
+			val stamp = module.stamp(generated[module].orEmpty()) + libraries.map(Path::toString)
+			if (compiled[module] == stamp && Files.isRegularFile(klib(module))) continue
+			linked = false
+			/** The ones that depend on it are compiled against its old klib, even if this build stops before it gets to them. */
+			compiled -= modules.filter { module in it.dependencies } + module
 			val upstream = modules.takeWhile { it != module }.map(::klib)
 			if (!timed("compile js ${module.name}") { compile(module, upstream, libraries, klibs) }) return false
 			compiled[module] = stamp
-			rebuilt += module
-			relink = true
 		}
-		return !relink || timed("link js") { link(modules.map(::klib), libraries, output) }
-	}
-
-	/** The toolchain resolves the libraries, which takes a few seconds, so it only runs again when a `module.yaml` changed. */
-	context(_: StringBuilder)
-	private fun libraries(): List<Path> {
-		val stamp = modules.map { listOf("${Files.getLastModifiedTime(it.dir.resolve("module.yaml"))}") }
-		if (stamp != resolvedFor) {
-			libraries = resolve("klib", "components-resources-js")
-			resolvedFor = stamp
-		}
-		return libraries
+		if (!linked) linked = timed("link js") { link(modules.map(::klib), libraries, output) }
+		return linked
 	}
 
 	context(_: StringBuilder)
@@ -121,9 +115,7 @@ class KotlinJsBuild(
 		/** The destination is a directory: the klib is written to it as `<module>.klib`. */
 		val arguments = js.jsKlibCompilationOperationBuilder(module.sources("js") + generated[module].orEmpty(), destination)
 		/** Raw strings first: applying them after the typed arguments replaced the module name. */
-		if (module.multiplatform) {
-			arguments.compilerArguments.applyArgumentStrings(listOf("-Xmulti-platform", "-Xcommon-sources=" + module.commonSources.joinToString(",")))
-		}
+		arguments.compilerArguments.applyArgumentStrings(module.multiplatformArguments)
 		arguments.compilerArguments[CommonJsAndWasmArguments.X_IR_MODULE_NAME] = module.name
 		arguments.compilerArguments[CommonJsAndWasmArguments.IR_OUTPUT_NAME] = module.name
 		arguments.compilerArguments[CommonJsAndWasmArguments.LIBRARIES] = upstream + libraries

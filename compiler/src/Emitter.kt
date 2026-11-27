@@ -571,7 +571,8 @@ internal class Emitter(
 			raw -> literal((element.children.singleOrNull() as TextNode?)?.value.orEmpty())
 			else -> null
 		}
-		val bound = element.attributes.filterIsInstance<BindAttr>().firstOrNull { element.tag == "textarea" }
+		/** A bound `<textarea>` shows its value as its content. */
+		val bound = element.attributes.filterIsInstance<BindAttr>().firstOrNull().takeIf { element.tag == "textarea" }
 		val hasChildren = rawContent == null && (bound != null || element.children.isNotEmpty())
 		val hooks = platform == Platform.Js && element.attributes.any { it is EventAttr || it is BindAttr || it is ThisAttr || it.spreadsRest() }
 		val tail = when {
@@ -579,7 +580,7 @@ internal class Emitter(
 			hasChildren -> " {"
 			else -> ""
 		}
-		if (attributes.isEmpty() && !hooks) writer.line(if (tail.isEmpty()) "$name($tag)" else "$name($tag)$tail")
+		if (attributes.isEmpty() && !hooks) writer.line("$name($tag)$tail")
 		else writer.block("$name($tag, {", "})$tail") {
 			attributes.forEach(writer::line)
 			if (hooks) listeners(element)
@@ -771,7 +772,6 @@ internal class Emitter(
 		}
 	}
 
-	/** One argument of a call: [named] after its attribute for a component, passed by position to a variable. */
 	/** An `Attributes` of the values, and in the browser the listeners the element that spreads it adds, typed like the ones of that element. */
 	private fun restArgument(rest: RestArguments) {
 		val values = rest.attributes.filterNot { it is EventAttr }
@@ -805,6 +805,7 @@ internal class Emitter(
 		else -> value(attribute)
 	}
 
+	/** One argument of a call: [named] after its attribute for a component, passed by position to a variable. */
 	private fun argument(attribute: Attribute, named: Boolean = true) = writer.from(attribute.span.start) {
 		fun prefix(name: String) = if (named) "${identifier(name)} = " else ""
 		when (attribute) {

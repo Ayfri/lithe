@@ -35,26 +35,35 @@ With `--module`, the server builds before the first change and again for each ba
 through the Kotlin Build Tools API, so the compiler stays loaded between builds:
 
 1. The module and the modules it lists under `dependencies:` by relative path are compiled to klibs, dependencies first. A module is compiled again only when
-   one of its sources, its `module.yaml` or one of its dependencies changed.
+   one of its sources, its settings, a library or one of its dependencies changed.
 2. The app is linked to ES modules, one file per Kotlin module, with an incremental cache. A library (the Kotlin standard library, `kotlin-browser`) is
    linked once and left alone afterwards.
 3. The tabs are notified.
 
-A site goes through more steps before the last one, in `build/lithe-dev/<module>`: its `.lithe` files are compiled to Kotlin with
-[source maps](development.md#compiler-errors), so the errors of both compilers point at them, the changed modules are compiled for the JVM, and the page
-is rendered while the client builds. Nothing is minified, and `dist` holds the page, the resources, `app.css` and the linked modules. A
-[static page](development.md#static-pages) has no client to build.
+A site is built in `build/lithe-dev/<module>`: its `.lithe` files are compiled to Kotlin with [source maps](development.md#compiler-errors), so the errors
+of both compilers point at them, then the two steps above run for the client while the changed modules are compiled for the JVM and the page is rendered,
+in the server's JVM too. What a component prints during static rendering shows in the terminal of the server. Nothing is minified, and `dist` holds the
+page, the resources, `app.css` and the linked modules, of which a build only writes the files that differ. A [static page](development.md#static-pages) has
+no client to build.
+
+The library klibs come from the toolchain. The server runs `kotlin show dependencies --module=<module>`, looks every coordinate it prints up in the
+Maven-layout cache of the toolchain and keeps those that have a `.klib`. The answer is kept in the [build cache](development.md#build-cache), so the
+toolchain only runs again once the wrapper, `project.yaml`, a version catalog, a `module.yaml` or a template changes. `compose: enabled` makes the
+toolchain depend on the Compose resources library, which brings Compose UI, foundation and skiko: the server leaves that library and everything below it
+out, unless a module has a `composeResources` folder.
+
+Some batches need no build:
+
+| Batch                                                                     | What happens                                                 |
+|---------------------------------------------------------------------------|--------------------------------------------------------------|
+| Only files of `test`, `test@<platform>` or `testResources` folders        | Nothing.                                                     |
+| A Kotlin app, only files of its `resources/` directory                    | The change is announced, the directory is served as it is.   |
+| A site, only images, fonts and stylesheets of its `resources/` directory  | They are copied to `dist`, then the change is announced.     |
+
+The last two still build while a build error is showing, so the error clears only when a build passes. `resources/app.css` of a site always builds, because
+the stylesheet of the components takes that name.
 
 The rest of this section is about a Kotlin app, whose output is `build/lithe-dev/<module>/out`, the klibs and the cache next to it.
-
-The library klibs come from the toolchain. The server runs `kotlin show dependencies --module=<module>` once, and again when a `module.yaml` changes, and
-looks every coordinate it prints up in the Maven-layout cache of the toolchain, keeping those that have a `.klib`. The answer is kept in the
-[build cache](development.md#build-cache), so a restart doesn't run the toolchain again. `compose: enabled` makes the toolchain depend on the Compose
-resources library, which brings Compose UI, foundation and skiko: the server leaves that library and everything below it out, unless a module has a
-`composeResources` folder.
-
-A batch whose files are all under the `resources/` directory of the module skips the build, because that directory is served straight from the source. It
-does not skip while a build error is showing, so the next edit rebuilds and the error clears only when the build passes.
 
 The toolchain does not process `resources/index.html` and does not run a `js/app` module. In module mode the server replaces `{{kotlin.scripts}}` in the
 HTML it serves with `<script type="module" src="/<module>.mjs"></script>`. It serves the module resources first, then the linked output, so `/hello.mjs` and
@@ -67,14 +76,19 @@ its page resolve.
 |-----------------------------|----------------|---------------------------------------------------------------------|
 | A build starts              | `building`     | The tab shows its loading state, like during a reload, and a [loading indicator](#loading-indicator) appears. |
 | Only `.css` files changed   | `css`          | The matching `<link rel="stylesheet">` is swapped without navigation. |
+| A build changed no served file | `css`       | Nothing, the loading indicator leaves.                              |
 | Anything else               | `reload`       | The page reloads.                                                   |
 | The build failed            | `build-error`  | The [error panel](#error-panel) appears, the page is not reloaded.  |
 | The server restarted, or a build finished while the tab was disconnected | `hello` with another version | The page reloads. |
 | The first build ended         | `reload`       | The page reloads, including tabs opened while it ran.               |
 
-A batch that needs a build waits for it before it announces the result (see Rebuild cost). A build that fails keeps the error panel until the next
-successful build, including for tabs that connect or reload in the meantime. Kotlin edits reload the page, so the state of the page is lost. Changes made
-while a build runs are merged into the next batch. If a stylesheet changes again before its swap has loaded, the pending swap is dropped and redone.
+The files that count are the ones a site build changes in `dist`, and the edited ones otherwise. So on a site, editing the `<style>` block of a component
+swaps `app.css` and keeps the state of the page, unless the edit also changes the page or the client, as a selector that gives elements the scope class or a
+runtime value does.
+
+A batch that needs a build waits for it before it announces the result (see [Rebuild cost](#rebuild-cost)). A build that fails keeps the error panel until
+the next successful build, including for tabs that connect or reload in the meantime. A reload loses the state of the page. Changes made while a build runs
+are merged into the next batch. If a stylesheet changes again before its swap has loaded, the pending swap is dropped and redone.
 
 ## Loading indicator
 
@@ -115,7 +129,7 @@ since. The server sends the same value in `hello`, and the client reloads when t
 | `hello`       | version                               | A version other than the one in the script URL reloads the page. |
 | `building`    | milliseconds the build may take, empty if unknown | Show the loading indicator.           |
 | `reload`      | empty                                 | Reload.                                               |
-| `css`         | changed `.css` file names, one per line | Swap the matching stylesheets, reload if none match. |
+| `css`         | changed `.css` file names, one per line, empty if no served file changed | Swap the matching stylesheets, reload if names are given and none match. |
 | `build-error` | the build log without ANSI escapes    | Show the error panel.                                 |
 | `template`    | reserved                              | Not handled yet.                                      |
 
@@ -124,20 +138,12 @@ isn't done, the page fetches every module again on a reload.
 
 ## Rebuild cost
 
-Measured on 2026-11-26 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21, on a copy of `examples/hello` and `runtime`, with
-the builds of the server run in one JVM:
-
-| What                                                                     | Min    | Median | Max    |
-|--------------------------------------------------------------------------|-------:|-------:|-------:|
-| First build with an empty output folder (single run)                     |        | 24.7 s |        |
-| Build after a one-line Kotlin edit (12 samples after 3 warm-up builds)   | 0.99 s | 1.06 s | 1.32 s |
-
-Raw samples (ms), in order: `1188, 1233, 1315, 1176, 1059, 1104, 1039, 1051, 1009, 1026, 986, 1058`. The output is 14 modules, 1.45 MB.
+Linking the client is most of a build that changes it. A style edit of a component links nothing, and a stylesheet of `resources/` needs no build:
+[Benchmarks](benchmarks.md#dev-server) has the time from a save to the event of each kind of edit, and of a first build.
 
 ## Limits
 
-- Seeing a change of the markup or the styles of a component without a Kotlin compile and a page reload isn't possible yet: every change of a `.lithe`
-  file goes through both compilers.
+- Seeing a change of a component without a Kotlin compile isn't possible yet, and a change of its markup or script also reloads the page.
 - Watching directories on macOS isn't possible without polling, because the JDK watcher polls there: changes show up with a delay.
 - More than a few tabs on one origin isn't possible, because each tab holds one of the 6 HTTP/1.1 connections a browser opens per origin.
 - Network access isn't possible by default, because the server binds to `127.0.0.1` and rejects any `Host` other than the loopback names and the bind
@@ -152,6 +158,7 @@ Raw samples (ms), in order: `1188, 1233, 1315, 1176, 1059, 1104, 1039, 1051, 100
   is. `--toolchain-cache` overrides the default.
 - Relying on a stable compiler interface isn't possible, because the Kotlin Build Tools API is experimental. The dependency is pinned in
   `builder/module.yaml` and has to follow the Kotlin version of `kotlin.module-template.yaml`.
-- Keeping the page state across Kotlin or `.lithe` edits isn't possible, because the output is reloaded as a whole.
+- Keeping the page state across edits of Kotlin, markup or script isn't possible, because the output is reloaded as a whole.
+- Seeing a change of the `dependencies:` or settings flags of a module isn't possible without restarting the server, which reads the module graph once.
 - Following symlinks out of a served root isn't possible, because every path is checked against the real path of its root.
 - Old browsers aren't supported, because the client targets Baseline early 2025 (ES modules, `EventSource`, the Popover API) and has no fallback.

@@ -50,12 +50,12 @@ private val CLASS_PREFIX = Regex("\\.([A-Za-z_-][\\w-]*)?$")
 private val WORD_PREFIX = Regex("[A-Za-z_]\\w*$")
 private val TAG = Regex("<(/?)([A-Za-z][\\w-]*)((?:\"[^\"]*\"|'[^']*'|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|[^<>\"'{}])*?)(/?)>")
 
-/** Whether [offset] is in the content of a `<script>` or `<style>` block. */
-internal fun inRawBlock(content: String, offset: Int) = rawBlock(content, offset) != null
+/** The offsets in the content of the `<script>` and `<style>` blocks, the one right after each content included. */
+internal fun rawBlocks(content: String): List<IntRange> = SCRIPT_OR_STYLE.findAll(content).map { contentRange(it) }.toList()
 
-private fun rawBlock(content: String, offset: Int) = SCRIPT_OR_STYLE.findAll(content).firstOrNull { match ->
-	match.groups[3]!!.range.let { offset >= it.first && offset <= it.last + 1 }
-}
+private fun contentRange(match: MatchResult) = match.groups[3]!!.range.let { it.first..it.last + 1 }
+
+private fun rawBlock(content: String, offset: Int) = SCRIPT_OR_STYLE.findAll(content).firstOrNull { offset in contentRange(it) }
 
 /** The start tag [offset] is in, whatever follows it. */
 internal fun openTag(content: String, offset: Int): OpenTag? {

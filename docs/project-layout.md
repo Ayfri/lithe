@@ -16,10 +16,11 @@ platform-specific code in `src@jvm/` or `src@js/`. `kotlin.module-template.yaml`
 | `e2e`            | JVM library          | Builds the examples and checks their output in a headless Chrome.           |
 | `examples/features/*` | Multiplatform libraries | One app per feature: markup, state, shared state, bindings, events, control flow, blocks, templates, await, components, effects, styles, SVG, dynamic tags, head and Compose interop. |
 | `examples/tasks` | Multiplatform library | A complete task app: lists, due dates, priorities, search, sorting, manual order, undo, light and dark themes, and storage in the browser. |
-| `examples/todo`  | Multiplatform library | One page that combines the features, which the [bundle size](runtime.md#bundle-size) and comparisons measure. |
+| `examples/todo`  | Multiplatform library | One page that combines the features, which the [client size](benchmarks.md#client-size) and comparisons measure. |
 | `examples/hello` | Kotlin/JS app        | A counter hydrating HTML pre-rendered by `renderToString`, written in Kotlin without `.lithe`. |
 
-`editors/vscode` is the VS Code extension, a TypeScript project built with Bun that is no module of the toolchain.
+`editors/vscode` is the VS Code extension, and `benchmarks/harness` the scripts that measure the [benchmarks](benchmarks.md) and draw their charts: both are
+TypeScript projects run with Bun that are no module of the toolchain.
 
 ## Versions
 

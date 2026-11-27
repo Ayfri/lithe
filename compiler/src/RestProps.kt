@@ -24,7 +24,7 @@ class ComponentProps(val names: Set<String>, val rest: RestProp)
  */
 fun componentIndex(sources: Iterable<LitheSource>): Map<String, ComponentProps?> = sources.associate { source ->
 	/** Only a file that may declare a rest prop is parsed here, its errors are reported when it compiles. */
-	val props = if ("*prop" in source.content) MarkupParser(source, Diagnostics(source)).parse().props else emptyList()
+	val props = if ("*prop" in source.content) source.tree.props else emptyList()
 	val rest = props.firstOrNull { it.rest }?.let { restProp(it) }
 	qualified(source.packageName, source.componentName) to rest?.let { ComponentProps(props.mapTo(HashSet()) { it.name }, it) }
 }
@@ -33,11 +33,10 @@ internal fun qualified(packageName: String, name: String) = if (packageName.isEm
 
 /** The qualified name among [known] of the component a tag [name] calls in a file of [packageName] with [imports], in the order Kotlin resolves it. */
 internal fun resolveComponent(name: String, imports: List<Import>, packageName: String, known: Set<String>): String? {
-	fun path(import: Import) = import.code.code.removePrefix("import").substringBefore(" as ").substringBefore("//").trim()
-	imports.firstOrNull { it.simpleName == name }?.let { return path(it).takeIf(known::contains) }
+	imports.firstOrNull { it.simpleName == name }?.let { return it.path.takeIf(known::contains) }
 	val own = qualified(packageName, name)
 	if (own in known) return own
-	return imports.filter { it.simpleName == "*" }.map { path(it).removeSuffix("*") + name }.firstOrNull(known::contains)
+	return imports.filter { it.simpleName == "*" }.map { it.path.removeSuffix("*") + name }.firstOrNull(known::contains)
 }
 
 private val REST_TYPE = Regex("Attributes\\s*<\\s*(?:web\\.\\w+\\.)?(HTML\\w*Element)\\s*>")

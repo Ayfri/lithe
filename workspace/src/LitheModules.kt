@@ -5,7 +5,6 @@ import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.StateDeclarations
 import io.github.ayfri.lithe.compiler.componentIndex
 import io.github.ayfri.lithe.compiler.stateDeclarations
-import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.extension
 import kotlin.io.path.invariantSeparatorsPathString
@@ -26,7 +25,7 @@ class LitheModules(val modules: List<KotlinModule>, unsaved: Collection<Path> = 
 
 	val sources: List<ModuleSource> = modules.flatMap { module ->
 		val src = module.dir.resolve("src")
-		val saved = if (!Files.isDirectory(src)) emptyList() else Files.walk(src).use { files -> files.filter { it.extension == "lithe" }.toList() }
+		val saved = filesUnder(src).filter { it.extension == "lithe" }
 		(saved + unsaved.filter { it.startsWith(src) && it !in saved }).sorted().map { file ->
 			ModuleSource(module, file, LitheSource("src/${file.relativeTo(src).invariantSeparatorsPathString}", read(file)))
 		}

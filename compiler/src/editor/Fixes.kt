@@ -137,7 +137,7 @@ private fun selectorFixes(index: FileIndex, diagnostic: Diagnostic): List<Fix> {
 			if (span.start >= rule.span.start && span.end <= rule.brace) rule else find(rule.items)
 		}
 
-	val rule = parsed(index.file.source).styles.firstNotNullOfOrNull {
+	val rule = index.file.source.tree.styles.firstNotNullOfOrNull {
 		find(
 			CssParser(
 				content,
@@ -194,7 +194,7 @@ private fun imports(index: FileIndex, within: Span): List<Fix> {
 				.map { it.key }
 		}
 	}
-	val imported = parsed(index.file.source).imports.map { it.code.code.removePrefix("import").trim() }.toSet()
+	val imported = index.file.source.tree.imports.mapTo(HashSet()) { it.path }
 	return (tags + names).distinct().filter { it !in imported }.map { name ->
 		val (text, at) = importEdit(content, "import $name")
 		Fix("Import `$name`", listOf(Replacement(Span(at, at), text)))
