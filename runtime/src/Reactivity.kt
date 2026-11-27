@@ -60,7 +60,12 @@ sealed class Signal<T> {
 	private var lastObserver: Link? = null
 	abstract val value: T
 
-	operator fun getValue(thisRef: Any?, property: KProperty<*>): T = value
+	/**
+	 * This operator and the other delegate operators of the runtime are inline: Kotlin/JS builds a property object for every access, which then stays
+	 * apart from the call that reads or writes the value, where a site build removes it.
+	 */
+	@Suppress("NOTHING_TO_INLINE")
+	inline operator fun getValue(thisRef: Any?, property: KProperty<*>): T = value
 
 	internal fun subscribe() {
 		val context = reactive
@@ -124,7 +129,8 @@ class State<T> internal constructor(private var current: T) : Signal<T>() {
 			forEachReader { it.invalidate(DIRTY) }
 		}
 
-	operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+	@Suppress("NOTHING_TO_INLINE")
+	inline operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
 		this.value = value
 	}
 }
@@ -194,7 +200,8 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 			release()
 		}
 
-	operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+	@Suppress("NOTHING_TO_INLINE")
+	inline operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
 		this.value = value
 	}
 

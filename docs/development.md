@@ -94,6 +94,8 @@ into the build cache and checks it against the registry checksum, so neither Nod
 
 - The polyfills of the ES2015 link are removed, because every Baseline browser has those functions. A polyfill the build doesn't know fails it, so a needed
   one is never dropped silently.
+- The property objects of delegated local variables are removed. Kotlin/JS builds one for every read of a `by` variable, and the inline operators of the
+  [runtime](runtime.md#decisions) leave it unused, so a read allocates nothing, and a client with no other property reference ships no reflection support.
 - `--bundle` tree shakes and `--minify --target=es2022` minifies.
 - `--mangle-props=_k\$$` shortens the members Kotlin renames. Its numbered fields (`_1`) keep their names: the pattern that matches them also renames data
   keys like `address_line_1`, and a component reading such a key from JSON would break. The clients of `markup` and `todo` have no numbered field.

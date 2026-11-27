@@ -24,6 +24,14 @@ class EsbuildTest {
 	}
 
 	@Test
+	fun onlyAnUnusedPropertyObjectIsRemoved() {
+		val unused = "  getLocalDelegateReference('a', KMutableProperty0, true);\n"
+		val kept = "function getLocalDelegateReference(name, superType, mutable) {}\n" +
+			"  return a.get(null, getLocalDelegateReference('a', KProperty0, false));\n"
+		assertEquals("function read(a) {\n}\n$kept", stripUnusedReferences("function read(a) {\n$unused}\n$kept"))
+	}
+
+	@Test
 	fun aTarEntryIsReadPastThePaddedOnesBeforeIt() {
 		val archive = ByteArrayOutputStream()
 		for ((name, content) in listOf("package/README.md" to "x".repeat(700), "package/bin/esbuild" to "binary")) {

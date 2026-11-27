@@ -291,9 +291,13 @@ directly, and site builds [minify](development.md#minification) the result.
   choice, on 2026-11-26 with nothing else changed: selecting a row of a 10,000 row table takes 179 ms with arrays and 20 ms with links.
   [Table operations](benchmarks.md#table-operations) has the time of the whole runtime.
 - **No micro-optimization without an effect.** These change nothing visible in hydration (60 interleaved loads each), so the runtime doesn't have them:
-  skipping the property reference Kotlin/JS builds on every read of a `by` variable, skipping the space normalizing of class lists, computing the root
-  `style` custom properties with one join, and a disposable interface in place of bound references like `::dispose`. The runtime passes lambdas rather
-  than such references for their size: a function reference brings Kotlin's reflection support into the client.
+  skipping the space normalizing of class lists, computing the root `style` custom properties with one join, and a disposable interface in place of bound
+  references like `::dispose`. The runtime passes lambdas rather than such references for their size: a function reference brings Kotlin's reflection
+  support into the client.
+- **Inline delegate operators.** Kotlin/JS builds a property object for every read and write of a `by` variable, which no operator of the runtime uses.
+  Inline operators leave it apart from the access, and [the site build removes it](development.md#minification). The measurement behind the choice, on
+  `benchmarks/table` over 3 alternating runs with nothing else changed: selecting a row of 10,000 takes 9.4 ms with the property objects and 6.4 ms
+  without, hydrating 1,000 rows 18.7 ms and 14.9 ms.
 - **Property event handlers.** See `on` above, `addEventListener` only serves the events that have no property. Listener modifiers (`once`, `passive`)
   will switch to `addEventListener` with an `AbortSignal`.
 - **Compose stays usable, outside the runtime.** Lithe nodes are plain DOM nodes and `hydrate` takes any element, so `runtime-compose` is two short

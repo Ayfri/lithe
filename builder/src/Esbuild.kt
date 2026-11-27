@@ -22,12 +22,12 @@ internal class Esbuild(private val cache: BuildCache) {
 	private val platform = platform()
 
 	/** Changes with everything that changes the minified output. */
-	val key = contentKey { add(VERSION, FLAGS) }
+	val key = contentKey { add(VERSION, FLAGS, UNUSED_DELEGATE_REFERENCE.pattern) }
 
 	context(log: StringBuilder)
 	fun minify(input: Path, output: Path): Boolean {
 		val binary = binary() ?: return false
-		val source = stripPolyfills(input.readText()).toByteArray()
+		val source = stripUnusedReferences(stripPolyfills(input.readText())).toByteArray()
 		val process = ProcessBuilder(listOf("$binary", "--outfile=$output") + FLAGS).redirectErrorStream(true).start()
 		/** Written from another thread: esbuild reporting an error before it read everything would block both sides. */
 		val writer = thread { runCatching { process.outputStream.use { it.write(source) } } }
@@ -110,6 +110,15 @@ internal fun stripPolyfills(code: String): String {
 	check(unknown.isEmpty()) { "The linked module has polyfills the build doesn't know: ${unknown.joinToString()}" }
 	return code.substring(end)
 }
+
+/** A statement that builds the property object of a delegated local variable and leaves it unused, as an inline `getValue` that ignores it does. */
+private val UNUSED_DELEGATE_REFERENCE = Regex("(?m)^\\s*getLocalDelegateReference\\('[^'\\n]*', [\\w$]+, (?:true|false)\\);\n")
+
+/**
+ * The linked module without the unused property objects: a read of a `by` variable then allocates nothing, and a client with no other property reference
+ * ships no reflection support. Marking the calls as pure isn't enough, esbuild drops them but keeps the functions they call.
+ */
+internal fun stripUnusedReferences(code: String): String = UNUSED_DELEGATE_REFERENCE.replace(code, "")
 
 private const val TAR_BLOCK = 512
 
