@@ -660,8 +660,8 @@ updates.
 
 ## Components in variables
 
-A lowercase tag that names markup renders it. Markup is a [`@fun`](#local-markup), or a name declared with a `@Markup` type: a prop, a parameter of a
-`@fun`, a `@val` or a declaration of the script. Names of HTML elements are the exception.
+A lowercase tag that names markup renders it. Markup is a [`@fun`](#local-markup), or a name declared with a `@Markup` or
+[`@Composable`](#composables) type: a prop, a parameter of a `@fun`, a `@val` or a declaration of the script. Names of HTML elements are the exception.
 
 ```html
 <script kotlin>
@@ -690,8 +690,33 @@ A lowercase tag that names markup renders it. Markup is a [`@fun`](#local-markup
 - A component can't be referenced directly (`::Profile`) because it takes a context parameter, so a `@fun` calls it.
 - When the name is a prop, a `by` declaration or a `@val`, its content is built again each time it holds other markup.
 - The tag takes no content, spread, `@ref` or `@mount`. A `::name` is passed as the reference it is, without binding.
+- A [composable](#composables) differs: it takes plain values, and it keeps its composition while they change.
 - A tag named like an HTML element is always that element: `<canvas>` or `<header>` write HTML even when a variable has the name, so a variable used as
   a tag needs another one. Tags inside `<head>`, `<svg>`, `<math>`, `<template>` and `<noscript>` are always elements too.
+
+### Composables
+
+In a module that [enables Compose](runtime.md#compose), a tag composes a name declared with a `@Composable` type.
+
+```html
+<script kotlin>
+	import androidx.compose.runtime.Composable
+
+	var count by state(0)
+
+	val total: @Composable (Int, String) -> Unit = { value, label -> widgets.Total(value, label) }
+</script>
+
+<button @click={count++}>Add</button>
+<total {count} label="Total" />
+```
+
+- The attributes are passed in the order they are written, as values: `<total {count} label="Total" />` calls `total(count, "Total")` in a composition.
+- The composition recomposes when an argument changes, so what the composable `remember`s stays. A name that holds another composable shows that one.
+- The composition lives in a `<div style="display:contents">`, which can't sit inside `<p>` or directly in a table part.
+- Static rendering writes the empty `<div>`, because composables only run in the browser. A declaration with a `@Composable` type is browser code, and
+  a prop of such a type is passed by name: `<Slot view={total} />`.
+- The type takes no receiver.
 
 ## Head
 

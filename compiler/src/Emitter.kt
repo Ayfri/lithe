@@ -103,19 +103,25 @@ internal class Emitter(
 		if (prop.mutable) writer.line("${changeCallback(prop.name)}: (() -> ($type) -> Unit)? = null,")
 	}
 
-	private fun propType(prop: Prop) = markupType(code(prop.type))
+	private fun propType(prop: Prop) = platformType(code(prop.type))
+
+	/** A composable type is `Any?` in static rendering, which never composes and may not know what the type names. */
+	private fun platformType(type: String) = if (platform == Platform.Jvm && isComposableType(type)) "Any?" else markupType(type)
 
 	/** Delegates every prop to its accessor, so the script and the markup read it like a variable. */
 	private fun declareProps() {
 		for (prop in file.props) writer.from(prop.span.start) {
 			val name = identifier(prop.name)
 			val type = propType(prop)
-			val accessor = prop.default?.let { "${use("prop")}($name) { ${code(it)} }" } ?: name
+			val accessor = prop.default?.let { "${use("prop")}($name) { ${defaultValue(prop, it)} }" } ?: name
 			use("getValue")
 			if (prop.mutable) writer.line("var $name: $type by ${use("bindable")}($accessor, ${changeCallback(prop.name)})")
 			else writer.line("val $name: $type by $accessor")
 		}
 	}
+
+	private fun defaultValue(prop: Prop, default: Kotlin) =
+		if (platform == Platform.Jvm && isComposableType(prop.type.code)) "null" else code(default)
 
 	private fun body() {
 		declareProps()
@@ -383,8 +389,8 @@ internal class Emitter(
 
 	/** Visible to the rest of its list, [nodes] restores the names around it. */
 	private fun declare(node: ValNode) {
-		val type = node.type?.let { ": ${markupType(code(it))}" }.orEmpty()
-		val value = code(node.value)
+		val type = node.type?.let { ": ${platformType(code(it))}" }.orEmpty()
+		val value = if (platform == Platform.Jvm && node.type?.let { isComposableType(it.code) } == true) "null" else code(node.value)
 		use("getValue")
 		writer.line("val ${identifier(node.name)}$type by ${use("derived")} { $value }")
 		locals = locals + node.name
@@ -450,15 +456,16 @@ internal class Emitter(
 		fun body() = withLocals(node.params.map { it.name }) {
 			for (param in node.params) {
 				use("getValue")
-				writer.line("val ${identifier(param.name)}: ${markupType(param.type.code)} by ${identifier(param.name)}")
+				writer.line("val ${identifier(param.name)}: ${platformType(param.type.code)} by ${identifier(param.name)}")
 			}
 			nodes(node.children)
 		}
 		if (node.params.isEmpty()) return writer.block("fun $name() {") { body() }
 		writer.block("fun $name(", ") {") {
 			for (param in node.params) {
-				val default = param.default?.let { " = { ${code(it)} }" }.orEmpty()
-				writer.line("${identifier(param.name)}: () -> ${markupType(code(param.type))}$default,")
+				val composable = platform == Platform.Jvm && isComposableType(param.type.code)
+				val default = param.default?.let { " = { ${if (composable) "null" else code(it)} }" }.orEmpty()
+				writer.line("${identifier(param.name)}: () -> ${platformType(code(param.type))}$default,")
 			}
 		}
 		writer.indented { body() }
@@ -467,12 +474,36 @@ internal class Emitter(
 
 	/** A delegated name can hold another function later, which `Key` then calls in place of the last one. */
 	private fun variable(node: VariableNode) {
+		if (node.composable) return composable(node)
 		val start = node.span.start + 1
 		/** The tag name is code like any other, so static rendering checks it too. */
 		val name = code(Kotlin(identifier(node.name), Span(start, start + node.name.length)))
 		fun call() = if (node.attributes.isEmpty()) writer.line("$name()")
 		else writer.block("$name(", ")") { for (attribute in node.attributes) argument(attribute, named = false) }
 		if (node.name in delegated) writer.block("${use("Key")}({ $name }) {") { call() } else call()
+	}
+
+	/**
+	 * One composition in a host of its own, whose Compose states follow the composable and each argument, so a change recomposes it and what it remembers
+	 * stays. Static rendering writes the empty host, since composables only run in the browser.
+	 */
+	private fun composable(node: VariableNode) {
+		val host = "${use("Element")}(${literal("div")}"
+		val style = "attr(${literal("style")}, ${literal("display:contents")})"
+		if (platform == Platform.Jvm) return writer.block("$host, {", "})") { writer.line(style) }
+		writer.block("$host, {", "})") {
+			writer.line(style)
+			writer.block("${use("setup")}<web.html.HTMLDivElement> { __host ->") {
+				val start = node.span.start + 1
+				val name = code(Kotlin(identifier(node.name), Span(start, start + node.name.length)))
+				writer.line("val __composable = $COMPOSE.composeState { $name }")
+				node.attributes.forEachIndexed { index, attribute ->
+					writer.block("val __argument$index = $COMPOSE.composeState(", ")") { argument(attribute, named = false) }
+				}
+				val arguments = node.attributes.indices.joinToString { "__argument$it.value" }
+				writer.line("$COMPOSE.composeInto(__host) { __composable.value($arguments) }")
+			}
+		}
 	}
 
 	/** Declares the names of a `(a, b)` pattern, each one reads its component of what [accessor] returns. */
@@ -794,6 +825,9 @@ internal class Emitter(
 
 	private companion object {
 		const val RUNTIME = "io.github.ayfri.lithe"
+
+		/** The functions of `runtime-compose`, written in full since only the modules that compose depend on it. */
+		const val COMPOSE = "$RUNTIME.compose"
 		const val SUPPRESSED = "\"USELESS_CAST\", \"UNCHECKED_CAST\", \"UNCHECKED_CAST_TO_EXTERNAL_INTERFACE\", \"UNUSED_VARIABLE\", \"NAME_SHADOWING\", " +
 			"\"REDUNDANT_ELSE_IN_WHEN\""
 

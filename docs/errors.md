@@ -126,7 +126,8 @@ These come from reading the Kotlin of the script and of the markup.
 | `@name` renders markup with parentheses, write `@name()` | A prop or `@fun` is written without parentheses. |
 | `@fun first` and `@fun second` can't render each other because Kotlin local functions only see the ones above them | Two local markups call each other. |
 | `@name` renders here, above a `@val` that `@fun name` needs, move the `@val` up | The call sits above a value the `@fun` reads. |
-| `<name>` can't render `name` because only a `@fun` or a name declared with a `@Markup` type is rendered by a tag | A lowercase tag names a variable that isn't markup. |
+| `<name>` can't render `name` because only a `@fun` or a name declared with a `@Markup` or `@Composable` type is rendered by a tag | A lowercase tag names a variable that isn't markup. |
+| `<name>` composes into a `<div>`, which can't sit inside `<p>` or directly in a table part | A tag of a composable sits where its `<div>` host can't. |
 | `<name>` calls the variable `name`, so it takes no content | A variable tag has children. |
 | `{*...}` isn't possible on `<name>` because it calls a variable, which takes its attributes as arguments | A spread on a variable tag. |
 | `name` isn't possible on `<name>` because it calls a variable, which takes its attributes as arguments | `@ref` or `@mount` on a variable tag. |

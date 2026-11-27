@@ -224,6 +224,8 @@ Its package is `io.github.ayfri.lithe.compose`, browser code that static renderi
   element. It only works inside a component, a `mount`, an `effect` or a `@mount` block.
 - `Lithe { }` is a composable that mounts a component in a `div` of its own, which takes the attributes given as `Lithe({ classes("card") }) { }`. The
   component is disposed when the `div` leaves the composition.
+- `composeState { value }` is a Compose state that follows the Lithe state the block reads, so a composition that reads it recomposes. The
+  [composable tags](syntax.md#composables) pass their arguments this way.
 
 `examples/features/compose` shows both directions:
 
@@ -244,13 +246,14 @@ fun Counter(nested: context(Ui) () -> Unit) {
 }
 ```
 
-Compose is most of the download of such a site: the example's client is 127.6 KB (Brotli), against 17.2 KB for `todo`, as of [Bundle size](#bundle-size).
+Compose is most of the download of such a site: the example's client is 129.0 KB (Brotli), against 17.2 KB for `todo`, as of [Bundle size](#bundle-size).
 
 What isn't possible yet:
 
-- Sharing state: Compose `mutableStateOf` doesn't update Lithe markup, and a Lithe `state` doesn't recompose a composable, because each tracks only its own
-  reads. `Lithe { }` keeps the content of its first composition. Values cross through callbacks, `key(value) { Lithe { } }`, which mounts a new component, or
-  a Lithe `state` that the composable writes.
+- Reading one kind of state from the other without a bridge: Compose `mutableStateOf` doesn't update Lithe markup, and a Lithe `state` read inside a
+  composable doesn't recompose it, because each tracks only its own reads. From Lithe to Compose, `composeState` and composable tags are the bridge.
+  `Lithe { }` keeps the content of its first composition, so values cross back through callbacks, `key(value) { Lithe { } }`, which mounts a new component,
+  or a Lithe `state` that the composable writes.
 - Calling a component from a `.kt` file of a module that the toolchain also builds, because only Lithe builds generate the Kotlin of a component. The
   example passes it as a lambda from the `.lithe` file.
 - Using `.lithe` files in a Gradle project such as a Kobweb app, because there is no Gradle plugin and the runtime isn't published. The tests cover

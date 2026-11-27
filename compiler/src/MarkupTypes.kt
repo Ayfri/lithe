@@ -1,8 +1,18 @@
 package io.github.ayfri.lithe.compiler
 
 private const val MARKUP = "@Markup"
+private const val COMPOSABLE = "@(?:androidx\\.compose\\.runtime\\.)?Composable\\b"
 
 internal fun isMarkupType(type: String) = MARKUP in type
+
+private val COMPOSABLE_TYPE = Regex(COMPOSABLE)
+
+internal fun isComposableType(type: String) = COMPOSABLE_TYPE.containsMatchIn(type)
+
+private val COMPOSABLE_DECLARATION = Regex("((?:(?:private|internal)\\s+)?(?:val|var)\\s+[A-Za-z_]\\w*)\\s*:\\s*\\(?\\s*$COMPOSABLE")
+
+/** The `val name` of a script declaration with a `@Composable` type, which a tag composes, or null for any other statement. */
+internal fun composableDeclaration(statement: Statement) = COMPOSABLE_DECLARATION.matchAt(statement.declaration, 0)?.groupValues?.get(1)
 
 /** A script declaration with a `@Markup` type, which a tag renders: `val view: @Markup () -> Unit`. */
 private val MARKUP_DECLARATION = Regex("(?:(?:private|internal)\\s+)?(?:val|var)\\s+[A-Za-z_]\\w*\\s*:\\s*\\(?\\s*@Markup\\b")

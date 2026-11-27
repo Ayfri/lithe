@@ -10,7 +10,20 @@ import io.github.ayfri.lithe.compose.Lithe
 import org.jetbrains.compose.web.attributes.ButtonType
 import org.jetbrains.compose.web.attributes.type
 import org.jetbrains.compose.web.dom.Button
+import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
+
+/** Shows [value] next to how many times it was clicked, which `remember` keeps while the arguments change. */
+@Composable
+fun Total(value: Int, label: String) {
+	var clicks by remember { mutableStateOf(0) }
+	Button({ id("total"); type(ButtonType.Button); onClick { clicks++ } }) { Text("$label $value, $clicks clicks") }
+}
+
+@Composable
+fun Parity(parity: String) {
+	Span({ id("parity") }) { Text(parity) }
+}
 
 /** A Compose HTML counter next to the Lithe component [nested], which the second button takes out of the composition and puts back. */
 @Composable

@@ -91,8 +91,8 @@ data class FunNode(val name: String, val params: List<Parameter>, val children: 
 
 data class Parameter(val name: String, val type: Kotlin, val default: Kotlin?)
 
-/** A lowercase tag naming a declared variable, which is called with its attributes in order. */
-data class VariableNode(val name: String, val attributes: List<Attribute>, override val span: Span) : Node
+/** A lowercase tag naming a declared variable, which is called with its attributes in order. A [composable] one is composed into a host element. */
+data class VariableNode(val name: String, val attributes: List<Attribute>, override val span: Span, val composable: Boolean = false) : Node
 
 /** `@await (val name = expression) { } @pending { } @catch (e) { }`, [header] is what the parentheses hold and [children] the first block. */
 data class AwaitNode(val header: Kotlin, val children: List<Node>, val pending: List<Node>?, val catch: Catch?, override val span: Span) : Node

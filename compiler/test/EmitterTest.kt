@@ -594,6 +594,39 @@ class EmitterTest {
 	}
 
 	@Test
+	fun aComposableTagComposesIntoAHostOfItsOwn() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				import androidx.compose.runtime.Composable
+
+				prop val outer: @Composable () -> Unit
+				var count by state(0)
+				val badge: @Composable (Int) -> Unit = { widgets.Badge(it) }
+			</script>
+
+			<badge {count} />
+			<outer />
+			""",
+		)
+		for (expected in listOf(
+			"attr(\"style\", \"display:contents\")", "val __composable = io.github.ayfri.lithe.compose.composeState { badge }",
+			"val __argument0 = io.github.ayfri.lithe.compose.composeState(", "__composable.value(__argument0.value)", "composeState { outer }",
+		)) assertContains(component.js, expected)
+		for (expected in listOf("val badge: Any? = null", "outer: () -> Any?", "attr(\"style\", \"display:contents\")")) {
+			assertContains(component.jvm, expected)
+		}
+		for (dropped in listOf("composeInto", "widgets", "composeState")) assertFalse(dropped in component.jvm, dropped)
+		assertEquals(null, component.inert)
+
+		for (invalid in listOf("<p><badge /></p>", "<table><tbody><badge /></tbody></table>")) assertEquals(
+			1,
+			errors("<script kotlin>\nval badge: @Composable () -> Unit = {}\n</script>\n$invalid").size,
+			invalid,
+		)
+	}
+
+	@Test
 	fun pageListenersAreBrowserCode() {
 		val component = compiled(
 			"""

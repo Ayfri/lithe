@@ -84,7 +84,8 @@ from. A [site build](development.md#compiler-errors) rewrites the places of its 
   `catch`.
 - Variable tags: a lowercase tag is a call when it names something the file declares or imports, is no element of HTML (nor `svg` or `math`), has no
   `@raw` and sits outside `<svg>`, `<math>`, `<template>`, `<noscript>` and `<head>`. What it names has to be a `@fun`, or a prop, `@fun` parameter,
-  earlier `@val` or script declaration with a `@Markup` type. It takes no content, spread, `@ref` or `@mount`.
+  earlier `@val` or script declaration with a `@Markup` or `@Composable` type. It takes no content, spread, `@ref` or `@mount`. A composable one can't sit
+  inside `<p>` or directly in a table part, because it composes into a `<div>`.
 - `@name(...)` renders a prop or a `@fun` in scope. `@name` without parentheses is text, and an error when it names a markup prop or a `@fun`. Nothing
   declares `children` on its own, it is an explicit prop.
 - Bindings: `::name` and `receiver::name` bind when they name state the markup can follow (see [Two-way binding](syntax.md#two-way-binding)). The build
@@ -125,7 +126,8 @@ The JVM output leaves out what only runs in the browser:
 
 A declaration that follows a [value of the page](syntax.md#window-document-and-body), such as `val width by window.innerWidth()`, stays as a state of the
 value static rendering takes (`val width by state(0)`). `document.activeElement()` and `fullscreenElement()` have none, so they are left out like the
-rest.
+rest. A declaration with a `@Composable` type stays as `val name: Any? = null`, and a prop, parameter or `@val` of such a type is `Any?`, so the markup
+and the components that pass it compile.
 
 Markup, props and styles that need one of the names left out are errors, since static rendering has to run them. Loop variables and lambda parameters shadow
 those names. A prop whose type or default uses a browser API is an error. The detection reads one file, so a helper declared in a `src@js` Kotlin file isn't
@@ -185,6 +187,8 @@ fun Counter(
   delegates of the accessors the runtime gives. The expression of `@await` and the ones of `val` conditions and subjects are written once.
 - A variable tag calls the name with one accessor per attribute, in order: `<view {user} />` is `view({ user })`. A delegated name is wrapped in
   `Key({ view })`, so another function replaces the content.
+- A composable tag is a `<div style="display:contents">`. In the JavaScript output its `setup` block makes a `composeState` of the name and of each
+  argument, and calls them in a `composeInto`.
 - A `<{...}>` element is a `Key` over its name, checked by `tagName`, around an `Element` of that name. It is never `StaticHtml`, and every type selector
   matches it.
 - The JavaScript output imports `io.github.ayfri.lithe.dom.*`, the listener functions and page values of the runtime.

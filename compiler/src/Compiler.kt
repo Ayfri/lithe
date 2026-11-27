@@ -41,7 +41,8 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	val scanner = KotlinScanner(source.content, diagnostics)
 	val script = parsed.script
 	val browser = BrowserCode(source.content, scanner, file.imports, script, diagnostics)
-	for (prop in file.props) {
+	/** The JVM output replaces the type and default of a composable prop, so they may use browser APIs. */
+	for (prop in file.props.filterNot { isComposableType(it.type.code) }) {
 		val cause = browser.cause(prop.type.span) ?: prop.default?.let { browser.cause(it.span) } ?: continue
 		diagnostics.error(prop.span, "a prop that uses the browser API `$cause` isn't possible yet because static rendering has no browser types")
 	}

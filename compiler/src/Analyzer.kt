@@ -8,14 +8,15 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	/**
 	 * Where a list of nodes ends up: [ancestors] are the enclosing element tags, [parent] is the element that receives the nodes, null at the root and in
 	 * component content since only the component knows where it renders them. [names] are what the file declares, [markup] the ones a tag can render,
-	 * [locals] the ones of the markup, [functions] the `@fun` among them, [types] the class of a name when it is written down, and [top] is true outside
-	 * every element and block.
+	 * [composables] the ones among them that hold a `@Composable`, [locals] the ones of the markup, [functions] the `@fun` among them, [types] the class
+	 * of a name when it is written down, and [top] is true outside every element and block.
 	 */
 	private data class Place(
 		val ancestors: List<String> = emptyList(),
 		val parent: String? = null,
 		val names: Set<String> = emptySet(),
 		val markup: Set<String> = emptySet(),
+		val composables: Set<String> = emptySet(),
 		val locals: Set<String> = emptySet(),
 		val functions: Set<String> = emptySet(),
 		val types: Map<String, String> = emptyMap(),
@@ -27,12 +28,20 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			val shadowed = declared.toSet()
 			val known = types - shadowed
 			val types = if (type == null) known else known + (declared.single() to type)
-			return copy(names = names + declared, markup = markup - shadowed, locals = locals + declared, functions = functions - shadowed, types = types)
+			return copy(
+				names = names + declared, markup = markup - shadowed, composables = composables - shadowed, locals = locals + declared,
+				functions = functions - shadowed, types = types,
+			)
 		}
 
-		/** A declaration of the markup, which a tag renders when its [type] is a `@Markup` one. */
+		/** A declaration of the markup, which a tag renders when its [type] is a `@Markup` or `@Composable` one. */
 		fun value(name: String, type: String?, className: String?) = declaring(listOf(name), className).let {
-			if (type == null || !isMarkupType(type)) it else it.copy(markup = it.markup + name)
+			when {
+				type == null -> it
+				isComposableType(type) -> it.copy(markup = it.markup + name, composables = it.composables + name)
+				isMarkupType(type) -> it.copy(markup = it.markup + name)
+				else -> it
+			}
 		}
 
 		fun function(name: String) = declaring(listOf(name)).let { it.copy(markup = it.markup + name, functions = it.functions + name) }
@@ -61,9 +70,12 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			if (type != null) types[match.groupValues[1]] = type.substringAfterLast('.')
 		}
 		val names = propNames + script.flatMap { it.declares } + file.imports.map { it.simpleName }
-		val markup = markupProps + script.filter(::declaresMarkup).flatMap { it.declares }
+		val composables = file.props.filter { isComposableType(it.type.code) }.map { it.name } +
+			script.filter { composableDeclaration(it) != null }.flatMap { it.declares }
+		val markup = markupProps + script.filter(::declaresMarkup).flatMap { it.declares } + composables
 		bindable = file.props.filter { it.mutable }.map { it.name }.toSet()
-		return file.copy(markup = nodes(file.markup, Place(names = names, markup = markup, types = types, top = true)))
+		val root = Place(names = names, markup = markup, composables = composables.toSet(), types = types, top = true)
+		return file.copy(markup = nodes(file.markup, root))
 	}
 
 	/** The `prop var` names, which a binding assigns like the state variables. */
@@ -278,7 +290,12 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		val name = element.tag
 		if (name !in place.markup) diagnostics.error(
 			element.span,
-			"`<$name>` can't render `$name` because only a `@fun` or a name declared with a `@Markup` type is rendered by a tag",
+			"`<$name>` can't render `$name` because only a `@fun` or a name declared with a `@Markup` or `@Composable` type is rendered by a tag",
+		)
+		val composable = name in place.composables
+		if (composable && (place.parent in TABLE_CHILDREN || "p" in place.ancestors)) diagnostics.error(
+			element.span,
+			"`<$name>` composes into a `<div>`, which can't sit inside `<p>` or directly in a table part",
 		)
 		checkDuplicates(element.attributes)
 		if (element.children.any { it !is CommentNode && !(it is TextNode && it.value.isBlank()) }) {
@@ -290,7 +307,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 				diagnostics.error(attribute.span, "$described isn't possible on `<$name>` because it calls a variable, which takes its attributes as arguments")
 			}
 		}
-		return VariableNode(name, element.attributes, element.span)
+		return VariableNode(name, element.attributes, element.span, composable)
 	}
 
 	/** The nodes the HTML parser moves out of [parent], or reads as plain text there. Blocks are transparent, their content is checked on its own. */

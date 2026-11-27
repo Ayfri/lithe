@@ -20,9 +20,15 @@ internal class BrowserCode(
 	/** The statements of the JVM output, [standIns] included. */
 	val kept: Set<Statement>
 
-	/** What the JVM output writes instead of the statements that follow a value of the page, see [BrowserValues]. */
+	/**
+	 * What the JVM output writes instead of the statements that follow a value of the page, see [BrowserValues], and of the declarations of composables,
+	 * which hold nothing there but have to exist since the markup and props name them.
+	 */
 	val standIns: Map<Statement, String> = imports.mapTo(HashSet()) { it.path() }.let { paths ->
-		statements.mapNotNull { statement -> BrowserValues.standIn(statement, paths)?.let { statement to it } }.toMap()
+		statements.mapNotNull { statement ->
+			val standIn = composableDeclaration(statement)?.let { "$it: Any? = null" } ?: BrowserValues.standIn(statement, paths)
+			standIn?.let { statement to it }
+		}.toMap()
 	}
 
 	/** The imports the JVM output leaves out. */
