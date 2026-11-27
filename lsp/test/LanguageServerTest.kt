@@ -16,6 +16,13 @@ import io.github.ayfri.lithe.compiler.editor.outline
 import io.github.ayfri.lithe.compiler.editor.tokens
 import io.github.ayfri.lithe.compiler.Span
 import io.github.ayfri.lithe.compiler.editor.RenameRefused
+import io.github.ayfri.lithe.compiler.editor.colors
+import io.github.ayfri.lithe.compiler.editor.entries
+import io.github.ayfri.lithe.compiler.editor.fixes
+import io.github.ayfri.lithe.compiler.editor.folds
+import io.github.ayfri.lithe.compiler.editor.formatCss
+import io.github.ayfri.lithe.compiler.editor.scriptDeclarations
+import io.github.ayfri.lithe.compiler.editor.selections
 import io.github.ayfri.lithe.compiler.editor.WebDocumentation
 import io.github.ayfri.lithe.compiler.editor.hints
 import io.github.ayfri.lithe.compiler.editor.prepareRename
@@ -423,6 +430,137 @@ class LanguageServerTest {
 		)
 	}
 
+	/** What an editor that opens files for the server, such as IntelliJ IDEA, declares. */
+	private val opensDocuments: JsonObjectBuilder.() -> Unit = {
+		putJsonObject("capabilities") { putJsonObject("window") { putJsonObject("showDocument") { put("support", true) } } }
+	}
+
+	private fun document(id: Int, method: String, file: Path, params: JsonObjectBuilder.() -> Unit = {}) = request(id, method) {
+		putJsonObject("textDocument") { put("uri", file.toUri().toString()) }
+		params()
+	}
+
+	private fun range(line: Int, character: Int) = buildJsonObject {
+		putJsonObject("start") {
+			put("line", line)
+			put("character", character)
+		}
+		putJsonObject("end") {
+			put("line", line)
+			put("character", character)
+		}
+	}
+
+	@Test
+	fun structureFoldingAndSelectionFollowTheFile() {
+		val sent = session(
+			open(app),
+			document(1, "textDocument/documentSymbol", app),
+			document(2, "textDocument/foldingRange", app),
+			document(3, "textDocument/selectionRange", app) { putJsonArray("positions") { add(range(4, 3).getValue("start")) } },
+		)
+		val symbols = sent.result(1).jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content }
+		assertEquals(listOf("script", "Button", "p", "img"), symbols)
+		assertEquals(listOf("0..1"), sent.result(2).jsonArray.map { "${it.jsonObject.int("startLine")}..${it.jsonObject.int("endLine")}" })
+		val selection = sent.result(3).jsonArray.single().jsonObject
+		val steps = generateSequence(selection) { it["parent"]?.jsonObject }.count()
+		assertTrue(steps >= 3, "$selection")
+	}
+
+	@Test
+	fun colorsAreShownAndWrittenBack() {
+		val styled = "<p></p>\n<style>\n\tp { color: #f00 }\n</style>"
+		val sent = session(
+			open(app, styled),
+			document(1, "textDocument/documentColor", app),
+			document(2, "textDocument/colorPresentation", app) {
+				putJsonObject("color") {
+					put("red", 0.0)
+					put("green", 0.0)
+					put("blue", 1.0)
+					put("alpha", 1.0)
+				}
+				putJsonObject("range") {
+					put("start", range(2, 12).getValue("start"))
+					put("end", range(2, 16).getValue("start"))
+				}
+			},
+		)
+		val color = sent.result(1).jsonArray.single().jsonObject.getValue("color").jsonObject
+		assertEquals("1.0", color.getValue("red").jsonPrimitive.content)
+		assertEquals("#0000ff", sent.result(2).jsonArray.first().jsonObject.getValue("label").jsonPrimitive.content)
+	}
+
+	@Test
+	fun aWarningUnderTheCursorHasItsFix() {
+		fun actions(id: Int, only: String? = null) = document(id, "textDocument/codeAction", app) {
+			put("range", range(5, 15))
+			putJsonObject("context") {
+				putJsonArray("diagnostics") {}
+				only?.let { putJsonArray("only") { add(it) } }
+			}
+		}
+		val sent = session(open(app), actions(1), actions(2, "refactor"))
+		val fix = sent.result(1).jsonArray.single().jsonObject
+		assertEquals("Add `alt=\"\"`, for a decorative image", fix.getValue("title").jsonPrimitive.content)
+		assertEquals("quickfix", fix.getValue("kind").jsonPrimitive.content)
+		assertEquals("image-without-alt", fix.getValue("diagnostics").jsonArray.single().jsonObject.getValue("code").jsonPrimitive.content)
+		val edit = fix.getValue("edit").jsonObject.getValue("changes").jsonObject.getValue(app.toUri().toString()).jsonArray.single().jsonObject
+		assertEquals(" alt=\"\"", edit.getValue("newText").jsonPrimitive.content)
+		assertEquals(0, sent.result(2).jsonArray.size)
+	}
+
+	@Test
+	fun lensesCountTheUsesAndOpenTheGeneratedCode() {
+		val uri = button.toUri().toString()
+		val lenses = session(open(button), document(1, "textDocument/codeLens", button), initialize = opensDocuments).result(1).jsonArray
+		val titles = lenses.map { it.jsonObject["command"]?.jsonObject?.getValue("title")?.jsonPrimitive?.content }
+		/** The component and its two props are counted once the lens shows. */
+		assertEquals(listOf("Generated Kotlin/JS", "Generated Kotlin/JVM", null, null, null), titles)
+
+		val resolve = lenses.drop(2).mapIndexed { index, lens ->
+			request(10 + index, "codeLens/resolve") { lens.jsonObject.forEach { (key, value) -> put(key, value) } }
+		}
+		val generated = request(2, "workspace/executeCommand") {
+			put("command", "lithe.server.showGenerated")
+			putJsonArray("arguments") {
+				add(uri)
+				add("Js")
+			}
+		}
+		val counted = session(open(button), *resolve.toTypedArray(), generated, initialize = opensDocuments)
+		assertEquals(
+			/** The import of the component isn't a use, its `label` is written by the parent and read by the markup. */
+			listOf("1 usage", "2 usages", "1 usage"),
+			resolve.indices.map { counted.result(10 + it).jsonObject.getValue("command").jsonObject.getValue("title").jsonPrimitive.content },
+		)
+		val shown = counted.single { it["method"]?.jsonPrimitive?.content == "window/showDocument" }
+		val written = Path.of(URI(shown.getValue("params").jsonObject.getValue("uri").jsonPrimitive.content))
+		assertEquals("Button.js.kt", written.name)
+		assertTrue("fun Button(" in written.readText())
+
+		/** A click on a count opens the next use. */
+		val data = lenses[2].jsonObject.getValue("data")
+		val click = request(3, "workspace/executeCommand") {
+			put("command", "lithe.server.showUsage")
+			putJsonArray("arguments") { add(data) }
+		}
+		val opened = session(open(button), click, initialize = opensDocuments).single { it["method"]?.jsonPrimitive?.content == "window/showDocument" }
+		assertEquals(app.toUri().toString(), opened.getValue("params").jsonObject.getValue("uri").jsonPrimitive.content)
+	}
+
+	@Test
+	fun anEditorWithACommandForPlacesGetsThemWithTheCount() {
+		val listing: JsonObjectBuilder.() -> Unit = { putJsonObject("initializationOptions") { put("referencesCommand", "lithe.showReferences") } }
+		val lenses = session(open(button), document(1, "textDocument/codeLens", button), initialize = listing).result(1).jsonArray
+		/** It can't open files, so no lens leads to the generated code. */
+		assertEquals(3, lenses.size)
+		val resolved = session(open(button), request(2, "codeLens/resolve") { lenses.first().jsonObject.forEach { (key, value) -> put(key, value) } }, initialize = listing)
+		val command = resolved.result(2).jsonObject.getValue("command").jsonObject
+		assertEquals("lithe.showReferences", command.getValue("command").jsonPrimitive.content)
+		assertEquals(1, command.getValue("arguments").jsonArray[2].jsonArray.size)
+	}
+
 	@Test
 	fun anUnknownRequestIsAnError() {
 		val answer = session(request(1, "textDocument/moniker") {}).single { it["id"]?.jsonPrimitive?.content == "1" }
@@ -454,6 +592,14 @@ class LanguageServerTest {
 					outline(source)
 					hints(read, project, Span(0, source.content.length))
 					signature(read, project, middle)
+					entries(read)
+					scriptDeclarations(read)
+					folds(edited)
+					selections(edited, middle)
+					selections(edited, source.content.length)
+					colors(source)
+					fixes(read, compile(source).diagnostics, Span(0, source.content.length)) { sequenceOf(read) }
+					compile(source).component?.css?.let(::formatCss)
 					try {
 						prepareRename(read, project, middle)
 					} catch (_: RenameRefused) {

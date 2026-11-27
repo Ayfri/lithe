@@ -2,7 +2,7 @@ package io.github.ayfri.lithe.lsp.features
 
 import io.github.ayfri.lithe.compiler.DiagnosticCode
 import io.github.ayfri.lithe.compiler.Span
-import io.github.ayfri.lithe.compiler.compile
+import io.github.ayfri.lithe.lsp.Analyzed
 import io.github.ayfri.lithe.lsp.Diagnostic
 import io.github.ayfri.lithe.lsp.DocumentDiagnosticParams
 import io.github.ayfri.lithe.lsp.DocumentDiagnosticReport
@@ -16,6 +16,7 @@ import io.github.ayfri.lithe.lsp.WorkspaceDocumentDiagnosticReport
 import kotlinx.serialization.json.JsonPrimitive
 import java.nio.file.Path
 import kotlin.io.path.extension
+import io.github.ayfri.lithe.compiler.Diagnostic as CompilerDiagnostic
 
 private const val ERROR = 1
 private const val WARNING = 2
@@ -23,21 +24,26 @@ private const val WARNING = 2
 private const val UNNECESSARY = 1
 private val UNNEEDED = setOf(DiagnosticCode.UnusedDeclaration, DiagnosticCode.UnusedProp, DiagnosticCode.UnusedSelector)
 
+/** What an editor underlines of a diagnostic: a span can cover a whole element, only its first line is. */
+fun underlined(diagnostic: CompilerDiagnostic): Span {
+	val content = diagnostic.source.content
+	val lineEnd = content.indexOf('\n', diagnostic.span.start).let { if (it < 0) content.length else it }
+	return Span(diagnostic.span.start, minOf(diagnostic.span.end, lineEnd))
+}
+
+/** [diagnostic] as the protocol writes it. */
+fun Analyzed.published(diagnostic: CompilerDiagnostic) = Diagnostic(
+	positions.range(underlined(diagnostic)),
+	diagnostic.message,
+	if (diagnostic.warning) WARNING else ERROR,
+	code = diagnostic.code?.id,
+	tags = listOf(UNNECESSARY).takeIf { diagnostic.code in UNNEEDED },
+)
+
 /** The errors and warnings a build reports for [path]. */
 fun Session.diagnose(path: Path): List<Diagnostic> {
 	val file = workspace.analyze(path)
-	return compile(file.source, file.options).diagnostics.map { diagnostic ->
-		val content = diagnostic.source.content
-		/** A span can cover a whole element, only its first line is underlined. */
-		val lineEnd = content.indexOf('\n', diagnostic.span.start).let { if (it < 0) content.length else it }
-		Diagnostic(
-			file.positions.range(Span(diagnostic.span.start, minOf(diagnostic.span.end, lineEnd))),
-			diagnostic.message,
-			if (diagnostic.warning) WARNING else ERROR,
-			code = diagnostic.code?.id,
-			tags = listOf(UNNECESSARY).takeIf { diagnostic.code in UNNEEDED },
-		)
-	}
+	return file.compiled.diagnostics.map { file.published(it) }
 }
 
 /** Sends the diagnostics of the open files to an editor that doesn't ask for them. */

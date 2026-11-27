@@ -8,7 +8,7 @@ run the same server.
 
 | Feature | What it covers |
 |---------|----------------|
-| Errors and warnings | The ones of the Lithe compiler that a build prints, as you type. Editors that ask for diagnostics get those of every `.lithe` file of the workspace, the others those of the open files. |
+| Errors and warnings | The ones of the Lithe compiler that a build prints, as you type. An editor that asks for the diagnostics of the workspace, such as VS Code, gets those of every `.lithe` file, the others those of the open files. |
 | Completion | Components (adding their import), HTML elements, local markup and end tags after `<`. Props, rest attributes, attributes, events and directives in a tag. Blocks after `@`. The names in scope in Kotlin, including the `${...}` of a style block. Class names, properties, at-rules and pseudo-classes in a style block. Import paths. |
 | Hover | Components, props and declarations with their documentation comment and how often they are used. HTML, CSS and events, with their [Baseline](https://web.dev/baseline) status, flagging what is newer than Lithe's browser target. The Kotlin standard library and browser APIs, see [Documentation](#documentation). |
 | Inlay hints | The type of `state(...)` literals and of page values such as `window.innerWidth()`. The type of the `it` or parameter of a listener, `@mount` or `window.onkeydown { }`. What a multi-line `derived` or `effect` block follows. The parameter names of literal arguments. What a long element or block closes. |
@@ -16,6 +16,32 @@ run the same server.
 | Rename | Components (with their file), props, script and markup declarations and the classes of a style block, in every file that names them. See [Rename](#rename). |
 | Navigation | Definition, declaration, references, highlights of the uses in the file, and editing a start and end tag together (VS Code). |
 | Highlighting | Semantic tokens for components, blocks and the Kotlin of the script, the markup and the style values. HTML tags and attributes keep the colors of the editor's grammar. |
+| Quick fixes | See [Quick fixes](#quick-fixes). |
+| Structure view | The script with its top-level declarations, the tree of the markup and the rules of the style blocks, which breadcrumbs use too. |
+| Folding | Elements, blocks, comments, imports, the Kotlin blocks of the script and style rules, the closing line staying visible. |
+| Expand selection | From the word to the file, through strings, brackets, tag contents, elements and blocks. |
+| Colors | A swatch next to each color of a style block or a `style` attribute, and a color picker where the editor has one for servers. See [Limits](#limits). |
+| Code lenses | How often the component, its props and the declarations of its script are used, and links to [the generated code](#generated-code). |
+
+## Quick fixes
+
+| Warning or name | Fix |
+|-----------------|-----|
+| A declaration or a prop nothing uses | Removes it with its documentation comment. A prop a parent passes stays. |
+| A `state` nothing writes | Makes it a plain `val`. |
+| A value computed once | Reads it `by derived { }`. |
+| A misspelled event, such as `@onClick` | Writes the event it looks like. |
+| An `<img>` without `alt` | Adds `alt=""`, which marks a decorative image. |
+| A selector that matches nothing | Removes it, or wraps it in `:global(...)`. |
+| A component, or a top-level declaration of a `.kt` file, that isn't imported | Adds its import. |
+
+A fix of a declaration isn't offered when another one shares its line, such as `val a = 1; val b = 2`.
+
+## Generated code
+
+The lenses at the top of a component open the Kotlin it compiles to for the browser and for static rendering, and its CSS, with the options its module
+builds with. The files are written to the `lithe/generated` folder of the temporary folder of the system, as they are when the lens is clicked. In the CSS,
+a `const val` shows as `${NAME}` because the Kotlin compiler inlines it, and the rules are indented for reading.
 
 ## Documentation
 
@@ -42,7 +68,11 @@ renames its file, which needs an editor that supports file operations in edits.
 - Kotlin code isn't checked by the server: its errors come from a build, see [Compiler errors](development.md#compiler-errors). Handing it to
   [kotlin-lsp](https://github.com/Kotlin/kotlin-lsp) isn't possible because kotlin-lsp imports Gradle and Maven projects, not Kotlin toolchain ones.
 - Members of values are never completed, and navigation doesn't reach them, because that needs their types.
-- Formatting, code actions, code lenses, outline, folding and workspace symbols aren't supported.
+- Formatting, refactorings other than rename, workspace symbols and call hierarchies aren't supported.
+- `lab()`, `lch()`, `color()` and the colors computed from a variable or another color get no swatch of their own.
+- IntelliJ IDEA paints the swatches but opens no color picker, because its client never asks a server how to write a color.
+- IntelliJ IDEA doesn't ask for lenses again when another file changes, so a count there can be old until its file changes. A click on a count opens the
+  next use, one per click. VS Code lists them all.
 - Only files on disk are served. A file belongs to the nearest folder with a `module.yaml`, which gives it the components of that module and of the modules
   it depends on. A file outside any module is read on its own.
 - A change reads the modules that hold the changed file again, so answers get slower as those modules grow.
@@ -52,12 +82,16 @@ server starts:
 
 | Request               | Time    |
 |-----------------------|---------|
-| Errors after a change | 41 ms   |
-| Completion            | 3.7 ms  |
-| Highlighting          | 0.8 ms  |
+| Errors after a change | 48 ms   |
+| Completion            | 4.2 ms  |
+| Highlighting          | 0.9 ms  |
 
 The first request after a change reads the changed module again: the errors in this table, or a completion that arrives before them, which then takes about
-50 ms. A server that starts answers its first request after about 0.5 s, and takes about 0.3 s to report the errors of the first file.
+50 ms. A server that starts answers its first request after about 0.6 s, and takes about 0.4 s to report the errors of the first file.
+
+With the whole repository open, an editor that asks again for errors, highlighting, inlay hints, structure, folding, colors, fixes and every lens after a
+change gets all of them after 54 ms on the 46 lines of the `components` example and 108 ms on the 472 lines of the `tasks` one, medians of 30 warm rounds
+on the `App.lithe` of each.
 
 ## Build the server
 

@@ -46,6 +46,15 @@ internal class Stylesheet(
 ) {
 	private val targets = selectors.flatMap { it.targets }
 
+	/** The CSS before the Kotlin compiler inlines its constants, each written `${NAME}`. */
+	val css
+		get() = segments.joinToString("") { segment ->
+			when (segment) {
+				is CssSegment.Literal -> segment.text
+				is CssSegment.Constant -> segment.value.items.joinToString(" ") { "\${${it.code}}" }
+			}
+		}
+
 	/** True when a scoped selector could match the element, which then carries the scope class. */
 	fun scopes(element: ElementNode) = targets.any { it.matches(element) }
 }
@@ -101,7 +110,7 @@ internal class StyleCompiler(
 		} else {
 			if (head.isEmpty()) diagnostics.error(rule.span, "a rule of the style block has no selector")
 			val list = collapse(head).replace(COMBINATOR_SPACES, "$1")
-			constantsOnly(prelude, if (context.global || context.keyframes) list else scopeList(list, selectorSpans(rule)))
+			constantsOnly(prelude, if (context.global || context.keyframes) list else scopeList(list, selectorSpans(text, scanner, rule)))
 			literal("{")
 			items(rule.items, context.copy(nested = true))
 		}
@@ -213,50 +222,6 @@ internal class StyleCompiler(
 			.joinToString("") { if (it.length == 1 && it[0] in " >+~") it else scopeCompound(it, targets) }
 		if (targets.isNotEmpty()) selectors += ScopedSelector(spans[index], targets)
 		scoped
-	}
-
-	/** Where each selector of the list a rule starts with is written, the comments and blanks around it aside. */
-	private fun selectorSpans(rule: CssItem.Rule): List<Span> {
-		val spans = ArrayList<Span>()
-		var from = -1
-		var to = -1
-		var depth = 0
-		var pos = rule.span.start
-		while (pos < rule.brace) {
-			val char = text[pos]
-			if (text.startsWith("/*", pos)) {
-				pos = text.indexOf("*/", pos + 2) + 2
-				continue
-			}
-			if (char == ',' && depth == 0) {
-				spans += Span(from, to)
-				from = -1
-			} else if (!char.isWhitespace()) {
-				if (from < 0) from = pos
-				when (char) {
-					'(', '[' -> depth++
-					')', ']' -> depth--
-					'\\' -> pos++
-					'"', '\'' -> pos = quoteEnd(pos)
-					'$' -> if (text[pos + 1] == '{') pos = scanner.closing(pos + 1)
-				}
-				to = pos + 1
-			}
-			pos++
-		}
-		spans += Span(from, to)
-		return spans
-	}
-
-	/** The quote that closes the CSS string opened at [open], whose `${...}` may hold quotes. */
-	private fun quoteEnd(open: Int): Int {
-		var pos = open + 1
-		while (text[pos] != text[open]) {
-			if (text[pos] == '\\') pos++
-			else if (text.startsWith("\${", pos)) pos = scanner.closing(pos + 1)
-			pos++
-		}
-		return pos
 	}
 
 	private fun scopeCompound(compound: String, targets: MutableList<SelectorTarget>): String {

@@ -2,13 +2,16 @@ package io.github.ayfri.lithe.lsp
 
 import io.github.ayfri.lithe.compiler.CompileOptions
 import io.github.ayfri.lithe.compiler.LitheSource
+import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.editor.Component
 import io.github.ayfri.lithe.compiler.editor.Declaration
 import io.github.ayfri.lithe.compiler.editor.EditorFile
 import io.github.ayfri.lithe.compiler.editor.FileIndex
 import io.github.ayfri.lithe.compiler.editor.KotlinFile
 import io.github.ayfri.lithe.compiler.editor.Project
+import io.github.ayfri.lithe.compiler.editor.SymbolId
 import io.github.ayfri.lithe.compiler.editor.index
+import io.github.ayfri.lithe.compiler.editor.scriptDeclarations
 import io.github.ayfri.lithe.workspace.LitheModules
 import io.github.ayfri.lithe.workspace.loadModules
 import java.nio.file.FileVisitResult
@@ -20,6 +23,7 @@ import java.nio.file.attribute.FileTime
 import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.name
+import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.pathString
 import kotlin.io.path.readText
 
@@ -32,6 +36,10 @@ class Analyzed(val file: EditorFile, val options: CompileOptions, val project: P
 	val source get() = file.source
 	val positions by lazy { Positions(source) }
 	val index by lazy { index(file, project) }
+	/** Shared by the diagnostics and the fixes, which an editor asks for again each time the caret moves. */
+	val compiled by lazy { compile(source, options) }
+	/** Every lens of the file looks its declaration up here. */
+	val declarations by lazy { scriptDeclarations(index) }
 }
 
 /**
@@ -143,13 +151,20 @@ class Workspace(private val documents: Documents) {
 	fun files(): List<Path> = ((found ?: search().also { found = it }) + documents.paths.filter { it.extension == "lithe" }).distinct()
 
 	/**
-	 * The index of every file that can name [declaration]: the ones that write its name, in the modules that see the file declaring it. A callback such as
-	 * `onValueChange` writes the name of its prop with another case.
+	 * The index of every file that can name [declaration]: the ones that write its name, in the modules that see the file declaring it. What a component
+	 * declares in its script or markup is only seen there, and a parent that passes a prop names the component too. A callback such as `onValueChange`
+	 * writes the name of its prop with another case.
 	 */
 	fun indexes(declaration: Declaration): Sequence<FileIndex> {
 		val declaring = declaration.file.key
+		if (declaration.id is SymbolId.Declared && declaring.endsWith(".lithe")) return sequenceOf(analyze(Path.of(declaring)).index)
+		val component = (declaration.id as? SymbolId.OfProp)?.let { Path.of(it.file).nameWithoutExtension }
 		return files().asSequence()
-			.filter { it.pathString == declaring || read(it).contains(declaration.text, ignoreCase = true) }
+			.filter { file ->
+				if (file.pathString == declaring) return@filter true
+				val text = read(file)
+				text.contains(declaration.text, ignoreCase = true) && (component == null || component in text)
+			}
 			.map(::analyze)
 			.filter { it.file.key == declaring || it.project.componentOf(declaring) != null || it.project.kotlin.any { file -> file.file.key == declaring } }
 			.map { it.index }

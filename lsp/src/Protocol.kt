@@ -184,7 +184,12 @@ val PROTOCOL = Json {
 	val isPreferred: Boolean = false,
 )
 
-@Serializable data class CodeLens(val range: Range, val command: Command)
+/** A lens without a [command] is resolved from its [data] once it shows. */
+@Serializable data class CodeLens(val range: Range, val command: Command? = null, val data: JsonElement? = null)
+
+@Serializable data class ExecuteCommandParams(val command: String, val arguments: List<JsonElement> = emptyList())
+
+@Serializable data class ShowDocumentParams(val uri: String, val takeFocus: Boolean = true, val selection: Range? = null)
 
 @Serializable data class CallHierarchyItem(
 	val name: String,

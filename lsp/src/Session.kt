@@ -27,6 +27,7 @@ class RequestFailed(message: String, val code: Int = REQUEST_FAILED) : Exception
 		const val NOT_INITIALIZED = -32002
 		const val CANCELLED = -32800
 		const val REQUEST_FAILED = -32803
+		const val CONTENT_MODIFIED = -32801
 	}
 }
 
@@ -44,6 +45,9 @@ class Client(private val capabilities: JsonElement?, val name: String, private v
 	val refreshesDiagnostics = supports("workspace", "diagnostics", "refreshSupport")
 	val refreshesTokens = supports("workspace", "semanticTokens", "refreshSupport")
 	val refreshesHints = supports("workspace", "inlayHint", "refreshSupport")
+	val refreshesLenses = supports("workspace", "codeLens", "refreshSupport")
+	/** Whether the server can open a file in the editor. */
+	val showsDocuments = supports("window", "showDocument", "support")
 	val watchesFiles = supports("workspace", "didChangeWatchedFiles", "dynamicRegistration")
 	val renamesFiles = (at("workspace", "workspaceEdit", "resourceOperations") as? kotlinx.serialization.json.JsonArray)
 		?.any { it.jsonPrimitive.contentOrNull == "rename" } == true
@@ -99,6 +103,7 @@ class Session(private val rpc: JsonRpc) {
 		if (client.pullsDiagnostics && client.refreshesDiagnostics) call("workspace/diagnostic/refresh")
 		if (client.refreshesTokens) call("workspace/semanticTokens/refresh")
 		if (client.refreshesHints) call("workspace/inlayHint/refresh")
+		if (client.refreshesLenses) call("workspace/codeLens/refresh")
 	}
 
 	/** A request of the server, whose answer it ignores. */

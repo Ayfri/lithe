@@ -4,12 +4,15 @@ import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.editor.Component
 import io.github.ayfri.lithe.compiler.editor.WebDocumentation
 import io.github.ayfri.lithe.lsp.features.assistance
+import io.github.ayfri.lithe.lsp.features.codeActions
+import io.github.ayfri.lithe.lsp.features.codeLenses
 import io.github.ayfri.lithe.lsp.features.diagnostics
 import io.github.ayfri.lithe.lsp.features.highlighting
 import io.github.ayfri.lithe.lsp.features.navigation
 import io.github.ayfri.lithe.lsp.features.publishDiagnostics
 import io.github.ayfri.lithe.lsp.features.renaming
 import io.github.ayfri.lithe.lsp.features.serverCapabilities
+import io.github.ayfri.lithe.lsp.features.structure
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -50,6 +53,9 @@ class LanguageServer(input: InputStream, output: OutputStream, private val docum
 		navigation(session)
 		assistance(session)
 		renaming(session)
+		structure(session)
+		codeActions(session)
+		codeLenses(session)
 	}
 
 	/** Messages read ahead, where a cancellation of a request waiting its turn is found. */

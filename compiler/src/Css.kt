@@ -19,6 +19,50 @@ internal sealed interface CssItem {
 	data class Statement(val pieces: List<CssPiece>, override val span: Span) : CssItem
 }
 
+/** Where each selector of the list [rule] starts with is written, the comments and blanks around it aside. [text] has to compile. */
+internal fun selectorSpans(text: String, scanner: KotlinScanner, rule: CssItem.Rule): List<Span> {
+	/** The quote that closes the CSS string opened at [open], whose `${...}` may hold quotes. */
+	fun quoteEnd(open: Int): Int {
+		var pos = open + 1
+		while (text[pos] != text[open]) {
+			if (text[pos] == '\\') pos++
+			else if (text.startsWith("\${", pos)) pos = scanner.closing(pos + 1)
+			pos++
+		}
+		return pos
+	}
+
+	val spans = ArrayList<Span>()
+	var from = -1
+	var to = -1
+	var depth = 0
+	var pos = rule.span.start
+	while (pos < rule.brace) {
+		val char = text[pos]
+		if (text.startsWith("/*", pos)) {
+			pos = text.indexOf("*/", pos + 2) + 2
+			continue
+		}
+		if (char == ',' && depth == 0) {
+			spans += Span(from, to)
+			from = -1
+		} else if (!char.isWhitespace()) {
+			if (from < 0) from = pos
+			when (char) {
+				'(', '[' -> depth++
+				')', ']' -> depth--
+				'\\' -> pos++
+				'"', '\'' -> pos = quoteEnd(pos)
+				'$' -> if (text[pos + 1] == '{') pos = scanner.closing(pos + 1)
+			}
+			to = pos + 1
+		}
+		pos++
+	}
+	spans += Span(from, to)
+	return spans
+}
+
 /** Reads the CSS of a style block into rules and statements, comments dropped. It checks structure only, the browser checks the rest. */
 internal class CssParser(private val text: String, private val scanner: KotlinScanner, private val diagnostics: Diagnostics, content: Span) {
 	private var pos = content.start

@@ -29,6 +29,13 @@ fun serverCapabilities(client: Client) = buildJsonObject {
 	put("referencesProvider", true)
 	put("documentHighlightProvider", true)
 	put("linkedEditingRangeProvider", true)
+	put("documentSymbolProvider", true)
+	put("foldingRangeProvider", true)
+	put("selectionRangeProvider", true)
+	put("colorProvider", true)
+	putJsonObject("codeActionProvider") { putJsonArray("codeActionKinds") { add(QUICK_FIX) } }
+	putJsonObject("codeLensProvider") { put("resolveProvider", true) }
+	putJsonObject("executeCommandProvider") { putJsonArray("commands") { listOf(SHOW_GENERATED, SHOW_USAGE).forEach { add(it) } } }
 	putJsonObject("renameProvider") { put("prepareProvider", true) }
 	putJsonObject("semanticTokensProvider") {
 		putJsonObject("legend") {
