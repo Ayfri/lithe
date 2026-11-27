@@ -50,12 +50,12 @@ class Component(val file: EditorFile) {
 
 private val PACKAGE = Regex("(?m)^package[ \\t]+([\\w.`]+)")
 
-/** The top-level declarations of a `.kt` file. */
-class KotlinFile(val file: EditorFile, project: Project) {
+/** The top-level declarations of a `.kt` file, which its text alone tells: they stay good until it changes. */
+class KotlinFile(val file: EditorFile) {
 	val packageName = PACKAGE.find(file.content)?.groupValues?.get(1)?.replace("`", "").orEmpty()
 
 	val declarations: List<Declaration> by lazy {
-		val builder = IndexBuilder(file, project)
+		val builder = IndexBuilder(file, Project(emptyList()))
 		val top = builder.scope(Span(0, file.content.length), null)
 		KotlinResolver(builder, top.span).run {
 			hoist(top)
@@ -66,15 +66,19 @@ class KotlinFile(val file: EditorFile, project: Project) {
 	}
 }
 
-/** What the files of a build can name: its [components] and the declarations of its `.kt` [files]. */
-class Project(val components: List<Component>, files: List<EditorFile> = emptyList()) {
-	val kotlin: List<KotlinFile> = files.map { KotlinFile(it, this) }
+/**
+ * What the files of a build can name: its [components] and the declarations of its `.kt` [files], which [read] parses. A server gives back the ones it
+ * already parsed, since the sources of the runtime alone take most of the time of a project.
+ */
+class Project(val components: List<Component>, files: List<EditorFile> = emptyList(), read: (EditorFile) -> KotlinFile = ::KotlinFile) {
+	val kotlin: List<KotlinFile> = files.map(read)
 	private val componentsByFile = components.associateBy { it.file.key }
 	val componentsByName = components.associateBy { it.qualifiedName }
 	val kotlinByName: Map<String, Declaration> by lazy {
 		buildMap {
+			/** The common declaration, which has the documentation, comes before the ones of the platforms. */
 			for (file in kotlin) for (declaration in file.declarations) {
-				put(qualified(file.packageName, declaration.text), declaration)
+				putIfAbsent(qualified(file.packageName, declaration.text), declaration)
 			}
 		}
 	}

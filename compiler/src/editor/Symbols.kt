@@ -76,6 +76,7 @@ class Call(val callee: SymbolId?, val name: Span, val parens: Span, val argument
 /** Everything the names of [file] stand for. [occurrences] are in order. */
 class FileIndex(
 	val file: EditorFile,
+	val project: Project,
 	val declarations: Map<SymbolId, Declaration>,
 	val occurrences: List<Occurrence>,
 	val tokens: List<Token>,

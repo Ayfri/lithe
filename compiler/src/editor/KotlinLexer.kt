@@ -1,5 +1,6 @@
 package io.github.ayfri.lithe.compiler.editor
 
+import io.github.ayfri.lithe.compiler.HARD_KEYWORDS
 import io.github.ayfri.lithe.compiler.KotlinScanner.Companion.isIdentifierPart
 import io.github.ayfri.lithe.compiler.KotlinScanner.Companion.isIdentifierStart
 import io.github.ayfri.lithe.compiler.Span
@@ -14,12 +15,6 @@ internal class Lexeme(val kind: LexKind, val start: Int, val end: Int, val text:
 
 	override fun toString() = "$kind `$text`"
 }
-
-/** The hard keywords, which never name anything. Soft ones like `by` or `data` are identifiers whose role depends on where they stand. */
-private val HARD_KEYWORDS = (
-	"as break class continue do else false for fun if in interface is null object package return super this throw true try typealias typeof val var " +
-		"when while"
-	).split(' ').toSet()
 
 /** Longest first, so that `===` isn't read as `==` and `=`. */
 private val SYMBOLS = listOf(

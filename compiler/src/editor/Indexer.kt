@@ -43,6 +43,7 @@ import io.github.ayfri.lithe.compiler.VariableNode
 import io.github.ayfri.lithe.compiler.WhenNode
 import io.github.ayfri.lithe.compiler.changeCallback
 
+private const val RUNTIME = "io.github.ayfri.lithe"
 private val BLOCK_KEYWORD = Regex("(?<![\\w])@(?:if|else|for|when|key|await|pending|catch|html|raw|val|fun)\\b")
 private val WORD = Regex("[^\\s\"'{}]+")
 private val CSS_CLASS = Regex("\\.(-?[A-Za-z_][\\w-]*)")
@@ -94,6 +95,10 @@ private class Indexer(private val file: EditorFile, private val project: Project
 		val sibling = builder.scope(whole, wildcard)
 		val top = builder.scope(whole, sibling)
 
+		/** The generated code imports the runtime, whose declarations a component names without an import. */
+		for ((name, declaration) in project.kotlinByName) {
+			if (name == "$RUNTIME.${declaration.text}") builder.name(wildcard, declaration.text, declaration.id, 0)
+		}
 		for (component in project.components.filter { it.source.packageName == packageName }) builder.name(sibling, component.name, component.id, 0)
 		builder.name(sibling, own.name, own.id, 0)
 		for (kotlin in project.kotlin.filter { it.packageName == packageName }) {

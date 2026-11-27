@@ -6,7 +6,7 @@ package io.github.ayfri.lithe.compiler
  * the JVM, so they are browser code like the rest.
  */
 internal object BrowserValues {
-	private val STAND_INS = mapOf(
+	val STAND_INS = mapOf(
 		"window.innerWidth" to "0", "window.innerHeight" to "0", "window.scrollX" to "0.0", "window.scrollY" to "0.0",
 		"document.hidden" to "false", "document.body.clientWidth" to "0", "document.body.clientHeight" to "0",
 	)

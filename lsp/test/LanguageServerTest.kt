@@ -14,8 +14,14 @@ import io.github.ayfri.lithe.compiler.editor.hover
 import io.github.ayfri.lithe.compiler.editor.index
 import io.github.ayfri.lithe.compiler.editor.outline
 import io.github.ayfri.lithe.compiler.editor.tokens
-import kotlinx.serialization.json.Json
+import io.github.ayfri.lithe.compiler.Span
+import io.github.ayfri.lithe.compiler.editor.RenameRefused
+import io.github.ayfri.lithe.compiler.editor.WebDocumentation
+import io.github.ayfri.lithe.compiler.editor.hints
+import io.github.ayfri.lithe.compiler.editor.prepareRename
+import io.github.ayfri.lithe.compiler.editor.signature
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -76,8 +82,8 @@ class LanguageServerTest {
 	}
 
 	/** Runs the server on [messages], the handshake around them, and returns what it sends. */
-	private fun session(vararg messages: JsonObject): List<JsonObject> {
-		val sent = listOf(request(0, "initialize") {}) + messages + listOf(request(99, "shutdown") {}, notification("exit") {})
+	private fun session(vararg messages: JsonObject, initialize: JsonObjectBuilder.() -> Unit = {}): List<JsonObject> {
+		val sent = listOf(request(0, "initialize", initialize)) + messages + listOf(request(99, "shutdown") {}, notification("exit") {})
 		val input = ByteArrayOutputStream()
 		val writer = JsonRpc(ByteArray(0).inputStream(), input)
 		sent.forEach(writer::write)
@@ -152,6 +158,29 @@ class LanguageServerTest {
 		)
 	}
 
+	/** The way IntelliJ IDEA asks for diagnostics. */
+	@Test
+	fun anEditorThatAsksForDiagnosticsGetsThemOnceUntilTheyChange() {
+		val capabilities: JsonObjectBuilder.() -> Unit = {
+			putJsonObject("capabilities") { putJsonObject("textDocument") { putJsonObject("diagnostic") {} } }
+		}
+		fun pull(id: Int, previous: String? = null) = request(id, "textDocument/diagnostic") {
+			putJsonObject("textDocument") { put("uri", app.toUri().toString()) }
+			previous?.let { put("previousResultId", it) }
+		}
+		val broken = APP.replace("data-kind=\"primary\"", "href=\"/\"")
+		val first = session(open(app, broken), pull(1), initialize = capabilities).result(1).jsonObject
+		assertEquals("full", first.getValue("kind").jsonPrimitive.content)
+		val message = first.getValue("items").jsonArray.first().jsonObject.getValue("message").jsonPrimitive.content
+		assertEquals("`<Button>` has no prop `href`, and `<button>`, which takes its other attributes, has no attribute of that name", message)
+
+		val known = first.getValue("resultId").jsonPrimitive.content
+		val sent = session(open(app, broken), pull(1, known), change(app, APP), pull(2, known), initialize = capabilities)
+		assertEquals("unchanged", sent.result(1).jsonObject.getValue("kind").jsonPrimitive.content)
+		assertEquals("full", sent.result(2).jsonObject.getValue("kind").jsonPrimitive.content)
+		assertTrue(sent.none { it["method"]?.jsonPrimitive?.content == "textDocument/publishDiagnostics" })
+	}
+
 	@Test
 	fun aPropAddedToAnOpenComponentChangesTheFilesThatUseIt() {
 		val broken = APP.replace("data-kind=\"primary\"", "kind=\"primary\"")
@@ -194,7 +223,7 @@ class LanguageServerTest {
 		val labels = (imported.result(1) as JsonArray).map { it.jsonObject.label() }
 		assertTrue(labels.containsAll(listOf("label", "disabled", "@click", "class")), "$labels")
 		assertTrue("href" !in labels)
-		assertTrue("Button(label: String, *attributes: Attributes<HTMLButtonElement>)" in imported.result(2).toString())
+		assertTrue("prop val label: String\\n*prop val attributes: Attributes<HTMLButtonElement>" in imported.result(2).toString())
 		/** The component is colored, the `<p>` and `<img>` tags are left to the grammar of the editor. */
 		val project = Project(listOf(Component(LitheSource("src/ui/Button.lithe", BUTTON))))
 		val colored = tokens(index(EditorFile("app", LitheSource("src/App.lithe", APP)), project))
@@ -267,9 +296,136 @@ class LanguageServerTest {
 		assertEquals(button, Path.of(URI(imported.result(1).jsonObject.getValue("uri").jsonPrimitive.content)))
 	}
 
+	private fun rename(id: Int, file: Path, line: Int, character: Int, newName: String) = request(id, "textDocument/rename") {
+		putJsonObject("textDocument") { put("uri", file.toUri().toString()) }
+		putJsonObject("position") {
+			put("line", line)
+			put("character", character)
+		}
+		put("newName", newName)
+	}
+
+	/** [text] with the `TextEdit`s of the protocol. */
+	private fun edited(file: Path, text: String, edits: JsonElement): String {
+		val positions = Positions(LitheSource("src/${file.name}", text))
+		return edits.jsonArray.map { PROTOCOL.decodeFromJsonElement<TextEdit>(it) }.sortedByDescending { positions.offset(it.range.start) }
+			.fold(text) { done, edit -> done.replaceRange(positions.offset(edit.range.start), positions.offset(edit.range.end), edit.newText) }
+	}
+
+	private fun List<JsonObject>.changes(id: Int, file: Path) = result(id).jsonObject.getValue("changes").jsonObject.getValue(file.toUri().toString())
+
+	@Test
+	fun aPropIsRenamedInEveryFileThatNamesIt() {
+		val sent = session(open(app), open(button), rename(1, button, 3, 11, "text"))
+		assertEquals(BUTTON.replace("label", "text"), edited(button, BUTTON, sent.changes(1, button)))
+		assertEquals(APP.replace("label=", "text="), edited(app, APP, sent.changes(1, app)))
+	}
+
+	@Test
+	fun aShorthandKeepsTheNameThatDoesNotChange() {
+		val text = APP.replace("</script>", "\tval label = \"Save\"\n</script>").replace("label=\"Save\"", "{label}")
+		val sent = session(open(app, text), open(button), rename(1, app, 2, 6, "title"), rename(2, button, 3, 11, "text"))
+		assertEquals(text.replace("val label", "val title").replace("{label}", "label={title}"), edited(app, text, sent.changes(1, app)))
+		assertEquals(text.replace("{label}", "text={label}"), edited(app, text, sent.changes(2, app)))
+	}
+
+	@Test
+	fun aRenamedComponentRenamesItsFile() {
+		val capabilities: JsonObjectBuilder.() -> Unit = {
+			putJsonObject("capabilities") {
+				putJsonObject("workspace") { putJsonObject("workspaceEdit") { putJsonArray("resourceOperations") { add("rename") } } }
+			}
+		}
+		/** The file of the button isn't open, which its edit says with a null version. */
+		val sent = session(open(app), rename(1, app, 4, 3, "Action"), request(2, "workspace/diagnostic") {}, initialize = capabilities)
+		val reports = sent.result(2).jsonObject.getValue("items").jsonArray.map { it.jsonObject }
+		assertEquals(2, reports.count { "version" in it })
+		val changes = sent.result(1).jsonObject.getValue("documentChanges").jsonArray.map { it.jsonObject }
+		assertTrue(changes.dropLast(1).all { "version" in it.getValue("textDocument").jsonObject })
+		assertEquals(APP.replace("Button", "Action"), edited(app, APP, changes.first().getValue("edits")))
+		val moved = changes.last()
+		assertEquals(button.resolveSibling("Action.lithe"), Path.of(URI(moved.getValue("newUri").jsonPrimitive.content)))
+	}
+
+	@Test
+	fun aRenameThatWouldChangeWhatANameStandsForIsRefused() {
+		val text = "<script kotlin>\n\tval first = 1\n\tval second = 2\n</script>\n\n<p>{first} {second}</p>"
+		val sent = session(open(app, text), rename(1, app, 1, 6, "second"), rename(2, app, 1, 6, "fun"), rename(3, app, 5, 1, "div"))
+		for (id in 1..3) {
+			val answer = sent.single { it["id"]?.jsonPrimitive?.content == "$id" }
+			assertEquals(-32803, answer.getValue("error").jsonObject.int("code"), "$answer")
+		}
+	}
+
+	@Test
+	fun hintsAndSignaturesNameWhatTheCodeLeavesOut() {
+		val text = "<script kotlin>\n\tvar count by state(0)\n</script>\n\n@fun row(name: String, size: Int) {\n\t<li>{name}</li>\n}\n\n" +
+			"<button @click={ println(it); count++ }>{count}</button>\n<ul>@row(\"a\", 2)</ul>\n<p>@row(\"b\", </p>"
+		val sent = session(
+			open(app, text),
+			request(1, "textDocument/inlayHint") {
+				putJsonObject("textDocument") { put("uri", app.toUri().toString()) }
+				putJsonObject("range") {
+					putJsonObject("start") { put("line", 0); put("character", 0) }
+					putJsonObject("end") { put("line", 20); put("character", 0) }
+				}
+			},
+			at(2, "textDocument/signatureHelp", app, 10, 13),
+		)
+		val labels = sent.result(1).jsonArray.map { it.jsonObject.getValue("label").jsonPrimitive.content }
+		/** The call still being written has the hint of what it already holds. */
+		assertEquals(listOf(": Int", "it: PointerEvent ->", "name:", "size:", "name:"), labels)
+		val signature = sent.result(2).jsonObject
+		assertEquals(1, signature.int("activeParameter"))
+		assertEquals("row(name: String, size: Int)", signature.getValue("signatures").jsonArray.single().jsonObject.getValue("label").jsonPrimitive.content)
+	}
+
+	@Test
+	fun hintsSayWhatReactiveBlocksFollowAndWhatPageValuesAre() {
+		val runtime = EditorFile("Listeners.kt", LitheSource("Listeners.kt", "package io.github.ayfri.lithe.dom\n\nfun Window.onkeydown(handler: (KeyboardEvent) -> Unit) = add(handler)\n"))
+		val source = "<script kotlin>\n\tvar count by state(0)\n\tvar last by state(0)\n\tvar other by state(0)\n\tval width by window.innerWidth()\n" +
+			"\teffect {\n\t\tlast = count\n\t\tuntracked { println(other) }\n\t\tqueueMicrotask { println(other) }\n" +
+			"\t\twindow.setTimeout({ println(other) }, 10)\n\t}\n\twindow.onkeydown { println(it) }\n</script>\n"
+		val file = EditorFile("App", LitheSource("src/App.lithe", source))
+		val project = Project(listOf(Component(file)), listOf(runtime))
+		val found = hints(index(file, project), project, Span(0, source.length)).map { it.label }
+		assertEquals(listOf(": Int", ": Int", ": Int", ": Int", "follows count", "it: KeyboardEvent ->"), found)
+	}
+
+	/** Without an IDE, a documentation that answers with what it is asked tells which type each member is looked up on. */
+	@Test
+	fun membersAreLookedUpOnTheTypeTheFileTells() {
+		val source = "<script kotlin>\n\timport web.dom.document\n\n\tval name: String = load()\n\tvar items by state(listOf(\"a\"))\n" +
+			"\tname.isBlank()\n\titems.first()\n\tdocument.title\n\tload().size\n</script>\n\n<button @click={it.clientX}></button>"
+		val file = EditorFile("App", LitheSource("src/App.lithe", source))
+		val project = Project(listOf(Component(file)))
+		val web = object : WebDocumentation {
+			override fun member(receiver: String?, name: String) = "$receiver.$name"
+		}
+		val index = index(file, project)
+		val found = listOf("isBlank", "first", "title", "size", "clientX").map { hover(index, project, source.indexOf(it) + 1, web)?.markdown }
+		assertEquals(listOf("String.isBlank", "List.first", "Document.title", "null.size", "PointerEvent.clientX"), found)
+	}
+
+	@Test
+	fun theMarksOfAStringTemplateAreColoredLikeOperators() {
+		val source = "<script kotlin>\n\tval name = \"a\"\n\tval greeting = \"Hi \$name and \${name}\${name}!\"\n</script>"
+		val file = EditorFile("App", LitheSource("src/App.lithe", source))
+		val line = source.indexOf("\"Hi")
+		val colored = tokens(index(file, Project(listOf(Component(file))))).filter { it.span.start >= line && it.span.end <= source.indexOf("\n</script>") }
+			.map { "${source.substring(it.span.start, it.span.end)}:${it.type.protocolName}" }
+		assertEquals(
+			listOf(
+				"\"Hi :string", "\$:operator", "name:variable", " and :string", "\${:operator", "name:variable", "}:operator", "\${:operator",
+				"name:variable", "}:operator", "!\":string",
+			),
+			colored,
+		)
+	}
+
 	@Test
 	fun anUnknownRequestIsAnError() {
-		val answer = session(request(1, "textDocument/rename") {}).single { it["id"]?.jsonPrimitive?.content == "1" }
+		val answer = session(request(1, "textDocument/moniker") {}).single { it["id"]?.jsonPrimitive?.content == "1" }
 		assertEquals(-32601, answer.getValue("error").jsonObject.int("code"))
 	}
 
@@ -296,6 +452,12 @@ class LanguageServerTest {
 					definition(read, project, middle)
 					highlights(read, project, middle)
 					outline(source)
+					hints(read, project, Span(0, source.content.length))
+					signature(read, project, middle)
+					try {
+						prepareRename(read, project, middle)
+					} catch (_: RenameRefused) {
+					}
 				} catch (failure: Throwable) {
 					throw AssertionError("$file cut at $end fails: $failure", failure)
 				}
@@ -308,7 +470,7 @@ class LanguageServerTest {
 		val modules = Files.walk(Path.of("..", "examples"), 3).use { files -> files.filter { it.name == "module.yaml" }.map { it.parent.toAbsolutePath().normalize() }.toList() }
 		assertTrue(modules.size > 15)
 		for (module in modules) {
-			val workspace = Workspace(emptyMap())
+			val workspace = Workspace(Documents())
 			for (entry in LitheModules(loadModules(module)).sources) {
 				val file = workspace.analyze(entry.file)
 				val errors = compile(file.source, file.options).diagnostics.filterNot { it.warning }

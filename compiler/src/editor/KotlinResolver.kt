@@ -27,7 +27,7 @@ internal class KotlinResolver(private val builder: IndexBuilder, span: Span) {
 		for (lexeme in lex(content, span)) {
 			when (lexeme.kind) {
 				LexKind.Comment -> builder.token(lexeme.span, TokenType.Comment)
-				LexKind.Text -> builder.token(lexeme.span, TokenType.Text)
+				LexKind.Text -> string(lexeme)
 				LexKind.Number -> builder.token(lexeme.span, TokenType.Number)
 				LexKind.Keyword -> builder.token(lexeme.span, TokenType.Keyword)
 				LexKind.Annotation -> builder.token(lexeme.span, TokenType.Annotation)
@@ -40,6 +40,19 @@ internal class KotlinResolver(private val builder: IndexBuilder, span: Span) {
 
 	fun run(scope: ScopeNames) {
 		while (at < lexemes.size) step(scope)
+	}
+
+	/**
+	 * Colors a piece of a string. The `$`, `${` and `}` around the code of a template get the color of operators: a piece that goes on after a template
+	 * starts with its `}`, and one that leads to a template ends with its `$` or `${`.
+	 */
+	private fun string(piece: Lexeme) {
+		var start = piece.start
+		if (piece.text.startsWith('}')) builder.token(Span(start, ++start), TokenType.Operator)
+		val marker = if (piece.text.endsWith("\${")) 2 else if (piece.text.endsWith('$')) 1 else 0
+		val end = piece.end - marker
+		if (marker > 0) builder.token(Span(end, piece.end), TokenType.Operator)
+		if (end > start) builder.token(Span(start, end), TokenType.Text)
 	}
 
 	/** The `(...)` of a call of [callee], which the code starts with. */

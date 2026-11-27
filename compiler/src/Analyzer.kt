@@ -184,7 +184,7 @@ class Analyzer(
 	private fun checkProps(props: List<Prop>) {
 		val names = HashSet<String>()
 		for (prop in props) if (!names.add(prop.name)) diagnostics.error(prop.span, "duplicate prop `${prop.name}`")
-		for (prop in props.filter { it.name in BLOCK_PROPS && isMarkupType(it.type.code) }) {
+		for (prop in props.filter { it.name in BLOCK_NAMES && isMarkupType(it.type.code) }) {
 			diagnostics.error(prop.span, "a children prop can't be called `${prop.name}` because `@${prop.name}` is a block, rename it")
 		}
 		for (prop in props.filter { it.mutable }) {
@@ -519,9 +519,6 @@ class Analyzer(
 
 	private companion object {
 		val COMPONENT_NAME = Regex("[A-Z][A-Za-z0-9_]*")
-		val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Key", "Await", "Head", "Ui", "Markup")
-		/** The blocks a children prop could otherwise be named like. */
-		val BLOCK_PROPS = setOf("key", "await", "pending", "catch")
 		val UPPERCASE = Regex("[A-Z]")
 		/** `::name` or `receiver::name`. */
 		val REFERENCE = Regex("(?:([A-Za-z_]\\w*)\\s*)?::\\s*([A-Za-z_]\\w*)")
@@ -533,8 +530,6 @@ class Analyzer(
 			"(?:(?:private|internal)\\s+)?(?:val|var)\\s+([A-Za-z_]\\w*)\\s*" +
 				"(?::\\s*((?:[A-Za-z_]\\w*\\.)*[A-Z]\\w*)(?:<[^=]*>)?\\??\\s*(?:=|by\\b|$)|=\\s*(?:[a-z]\\w*\\.)*([A-Z]\\w*)\\s*(?:<[^()]*>)?\\()",
 		)
-		/** The `@` words of the markup, which `@fun` can't take. */
-		val BLOCK_NAMES = setOf("key", "await", "pending", "catch", "html", "raw")
 		val HEAD_ELEMENTS = setOf("title", "meta", "link", "script", "style")
 		val META_KEYS = setOf("name", "property", "http-equiv")
 		val HEAD_KEYS = META_KEYS + "rel"
@@ -587,6 +582,12 @@ class Analyzer(
 		)
 	}
 }
+
+/** The names of the runtime's node functions, which a component can't take. */
+internal val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Key", "Await", "Head", "Ui", "Markup")
+
+/** The `@` words of the markup that aren't Kotlin keywords, which neither `@fun` nor a children prop can take. */
+internal val BLOCK_NAMES = setOf("key", "await", "pending", "catch", "html", "raw")
 
 /** `val name = ` at the start of the condition of an `@if` or of the subject of an `@when`. */
 internal val VAL_BINDING = Regex("^\\s*val\\s+([A-Za-z_]\\w*)\\s*(:[^=]*?)?\\s*=(?!=)\\s*")

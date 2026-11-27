@@ -8,32 +8,56 @@ run the same server.
 
 | Feature | What it covers |
 |---------|----------------|
-| Errors and warnings | The ones of the Lithe compiler that a build prints, for every open component, as you type. A change to one component updates the files that use it. |
-| Completion after `<` | The components, adding the import of one that isn't in scope, the HTML elements, local markup, and the end tag of the element still open. |
-| Completion in a tag | The props of a component and, when it has a [rest prop](syntax.md#rest-prop), the attributes and events its element takes. The attributes, events and directives of an HTML element. |
-| Completion after `@` | The blocks, as snippets, and the local markup `@name()` renders. |
-| Go to definition | A component tag, a prop given to a component, and `@name`. |
-| Hover | The signature of a component, the declaration of a prop, the type of an event. |
-| Highlighting | Semantic tokens for components, blocks and the Kotlin of the script and the markup. HTML tags and attributes keep the colors of the editor's grammar. |
+| Errors and warnings | The ones of the Lithe compiler that a build prints, as you type. Editors that ask for diagnostics get those of every `.lithe` file of the workspace, the others those of the open files. |
+| Completion | Components (adding their import), HTML elements, local markup and end tags after `<`. Props, rest attributes, attributes, events and directives in a tag. Blocks after `@`. The names in scope in Kotlin, including the `${...}` of a style block. Class names, properties, at-rules and pseudo-classes in a style block. Import paths. |
+| Hover | Components, props and declarations with their documentation comment and how often they are used. HTML, CSS and events, with their [Baseline](https://web.dev/baseline) status, flagging what is newer than Lithe's browser target. The Kotlin standard library and browser APIs, see [Documentation](#documentation). |
+| Inlay hints | The type of `state(...)` literals and of page values such as `window.innerWidth()`. The type of the `it` or parameter of a listener, `@mount` or `window.onkeydown { }`. What a multi-line `derived` or `effect` block follows. The parameter names of literal arguments. What a long element or block closes. |
+| Signature help | The parameters of `@fun`s and script functions while a call is written. |
+| Rename | Components (with their file), props, script and markup declarations and the classes of a style block, in every file that names them. See [Rename](#rename). |
+| Navigation | Definition, declaration, references, highlights of the uses in the file, and editing a start and end tag together (VS Code). |
+| Highlighting | Semantic tokens for components, blocks and the Kotlin of the script, the markup and the style values. HTML tags and attributes keep the colors of the editor's grammar. |
+
+## Documentation
+
+Hovers and completion read the documentation a JetBrains IDE ships, from its installation:
+
+- the MDN pages of HTML, SVG, CSS, DOM events and browser APIs (CC-BY-SA 2.5, Mozilla),
+- the sources of the Kotlin standard library, for its KDoc.
+
+The server finds the IDE that started it. Another editor gives the folder of an installation in the `ideHome` initialization option. Without an IDE, hovers
+describe the declarations of the build, and link HTML to MDN. The server logs where it reads from when it starts.
+
+A member such as `name.isBlank()` is looked up on the type of the value when the file tells it: a written type, a literal, a global of the page, or the `it`
+of a listener. Otherwise the hover shows the extensions of the most common types, and nothing for a name the build declares itself. Kotlin types are only known
+to the Kotlin compiler.
+
+## Rename
+
+A rename is refused when the new name isn't an identifier, when it would change what another name stands for, and for what Lithe doesn't see whole: a
+declaration of a `.kt` file, a library import without `as`, a global style class, or a class whose name also appears in a Kotlin string. Renaming a component
+renames its file, which needs an editor that supports file operations in edits.
 
 ## Limits
 
-- Kotlin code isn't checked, completed or navigated: its errors come from a build, see [Compiler errors](development.md#compiler-errors). Handing it to
+- Kotlin code isn't checked by the server: its errors come from a build, see [Compiler errors](development.md#compiler-errors). Handing it to
   [kotlin-lsp](https://github.com/Kotlin/kotlin-lsp) isn't possible because kotlin-lsp imports Gradle and Maven projects, not Kotlin toolchain ones.
-- Rename, find usages, formatting and signature help aren't supported.
+- Members of values are never completed, and navigation doesn't reach them, because that needs their types.
+- Formatting, code actions, code lenses, outline, folding and workspace symbols aren't supported.
 - Only files on disk are served. A file belongs to the nearest folder with a `module.yaml`, which gives it the components of that module and of the modules
   it depends on. A file outside any module is read on its own.
-- Every change reads the sources of those modules again, so answers get slower as a project grows.
+- A change reads the modules that hold the changed file again, so answers get slower as those modules grow.
 
-On the `components` example (7 components, 111 lines), with a Ryzen 5 3600 and Java 25, medians over 30 warm requests, in two runs:
+On the `components` example (7 components, 111 lines), with a Ryzen 5 3600, Java 25 and the documentation of an IDE, medians of 60 warm requests over two
+server starts:
 
-| Request             | Time   |
-|---------------------|--------|
-| Errors after a change | 41 ms  |
-| Completion          | 1.6 ms |
-| Highlighting        | 1.2 ms |
+| Request               | Time    |
+|-----------------------|---------|
+| Errors after a change | 41 ms   |
+| Completion            | 3.7 ms  |
+| Highlighting          | 0.8 ms  |
 
-A server that starts answers its first request after about 250 ms, and takes about 270 ms to report the errors of the first file.
+The first request after a change reads the changed module again: the errors in this table, or a completion that arrives before them, which then takes about
+50 ms. A server that starts answers its first request after about 0.5 s, and takes about 0.3 s to report the errors of the first file.
 
 ## Build the server
 
@@ -41,9 +65,9 @@ A server that starts answers its first request after about 250 ms, and takes abo
 ./kotlin package -m lsp -f executable-jar
 ```
 
-The jar is `build/tasks/_lsp_executableJarJvm/lsp-jvm-executable.jar` and runs on Java 17 or newer. Give an editor a copy of it, so building the repository
-never touches the jar of a running server. The jar in `build/tasks/_lsp_jarJvm` holds the classes of the server without the libraries they need, and stops
-with `NoClassDefFoundError`.
+The jar is `build/tasks/_lsp_executableJarJvm/lsp-jvm-executable.jar` and runs on Java 17 or newer. Give an editor a copy of it: a server reads its jar as it
+runs, so writing over the jar of a running server crashes it. The jar in `build/tasks/_lsp_jarJvm` holds the classes of the server without the libraries they
+need, and stops with `NoClassDefFoundError`.
 
 ## VS Code
 
@@ -52,7 +76,7 @@ The extension in `editors/vscode` starts the server and declares the `.lithe` la
 ```shell
 cd editors/vscode
 bun install
-bun run server   # packages the server and copies it into the extension
+bun run server   # packages the server and copies it into the extension, once no server runs from it
 bun run build
 ```
 
@@ -63,8 +87,8 @@ Then run `Developer: Install Extension from Location...` from the command palett
 | `lithe.javaHome`   | The JDK that runs the server. Empty uses `JAVA_HOME`, then `java` from the `PATH`.        |
 | `lithe.server.jar` | Another server jar than the one in the extension.                                        |
 
-Its grammar colors the markup, and the Kotlin of the `<script kotlin>` block and of the `{...}` values when an installed extension provides a Kotlin
-grammar.
+Its grammar colors the markup, and the Kotlin of the `<script kotlin>` block, of the `{...}` values and of the `${...}` of a style block when an installed
+extension provides a Kotlin grammar.
 
 ## IntelliJ IDEA
 
@@ -81,6 +105,11 @@ IntelliJ IDEA 2026.3 connects to the server without a plugin. In **Settings | La
 The configuration belongs to the project, which has to be trusted. In this repository, the copy `bun run server` writes for VS Code,
 `editors/vscode/server/lithe-lsp.jar`, serves IntelliJ IDEA too.
 
-The colors come from the grammar of the VS Code extension: add the `editors/vscode` folder in **Settings | Editor | TextMate Bundles**. `*.lithe` must
-not be a pattern of the HTML file type (**Settings | Editor | File Types**), because IntelliJ IDEA then reads a component as HTML and reports its
-components, `{...}` values and `@` blocks as errors.
+The grammar colors come from the VS Code extension: add the `editors/vscode` folder in **Settings | Editor | TextMate Bundles**. The IDE loads a bundle when
+it starts, so after a change of the grammar, clear the checkbox of the bundle, apply, and select it again. `*.lithe` must not be a pattern of the HTML file
+type (**Settings | Editor | File Types**), because IntelliJ IDEA then reads a component as HTML and reports its components, `{...}` values and `@` blocks as
+errors.
+
+IntelliJ IDEA paints the tokens of a server with the generic colors of the color scheme: components get the color of functions, and annotations the color of
+keywords. A server can't use the colors of a plugin, such as the one of Compose calls, paint a background, or color the code of a hover beyond what the
+IDE's Kotlin lexer does.

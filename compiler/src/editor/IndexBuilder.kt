@@ -3,7 +3,7 @@ package io.github.ayfri.lithe.compiler.editor
 import io.github.ayfri.lithe.compiler.Span
 
 /** Collects what the readers of the script, the markup and the styles of [file] find. */
-internal class IndexBuilder(val file: EditorFile, private val project: Project) {
+internal class IndexBuilder(val file: EditorFile, val project: Project) {
 	val declarations = HashMap<SymbolId, Declaration>()
 	val occurrences = ArrayList<Occurrence>()
 	val tokens = ArrayList<Token>()
@@ -83,5 +83,5 @@ internal class IndexBuilder(val file: EditorFile, private val project: Project) 
 		if (!declaration.mutable && (declaration.kind == SymbolKind.Value || declaration.kind == SymbolKind.Prop)) add(TokenModifier.Readonly)
 	}
 
-	fun build() = FileIndex(file, declarations, occurrences.sortedBy { it.span.start }, tokens, scopes, calls)
+	fun build() = FileIndex(file, project, declarations, occurrences.sortedBy { it.span.start }, tokens, scopes, calls)
 }

@@ -31,6 +31,9 @@ internal sealed interface CursorContext {
 
 	/** After the `.` of a selector of a style block. */
 	data class ClassName(override val replace: Span) : CursorContext
+
+	/** A property, an at-rule or a pseudo-class of a style block. */
+	data class Css(override val replace: Span, val kind: CssKind) : CursorContext
 }
 
 /** The start tag an offset is in: its [name] and the text between the name and the offset, [inValue] inside a quoted or braced value. */
@@ -100,6 +103,31 @@ private fun unclosed(content: String, offset: Int): String? {
 	return open.lastOrNull()
 }
 
+private val CSS_PROPERTY = Regex("^\\s*([A-Za-z-]*)$")
+private val CSS_AT_RULE = Regex("(?:^|\\s)@([A-Za-z-]*)$")
+private val CSS_PSEUDO = Regex("[^\\s:]?(::?)([A-Za-z-]*)$")
+/** In the Kotlin of a `${...}` still open, or at the name of a `$name`. */
+private val CSS_CODE = Regex("\\$(?:\\{[^}]*|(?:[A-Za-z_]\\w*)?)$")
+
+/** What the CSS that starts at [from] expects at [offset]: a property inside a rule, a selector, Kotlin, or a value, which nothing completes. */
+private fun style(content: String, from: Int, offset: Int): CursorContext? {
+	val css = content.substring(from, offset)
+	if (CSS_CODE.containsMatchIn(css)) return expression(content, offset, open = false)
+	/** What is written since the last rule or declaration ended. */
+	val segment = css.substring(maxOf(css.lastIndexOf('{'), css.lastIndexOf(';'), css.lastIndexOf('}')) + 1)
+	fun replacing(written: String) = Span(offset - written.length, offset)
+	CSS_AT_RULE.find(segment)?.let { return CursorContext.Css(replacing(it.groupValues[1]), CssKind.AtRule) }
+	val inside = css.count { it == '{' } > css.count { it == '}' }
+	CSS_PROPERTY.find(segment)?.takeIf { inside }?.let { return CursorContext.Css(replacing(it.groupValues[1]), CssKind.Property) }
+	/** A `property: value` has a space or the start of the line after its colon, a pseudo-class is glued to its selector. */
+	val declaration = inside && Regex("^\\s*[A-Za-z-]+\\s*:").containsMatchIn(segment) && !segment.trimStart().startsWith('&')
+	if (declaration) return null
+	CSS_PSEUDO.find(segment)?.let {
+		return CursorContext.Css(replacing(it.groupValues[2]), if (it.groupValues[1] == "::") CssKind.PseudoElement else CssKind.PseudoClass)
+	}
+	return CLASS_PREFIX.find(segment)?.let { CursorContext.ClassName(replacing(it.groupValues[1])) }
+}
+
 /** A name of Kotlin code that ends at [offset], null after a `.`: members need types, which only the Kotlin compiler knows. */
 private fun expression(content: String, offset: Int, open: Boolean): CursorContext.Expression? {
 	val word = WORD_PREFIX.find(content.substring(0, offset))?.value.orEmpty()
@@ -130,8 +158,7 @@ internal fun cursorContext(source: LitheSource, offset: Int): CursorContext? {
 	if (raw != null) {
 		val (tag, attributes) = raw.destructured
 		return when {
-			tag == "style" -> CLASS_PREFIX.find(before)?.takeIf { before.substring(before.lastIndexOf('\n') + 1, it.range.first).none { char -> char == ':' } }
-				?.let { CursorContext.ClassName(Span(offset - it.groupValues[1].length, offset)) }
+			tag == "style" -> style(content, raw.groups[3]!!.range.first, offset)
 			attributes.trim() != "kotlin" -> null
 			else -> IMPORT.find(before)?.let { CursorContext.ImportPath(Span(offset - it.groupValues[1].length, offset)) }
 				?: expression(content, offset, open = false)
