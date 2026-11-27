@@ -60,10 +60,11 @@ internal fun escapeKotlin(text: String) = buildString {
 	}
 }
 
-private val KEYWORDS = setOf(
-	"as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface", "is", "null", "object", "package", "return", "super",
-	"this", "throw", "true", "try", "typealias", "typeof", "val", "var", "when", "while",
-)
+/** The hard keywords, which never name anything. Soft ones like `by` or `data` are identifiers whose role depends on where they stand. */
+internal val HARD_KEYWORDS = (
+	"as break class continue do else false for fun if in interface is null object package return super this throw true try typealias typeof val var " +
+		"when while"
+	).split(' ').toSet()
 
 /** A name as a Kotlin identifier, hard keywords get backticks. */
-internal fun identifier(name: String) = if (name in KEYWORDS) "`$name`" else name
+internal fun identifier(name: String) = if (name in HARD_KEYWORDS) "`$name`" else name

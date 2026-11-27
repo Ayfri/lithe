@@ -1,4 +1,4 @@
-package io.github.ayfri.lithe.builder
+package io.github.ayfri.lithe.workspace
 
 import java.nio.file.Files
 import kotlin.io.path.createDirectories

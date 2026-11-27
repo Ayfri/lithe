@@ -17,13 +17,15 @@ class CompileOptions(
 
 /**
  * The Kotlin of a component: [js] runs in the browser and [jvm] renders it at build time. [stylesheet] names the constant of [jvm] that holds the CSS,
- * null without a style block. [inert] is null for a component that needs the browser, and otherwise names the components it renders, see [inertUses].
- * [jsMap] and [jvmMap] tell where the lines of [js] and [jvm] come from, null without source maps.
+ * and [css] is that CSS with each constant the Kotlin compiler inlines written `${NAME}`, both null without a style block. [inert] is null for a component
+ * that needs the browser, and otherwise names the components it renders, see [inertUses]. [jsMap] and [jvmMap] tell where the lines of [js] and [jvm]
+ * come from, null without source maps.
  */
 class CompiledComponent(
 	val js: String,
 	val jvm: String,
 	val stylesheet: String?,
+	val css: String?,
 	val inert: Set<String>?,
 	val jsMap: SourceMap?,
 	val jvmMap: SourceMap?,
@@ -54,6 +56,7 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	val stylesheet = if (file.styles.isEmpty()) null
 	else StyleCompiler(source.content, scanner, diagnostics, options.constants, scopeClass("${options.module}/${source.id}")).compile(file.styles)
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
+	if (stylesheet != null) lintStyles(source, file.markup, stylesheet, diagnostics)
 
 	val (js, jvm) = listOf(Platform.Js, Platform.Jvm).map {
 		val code = Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics, options.sourceMaps).emit()
@@ -62,5 +65,5 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
 	val inert = inertUses(file, script, stylesheet)
 	val styles = stylesheet?.let { stylesName(source) }
-	return CompileResult(diagnostics.list, CompiledComponent(js.first, jvm.first, styles, inert, js.second, jvm.second))
+	return CompileResult(diagnostics.list, CompiledComponent(js.first, jvm.first, styles, stylesheet?.css, inert, js.second, jvm.second))
 }

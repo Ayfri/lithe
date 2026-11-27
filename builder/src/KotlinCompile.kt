@@ -2,6 +2,7 @@
 
 package io.github.ayfri.lithe.builder
 
+import io.github.ayfri.lithe.workspace.KotlinModule
 import org.jetbrains.kotlin.buildtools.api.BuildOperation
 import org.jetbrains.kotlin.buildtools.api.CompilationResult
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi

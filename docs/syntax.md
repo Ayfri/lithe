@@ -548,6 +548,8 @@ Blocks start with `@`, take a Kotlin expression in parentheses, and use Kotlin b
 its DOM nodes instead of rebuilding them, and two items can't share a key. Without a key an item is identified by its position. The `@else` block of a
 `@for` shows while there is no item. It takes no condition.
 
+An item that moves loses the focus it holds, because the browser takes it from an element that leaves its place.
+
 `@key (value)` builds its content again from scratch each time the value changes, compared with `equals`: new elements, new component state, and effects
 that start over. Use it when a component must forget what it holds, like a form that moves to another user.
 
@@ -797,6 +799,10 @@ content into the page's head, and values that read state update in the browser w
 
 The `<style>` block is CSS scoped to the component: its selectors only match elements written in this component's markup, not the ones of child
 components. The compiler scopes selectors at build time and writes the CSS to a static stylesheet, so no style code runs in the browser.
+
+A selector with a part that matches no element of the markup never applies, and the compiler warns about it. A part stays quiet when the Kotlin of the file
+may add its class or id while the page runs: it names it, or reads `classList` or `className`. For elements the markup doesn't write, such as the ones of a
+child component, of `@html` or of a `.kt` file that adds classes, write [`:global(...)`](#scope-escapes).
 
 ### Kotlin values in CSS
 

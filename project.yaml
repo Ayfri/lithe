@@ -24,6 +24,9 @@ modules:
   - examples/features/tags
   - examples/features/templates
   - examples/hello
+  - examples/tasks
   - examples/todo
+  - lsp
   - runtime
   - runtime-compose
+  - workspace

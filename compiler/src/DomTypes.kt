@@ -89,6 +89,9 @@ internal object DomTypes {
 	/** The type of the `target` of an event heard on a [tag] element. */
 	fun target(tag: String) = if (tag in OWN_TARGET) element(tag) else "web.events.EventTarget"
 
+	/** Every event browsers send to elements. */
+	val events: Set<String> get() = LISTENABLE + PROPERTYLESS
+
 	/** The HTML elements whose type is [type], `HTMLTableCellElement` for `td` and `th`. */
 	fun tags(type: String): Set<String> = ELEMENTS.filterValues { it.substringAfter('.') == type }.keys
 

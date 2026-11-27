@@ -2,7 +2,7 @@ package io.github.ayfri.lithe.devserver
 
 import io.github.ayfri.lithe.builder.KotlinJsBuild
 import io.github.ayfri.lithe.builder.Toolchain
-import io.github.ayfri.lithe.builder.loadModules
+import io.github.ayfri.lithe.workspace.loadModules
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.nio.file.Files
 import java.nio.file.Path

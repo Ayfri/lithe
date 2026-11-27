@@ -12,6 +12,7 @@ toolchain and a JDK into the user cache. `kotlin.module-template.yaml` sets the 
 | `./kotlin run -m cli -- examples/todo`    | Build the static site of an app, see [Static sites](#static-sites). |
 | `./kotlin build -m hello -v release`      | Link the `hello` example, see [Browser target](runtime.md#browser-target). |
 | `./kotlin run -m devserver -- --module examples/todo` | Serve `todo` with live reload, see [Dev server](dev-server.md). |
+| `./kotlin run -m devserver -- --module examples/tasks` | Serve the task app. |
 | `./kotlin show modules`                   | List the modules.                       |
 | `./kotlin show dependencies --module=runtime` | Print the resolved dependency graph. |
 
@@ -134,10 +135,11 @@ download and run esbuild.
 
 ## End to end tests
 
-The `e2e` module builds each example of `examples/features/` and `examples/todo`, compares the page and the stylesheet with `e2e/goldens/`, and drives the
-page in a headless Chrome:
+The `e2e` module builds each example of `examples/features/`, `examples/tasks` and `examples/todo`, compares the page and the stylesheet with
+`e2e/goldens/`, and drives the page in a headless Chrome:
 
-- The page hydrates without changing the server DOM: the server nodes stay in the page, with the same text and attributes.
+- The page hydrates without changing the server DOM: the server nodes stay in the page, with the same text and attributes. A page that reads the browser
+  as it starts, like `tasks` with its storage, only drops what its code replaces.
 - The interactions of each feature update the page, and the page reports no error.
 - A keyed list follows 400 seeded random inserts, removals and reorders, and keeps the node of every item that stays.
 - A server page altered on the way (missing, extra or different nodes and texts, within what [hydration](runtime.md#hydration) repairs) ends up with the

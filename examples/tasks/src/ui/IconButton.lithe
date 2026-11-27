@@ -1,0 +1,30 @@
+<script kotlin>
+	import web.html.HTMLButtonElement
+
+	/** The name of the button, read by screen readers and shown as a tooltip. */
+	prop val label: String
+	prop val icon: String
+	*prop val attributes: Attributes<HTMLButtonElement>
+</script>
+
+<button class="icon" type="button" aria-label={label} title={label} {*attributes}>
+	<Icon path={icon} />
+</button>
+
+<style>
+	.icon {
+		display: grid;
+		place-items: center;
+		inline-size: 2rem;
+		block-size: 2rem;
+		padding: 0;
+		border: 0;
+		border-radius: 4px;
+		background: none;
+		color: var(--faint);
+		cursor: pointer;
+
+		&:hover { background: var(--hover); color: var(--ink); }
+		&:disabled { visibility: hidden; }
+	}
+</style>

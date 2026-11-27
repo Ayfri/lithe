@@ -733,6 +733,27 @@ class EmitterTest {
 		assertContains(own.jvm, "val width by window.innerWidth()")
 	}
 
+	/** A browser ends the element at `</script` followed by whitespace, `/` or `>` only. */
+	@Test
+	fun rawTextCanNameATagThatStartsLikeItsOwn() {
+		val markup = "<div><script>let tags = \"</scripts>\"</script></div>"
+		assertContains(compiled(markup).jvm, "<script>let tags = \\\"</scripts>\\\"</script>")
+		assertTrue(errors("<script>\"</script/\"</script>").isNotEmpty())
+	}
+
+	@Test
+	fun aChildrenPropCantBeNamedLikeABlock() {
+		for (name in listOf("key", "html", "raw")) {
+			assertContains(errors("<script kotlin>\nprop val $name: @Markup () -> Unit\n</script>").single(), "`@$name` is a block")
+		}
+	}
+
+	@Test
+	fun typeArgumentsStayInTheirArgumentOfLocalMarkup() {
+		val js = compiled("@fun row(map: Map<String, Int>) { <b>{map}</b> }\n@row(mapOf<String, Int>())").js
+		assertContains(js, "row({ mapOf<String, Int>() })")
+	}
+
 	@Test
 	fun commentsCanBeLeftOutOfThePage() {
 		val markup = "<!-- top -->\n<div>a <!-- inside --> b</div>\n<C><!-- content --></C>\n@if (x) { <!-- branch --><i></i> }"

@@ -1,0 +1,64 @@
+<script kotlin>
+	import web.timers.clearTimeout
+	import web.timers.setTimeout
+
+	prop val message: String
+	prop val undo: () -> Unit
+	prop val dismiss: () -> Unit
+
+	var held by state(false)
+
+	/**
+	 * It leaves on its own, but stays while the pointer or the focus is on it. The delay is a number of milliseconds because `Duration` adds 2 KB (Brotli)
+	 * to the client.
+	 */
+	effect {
+		val leave = dismiss
+		if (!held) {
+			val timer = setTimeout({ leave() }, 8_000)
+			onDispose { clearTimeout(timer) }
+		}
+	}
+</script>
+
+<div class="toast" @pointerenter={held = true} @pointerleave={held = false} @focusin={held = true} @focusout={held = false}>
+	<span>{message}</span>
+	<button id="undo" type="button" @click={undo()}>Undo</button>
+	<IconButton label="Dismiss" icon="M4 4l8 8M12 4l-8 8" class="close" @click={dismiss()} />
+</div>
+
+<style>
+	.toast {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		padding: .5rem .5rem .5rem 1rem;
+		border-radius: 6px;
+		background: var(--ink);
+		color: var(--paper);
+		box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .25);
+
+		& :global(.close) {
+			display: grid;
+			place-items: center;
+			inline-size: 2rem;
+			block-size: 2rem;
+			border: 0;
+			background: none;
+			color: inherit;
+			cursor: pointer;
+		}
+	}
+
+	span { overflow-wrap: anywhere; }
+
+	#undo {
+		border: 1px solid currentColor;
+		border-radius: 4px;
+		padding: .25rem .75rem;
+		background: none;
+		color: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+</style>

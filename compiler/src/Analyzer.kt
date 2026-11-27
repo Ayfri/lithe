@@ -184,7 +184,7 @@ class Analyzer(
 	private fun checkProps(props: List<Prop>) {
 		val names = HashSet<String>()
 		for (prop in props) if (!names.add(prop.name)) diagnostics.error(prop.span, "duplicate prop `${prop.name}`")
-		for (prop in props.filter { it.name in BLOCK_PROPS && isMarkupType(it.type.code) }) {
+		for (prop in props.filter { it.name in BLOCK_NAMES && isMarkupType(it.type.code) }) {
 			diagnostics.error(prop.span, "a children prop can't be called `${prop.name}` because `@${prop.name}` is a block, rename it")
 		}
 		for (prop in props.filter { it.mutable }) {
@@ -298,7 +298,7 @@ class Analyzer(
 	private fun customEventWarning(event: EventAttr) {
 		val name = event.event
 		val meant = name.lowercase().removePrefix("on").takeIf(DomTypes::sends)?.let { ", write `@$it`" }.orEmpty()
-		diagnostics.warning(event.span, "`@$name` only runs for a custom event, because browsers send none called `$name`$meant")
+		diagnostics.warning(event.span, "`@$name` only runs for a custom event, because browsers send none called `$name`$meant", DiagnosticCode.UnknownEvent)
 	}
 
 	/** `@name` without parentheses is text, unless it names markup, whose forgotten parentheses would otherwise show on the page. */
@@ -372,6 +372,7 @@ class Analyzer(
 		if (tag == "img" && element.attributes.none { it.name == "alt" || it is SpreadAttr }) diagnostics.warning(
 			element.span,
 			"`<img>` without `alt` says nothing to screen readers and search engines, `alt=\"\"` marks a decorative image",
+			DiagnosticCode.ImageWithoutAlt,
 		)
 
 		val children = if (tag == "table") insertTbody(element.children) else element.children
@@ -427,15 +428,9 @@ class Analyzer(
 		}
 	}
 
-	/** The component a tag [name] calls, in the order Kotlin resolves it, when it has a rest prop. */
-	private fun resolve(name: String): ComponentProps? {
-		if (components.isEmpty()) return null
-		fun path(import: Import) = import.code.code.removePrefix("import").substringBefore(" as ").trim()
-		imports.firstOrNull { it.simpleName == name }?.let { return components[path(it)] }
-		val own = qualified(source.packageName, name)
-		if (own in components) return components[own]
-		return imports.filter { it.simpleName == "*" }.firstNotNullOfOrNull { components[path(it).removeSuffix("*") + name] }
-	}
+	/** The component a tag [name] calls, when it has a rest prop. */
+	private fun resolve(name: String): ComponentProps? =
+		if (components.isEmpty()) null else resolveComponent(name, imports, source.packageName, components.keys)?.let(components::get)
 
 	/** Spreads, references and raw content stay component attributes, which are errors whether the component has a rest prop or not. */
 	private fun goesToRest(attribute: Attribute, target: ComponentProps): Boolean = when (attribute) {
@@ -525,9 +520,6 @@ class Analyzer(
 
 	private companion object {
 		val COMPONENT_NAME = Regex("[A-Z][A-Za-z0-9_]*")
-		val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Key", "Await", "Head", "Ui", "Markup")
-		/** The blocks a children prop could otherwise be named like. */
-		val BLOCK_PROPS = setOf("key", "await", "pending", "catch")
 		val UPPERCASE = Regex("[A-Z]")
 		/** `::name` or `receiver::name`. */
 		val REFERENCE = Regex("(?:([A-Za-z_]\\w*)\\s*)?::\\s*([A-Za-z_]\\w*)")
@@ -539,8 +531,6 @@ class Analyzer(
 			"(?:(?:private|internal)\\s+)?(?:val|var)\\s+([A-Za-z_]\\w*)\\s*" +
 				"(?::\\s*((?:[A-Za-z_]\\w*\\.)*[A-Z]\\w*)(?:<[^=]*>)?\\??\\s*(?:=|by\\b|$)|=\\s*(?:[a-z]\\w*\\.)*([A-Z]\\w*)\\s*(?:<[^()]*>)?\\()",
 		)
-		/** The `@` words of the markup, which `@fun` can't take. */
-		val BLOCK_NAMES = setOf("key", "await", "pending", "catch", "html", "raw")
 		val HEAD_ELEMENTS = setOf("title", "meta", "link", "script", "style")
 		val META_KEYS = setOf("name", "property", "http-equiv")
 		val HEAD_KEYS = META_KEYS + "rel"
@@ -593,6 +583,12 @@ class Analyzer(
 		)
 	}
 }
+
+/** The names of the runtime's node functions, which a component can't take. */
+internal val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Key", "Await", "Head", "Ui", "Markup")
+
+/** The `@` words of the markup that aren't Kotlin keywords, which neither `@fun` nor a children prop can take. */
+internal val BLOCK_NAMES = setOf("key", "await", "pending", "catch", "html", "raw")
 
 /** `val name = ` at the start of the condition of an `@if` or of the subject of an `@when`. */
 internal val VAL_BINDING = Regex("^\\s*val\\s+([A-Za-z_]\\w*)\\s*(:[^=]*?)?\\s*=(?!=)\\s*")

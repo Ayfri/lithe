@@ -1,0 +1,125 @@
+<script kotlin>
+	import model.Priority
+	import model.Task
+	import model.TaskList
+	import web.html.HTMLInputElement
+
+	prop val lists: List<TaskList>
+	/** The list and due date of a new task, which the view in front decides until another one is picked. */
+	prop val list: Int
+	prop val due: String
+	/** Each new value focuses the title. */
+	prop val focus: Int
+	prop val add: (task: Task) -> Unit
+
+	var title by state("")
+	var priority by state(Priority.Normal)
+	var target by derived { list }
+	var date by derived { due }
+	var input by ref<HTMLInputElement>()
+
+	fun submit() {
+		if (title.isBlank()) return
+		add(Task(0, title.trim(), target, priority = priority, due = date))
+		title = ""
+		priority = Priority.Normal
+		input?.focus()
+	}
+
+	effect {
+		if (focus > 0) input?.focus()
+	}
+</script>
+
+<form @submit={it.preventDefault(); submit()}>
+	<div class="line">
+		<input id="new-task" class="title" @ref={input} value={::title} placeholder="Add a task" aria-label="New task" autocomplete="off"
+			enterkeyhint="done">
+		<button id="add" type="submit" disabled={title.isBlank()}>Add</button>
+	</div>
+	<div class="options">
+		<label>
+			<span>List</span>
+			<select id="new-list" @change={target = it.target.value.toInt()}>
+				@for (item in lists, key = item.id) {
+					<option value={item.id} selected={item.id == target}>{item.name}</option>
+				}
+			</select>
+		</label>
+		<label>
+			<span>Due</span>
+			<input id="new-due" type="date" value={::date}>
+		</label>
+		<label>
+			<span>Priority</span>
+			<select id="new-priority" @change={priority = Priority.valueOf(it.target.value)}>
+				@for (level in Priority.entries, key = level) {
+					<option value={level.name} selected={level == priority}>{level.label}</option>
+				}
+			</select>
+		</label>
+	</div>
+</form>
+
+<style>
+	form {
+		border: 1px solid var(--rule);
+		border-radius: 6px;
+		background: var(--field);
+
+		&:focus-within { border-color: var(--accent); }
+	}
+
+	.line {
+		display: flex;
+		gap: .5rem;
+		padding: .5rem;
+	}
+
+	.title {
+		flex: 1;
+		min-inline-size: 0;
+		border: 0;
+		background: none;
+		font-size: 1rem;
+
+		&:focus-visible { outline: none; }
+	}
+
+	button {
+		border: 0;
+		border-radius: 4px;
+		padding: .4rem 1rem;
+		background: var(--ink);
+		color: var(--paper);
+		font-weight: 600;
+		cursor: pointer;
+
+		&:disabled { background: var(--hover); color: var(--faint); cursor: default; }
+	}
+
+	.options {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .25rem 1.25rem;
+		padding: .4rem .75rem;
+		border-block-start: 1px solid var(--rule);
+		color: var(--faint);
+		font-size: .8125rem;
+	}
+
+	label {
+		display: flex;
+		align-items: center;
+		gap: .4rem;
+	}
+
+	.options :is(select, input) {
+		border: 1px solid transparent;
+		border-radius: 4px;
+		background: none;
+		color: var(--ink);
+
+		&:hover { border-color: var(--rule); }
+	}
+</style>

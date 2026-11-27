@@ -1,0 +1,82 @@
+package io.github.ayfri.lithe.compiler.editor
+
+import io.github.ayfri.lithe.compiler.HTML_ELEMENTS
+
+/** The `@` blocks of the markup: the snippet that writes each, and what it does. */
+internal enum class Block(val word: String, val snippet: String, val usage: String, val description: String) {
+	If("if", "if (\$0) { }", "@if (condition) { } @else if (other) { } @else { }", "Shows the content of the first condition that holds."),
+	Else("else", "else { \$0 }", "@else { }", "The content of an `@if` when no condition holds, or of a `@for` while it has no item."),
+	For(
+		"for", "for (\$0 in items, key = ) { }", "@for (item in items, key = item.id) { }",
+		"One copy of the content per item. With a `key`, an item keeps its nodes when it moves.",
+	),
+	When("when", "when (\$0) { }", "@when (subject) { condition -> { } }", "The content of the first branch that matches, with the conditions of a Kotlin `when`."),
+	Key("key", "key(\$0) { }", "@key(value) { }", "Builds the content again from scratch each time the value changes."),
+	Await(
+		"await", "await (\$0) { } @pending { } @catch (e) { }", "@await (val data = load()) { } @pending { } @catch (e) { }",
+		"The content once a suspending value is there.",
+	),
+	Pending("pending", "pending { \$0 }", "@pending { }", "What an `@await` shows while its value loads."),
+	Catch("catch", "catch (e) { \$0 }", "@catch (e) { }", "What an `@await` shows when loading throws."),
+	Val("val", "val \$0 = ", "@val name = value", "A value of the markup, usable after it in the same block."),
+	Fun("fun", "fun \$0() { }", "@fun name(value: Type) { }", "Local markup, rendered with `@name(...)` anywhere in its block."),
+	Html("html", "html(\$0)", "@html(markup)", "The only child of an element: writes a string as HTML, unescaped."),
+	Raw("raw", "raw { \$0 }", "@raw { }", "Text written as it is, where `{` and `@` mean nothing."),
+}
+
+/** The attributes of an element that Lithe reads itself. */
+internal enum class Directive(val word: String, val snippet: String, val description: String) {
+	Ref("@ref", "@ref={\$0}", "Writes the element into a variable once it is built, and `null` once it leaves."),
+	Mount("@mount", "@mount={ \$0 }", "Runs once the element is in the page, with the element as `it`."),
+	Raw("@raw", "@raw", "The content of the element is text, where `{` and `@` mean nothing."),
+}
+
+/** The values an HTML attribute takes when they are a fixed list, by `element attribute` or `* attribute`. */
+internal val ATTRIBUTE_VALUES: Map<String, List<String>> = listOf(
+	"button type:button reset submit",
+	"input type:button checkbox color date datetime-local email file hidden image month number password radio range reset search submit tel text time url week",
+	"form method:dialog get post",
+	"form enctype:application/x-www-form-urlencoded multipart/form-data text/plain",
+	"img loading:eager lazy",
+	"iframe loading:eager lazy",
+	"img decoding:async auto sync",
+	"img fetchpriority:auto high low",
+	"link fetchpriority:auto high low",
+	"a target:_blank _parent _self _top",
+	"a rel:alternate author bookmark external help license me next nofollow noopener noreferrer prev privacy-policy search tag terms-of-service",
+	"link rel:alternate author canonical dns-prefetch icon manifest modulepreload next preconnect prefetch preload prev search stylesheet",
+	"th scope:col colgroup row rowgroup",
+	"video preload:auto metadata none",
+	"audio preload:auto metadata none",
+	"textarea wrap:hard soft",
+	"ol type:1 a A i I",
+	"* dir:auto ltr rtl",
+	"* contenteditable:false plaintext-only true",
+	"* draggable:false true",
+	"* spellcheck:false true",
+	"* translate:no yes",
+	"* popover:auto hint manual",
+	"* inputmode:decimal email none numeric search tel text url",
+	"* enterkeyhint:done enter go next previous search send",
+	"* autocapitalize:characters none off on sentences words",
+	"* role:alert alertdialog application article banner button cell checkbox columnheader combobox complementary contentinfo definition dialog " +
+		"directory document feed figure form grid gridcell group heading img link list listbox listitem log main marquee math menu menubar menuitem " +
+		"menuitemcheckbox menuitemradio navigation none note option presentation progressbar radio radiogroup region row rowgroup rowheader " +
+		"scrollbar search searchbox separator slider spinbutton status switch tab table tablist tabpanel term textbox timer toolbar tooltip tree " +
+		"treegrid treeitem",
+).associate { entry -> entry.substringBefore(':') to entry.substringAfter(':').split(' ') }
+
+private const val MDN = "https://developer.mozilla.org/docs/Web"
+
+internal fun elementDocumentation(tag: String) = tag.takeIf { it in HTML_ELEMENTS && it != "math" && it != "svg" }?.let {
+	val page = if (it.length == 2 && it[0] == 'h' && it[1].isDigit()) "Heading_Elements" else it
+	"HTML element `<$it>`\n\n[MDN]($MDN/HTML/Reference/Elements/$page)"
+}
+
+internal fun attributeDocumentation(name: String, element: String?, global: Boolean) = when {
+	global -> "HTML attribute `$name`, on every element\n\n[MDN]($MDN/HTML/Reference/Global_attributes/$name)"
+	element != null -> "Attribute `$name` of `<$element>`\n\n[MDN]($MDN/HTML/Reference/Elements/$element#$name)"
+	else -> "Attribute `$name`"
+}
+
+internal fun eventDocumentation(event: String) = "[MDN]($MDN/API/Element/${event}_event)"

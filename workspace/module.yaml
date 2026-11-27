@@ -1,0 +1,13 @@
+product: jvm/lib
+
+apply:
+  - ../kotlin.module-template.yaml
+
+# What builds and the language server read of a project, apart from the builder so the server doesn't ship the Kotlin compiler.
+dependencies:
+  - ../compiler: exported
+
+settings:
+  jvm:
+    # The language server runs on Java 17.
+    release: 17

@@ -5,8 +5,19 @@ data class Span(val start: Int, val end: Int)
 
 data class Position(val line: Int, val column: Int)
 
+/** What a diagnostic is about, for the editors that offer a fix for it. [id] is how a language server names it. */
+enum class DiagnosticCode(val id: String) {
+	ComputedOnce("computed-once"),
+	ImageWithoutAlt("image-without-alt"),
+	UnknownEvent("unknown-event"),
+	UnusedDeclaration("unused-declaration"),
+	UnusedProp("unused-prop"),
+	UnusedSelector("unused-selector"),
+	UnwrittenState("unwritten-state"),
+}
+
 /** An error, or a warning that doesn't stop the compilation, at [span] of [source], printed `src/Counter.lithe:3:12: message`. */
-data class Diagnostic(val source: LitheSource, val span: Span, val message: String, val warning: Boolean = false) {
+data class Diagnostic(val source: LitheSource, val span: Span, val message: String, val warning: Boolean = false, val code: DiagnosticCode? = null) {
 	override fun toString() = source.position(span.start).let { "${source.id}:${it.line}:${it.column}: ${if (warning) "warning: " else ""}$message" }
 }
 
@@ -21,7 +32,7 @@ class Diagnostics(private val source: LitheSource) {
 
 	fun error(span: Span, message: String) = add(Diagnostic(source, span, message))
 
-	fun warning(span: Span, message: String) = add(Diagnostic(source, span, message, warning = true))
+	fun warning(span: Span, message: String, code: DiagnosticCode? = null) = add(Diagnostic(source, span, message, warning = true, code))
 
 	fun add(diagnostic: Diagnostic) {
 		if (diagnostic !in diagnostics) diagnostics += diagnostic

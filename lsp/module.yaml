@@ -1,0 +1,18 @@
+product: jvm/app
+
+apply:
+  - ../kotlin.module-template.yaml
+
+dependencies:
+  - ../compiler
+  - ../workspace
+  - $kotlin.serialization.json
+
+settings:
+  jvm:
+    # Editors start the server with the Java they find, which is often older than the one of the toolchain.
+    release: 17
+  kotlin:
+    serialization:
+      enabled: true
+      version: 1.13.0

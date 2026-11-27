@@ -5,3 +5,8 @@ apply:
 
 test-dependencies:
   - ../runtime
+
+settings:
+  jvm:
+    # The language server runs on Java 17.
+    release: 17

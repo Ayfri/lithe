@@ -1,0 +1,214 @@
+<script kotlin>
+	import model.Board
+	import model.INBOX
+	import model.TaskList
+	import model.View
+
+	prop val board: Board
+	prop val view: View
+	prop val today: String
+	prop val select: (view: View) -> Unit
+	prop val addList: (name: String) -> Unit
+	prop val removeList: (list: TaskList) -> Unit
+	/** `light`, `dark`, or empty to follow the system. */
+	prop var theme: String
+
+	var name by state("")
+
+	fun submit() {
+		if (name.isBlank()) return
+		addList(name.trim())
+		name = ""
+	}
+</script>
+
+@fun entry(target: View) {
+	@val open = board.open(target, today)
+	<button class="entry" type="button" aria-current={if (view == target) "page" else null} @click={select(target)}>
+		<span>{board.name(target)}</span>
+		<span class="count">{if (open > 0) "$open" else ""}</span>
+	</button>
+}
+
+<nav aria-label="Views and lists">
+	<p class="brand">Tasks</p>
+
+	<ul class="views">
+		<li>@entry(View.Today)</li>
+		<li>@entry(View.Upcoming)</li>
+		<li>@entry(View.Everything)</li>
+	</ul>
+
+	<h2>Lists</h2>
+	<ul class="lists">
+		@for (list in board.lists, key = list.id) {
+			<li>
+				@entry(View.Of(list.id))
+				@if (list.id != INBOX) {
+					<IconButton label="Delete the list {list.name}" icon="M4 4l8 8M12 4l-8 8" class="drop" @click={removeList(list)} />
+				}
+			</li>
+		}
+	</ul>
+
+	<form @submit={it.preventDefault(); submit()}>
+		<input id="new-list-name" value={::name} placeholder="New list" aria-label="New list" autocomplete="off" maxlength="40">
+	</form>
+
+	<div class="footer">
+		<label>
+			<span>Theme</span>
+			<select id="theme" @change={theme = it.target.value}>
+				<option value="" selected={theme == ""}>System</option>
+				<option value="light" selected={theme == "light"}>Light</option>
+				<option value="dark" selected={theme == "dark"}>Dark</option>
+			</select>
+		</label>
+		<dl>
+			<div><dt><kbd>N</kbd></dt><dd>New task</dd></div>
+			<div><dt><kbd>/</kbd></dt><dd>Search</dd></div>
+			<div><dt><kbd>Alt</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Move a task</dd></div>
+			<div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo a deletion</dd></div>
+			<div><dt><kbd>Esc</kbd></dt><dd>Close</dd></div>
+		</dl>
+	</div>
+</nav>
+
+<style>
+	nav {
+		display: flex;
+		flex-direction: column;
+		gap: .25rem;
+		padding: 1.25rem .75rem;
+		border-inline-end: 1px solid var(--rule);
+		background: var(--side);
+		overflow-y: auto;
+	}
+
+	.brand {
+		margin: 0 .5rem 1rem;
+		font: 600 1.25rem var(--serif);
+	}
+
+	h2 {
+		margin: 1.25rem .5rem .25rem;
+		color: var(--faint);
+		font-size: .8125rem;
+		font-weight: 600;
+	}
+
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		display: flex;
+		align-items: center;
+	}
+
+	.entry {
+		display: flex;
+		flex: 1;
+		justify-content: space-between;
+		gap: .75rem;
+		min-inline-size: 0;
+		padding: .4rem .5rem;
+		border: 0;
+		border-radius: 4px;
+		background: none;
+		color: inherit;
+		text-align: start;
+		cursor: pointer;
+
+		&:hover { background: var(--hover); }
+		&[aria-current] { background: var(--hover); font-weight: 600; }
+		& span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	}
+
+	.count {
+		color: var(--faint);
+		font-variant-numeric: tabular-nums;
+		font-weight: 400;
+	}
+
+	li :global(.drop) {
+		display: grid;
+		place-items: center;
+		inline-size: 1.75rem;
+		block-size: 1.75rem;
+		padding: 0;
+		border: 0;
+		border-radius: 4px;
+		background: none;
+		color: var(--faint);
+		cursor: pointer;
+	}
+
+	input, select {
+		border: 1px solid var(--rule);
+		border-radius: 4px;
+		background: var(--field);
+		color: var(--ink);
+	}
+
+	form input {
+		inline-size: 100%;
+		margin-block-start: .25rem;
+		padding: .4rem .5rem;
+	}
+
+	.footer {
+		display: grid;
+		gap: 1rem;
+		margin-block-start: auto;
+		padding: 1rem .5rem 0;
+		color: var(--faint);
+		font-size: .8125rem;
+	}
+
+	label {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: .5rem;
+	}
+
+	select { padding: .25rem; }
+
+	dl {
+		display: grid;
+		gap: .25rem;
+		margin: 0;
+
+		& div { display: flex; justify-content: space-between; gap: .5rem; }
+		& dd { margin: 0; }
+	}
+
+	kbd {
+		padding: 0 .3rem;
+		border: 1px solid var(--rule);
+		border-radius: 3px;
+		font: inherit;
+		font-size: .75rem;
+	}
+
+	@media (width < 48rem) {
+		nav {
+			border-inline-end: 0;
+			border-block-end: 1px solid var(--rule);
+		}
+
+		ul {
+			display: flex;
+			flex-wrap: wrap;
+			gap: .25rem;
+		}
+
+		.brand { margin-block-end: .5rem; }
+		h2 { margin-block-start: .5rem; }
+		dl { display: none; }
+		.footer { padding-block-start: .5rem; }
+	}
+</style>

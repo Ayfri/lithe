@@ -41,6 +41,9 @@ A warning is printed with `warning:` before its message and doesn't stop the com
 - `@name` for an event browsers don't send only runs for a custom event, so it is usually a typo (`@onClick`). Elements with a `-` in their tag and names
   with a `-` are how custom events are told, and are not reported.
 - An `<img>` without `alt` says nothing to screen readers and search engines, `alt=""` marks a decorative image.
+- A selector of a `<style>` block never applies when one of its compounds matches no element of the markup, by the test that gives elements the scope
+  class. A compound is not reported when the Kotlin of the file names one of its classes or ids, or, for classes, reads `classList` or `className`.
+  `:global(...)`, `&`, keyframes and `<style global>` are never reported.
 - A plain `val` of the script computed from a prop, a `by` declaration or a function that reads one keeps its first value, so the compiler suggests
   `by derived { }`. A value that is a lambda is not reported, since it reads when it is called.
 - A prop or a `by` variable that an `effect` block only reads in a callback never makes the effect run again, so the compiler suggests reading it in the

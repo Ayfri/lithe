@@ -12,11 +12,55 @@ internal sealed interface CssPiece {
 internal sealed interface CssItem {
 	val span: Span
 
-	/** A rule or an at-rule with a block. */
-	data class Rule(val prelude: List<CssPiece>, val items: List<CssItem>, override val span: Span) : CssItem
+	/** A rule or an at-rule with a block, which opens at [brace]. */
+	data class Rule(val prelude: List<CssPiece>, val items: List<CssItem>, override val span: Span, val brace: Int) : CssItem
 
 	/** A declaration, or an at-rule without a block like `@import url(a.css)`. */
 	data class Statement(val pieces: List<CssPiece>, override val span: Span) : CssItem
+}
+
+/** Where each selector of the list [rule] starts with is written, the comments and blanks around it aside. [text] has to compile. */
+internal fun selectorSpans(text: String, scanner: KotlinScanner, rule: CssItem.Rule): List<Span> {
+	/** The quote that closes the CSS string opened at [open], whose `${...}` may hold quotes. */
+	fun quoteEnd(open: Int): Int {
+		var pos = open + 1
+		while (text[pos] != text[open]) {
+			if (text[pos] == '\\') pos++
+			else if (text.startsWith("\${", pos)) pos = scanner.closing(pos + 1)
+			pos++
+		}
+		return pos
+	}
+
+	val spans = ArrayList<Span>()
+	var from = -1
+	var to = -1
+	var depth = 0
+	var pos = rule.span.start
+	while (pos < rule.brace) {
+		val char = text[pos]
+		if (text.startsWith("/*", pos)) {
+			pos = text.indexOf("*/", pos + 2) + 2
+			continue
+		}
+		if (char == ',' && depth == 0) {
+			spans += Span(from, to)
+			from = -1
+		} else if (!char.isWhitespace()) {
+			if (from < 0) from = pos
+			when (char) {
+				'(', '[' -> depth++
+				')', ']' -> depth--
+				'\\' -> pos++
+				'"', '\'' -> pos = quoteEnd(pos)
+				'$' -> if (text[pos + 1] == '{') pos = scanner.closing(pos + 1)
+			}
+			to = pos + 1
+		}
+		pos++
+	}
+	spans += Span(from, to)
+	return spans
 }
 
 /** Reads the CSS of a style block into rules and statements, comments dropped. It checks structure only, the browser checks the rest. */
@@ -44,8 +88,8 @@ internal class CssParser(private val text: String, private val scanner: KotlinSc
 			val pieces = pieces()
 			val terminator = text.getOrNull(pos).takeIf { pos < end }
 			if (terminator == '{') {
-				pos++
-				items += CssItem.Rule(pieces, items(nested = true), Span(start, pos))
+				val brace = pos++
+				items += CssItem.Rule(pieces, items(nested = true), Span(start, pos), brace)
 			} else {
 				if (terminator == ';') pos++
 				if (pieces.isNotEmpty()) items += CssItem.Statement(pieces, Span(start, pos))

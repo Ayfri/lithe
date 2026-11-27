@@ -1,0 +1,126 @@
+<script kotlin>
+	import model.Priority
+	import model.Task
+	import model.dueLabel
+
+	prop val task: Task
+	/** The name of the list of the task, null when the view only shows that list. */
+	prop val list: String?
+	prop val today: String
+	prop val selected: Boolean
+	/** Whether the task can move, and up or down. */
+	prop val movable: Boolean
+	prop val first: Boolean
+	prop val last: Boolean
+	prop val toggle: () -> Unit
+	prop val open: () -> Unit
+	prop val remove: () -> Unit
+	prop val move: (offset: Int) -> Unit
+	prop val grab: () -> Unit
+	prop val drop: () -> Unit
+</script>
+
+<li class={"task", "done" on task.done, "selected" on selected} data-id={task.id} draggable={if (movable) "true" else null}
+	@dragstart={it.dataTransfer?.setData("text/plain", task.title); grab()}
+	@dragover={if (movable) it.preventDefault()}
+	@drop={it.preventDefault(); drop()}
+	@keydown={
+		if (movable && it.altKey && (it.key == "ArrowUp" || it.key == "ArrowDown")) {
+			it.preventDefault()
+			move(if (it.key == "ArrowUp") -1 else 1)
+		}
+	}>
+	<input class="check" type="checkbox" checked={task.done} aria-label="Done: {task.title}" @change={toggle()}>
+	<button class="body" type="button" aria-expanded={if (selected) "true" else "false"} @click={open()}>
+		<span class="title">{task.title}</span>
+		<span class="meta">
+			@if (task.priority != Priority.Normal) {
+				<span class={"priority", "urgent" on (task.priority == Priority.Urgent)}>{task.priority.label}</span>
+			}
+			@if (task.due.isNotEmpty() && today.isNotEmpty()) {
+				<span class={"due", "late" on (!task.done && task.due < today)}>{dueLabel(task.due, today)}</span>
+			}
+			@if (val name = list) {
+				<span>{name}</span>
+			}
+			@if (task.notes.isNotBlank()) {
+				<span>Notes</span>
+			}
+		</span>
+	</button>
+	<div class="actions">
+		@if (movable) {
+			<IconButton label="Move up" icon="M8 13V3M4 7l4-4 4 4" class="icon up" disabled={first} @click={move(-1)} />
+			<IconButton label="Move down" icon="M8 3v10M4 9l4 4 4-4" class="icon down" disabled={last} @click={move(1)} />
+		}
+		<IconButton label="Delete" icon="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5 5 13h6l.5-8.5" class="icon remove" @click={remove()} />
+	</div>
+</li>
+
+<style>
+	.task {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: start;
+		gap: .75rem;
+		padding: .6rem .5rem;
+		border-block-end: 1px solid var(--rule);
+
+		&.selected { background: var(--hover); }
+		&[draggable] { cursor: grab; }
+
+		@media (prefers-reduced-motion: no-preference) {
+			transition: opacity .18s, translate .18s;
+
+			@starting-style { opacity: 0; translate: 0 -.35rem; }
+		}
+	}
+
+	.check {
+		inline-size: 1.15rem;
+		block-size: 1.15rem;
+		margin: .15rem 0 0;
+		accent-color: var(--accent);
+		cursor: pointer;
+	}
+
+	.body {
+		display: grid;
+		gap: .15rem;
+		min-inline-size: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.title { overflow-wrap: anywhere; }
+
+	.done .title {
+		color: var(--faint);
+		text-decoration: line-through;
+	}
+
+	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 .75rem;
+		color: var(--faint);
+		font-size: .8125rem;
+		font-variant-numeric: tabular-nums;
+
+		&:empty { display: none; }
+	}
+
+	.priority { color: var(--ink); font-weight: 600; }
+	.urgent, .late { color: var(--alert); }
+
+	.actions { display: flex; }
+
+	/* A pointer that hovers shows the actions of the row in front only, a finger needs them all the time. */
+	@media (hover: hover) {
+		.task:not(:hover, :focus-within) .actions { opacity: 0; }
+	}
+</style>

@@ -12,7 +12,8 @@ class StylesTest {
 	/** The CSS constant of the JVM output, with the scope class written `S`. */
 	private fun css(style: String, constants: Set<String> = emptySet()): String {
 		val result = compiled("<div class=\"a\"><p>x</p></div>\n<style>$style</style>", constants)
-		assertEquals(emptyList(), result.diagnostics.map { it.toString() }, style)
+		/** These stylesheets come without the elements they style. */
+		assertEquals(emptyList(), result.diagnostics.filterNot { it.code == DiagnosticCode.UnusedSelector }.map { it.toString() }, style)
 		val jvm = result.component!!.jvm
 		return jvm.substringAfter("const val AStyles: String = \"").substringBefore("\"\n").replace(scope, "S")
 	}
