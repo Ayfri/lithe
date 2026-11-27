@@ -226,6 +226,10 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 				val branches = if (declared == null) inside else inside.declaring(listOf(declared))
 				return node.withChildren { nodes(it, branches) }
 			}
+			is GlobalNode -> {
+				if (!place.top) diagnostics.error(node.span, "`<lithe:${node.target}>` goes at the top level of the markup, outside every element and block")
+				return global(node, place)
+			}
 			is HeadNode -> {
 				if (place.top) headContent(node.children)
 				else diagnostics.error(node.span, "`@head` goes at the top level of the markup, outside every element and block, put a condition inside it")
@@ -246,6 +250,33 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			is TextNode, is ExprNode, is CommentNode, is IfNode, is KeyNode, is ValNode, is VariableNode -> Unit
 		}
 		return node.withChildren { nodes(it, inside) }
+	}
+
+	/** A `<lithe:...>` tag listens, and `<lithe:window>` also binds what the window knows. */
+	private fun global(node: GlobalNode, place: Place): GlobalNode {
+		val tag = "lithe:${node.target}"
+		checkDuplicates(node.attributes)
+		val bound = if (node.target == "window") WINDOW_BINDINGS else emptySet()
+		val attributes = node.attributes.map { attribute ->
+			if (attribute is EventAttr) return@map attribute.also {
+				val name = it.event
+				if ('-' !in name && !DomTypes.sendsToPage(name)) customEventWarning(it, DomTypes::sendsToPage)
+			}
+			if (attribute is ExprAttr && attribute.name in bound) {
+				val target = bindingTarget(attribute.expr.code, place)
+				if (target != null) return@map BindAttr(attribute.name, Kotlin(target, attribute.expr.span), attribute.span)
+			}
+			val bindings = if (bound.isEmpty()) "" else " and binds ${bound.joinToString { "`$it={::name}`" }}"
+			diagnostics.error(attribute.span, "`<$tag>` only takes events$bindings")
+			attribute
+		}
+		return node.copy(attributes = attributes)
+	}
+
+	private fun customEventWarning(event: EventAttr, sends: (String) -> Boolean) {
+		val name = event.event
+		val meant = name.lowercase().removePrefix("on").takeIf(sends)?.let { ", write `@$it`" }.orEmpty()
+		diagnostics.warning(event.span, "`@$name` only runs for a custom event, because browsers send none called `$name`$meant")
 	}
 
 	/** `@name` without parentheses is text, unless it names markup, whose forgotten parentheses would otherwise show on the page. */
@@ -308,10 +339,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		for (event in element.attributes.filterIsInstance<EventAttr>()) {
 			val name = event.event
 			/** Custom elements and names with a `-` are how custom events are told, so only the rest can be a typo. */
-			if ('-' !in tag && '-' !in name && !DomTypes.sends(name)) {
-				val meant = name.lowercase().removePrefix("on").takeIf(DomTypes::sends)?.let { ", write `@$it`" }.orEmpty()
-				diagnostics.warning(event.span, "`@$name` only runs for a custom event, because browsers send none called `$name`$meant")
-			}
+			if ('-' !in tag && '-' !in name && !DomTypes.sends(name)) customEventWarning(event, DomTypes::sends)
 		}
 		if (tag == "img" && element.attributes.none { it.name == "alt" || it is SpreadAttr }) diagnostics.warning(
 			element.span,
@@ -456,6 +484,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		val NO_NESTING = setOf("a", "button", "form")
 		val STATIC_ONLY = setOf("noscript", "template", "svg", "math")
 		val ROW_SECTIONS = setOf("thead", "tbody", "tfoot", "caption", "colgroup")
+		val WINDOW_BINDINGS = setOf("innerWidth", "innerHeight", "scrollX", "scrollY")
 		/** A radio only hears `change` when it gets checked, so binding it would never see it unchecked. */
 		val BIND_EVENTS = mapOf("value" to "input", "checked" to "change")
 		val TEXT_ONLY = setOf("textarea", "title")

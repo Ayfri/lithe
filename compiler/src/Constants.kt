@@ -110,7 +110,7 @@ internal fun inertUses(file: LitheFile, script: List<Statement>, stylesheet: Sty
 				is HeadNode -> inert(node.children, scope)
 				/** Only a children prop renders here, since an inert component declares no `@fun`. */
 				is RenderNode -> node.args?.let(::constant) ?: true
-				is ForNode, is WhenNode, is KeyNode, is AwaitNode, is FunNode, is VariableNode -> false
+				is ForNode, is WhenNode, is KeyNode, is AwaitNode, is FunNode, is VariableNode, is GlobalNode -> false
 			}
 		}
 	}

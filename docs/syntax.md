@@ -378,6 +378,29 @@ Only what the markup can follow is bound:
 An element that gets any other reference as `value` or `checked` is a compile error. A component receives it as the value it is, so `sortBy={User::name}`
 passes the reference.
 
+### Window, document and body
+
+`<lithe:window>`, `<lithe:document>` and `<lithe:body>` listen on what the markup doesn't hold. Their listeners leave with the component, so a tag in a
+component rendered by an `@if` only listens while it shows.
+
+```html
+<script kotlin>
+	var width by state(0)
+	var scroll by state(0.0)
+</script>
+
+<lithe:window @keydown={if (it.key == "Escape") close()} innerWidth={::width} scrollY={::scroll} />
+<lithe:document @visibilitychange={pause()} />
+<lithe:body @mouseleave={showExitOffer()} />
+
+<button @click={scroll = 0.0}>Back to top, from {scroll} on a {width} px window</button>
+```
+
+- They go at the top level of the markup, outside every element and block, render nothing and take no content.
+- They take [events](#events), the ones of the page like `popstate`, `online` or `visibilitychange` typed too.
+- `<lithe:window>` binds `innerWidth` and `innerHeight` to an `Int`, and `scrollX` and `scrollY` to a `Double`. The size is only read, writing a scroll
+  position scrolls the page. The variable takes the value of the window once the component is in the page, static rendering keeps its initial one.
+
 ### Raw HTML
 
 `{expr}` always escapes. `@html(expr)` inserts the string as HTML, without escaping, so it must never receive untrusted input.
@@ -715,7 +738,7 @@ applies to the whole page, and it goes to the same static stylesheet.
 
 ## The `@` sign
 
-- Inside a tag: `@ref={...}` is an element reference, `@mount={...}` runs with the element once it is in the page, `@raw` marks literal content, and any
+- Inside a tag, [`<lithe:window>` and co](#window-document-and-body) included: `@ref={...}` is an element reference, `@mount={...}` runs with the element once it is in the page, `@raw` marks literal content, and any
   other `@event={...}` is an event.
 - In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@pending`, `@catch`, `@html`, `@raw` and `@head` are blocks, `@val` declares a local value,
   `@fun` local markup, `@name(...)` renders the children prop or the `@fun` called `name`, and `@name { ... }` between a component's tags fills a children

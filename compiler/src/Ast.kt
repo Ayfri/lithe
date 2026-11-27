@@ -97,6 +97,9 @@ data class HtmlNode(val expr: Kotlin, override val span: Span) : Node
 
 data class HeadNode(val children: List<Node>, override val span: Span) : Node
 
+/** `<lithe:window>`, `<lithe:document>` and `<lithe:body>`, [target] is the part after the `:`. They render nothing. */
+data class GlobalNode(val target: String, val attributes: List<Attribute>, override val span: Span) : Node
+
 /** `@children()` or `@row(user)`, [args] is null for a `@name` without parentheses, which the analyzer turns into text. */
 data class RenderNode(val name: String, val args: Kotlin?, override val span: Span) : Node
 
@@ -170,7 +173,7 @@ fun Node.withChildren(transform: (List<Node>) -> List<Node>): Node = when (this)
 	is AwaitNode -> copy(children = transform(children), pending = pending?.let(transform), catch = catch?.let { it.copy(children = transform(it.children)) })
 	is HeadNode -> copy(children = transform(children))
 	is FunNode -> copy(children = transform(children))
-	is TextNode, is ExprNode, is CommentNode, is HtmlNode, is RenderNode, is ValNode, is VariableNode -> this
+	is TextNode, is ExprNode, is CommentNode, is HtmlNode, is RenderNode, is ValNode, is VariableNode, is GlobalNode -> this
 }
 
 private fun Fill.withChildren(transform: (List<Node>) -> List<Node>) = copy(children = transform(children))

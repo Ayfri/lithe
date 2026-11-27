@@ -90,6 +90,9 @@ fun Counter() {
 - `on(type, listener)` assigns the `on<type>` property of the element (`onclick`). `onEvent<E>(type) { event -> }` (JS) passes the event.
   `addListener<E>(type) { event -> }` (JS) is for the events that have no such property, custom ones and `focusout` for instance. Listeners are absent
   from the server output.
+- `target.addListener<E>(type) { event -> }` (JS) listens on any `EventTarget`, like the window, until what called it leaves the page.
+  `bindInnerWidth { }`, `bindInnerHeight { }`, `bindScrollX({ x }) { }` and `bindScrollY({ y }) { }` (JS) give the state what the window has once the
+  component is in the page and after each change, and the scroll ones also scroll the page when the state is written.
 - `bindValue({ value }) { }` and `bindChecked({ checked }) { }` (JS) bind a control both ways: the property follows the state, the `input` or `change` event
   writes it back. What the user typed or checked in a server rendered control before the page hydrated is written to the state instead of being replaced.
 - `thisRef { }` (JS) sets a reference when the element is built, before any `mount` of the same pass runs, and clears it when the element leaves.

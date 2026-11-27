@@ -579,6 +579,42 @@ class EmitterTest {
 	}
 
 	@Test
+	fun pageTagsListenAndBindInTheBrowserOnly() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				import web.storage.localStorage
+
+				var width by state(0)
+				var y by state(0.0)
+			</script>
+
+			<lithe:window @keydown={log(it.key)} @online={retry()} innerWidth={::width} scrollY={::y} />
+			<lithe:document @visibilitychange={localStorage.clear()}></lithe:document>
+			<lithe:body @mouseenter={e -> log(e.clientX)} />
+			<p>{width} {y}</p>
+			""",
+		)
+		for (expected in listOf(
+			"web.window.window.addListener<web.keyboard.KeyboardEvent>(\"keydown\") { it ->\n\t\tit as web.events.HasTargets<web.window.Window, web.events.EventTarget>",
+			"web.window.window.addListener<web.events.Event>(\"online\") {\n\t\tretry()",
+			"bindInnerWidth { width = it }", "bindScrollY({ y }) { y = it }", "web.dom.document.addListener<web.events.Event>(\"visibilitychange\") {",
+			"web.dom.document.body.addListener<web.mouse.MouseEvent>(\"mouseenter\") { e ->",
+		)) assertContains(component.js, expected)
+		for (dropped in listOf("addListener", "bindScrollY", "localStorage")) assertFalse(dropped in component.jvm, dropped)
+		assertEquals(null, component.inert)
+	}
+
+	@Test
+	fun pageTagsOnlyTakeEventsAndBindingsAtTheTopLevel() {
+		assertEquals(1, errors("<div><lithe:window @resize={} /></div>").size)
+		assertEquals(1, errors("<lithe:window title=\"x\" />").size)
+		assertEquals(1, errors("<lithe:window>text</lithe:window>").size)
+		assertEquals(1, errors("<lithe:head />").size)
+		assertEquals(1, errors("<script kotlin>\nvar w by state(0)\n</script>\n<lithe:document innerWidth={::w} />{w}").size)
+	}
+
+	@Test
 	fun componentsGetPropsCallbacksAndChildren() {
 		val component = compiled(
 			"""

@@ -1,10 +1,34 @@
 <script kotlin>
 	var picked by state("")
 	var inside by state(false)
+	var listening by state(true)
+	var keys by state("")
+	var width by state(0)
+	/** The server can't know the window, so its width only shows once asked for. */
+	var measured by state(false)
+	var scroll by state(0.0)
+	var visibility by state("")
 </script>
+
+<lithe:window innerWidth={::width} scrollY={::scroll} />
+<lithe:document @visibilitychange={visibility += "changed;"} />
+
+@if (measured) {
+	<p id="width">Width: {width}</p>
+}
+<button id="measure" type="button" @click={measured = true}>Measure</button>
+<button id="top" type="button" @click={scroll = 40.0}>Scroll to 40</button>
+<p id="scroll">Scroll: {scroll}</p>
+<p id="visibility">{visibility}</p>
+<button id="listen" type="button" @click={listening = !listening}>Listen</button>
+@if (listening) {
+	<Keys @key={keys += it} />
+}
+<p id="keys">Keys: {keys}</p>
 
 <div id="list" @item-picked={picked += it.detail.toString()} @focusin={inside = true} @focusout={inside = false}>
 	<input id="field" aria-label="Field">
 </div>
 <p id="picked">Picked: {picked}</p>
 <p id="inside">Focus inside: {inside}</p>
+<div style="height:200vh"></div>

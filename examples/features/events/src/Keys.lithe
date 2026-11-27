@@ -1,0 +1,6 @@
+<script kotlin>
+	prop val key: (String) -> Unit
+</script>
+
+<lithe:window @keydown={key(it.key)} />
+<p>Listening to the keyboard.</p>

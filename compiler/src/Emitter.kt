@@ -183,7 +183,26 @@ internal class Emitter(
 			is VariableNode -> variable(node)
 			is FunNode -> function(node)
 			is RenderNode -> render(node)
+			is GlobalNode -> if (platform == Platform.Js) global(node)
 			is TextNode, is ExprNode, is HtmlNode, is HeadNode -> error("handled before: $node")
+		}
+	}
+
+	/** The listeners and bindings of a `<lithe:...>` tag, which only exist in the browser. */
+	private fun global(node: GlobalNode) {
+		val (receiver, type) = DomTypes.page(node.target)
+		for (attribute in node.attributes) when (attribute) {
+			is EventAttr -> listener(
+				"$receiver.${use("addListener")}", DomTypes.pageEvent(attribute.event), attribute, params(attribute), type, "web.events.EventTarget",
+			)
+			is BindAttr -> {
+				val function = use("bind" + attribute.property.replaceFirstChar { it.uppercase() })
+				val target = code(attribute.target)
+				/** The size of the window is only read, the scroll position is also written. */
+				val read = if (attribute.property.startsWith("scroll")) "({ $target })" else ""
+				writer.line("$function$read { $target = it }")
+			}
+			else -> error("rejected by the analyzer: $attribute")
 		}
 	}
 
@@ -627,21 +646,12 @@ internal class Emitter(
 	private fun listeners(element: ElementNode) {
 		val type = DomTypes.element(element.tag)
 		for (attribute in element.attributes.filterIsInstance<EventAttr>()) {
-			/** A body that reads `it` reads the event, which takes the listener that gives it. */
-			val params = attribute.params?.code?.removeSurrounding("(", ")")?.trim() ?: "it".takeIf { it in used(attribute.body.span) }
-			val body = code(attribute.body)
+			val params = params(attribute)
 			val property = DomTypes.hasProperty(attribute.event)
-			if (params == null && property) writer.block("on(${literal(attribute.event)}) {") { writer.line(body) }
-			else {
-				val listener = "${use(if (property) "onEvent" else "addListener")}<${DomTypes.event(attribute.event)}>(${literal(attribute.event)}) {"
-				writer.block(if (params == null) listener else "$listener $params ->") {
-					/** The cast gives `currentTarget` and, on form controls, `target` the type of the element. */
-					if (params != null && IDENTIFIER.matches(params) && params != "_") {
-						writer.line("$params as web.events.HasTargets<$type, ${DomTypes.target(element.tag)}>")
-					}
-					writer.line(body)
-				}
-			}
+			if (params == null && property) writer.block("on(${literal(attribute.event)}) {") { writer.line(code(attribute.body)) }
+			else listener(
+				use(if (property) "onEvent" else "addListener"), DomTypes.event(attribute.event), attribute, params, type, DomTypes.target(element.tag),
+			)
 		}
 		for (attribute in element.attributes.filterIsInstance<BindAttr>()) {
 			val function = use(if (attribute.property == "value") "bindValue" else "bindChecked")
@@ -655,6 +665,21 @@ internal class Emitter(
 				val body = code(attribute.body)
 				writer.block("${use("setup")}<$type> { ${params.code.removeSurrounding("(", ")")} ->") { writer.line(body) }
 			}
+		}
+	}
+
+	/** The names a handler gives the event: a body that reads `it` reads the event. */
+	private fun params(attribute: EventAttr) =
+		attribute.params?.code?.removeSurrounding("(", ")")?.trim() ?: "it".takeIf { it in used(attribute.body.span) }
+
+	/** A call of the listener [function] for an [event] type, [current] and [target] are the types of what it is heard on and sent to. */
+	private fun listener(function: String, event: String, attribute: EventAttr, params: String?, current: String, target: String) {
+		val body = code(attribute.body)
+		val head = "$function<$event>(${literal(attribute.event)}) {"
+		writer.block(if (params == null) head else "$head $params ->") {
+			/** The cast gives `currentTarget` and, on form controls, `target` the type of the element. */
+			if (params != null && IDENTIFIER.matches(params) && params != "_") writer.line("$params as web.events.HasTargets<$current, $target>")
+			writer.line(body)
 		}
 	}
 
