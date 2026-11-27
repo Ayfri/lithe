@@ -55,9 +55,11 @@ private val SCRIPT_BLOCK = Regex("<script\\s+kotlin\\s*>[\\s\\S]*?(?:</script\\s
 private val CSS_COMMENT = Regex("/\\*[\\s\\S]*?(?:\\*/|$)")
 
 /** The tree of what the parser reads of [source]. */
-fun outline(source: LitheSource): Part {
+fun outline(source: LitheSource): Part = source.outline
+
+internal fun readOutline(source: LitheSource): Part {
 	val content = source.content
-	val file = parsed(source)
+	val file = source.tree
 	val script = SCRIPT_BLOCK.find(content)?.let { match ->
 		val span = Span(match.range.first, match.range.last + 1)
 		Part(PartKind.Script, "script", span, Span(span.start + 1, span.start + "<script".length), file.script.map { Part(PartKind.Code, "", it.span) })

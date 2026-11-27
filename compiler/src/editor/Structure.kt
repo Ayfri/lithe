@@ -117,7 +117,7 @@ fun folds(file: EditorFile): List<Fold> {
 			else if (lexeme.isSymbol("}") || lexeme.isSymbol(")")) open.removeLastOrNull()?.let { fold(Span(it, lexeme.end)) }
 		}
 	}
-	val imports = parsed(file.source).imports
+	val imports = file.source.tree.imports
 	if (imports.size > 1) fold(Span(imports.first().code.span.start, imports.last().code.span.end), FoldKind.Imports)
 
 	/** The widest range of a line comes first. */

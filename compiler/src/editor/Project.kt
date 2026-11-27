@@ -1,15 +1,9 @@
 package io.github.ayfri.lithe.compiler.editor
 
-import io.github.ayfri.lithe.compiler.Diagnostics
-import io.github.ayfri.lithe.compiler.LitheFile
 import io.github.ayfri.lithe.compiler.LitheSource
-import io.github.ayfri.lithe.compiler.MarkupParser
 import io.github.ayfri.lithe.compiler.Prop
 import io.github.ayfri.lithe.compiler.Span
 import io.github.ayfri.lithe.compiler.qualified
-
-/** What the parser reads of [source], errors left to the compiler. */
-internal fun parsed(source: LitheSource): LitheFile = MarkupParser(source, Diagnostics(source)).parse()
 
 /** A component, as the files that use it see it. The parser may only read a part of it while it is written. */
 class Component(val file: EditorFile) {
@@ -19,8 +13,7 @@ class Component(val file: EditorFile) {
 	val name = source.componentName
 	val qualifiedName = qualified(source.packageName, name)
 	val id = SymbolId.OfComponent(file.key)
-	internal val tree: LitheFile by lazy { parsed(source) }
-	internal val props: List<Prop> get() = tree.props
+	internal val props: List<Prop> get() = source.tree.props
 
 	val declaration by lazy {
 		Declaration(id, name, SymbolKind.Component, file, Span(0, 0), Span(0, file.content.length))

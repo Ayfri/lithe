@@ -99,7 +99,7 @@ fun hints(index: FileIndex, project: Project, within: Span): List<Hint> {
 		}
 	}
 
-	for (code in parsed(index.file.source).script) {
+	for (code in index.file.source.tree.script) {
 		val script = content.substring(code.span.start, code.span.end)
 		for (match in STATE_LITERAL.findAll(script)) {
 			val type = literalType(match.groupValues[2].trim()) ?: continue

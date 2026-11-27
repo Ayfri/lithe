@@ -60,6 +60,6 @@ internal fun listeners(file: EditorFile): List<Listener> {
 		}
 	}
 
-	walk(parsed(file.source).markup)
+	walk(file.source.tree.markup)
 	return found
 }

@@ -573,40 +573,42 @@ class LanguageServerTest {
 		val examples = Path.of("..", "examples")
 		val sources = Files.walk(examples).use { files -> files.filter { it.extension == "lithe" }.toList() }
 		assertTrue(sources.size > 20)
-		for (file in sources) {
+		val cuts = sources.flatMap { file ->
 			val text = file.readText()
-			for (end in (0..text.length step 3) + text.length) {
-				val source = LitheSource("src/${file.name}", text.substring(0, end))
+			((0..text.length step 3) + text.length).map { end -> Triple(file, text, end) }
+		}
+		/** On every core: the cuts share nothing, and there are tens of thousands of them. */
+		cuts.parallelStream().forEach { (file, text, end) ->
+			val source = LitheSource("src/${file.name}", text.substring(0, end))
+			try {
+				val edited = EditorFile(file.name, source)
+				val project = Project(listOf(Component(edited)))
+				val read = index(edited, project)
+				val middle = source.content.length / 2
+				val compiled = compile(source)
+				tokens(read)
+				complete(read, project, source.content.length)
+				complete(read, project, middle)
+				hover(read, project, middle)
+				definition(read, project, middle)
+				highlights(read, project, middle)
+				outline(source)
+				hints(read, project, Span(0, source.content.length))
+				signature(read, project, middle)
+				entries(read)
+				scriptDeclarations(read)
+				folds(edited)
+				selections(edited, middle)
+				selections(edited, source.content.length)
+				colors(source)
+				fixes(read, compiled.diagnostics, Span(0, source.content.length)) { sequenceOf(read) }
+				compiled.component?.css?.let(::formatCss)
 				try {
-					val edited = EditorFile(file.name, source)
-					val project = Project(listOf(Component(edited)))
-					val read = index(edited, project)
-					val middle = source.content.length / 2
-					compile(source)
-					tokens(read)
-					complete(read, project, source.content.length)
-					complete(read, project, middle)
-					hover(read, project, middle)
-					definition(read, project, middle)
-					highlights(read, project, middle)
-					outline(source)
-					hints(read, project, Span(0, source.content.length))
-					signature(read, project, middle)
-					entries(read)
-					scriptDeclarations(read)
-					folds(edited)
-					selections(edited, middle)
-					selections(edited, source.content.length)
-					colors(source)
-					fixes(read, compile(source).diagnostics, Span(0, source.content.length)) { sequenceOf(read) }
-					compile(source).component?.css?.let(::formatCss)
-					try {
-						prepareRename(read, project, middle)
-					} catch (_: RenameRefused) {
-					}
-				} catch (failure: Throwable) {
-					throw AssertionError("$file cut at $end fails: $failure", failure)
+					prepareRename(read, project, middle)
+				} catch (_: RenameRefused) {
 				}
+			} catch (failure: Throwable) {
+				throw AssertionError("$file cut at $end fails: $failure", failure)
 			}
 		}
 	}

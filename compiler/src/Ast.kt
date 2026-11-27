@@ -24,7 +24,8 @@ data class LitheFile(
 	val styles: List<StyleBlock>,
 )
 
-data class Import(val code: Kotlin, val simpleName: String)
+/** An `import` of the script, [path] being what it imports, without its alias: `ui.Button`, `ui.*`. */
+data class Import(val code: Kotlin, val path: String, val simpleName: String)
 
 /** A `prop val|var name: type = default`, [mutable] is true for `prop var` and [rest] for the `*prop` that receives the other attributes. */
 data class Prop(val name: String, val type: Kotlin, val default: Kotlin?, val mutable: Boolean, val span: Span, val rest: Boolean = false)
