@@ -1,13 +1,12 @@
 package io.github.ayfri.lithe.builder
 
-import io.github.ayfri.lithe.compiler.CompileOptions
 import io.github.ayfri.lithe.compiler.CompiledComponent
 import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.SourceMap
-import io.github.ayfri.lithe.compiler.StateDeclarations
 import io.github.ayfri.lithe.compiler.compile
-import io.github.ayfri.lithe.compiler.componentIndex
-import io.github.ayfri.lithe.compiler.stateDeclarations
+import io.github.ayfri.lithe.workspace.KotlinModule
+import io.github.ayfri.lithe.workspace.LitheModules
+import io.github.ayfri.lithe.workspace.loadModules
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
@@ -73,10 +72,14 @@ class SiteBuild(
 		check(app.dir.resolve("src/App.lithe").exists()) { "${app.dir.resolve("src/App.lithe")} is missing, it is the root component of the page" }
 
 		val generated = work.resolve("generated")
-		val kotlin = modules.flatMap { it.sources("jvm") + it.sources("js") }.distinct().associateWith { it.readText() }
-		val components = timed("compile lithe") { components(kotlin) } ?: return false
+		var kotlinFunctions = emptySet<String>()
+		val components = timed("compile lithe") {
+			val project = LitheModules(modules)
+			kotlinFunctions = project.kotlin.values.flatMapTo(HashSet(), ::functions)
+			components(project)
+		} ?: return false
 		/** A page where nothing can change has no client, which also saves most of the build. */
-		val static = isStatic(components, kotlin.values.flatMapTo(HashSet(), ::functions))
+		val static = isStatic(components, kotlinFunctions)
 		val jvmSources = HashMap<KotlinModule, MutableList<Path>>()
 		val jsSources = HashMap<KotlinModule, MutableList<Path>>()
 		val written = HashSet<Path>()
@@ -152,24 +155,15 @@ class SiteBuild(
 		return true
 	}
 
-	/** Compiles every `.lithe` file of the modules, or null with every error in the build log. [kotlin] is the code of every Kotlin file. */
+	/** Compiles every `.lithe` file of the modules, or null with every error in the build log. */
 	context(log: StringBuilder)
-	private fun components(kotlin: Map<Path, String>): List<Component>? {
-		val constants = modules.flatMap { it.sources("jvm") }.flatMap { constants(kotlin.getValue(it)) }.toSet()
-		val states = kotlin.values.fold(StateDeclarations()) { found, code -> found + stateDeclarations(code) }
+	private fun components(project: LitheModules): List<Component>? {
 		var failed = false
-		val sources = modules.flatMap { module ->
-			val src = module.dir.resolve("src")
-			files(src).filter { it.extension == "lithe" }.map { file ->
-				module to LitheSource("src/${file.relativeTo(src).invariantSeparatorsPathString}", file.readText())
-			}
-		}
-		/** A parent in one module may give attributes to the rest prop of a component in another one. */
-		val index = componentIndex(sources.map { it.second })
-		val components = sources.mapNotNull { (module, source) ->
-			val result = compile(source, CompileOptions(constants, module.name, states, comments, sourceMaps, index))
+		val components = project.sources.mapNotNull { entry ->
+			val module = entry.module
+			val result = compile(entry.source, project.options(module, comments, sourceMaps))
 			for (diagnostic in result.diagnostics) log.appendLine(logPath(module, "$diagnostic"))
-			result.component?.let { Component(module, source, it) }.also { if (it == null) failed = true }
+			result.component?.let { Component(module, entry.source, it) }.also { if (it == null) failed = true }
 		}
 		return components.takeUnless { failed }
 	}
@@ -248,11 +242,6 @@ class SiteBuild(
 		""".trimIndent()
 	}
 }
-
-private val CONSTANT = Regex("\\bconst\\s+val\\s+([A-Za-z_]\\w*)")
-
-/** The names of the `const val` declarations of a Kotlin file. */
-private fun constants(code: String) = CONSTANT.findAll(code).map { it.groupValues[1] }.toList()
 
 private val FUNCTION = Regex("\\bfun\\s+(?:<[^>]*>\\s*)?(?:[\\w.]+\\.)?([A-Za-z_]\\w*)\\s*\\(")
 

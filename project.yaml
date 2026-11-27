@@ -27,3 +27,4 @@ modules:
   - examples/todo
   - runtime
   - runtime-compose
+  - workspace

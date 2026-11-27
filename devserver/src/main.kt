@@ -3,7 +3,7 @@ package io.github.ayfri.lithe.devserver
 import io.github.ayfri.lithe.builder.KotlinJsBuild
 import io.github.ayfri.lithe.builder.SiteBuild
 import io.github.ayfri.lithe.builder.Toolchain
-import io.github.ayfri.lithe.builder.loadModules
+import io.github.ayfri.lithe.workspace.loadModules
 import java.nio.file.Path
 import kotlin.system.exitProcess
 

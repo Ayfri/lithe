@@ -1,8 +1,8 @@
 package io.github.ayfri.lithe.devserver
 
 import io.github.ayfri.lithe.builder.defaultToolchainCache
-import io.github.ayfri.lithe.builder.loadModules
 import io.github.ayfri.lithe.builder.toolchainWrapper
+import io.github.ayfri.lithe.workspace.loadModules
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.exists
