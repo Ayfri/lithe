@@ -38,6 +38,18 @@
 				}
 			}
 		],
+		"colors": [
+			{
+				"id": "lithe.reactiveBackground",
+				"description": "The background of the uses of what the page follows: state, derived values and props.",
+				"defaults": {
+					"dark": "#2B2B2B",
+					"light": "#E8E8E8",
+					"highContrast": "#2B2B2B",
+					"highContrastLight": "#E8E8E8"
+				}
+			}
+		],
 		"configuration": {
 			"title": "Lithe",
 			"properties": {

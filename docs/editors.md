@@ -124,6 +124,9 @@ Then run `Developer: Install Extension from Location...` from the command palett
 Its grammar colors the markup, and the Kotlin of the `<script kotlin>` block, of the `{...}` values and of the `${...}` of a style block when an installed
 extension provides a Kotlin grammar.
 
+The uses of what the page follows, state, derived values and props, get a background. `lithe.reactiveBackground` in `workbench.colorCustomizations` changes
+its color, `#2B2B2B` in dark themes.
+
 ## IntelliJ IDEA
 
 IntelliJ IDEA 2026.3 connects to the server without a plugin. In **Settings | Languages & Frameworks | Language Servers**, add an LSP server
@@ -145,5 +148,5 @@ type (**Settings | Editor | File Types**), because IntelliJ IDEA then reads a co
 errors.
 
 IntelliJ IDEA paints the tokens of a server with the generic colors of the color scheme: components get the color of functions, and annotations the color of
-keywords. A server can't use the colors of a plugin, such as the one of Compose calls, paint a background, or color the code of a hover beyond what the
-IDE's Kotlin lexer does.
+keywords. A server can't use the colors of a plugin, such as the one of Compose calls, paint a background, which leaves reactive values without the one
+they have in VS Code, or color the code of a hover beyond what the IDE's Kotlin lexer does.
