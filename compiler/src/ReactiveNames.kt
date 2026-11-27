@@ -32,7 +32,8 @@ internal class ReactiveNames(
 			if (value.start >= value.end || text[value.start] == '{') continue
 			val read = reads(value, reactive) ?: continue
 			val name = declaration.groupValues[1]
-			diagnostics.warning(statement.code.span, "`$name` is computed once and doesn't follow `$read`, write `val $name by derived { ... }`")
+			val message = "`$name` is computed once and doesn't follow `$read`, write `val $name by derived { ... }`"
+			diagnostics.warning(statement.code.span, message, DiagnosticCode.ComputedOnce)
 		}
 
 		for (statement in statements) {

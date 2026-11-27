@@ -35,12 +35,17 @@ internal data class SelectorTarget(val tag: String?, val classes: List<String>, 
 /** What separates the names of a class list in HTML, which can span several lines. */
 private val CLASS_SEPARATORS = Regex("[ \t\r\n\u000C]+")
 
+/** A scoped selector of a rule, written at [span]: one element has to match each of its [targets] for it to apply. */
+internal data class ScopedSelector(val span: Span, val targets: List<SelectorTarget>)
+
 internal class Stylesheet(
 	val segments: List<CssSegment>,
 	val variables: List<CssVariable>,
 	val scope: String,
-	private val targets: List<SelectorTarget>,
+	val selectors: List<ScopedSelector>,
 ) {
+	private val targets = selectors.flatMap { it.targets }
+
 	/** True when a scoped selector could match the element, which then carries the scope class. */
 	fun scopes(element: ElementNode) = targets.any { it.matches(element) }
 }
@@ -59,7 +64,7 @@ internal class StyleCompiler(
 ) {
 	private val segments = ArrayList<CssSegment>()
 	private val variables = ArrayList<CssVariable>()
-	private val targets = ArrayList<SelectorTarget>()
+	private val selectors = ArrayList<ScopedSelector>()
 
 	fun compile(blocks: List<StyleBlock>): Stylesheet {
 		for (block in blocks.sortedBy { !it.global }) {
@@ -68,7 +73,7 @@ internal class StyleCompiler(
 				Context(block.global, nested = false, keyframes = false)
 			)
 		}
-		return Stylesheet(segments, variables, scope, targets)
+		return Stylesheet(segments, variables, scope, selectors)
 	}
 
 	private data class Context(val global: Boolean, val nested: Boolean, val keyframes: Boolean)
@@ -95,8 +100,8 @@ internal class StyleCompiler(
 			items(rule.items, context.copy(nested = true, keyframes = name.endsWith("keyframes")))
 		} else {
 			if (head.isEmpty()) diagnostics.error(rule.span, "a rule of the style block has no selector")
-			val selectors = collapse(head).replace(COMBINATOR_SPACES, "$1")
-			constantsOnly(prelude, if (context.global || context.keyframes) selectors else scopeList(selectors))
+			val list = collapse(head).replace(COMBINATOR_SPACES, "$1")
+			constantsOnly(prelude, if (context.global || context.keyframes) list else scopeList(list, selectorSpans(rule)))
 			literal("{")
 			items(rule.items, context.copy(nested = true))
 		}
@@ -201,15 +206,60 @@ internal class StyleCompiler(
 		}
 	}
 
-	private fun scopeList(selectors: String) = splitTopLevel(selectors, ",").joinToString(",") { complex ->
-		splitTopLevel(
-			complex.trim(),
-			" >+~",
-			keep = true
-		).joinToString("") { if (it.length == 1 && it[0] in " >+~") it else scopeCompound(it) }
+	/** [spans] tell where each selector of the list is written, in the order of the list. */
+	private fun scopeList(list: String, spans: List<Span>) = splitTopLevel(list, ",").withIndex().joinToString(",") { (index, complex) ->
+		val targets = ArrayList<SelectorTarget>()
+		val scoped = splitTopLevel(complex.trim(), " >+~", keep = true)
+			.joinToString("") { if (it.length == 1 && it[0] in " >+~") it else scopeCompound(it, targets) }
+		if (targets.isNotEmpty()) selectors += ScopedSelector(spans[index], targets)
+		scoped
 	}
 
-	private fun scopeCompound(compound: String): String {
+	/** Where each selector of the list a rule starts with is written, the comments and blanks around it aside. */
+	private fun selectorSpans(rule: CssItem.Rule): List<Span> {
+		val spans = ArrayList<Span>()
+		var from = -1
+		var to = -1
+		var depth = 0
+		var pos = rule.span.start
+		while (pos < rule.brace) {
+			val char = text[pos]
+			if (text.startsWith("/*", pos)) {
+				pos = text.indexOf("*/", pos + 2) + 2
+				continue
+			}
+			if (char == ',' && depth == 0) {
+				spans += Span(from, to)
+				from = -1
+			} else if (!char.isWhitespace()) {
+				if (from < 0) from = pos
+				when (char) {
+					'(', '[' -> depth++
+					')', ']' -> depth--
+					'\\' -> pos++
+					'"', '\'' -> pos = quoteEnd(pos)
+					'$' -> if (text[pos + 1] == '{') pos = scanner.closing(pos + 1)
+				}
+				to = pos + 1
+			}
+			pos++
+		}
+		spans += Span(from, to)
+		return spans
+	}
+
+	/** The quote that closes the CSS string opened at [open], whose `${...}` may hold quotes. */
+	private fun quoteEnd(open: Int): Int {
+		var pos = open + 1
+		while (text[pos] != text[open]) {
+			if (text[pos] == '\\') pos++
+			else if (text.startsWith("\${", pos)) pos = scanner.closing(pos + 1)
+			pos++
+		}
+		return pos
+	}
+
+	private fun scopeCompound(compound: String, targets: MutableList<SelectorTarget>): String {
 		if (compound.isEmpty() || compound.startsWith('&')) return compound
 		var rest = compound
 		val globals = StringBuilder()

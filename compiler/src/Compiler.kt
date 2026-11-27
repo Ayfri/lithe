@@ -54,6 +54,7 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	val stylesheet = if (file.styles.isEmpty()) null
 	else StyleCompiler(source.content, scanner, diagnostics, options.constants, scopeClass("${options.module}/${source.id}")).compile(file.styles)
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
+	if (stylesheet != null) lintStyles(source, file.markup, stylesheet, diagnostics)
 
 	val (js, jvm) = listOf(Platform.Js, Platform.Jvm).map {
 		val code = Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics, options.sourceMaps).emit()

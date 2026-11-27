@@ -73,10 +73,59 @@ class LintsTest {
 		)
 	}
 
+	private fun unmatched(text: String) = compile(LitheSource("src/A.lithe", text)).diagnostics.filter { it.code == DiagnosticCode.UnusedSelector }
+		.map { text.substring(it.span.start, it.span.end) }
+
+	@Test
+	fun selectorsThatMatchNoElementWarn() {
+		assertEquals(
+			listOf("2:1: warning: the selector `.card p` matches no element of this component, `:global(...)` reaches the elements it doesn't write"),
+			warnings("<div class=\"card\"></div>\n<style>\n.card, /* , */ .card p { color: red }\n</style>").map { it.replaceFirst("3:", "2:").replace(Regex("^2:\\d+:"), "2:1:") },
+		)
+		assertEquals(
+			listOf("p.title", "#nope", "ul li", "body", "[data-x=\",\"] b", ".a\n\t.b"),
+			unmatched(
+				"<h1 class=\"title\">x</h1>\n<ul></ul>\n<style>\np.title, #nope, ul li, body, h1 { a: b }\n" +
+					"@media (width > 1px) { [data-x=\",\"] b { a: b } }\n.a\n\t.b { a: b }\n</style>",
+			),
+		)
+		/** The class of a component tag goes to the component, whose elements the style doesn't scope. */
+		assertEquals(listOf(".primary"), unmatched("<Button class=\"primary\" />\n<style>\n.primary { a: b }\n</style>"))
+	}
+
+	@Test
+	fun selectorsThatMayMatchStayQuiet() {
+		val markup = listOf(
+			"<div class=\"a  b\" id=\"c\"></div>",
+			"<p class={if (x) \"a\" else \"b\"}></p>",
+			"<div {*attributes}></div>",
+			"<{\"h1\"} class=\"a\"></>",
+			"<table><tr><td></td></tr></table>",
+			"@if (x) { <span></span> } @else { <em></em> }",
+			"<Card> @footer { <span></span><em></em> } </Card>",
+		)
+		val selectors = listOf(".a.b#c", "p.a.b", "div.z#y", "h6.a", "table tbody td", "span + em", "span em")
+		for ((written, selector) in markup.zip(selectors)) assertEquals(emptyList(), unmatched("$written\n<style>\n$selector { a: b }\n</style>"), written)
+		assertEquals(
+			emptyList(),
+			unmatched(
+				"<div @mount={ it.classList.add(\"open\") }></div>\n<style>\n.open, .closed, .a :global(.b) > :global(i), :global(p) + :global(i) { a: b }\n</style>",
+			).filterNot { it.startsWith(".a ") },
+		)
+		assertEquals(
+			listOf(".done"),
+			unmatched("<script kotlin>\n\tconst val OPEN = \"open\"\n</script>\n<div></div>\n<style>\n.open, .done { a: b }\n</style>"),
+		)
+		assertEquals(emptyList(), unmatched("<style global>\n.a { b: c }\n</style>\n<style>\n@keyframes x { from { a: b } }\n</style>"))
+	}
+
 	@Test
 	fun warningsDontStopTheCompilation() {
-		val result = compile(LitheSource("src/A.lithe", "<img src=\"a.png\">\n<button @onClick={}></button>"))
-		assertEquals(listOf(true, true), result.diagnostics.map { it.warning })
+		val result = compile(LitheSource("src/A.lithe", "<img src=\"a.png\">\n<button @clik={}></button>\n<style>\n.gone { a: b }\n</style>"))
+		assertEquals(
+			listOf(DiagnosticCode.ImageWithoutAlt, DiagnosticCode.UnknownEvent, DiagnosticCode.UnusedSelector),
+			result.diagnostics.map { it.code },
+		)
 		assertNotNull(result.component)
 	}
 

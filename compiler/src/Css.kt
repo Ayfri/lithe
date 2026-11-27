@@ -12,8 +12,8 @@ internal sealed interface CssPiece {
 internal sealed interface CssItem {
 	val span: Span
 
-	/** A rule or an at-rule with a block. */
-	data class Rule(val prelude: List<CssPiece>, val items: List<CssItem>, override val span: Span) : CssItem
+	/** A rule or an at-rule with a block, which opens at [brace]. */
+	data class Rule(val prelude: List<CssPiece>, val items: List<CssItem>, override val span: Span, val brace: Int) : CssItem
 
 	/** A declaration, or an at-rule without a block like `@import url(a.css)`. */
 	data class Statement(val pieces: List<CssPiece>, override val span: Span) : CssItem
@@ -44,8 +44,8 @@ internal class CssParser(private val text: String, private val scanner: KotlinSc
 			val pieces = pieces()
 			val terminator = text.getOrNull(pos).takeIf { pos < end }
 			if (terminator == '{') {
-				pos++
-				items += CssItem.Rule(pieces, items(nested = true), Span(start, pos))
+				val brace = pos++
+				items += CssItem.Rule(pieces, items(nested = true), Span(start, pos), brace)
 			} else {
 				if (terminator == ';') pos++
 				if (pieces.isNotEmpty()) items += CssItem.Statement(pieces, Span(start, pos))

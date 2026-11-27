@@ -1,5 +1,6 @@
 package io.github.ayfri.lithe.lsp.features
 
+import io.github.ayfri.lithe.compiler.DiagnosticCode
 import io.github.ayfri.lithe.compiler.Span
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.lsp.Diagnostic
@@ -20,6 +21,7 @@ private const val ERROR = 1
 private const val WARNING = 2
 /** The tag of the protocol that fades code nothing needs. */
 private const val UNNECESSARY = 1
+private val UNNEEDED = setOf(DiagnosticCode.UnusedDeclaration, DiagnosticCode.UnusedProp, DiagnosticCode.UnusedSelector)
 
 /** The errors and warnings a build reports for [path]. */
 fun Session.diagnose(path: Path): List<Diagnostic> {
@@ -32,7 +34,8 @@ fun Session.diagnose(path: Path): List<Diagnostic> {
 			file.positions.range(Span(diagnostic.span.start, minOf(diagnostic.span.end, lineEnd))),
 			diagnostic.message,
 			if (diagnostic.warning) WARNING else ERROR,
-			tags = listOf(UNNECESSARY).takeIf { diagnostic.warning && diagnostic.message.endsWith("is never used") },
+			code = diagnostic.code?.id,
+			tags = listOf(UNNECESSARY).takeIf { diagnostic.code in UNNEEDED },
 		)
 	}
 }

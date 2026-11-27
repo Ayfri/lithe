@@ -226,6 +226,7 @@ The page is rendered on the JVM, which has no browser.
 | `name` is only read in a callback that runs later, so the effect doesn't run again when it changes, read it in the effect: `val current = name` | An [effect](syntax.md#effects) doesn't follow what a callback reads. |
 | `@name` only runs for a custom event, because browsers send none called `name` | Likely a typo. With `, write @other` when the name looks like `onclick`. |
 | `<img>` without `alt` says nothing to screen readers and search engines, `alt=""` marks a decorative image | The image has no `alt`. |
+| the selector `selector` matches no element of this component, `:global(...)` reaches the elements it doesn't write | The selector of a [style block](syntax.md#style) never applies. |
 
 ## Site build
 

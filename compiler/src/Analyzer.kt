@@ -298,7 +298,7 @@ class Analyzer(
 	private fun customEventWarning(event: EventAttr) {
 		val name = event.event
 		val meant = name.lowercase().removePrefix("on").takeIf(DomTypes::sends)?.let { ", write `@$it`" }.orEmpty()
-		diagnostics.warning(event.span, "`@$name` only runs for a custom event, because browsers send none called `$name`$meant")
+		diagnostics.warning(event.span, "`@$name` only runs for a custom event, because browsers send none called `$name`$meant", DiagnosticCode.UnknownEvent)
 	}
 
 	/** `@name` without parentheses is text, unless it names markup, whose forgotten parentheses would otherwise show on the page. */
@@ -372,6 +372,7 @@ class Analyzer(
 		if (tag == "img" && element.attributes.none { it.name == "alt" || it is SpreadAttr }) diagnostics.warning(
 			element.span,
 			"`<img>` without `alt` says nothing to screen readers and search engines, `alt=\"\"` marks a decorative image",
+			DiagnosticCode.ImageWithoutAlt,
 		)
 
 		val children = if (tag == "table") insertTbody(element.children) else element.children

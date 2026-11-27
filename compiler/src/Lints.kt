@@ -1,5 +1,8 @@
 package io.github.ayfri.lithe.compiler
 
+import io.github.ayfri.lithe.compiler.editor.PartKind
+import io.github.ayfri.lithe.compiler.editor.outline
+
 /**
  * Warns about what a component declares and never needs: a prop or a script declaration whose name appears nowhere else in the file, and a `state` nothing
  * writes. Both look at the whole text, comments and strings included, so they stay silent whenever the name could be used.
@@ -10,18 +13,55 @@ internal fun lint(source: LitheSource, file: LitheFile, script: List<Statement>,
 	fun unused(name: String) = words.counts[name] == 1
 
 	for (prop in file.props) {
-		if (unused(prop.name)) diagnostics.warning(prop.span, "the prop `${prop.name}` is never used")
+		if (unused(prop.name)) diagnostics.warning(prop.span, "the prop `${prop.name}` is never used", DiagnosticCode.UnusedProp)
 	}
 	for (statement in script) {
 		/** One name only: a destructuring can need some of its names, and an `operator fun` is called without its name. */
 		val name = statement.declares.singleOrNull() ?: continue
 		if (!OWN_NAME.containsMatchIn(statement.declaration)) continue
-		if (unused(name)) diagnostics.warning(statement.code.span, "`$name` is never used")
+		if (unused(name)) diagnostics.warning(statement.code.span, "`$name` is never used", DiagnosticCode.UnusedDeclaration)
 		else if (name !in words.written && STATE.containsMatchIn(statement.declaration)) {
-			diagnostics.warning(statement.code.span, "`$name` is never assigned or bound, so it never changes and a `val` without `state` is enough")
+			val message = "`$name` is never assigned or bound, so it never changes and a `val` without `state` is enough"
+			diagnostics.warning(statement.code.span, message, DiagnosticCode.UnwrittenState)
 		}
 	}
 }
+
+/**
+ * Warns about the selectors of a `<style>` block that never apply: one of their parts matches no element the component writes, with the test that gives
+ * elements the scope class. A part stays quiet when the Kotlin of the file may add its names while the page runs: it names one of them, or changes class
+ * lists.
+ */
+internal fun lintStyles(source: LitheSource, markup: List<Node>, stylesheet: Stylesheet, diagnostics: Diagnostics) {
+	val elements = ArrayList<ElementNode>()
+	fun collect(nodes: List<Node>) {
+		for (node in nodes) {
+			/** No style applies in `<head>`, whose elements get no scope class. */
+			if (node is HeadNode) continue
+			if (node is ElementNode) elements += node
+			node.withChildren { it.also(::collect) }
+		}
+	}
+	collect(markup)
+
+	/** Only read for a part that matches nothing, since it takes a second parse. */
+	val kotlin by lazy {
+		outline(source).walk().filter { it.kind == PartKind.Script || it.kind == PartKind.Code }
+			.joinToString("\n") { source.content.substring(it.span.start, it.span.end) }
+	}
+	fun added(target: SelectorTarget) = target.classes.isNotEmpty() && CLASS_CHANGE.containsMatchIn(kotlin) ||
+		(target.classes + target.ids).any { Regex("(?<![\\w-])${Regex.escape(it)}(?![\\w-])").containsMatchIn(kotlin) }
+
+	for (selector in stylesheet.selectors) {
+		if (selector.targets.all { target -> elements.any(target::matches) || added(target) }) continue
+		val written = source.content.substring(selector.span.start, selector.span.end).replace(WHITESPACE, " ")
+		val message = "the selector `$written` matches no element of this component, `:global(...)` reaches the elements it doesn't write"
+		diagnostics.warning(selector.span, message, DiagnosticCode.UnusedSelector)
+	}
+}
+
+private val CLASS_CHANGE = Regex("\\bclass(?:List|Name)\\b")
+private val WHITESPACE = Regex("\\s+")
 
 private val OWN_NAME = Regex("^(?:val|var|fun)\\b")
 private val STATE = Regex("^var\\s+\\w+\\s*(?::[^=]*?)?\\s+by\\s+state\\b")

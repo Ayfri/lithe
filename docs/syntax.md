@@ -800,6 +800,10 @@ content into the page's head, and values that read state update in the browser w
 The `<style>` block is CSS scoped to the component: its selectors only match elements written in this component's markup, not the ones of child
 components. The compiler scopes selectors at build time and writes the CSS to a static stylesheet, so no style code runs in the browser.
 
+A selector with a part that matches no element of the markup never applies, and the compiler warns about it. A part stays quiet when the Kotlin of the file
+may add its class or id while the page runs: it names it, or reads `classList` or `className`. For elements the markup doesn't write, such as the ones of a
+child component, of `@html` or of a `.kt` file that adds classes, write [`:global(...)`](#scope-escapes).
+
 ### Kotlin values in CSS
 
 `$name` and `${expr}` insert Kotlin values in a style block, like in a Kotlin string template. The value is converted with `toString()`, together with the
