@@ -1,0 +1,146 @@
+<script kotlin>
+	import model.Priority
+	import model.Task
+	import model.TaskList
+	import web.html.HTMLElement
+
+	prop val task: Task
+	prop val lists: List<TaskList>
+	prop val change: (task: Task) -> Unit
+	prop val remove: () -> Unit
+	prop val close: () -> Unit
+
+	var panel by ref<HTMLElement>()
+	/** Bound, because a `<textarea>` has no `value` attribute to follow the task with. */
+	var notes by derived { task.notes }
+
+	/** The panel takes the focus, so the keyboard continues from it and Escape leaves it. */
+	mount {
+		panel?.focus()
+	}
+
+	effect {
+		if (notes != task.notes) change(task.copy(notes = notes))
+	}
+</script>
+
+<aside aria-labelledby="details-heading" tabindex="-1" @ref={panel}>
+	<header>
+		<h2 id="details-heading">Details</h2>
+		<IconButton label="Close details" icon="M4 4l8 8M12 4l-8 8" class="icon close" @click={close()} />
+	</header>
+
+	<label>
+		<span>Title</span>
+		<input id="edit-title" value={task.title} @input={if (it.target.value.isNotBlank()) change(task.copy(title = it.target.value))}
+			@blur={it.target.value = task.title} autocomplete="off">
+	</label>
+	<label>
+		<span>Notes</span>
+		<textarea id="edit-notes" rows="6" value={::notes}></textarea>
+	</label>
+	<label>
+		<span>List</span>
+		<select id="edit-list" @change={change(task.copy(list = it.target.value.toInt()))}>
+			@for (item in lists, key = item.id) {
+				<option value={item.id} selected={item.id == task.list}>{item.name}</option>
+			}
+		</select>
+	</label>
+	<label>
+		<span>Due date</span>
+		<input id="edit-due" type="date" value={task.due} @input={change(task.copy(due = it.target.value))}>
+	</label>
+	<fieldset>
+		<legend>Priority</legend>
+		<div class="choices">
+			@for (level in Priority.entries, key = level) {
+				<button type="button" aria-pressed={if (level == task.priority) "true" else "false"}
+					@click={change(task.copy(priority = level))}>{level.label}</button>
+			}
+		</div>
+	</fieldset>
+
+	<button class="delete" type="button" @click={remove()}>Delete task</button>
+</aside>
+
+<style>
+	aside {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		padding: 1.25rem;
+		border-inline-start: 1px solid var(--rule);
+		background: var(--side);
+		overflow-y: auto;
+
+		&:focus-visible { outline: none; }
+	}
+
+	header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+
+	h2 {
+		margin: 0;
+		font: 600 1.125rem var(--serif);
+	}
+
+	label, fieldset {
+		display: grid;
+		gap: .35rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	span, legend {
+		color: var(--faint);
+		font-size: .8125rem;
+	}
+
+	legend { padding: 0; margin-block-end: .35rem; }
+
+	input, textarea, select {
+		padding: .45rem .6rem;
+		border: 1px solid var(--rule);
+		border-radius: 4px;
+		background: var(--field);
+		color: var(--ink);
+	}
+
+	textarea { resize: vertical; }
+
+	.choices {
+		display: flex;
+		border: 1px solid var(--rule);
+		border-radius: 4px;
+		overflow: clip;
+
+		& button {
+			flex: 1;
+			padding: .4rem;
+			border: 0;
+			background: var(--field);
+			color: var(--faint);
+			cursor: pointer;
+
+			& + button { border-inline-start: 1px solid var(--rule); }
+			&[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+		}
+	}
+
+	.delete {
+		align-self: start;
+		margin-block-start: auto;
+		padding: .4rem 0;
+		border: 0;
+		background: none;
+		color: var(--alert);
+		cursor: pointer;
+
+		&:hover { text-decoration: underline; }
+	}
+</style>

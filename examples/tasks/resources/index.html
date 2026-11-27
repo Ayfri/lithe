@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="description" content="A task list that stays in your browser, with lists, due dates, priorities and undo.">
+	<title>Tasks</title>
+	<link rel="icon" href="data:,">
+	<!-- Applies the chosen theme before the first paint, which the client would only do once it runs. -->
+	<script>try { const theme = localStorage.getItem("tasks.theme"); if (theme) document.documentElement.dataset.theme = theme } catch {}</script>
+</head>
+<body>
+<main id="app">{{lithe.app}}</main>
+</body>
+</html>

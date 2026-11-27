@@ -1,0 +1,472 @@
+<script kotlin>
+	import model.Board
+	import model.Filter
+	import model.INBOX
+	import model.Order
+	import model.Task
+	import model.TaskList
+	import model.View
+	import model.addDays
+	import model.decodeBoard
+	import model.encode
+	import model.isoDate
+	import model.sampleBoard
+	import ui.Composer
+	import ui.Details
+	import ui.Sidebar
+	import ui.TaskRow
+	import ui.Toast
+	import js.date.Date
+	import web.dom.document
+	import web.html.HTMLElement
+	import web.html.HTMLInputElement
+	import web.scheduling.queueMicrotask
+	import web.storage.localStorage
+	import web.window.window
+
+	var board by state(Board())
+	/** Empty until the browser gives its date, and with it the saved board. */
+	var today by state("")
+	var view by state<View>(View.Today)
+	var filter by state(Filter.Open)
+	var order by state(Order.Manual)
+	var query by state("")
+	var selected by state<Int?>(null)
+	var theme by state("")
+	var saved by state(true)
+	/** The deletion that can be undone: what it says and what brings it back. */
+	var deletion by state<Pair<String, (Board) -> Board>?>(null)
+	var composerFocus by state(0)
+	var search by ref<HTMLInputElement>()
+	var dragged: Int? = null
+
+	val ready by derived { today.isNotEmpty() }
+	val shown by derived { board.shown(view, filter, order, query, today) }
+	val current by derived { board.tasks.firstOrNull { it.id == selected } }
+	val heading by derived { board.name(view) }
+	val held by derived { board.tasks.filter { view.holds(it, today) } }
+	val done by derived { held.count { it.done } }
+	val open by derived { board.tasks.count { !it.done } }
+	val movable by derived { order == Order.Manual && query.isBlank() }
+
+	fun show(target: View) {
+		view = target
+		selected = null
+	}
+
+	fun add(task: Task) {
+		board = board.add(task)
+		if (filter == Filter.Done) filter = Filter.Open
+		/** A task the view in front doesn't hold shows in its list. */
+		if (!view.holds(board.tasks.first(), today)) show(View.Of(task.list))
+	}
+
+	fun delete(ids: Set<Int>, message: String) {
+		val places = board.places(ids)
+		board = board.remove(ids)
+		if (selected in ids) selected = null
+		deletion = message to { it.restore(places) }
+	}
+
+	fun deleteTask(task: Task) = delete(setOf(task.id), "Deleted \"${task.title}\"")
+
+	fun clearDone() {
+		val ids = held.filter { it.done }.map { it.id }.toSet()
+		delete(ids, if (ids.size == 1) "Deleted 1 done task" else "Deleted ${ids.size} done tasks")
+	}
+
+	fun removeList(list: TaskList) {
+		val index = board.lists.indexOf(list)
+		val ids = board.tasks.filter { it.list == list.id }.map { it.id }.toSet()
+		board = board.removeList(list.id)
+		if (view == View.Of(list.id)) show(View.Of(INBOX))
+		deletion = "Deleted the list \"${list.name}\", its tasks are in the inbox" to { it.restoreList(index, list, ids) }
+	}
+
+	fun undo() {
+		val restore = deletion?.second ?: return
+		board = restore(board)
+		deletion = null
+	}
+
+	/** Moves a task past its neighbor among the shown ones. */
+	fun move(task: Task, offset: Int) {
+		val neighbor = shown.getOrNull(shown.indexOf(task) + offset) ?: return
+		val focused = document.activeElement.unsafeCast<HTMLElement?>()
+		board = board.move(task.id, neighbor.id)
+		/** Moving the row takes its focus away, so it comes back in a microtask that runs after the one updating the DOM. */
+		queueMicrotask { focused?.focus() }
+	}
+
+	fun currentDate(): String {
+		val now = Date()
+		return isoDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
+	}
+
+	fun load() {
+		val date = currentDate()
+		val stored = runCatching { localStorage.getItem("tasks.board") }.onFailure { saved = false }.getOrNull()
+		val decoded = stored?.let(::decodeBoard)
+		/** A board this version can't read is set aside rather than overwritten. */
+		if (stored != null && decoded == null) runCatching { localStorage.setItem("tasks.board.unreadable", stored) }
+		board = decoded ?: sampleBoard(date)
+		theme = runCatching { localStorage.getItem("tasks.theme") }.getOrNull().orEmpty()
+		today = date
+	}
+
+	mount {
+		load()
+	}
+
+	effect {
+		if (!ready) return@effect
+		val text = board.encode()
+		saved = runCatching { localStorage.setItem("tasks.board", text) }.isSuccess
+	}
+
+	effect {
+		if (!ready) return@effect
+		val chosen = theme
+		if (chosen.isEmpty()) document.documentElement.removeAttribute("data-theme")
+		else document.documentElement.setAttribute("data-theme", chosen)
+		runCatching { if (chosen.isEmpty()) localStorage.removeItem("tasks.theme") else localStorage.setItem("tasks.theme", chosen) }
+	}
+
+	/** Another tab changed the board. */
+	window.onstorage {
+		if (it.key == "tasks.board") it.newValue?.let(::decodeBoard)?.let { other -> board = other }
+	}
+
+	/** A drag that ends outside of a row leaves nothing to drop. It bubbles up here after the drop. */
+	window.ondragend { dragged = null }
+
+	/** A page left open overnight takes the new date when it shows again. */
+	document.onvisibilitychange {
+		if (ready) today = currentDate()
+	}
+
+	window.onkeydown {
+		val typing = document.activeElement?.localName.let { name -> name == "input" || name == "textarea" || name == "select" }
+		when {
+			it.key == "Escape" -> {
+				if (selected != null) selected = null else query = ""
+			}
+			typing || it.altKey || it.metaKey -> {}
+			it.ctrlKey -> if (it.key == "z" && deletion != null) {
+				it.preventDefault()
+				undo()
+			}
+			it.key == "n" -> {
+				it.preventDefault()
+				composerFocus++
+			}
+			it.key == "/" -> {
+				it.preventDefault()
+				search?.focus()
+			}
+		}
+	}
+</script>
+
+<head>
+	<title>{if (open > 0) "($open) Tasks" else "Tasks"}</title>
+</head>
+
+<div class={"shell", "details" on (current != null)}>
+	<Sidebar {board} {view} {today} {::theme} @select={show(it)} @addList={board = board.addList(it); show(View.Of(board.lists.last().id))}
+		@removeList={removeList(it)} />
+
+	<section class="content" aria-labelledby="heading">
+		<header>
+			<div>
+				<h1 id="heading">{heading.ifEmpty { "Tasks" }}</h1>
+				<p class="summary" aria-live="polite">
+					@if (!ready) {
+						Loading your tasks
+					} @else if (held.isEmpty()) {
+						Nothing here yet
+					} @else {
+						{held.size - done} open, {done} done
+					}
+				</p>
+			</div>
+			<input id="search" class="search" type="search" @ref={search} value={::query} placeholder="Search" aria-label="Search these tasks">
+		</header>
+		<div class="progress" aria-hidden="true"><span></span></div>
+
+		@if (!saved) {
+			<p class="warning" role="alert">This browser doesn't let the page save, so your changes leave with it.</p>
+		}
+		<noscript><p class="warning">This app keeps your tasks in your browser and needs JavaScript to show them.</p></noscript>
+
+		@if (ready) {
+			<Composer lists={board.lists} list={(view as? View.Of)?.list ?: INBOX}
+				due={when (view) { View.Today -> today; View.Upcoming -> addDays(today, 1); else -> "" }} focus={composerFocus} @add={add(it)} />
+
+			<div class="toolbar">
+				<div class="filters" role="group" aria-label="Filter">
+					@for (choice in Filter.entries, key = choice) {
+						<button type="button" aria-pressed={if (filter == choice) "true" else "false"} @click={filter = choice}>{choice.label}</button>
+					}
+				</div>
+				<label>
+					<span>Sort by</span>
+					<select id="order" @change={order = Order.valueOf(it.target.value)}>
+						@for (choice in Order.entries, key = choice) {
+							<option value={choice.name} selected={order == choice}>{choice.label}</option>
+						}
+					</select>
+				</label>
+			</div>
+
+			<ul id="tasks">
+				@for (task in shown, key = task.id) {
+					<TaskRow {task} {today} {movable}
+						list={if (view is View.Of) null else board.lists.firstOrNull { it.id == task.list }?.name}
+						selected={selected == task.id} first={shown.first().id == task.id} last={shown.last().id == task.id}
+						@toggle={board = board.update(task.copy(done = !task.done))}
+						@open={selected = if (selected == task.id) null else task.id}
+						@remove={deleteTask(task)} @move={move(task, it)} @grab={dragged = task.id}
+						@drop={dragged?.let { board = board.move(it, task.id) }} />
+				} @else {
+					<li class="empty">
+						@if (query.isNotBlank()) {
+							No task matches "{query.trim()}".
+						} @else if (filter == Filter.Done) {
+							Nothing done here yet.
+						} @else if (view == View.Today) {
+							Nothing due today.
+						} @else if (view == View.Upcoming) {
+							Nothing planned ahead.
+						} @else {
+							No task to do. Add one above.
+						}
+					</li>
+				}
+			</ul>
+
+			<footer>
+				<button id="complete" type="button" disabled={shown.none { !it.done }} @click={board = board.complete(shown.map { it.id }.toSet())}>
+					Mark all done
+				</button>
+				<button id="clear" type="button" disabled={done == 0} @click={clearDone()}>Delete done tasks</button>
+			</footer>
+		}
+	</section>
+
+	@if (val task = current) {
+		@key (task.id) {
+			<Details {task} lists={board.lists} @change={board = board.update(it)} @remove={deleteTask(task)} @close={selected = null} />
+		}
+	}
+</div>
+
+<div class="toasts" role="status">
+	@if (val last = deletion) {
+		@key (last) {
+			<Toast message={last.first} @undo={undo()} @dismiss={deletion = null} />
+		}
+	}
+</div>
+
+<style global>
+	:root {
+		color-scheme: light dark;
+		--paper: light-dark(#fcfbf8, #171614);
+		--side: light-dark(#f3f1ea, #1d1c19);
+		--field: light-dark(#fff, #1f1e1b);
+		--hover: light-dark(#e9e6dd, #2b2925);
+		--ink: light-dark(#1e1c18, #ece8df);
+		--faint: light-dark(#676157, #a59e92);
+		--rule: light-dark(#dcd7ca, #35322c);
+		--accent: light-dark(#1d6b58, #63c2a6);
+		--alert: light-dark(#ab3417, #f08d70);
+		--serif: ui-serif, "Iowan Old Style", Charter, Georgia, serif;
+	}
+
+	:root[data-theme="light"] { color-scheme: light; }
+	:root[data-theme="dark"] { color-scheme: dark; }
+
+	* { box-sizing: border-box; }
+
+	body {
+		margin: 0;
+		background: var(--paper);
+		color: var(--ink);
+		font: .9375rem/1.5 system-ui, sans-serif;
+	}
+
+	button, input, select, textarea {
+		font: inherit;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+	}
+</style>
+
+<style>
+	.shell {
+		display: grid;
+		grid-template-columns: 15rem minmax(0, 1fr);
+		block-size: 100dvh;
+
+		&.details { grid-template-columns: 15rem minmax(0, 1fr) 20rem; }
+	}
+
+	.content {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		inline-size: 100%;
+		max-inline-size: 46rem;
+		margin-inline: auto;
+		padding: 2rem 1.5rem;
+		overflow-y: auto;
+	}
+
+	header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	h1 {
+		margin: 0;
+		font: 600 2rem/1.2 var(--serif);
+		overflow-wrap: anywhere;
+	}
+
+	.summary {
+		margin: .25rem 0 0;
+		color: var(--faint);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.search {
+		inline-size: 13rem;
+		padding: .4rem .6rem;
+		border: 1px solid var(--rule);
+		border-radius: 4px;
+		background: var(--field);
+		color: var(--ink);
+	}
+
+	.progress {
+		flex: none;
+		block-size: 2px;
+		background: var(--rule);
+
+		& span {
+			display: block;
+			block-size: 100%;
+			inline-size: ${if (held.isEmpty()) 0 else done * 100 / held.size}%;
+			background: var(--accent);
+			transition: inline-size .25s;
+		}
+	}
+
+	.warning {
+		margin: 0;
+		padding: .6rem .75rem;
+		border: 1px solid var(--alert);
+		border-radius: 4px;
+		color: var(--alert);
+	}
+
+	.toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: .75rem;
+
+		& label { display: flex; align-items: center; gap: .4rem; color: var(--faint); font-size: .8125rem; }
+		& select { padding: .25rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--field); color: var(--ink); }
+	}
+
+	.filters {
+		display: flex;
+		gap: 1.25rem;
+
+		& button {
+			padding: .25rem 0;
+			border: 0;
+			border-block-end: 2px solid transparent;
+			background: none;
+			color: var(--faint);
+			cursor: pointer;
+
+			&[aria-pressed="true"] { border-block-end-color: var(--ink); color: var(--ink); font-weight: 600; }
+		}
+	}
+
+	#tasks {
+		margin: -.5rem 0 0;
+		padding: 0;
+		border-block-start: 1px solid var(--rule);
+		list-style: none;
+	}
+
+	.empty {
+		padding: 2.5rem .5rem;
+		color: var(--faint);
+		text-align: center;
+	}
+
+	footer {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+
+		& button {
+			padding: .25rem 0;
+			border: 0;
+			background: none;
+			color: var(--faint);
+			cursor: pointer;
+
+			&:hover:enabled { color: var(--ink); text-decoration: underline; }
+			&:disabled { opacity: .5; cursor: default; }
+		}
+	}
+
+	.toasts {
+		position: fixed;
+		inset-block-end: 1rem;
+		inset-inline: 1rem;
+		display: grid;
+		justify-content: center;
+		pointer-events: none;
+
+		& > :global(*) { pointer-events: auto; }
+	}
+
+	@media (width < 64rem) {
+		.shell.details { grid-template-columns: 15rem minmax(0, 1fr); }
+
+		.shell.details > :global(aside) {
+			position: fixed;
+			inset-block: 0;
+			inset-inline-end: 0;
+			inline-size: min(22rem, 100%);
+			box-shadow: 0 0 2rem rgb(0 0 0 / .25);
+		}
+	}
+
+	@media (width < 48rem) {
+		.shell, .shell.details {
+			display: flex;
+			flex-direction: column;
+			block-size: auto;
+			min-block-size: 100dvh;
+		}
+
+		.content { padding: 1.25rem 1rem 5rem; overflow: visible; }
+		.search { inline-size: 100%; }
+		header > div { inline-size: 100%; }
+	}
+</style>

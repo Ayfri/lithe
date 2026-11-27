@@ -548,6 +548,8 @@ Blocks start with `@`, take a Kotlin expression in parentheses, and use Kotlin b
 its DOM nodes instead of rebuilding them, and two items can't share a key. Without a key an item is identified by its position. The `@else` block of a
 `@for` shows while there is no item. It takes no condition.
 
+An item that moves loses the focus it holds, because the browser takes it from an element that leaves its place.
+
 `@key (value)` builds its content again from scratch each time the value changes, compared with `equals`: new elements, new component state, and effects
 that start over. Use it when a component must forget what it holds, like a form that moves to another user.
 

@@ -15,7 +15,8 @@ platform-specific code in `src@jvm/` or `src@js/`. `kotlin.module-template.yaml`
 | `lsp`            | JVM app              | The language server of `.lithe` files, see [Editors](editors.md).          |
 | `e2e`            | JVM library          | Builds the examples and checks their output in a headless Chrome.           |
 | `examples/features/*` | Multiplatform libraries | One app per feature: markup, state, shared state, bindings, events, control flow, blocks, templates, await, components, effects, styles, SVG, dynamic tags, head and Compose interop. |
-| `examples/todo`  | Multiplatform library | An app that combines the features.                                        |
+| `examples/tasks` | Multiplatform library | A complete task app: lists, due dates, priorities, search, sorting, manual order, undo, light and dark themes, and storage in the browser. |
+| `examples/todo`  | Multiplatform library | One page that combines the features, which the [bundle size](runtime.md#bundle-size) and comparisons measure. |
 | `examples/hello` | Kotlin/JS app        | A counter hydrating HTML pre-rendered by `renderToString`, written in Kotlin without `.lithe`. |
 
 `editors/vscode` is the VS Code extension, a TypeScript project built with Bun that is no module of the toolchain.
