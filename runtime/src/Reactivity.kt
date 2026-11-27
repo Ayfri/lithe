@@ -129,7 +129,10 @@ class State<T> internal constructor(private var current: T) : Signal<T>() {
 	}
 }
 
-/** A value computed from others, `val doubled by derived { count * 2 }`. Its readers only run again when the result differs. */
+/**
+ * A value computed from others, `val doubled by derived { count * 2 }`. Its readers only run again when the result differs. A write replaces the value
+ * until one of the values the computation read changes: `var selected by derived { items.first() }` goes back to the first item when the items change.
+ */
 class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>() {
 	/** What follows the sources, apart because the links of the graph are internal and a public class can't implement [Reaction] without showing them. */
 	internal val computation: Reaction = object : Reaction {
@@ -145,8 +148,11 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 		}
 	}
 
-	/** The result of the last computation, a [Failure] when it threw. */
+	/** The result of the last computation, a [Failure] when it threw, or what a write put in its place. */
 	private var current: Any? = Unset
+
+	/** The result a write replaced, [Unset] when the value is the computed one. */
+	private var replaced: Any? = Unset
 	private var orphaned = false
 
 	init {
@@ -156,26 +162,54 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 		}
 	}
 
-	override val value: T
+	@Suppress("UNCHECKED_CAST")
+	override var value: T
 		get() {
-			if (reactive.detached) return compute()
+			if (reactive.detached) {
+				val computed = compute()
+				/** Nothing tells what changed here, so a write holds while the computation gives what it replaced. */
+				return if (replaced !== Unset && computed == replaced) current as T else computed
+			}
 			refresh()
 			subscribe()
 			val result = current
 			/** A read outside of every effect, after the scope left, would otherwise subscribe to the sources for good. */
 			release()
 			if (result is Failure) throw result.error
-			@Suppress("UNCHECKED_CAST")
 			return result as T
 		}
+		set(next) {
+			if (reactive.detached) {
+				replaced = compute()
+				current = next
+				return
+			}
+			/** Up to date first, so a change of a source made before this write doesn't undo it at the next read. */
+			refresh()
+			if (replaced === Unset) replaced = current
+			if (next != current) {
+				current = next
+				forEachReader { it.invalidate(DIRTY) }
+			}
+			release()
+		}
+
+	operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+		this.value = value
+	}
 
 	/** A failing computation is a result like another: readers follow it, and run again once a source of it changes. */
 	override fun refresh() {
 		if (computation.sourcesChanged()) {
-			val next: Any? = try {
+			/** Only a [release] leaves a computed value without the sources that tell whether it changed. */
+			val released = computation.firstSource == null
+			var next: Any? = try {
 				computation.track(compute)
 			} catch (error: Throwable) {
 				Failure(error)
+			}
+			if (replaced !== Unset) {
+				if (released && next == replaced) next = current else replaced = Unset
 			}
 			if (next != current) {
 				current = next

@@ -99,19 +99,26 @@ class EmitterTest {
 
 	@Test
 	fun referencesBindStateVariablesAndStatePropertiesOnly() {
-		val states = stateDeclarations("var shared by state(0)\nobject Settings { var volume by state(0)\n var title = \"\" }\nclass Form { var name by state(\"\") }")
+		val states = stateDeclarations(
+			"var shared by state(0)\nvar chosen by derived { shared }\nval total by derived { shared }\n" +
+				"object Settings { var volume by state(0)\n var title = \"\" }\nclass Form { var name by state(\"\") }",
+		)
+		assertEquals(setOf("shared", "chosen"), states.topLevel)
 		val component = compiled(
 			"""
 			<script kotlin>
 				prop var value: String = ""
 				prop val form: Form
 				var draft by state("")
+				var picked: String by derived { draft }
 				val local = Form()
 				val typed: Form = make()
 			</script>
 
 			<input value={::value}>
 			<input value={::draft}>
+			<input value={::picked}>
+			<input value={::chosen}>
 			<input value={::shared}>
 			<input value={Settings::volume}>
 			<input value={form::name}>
@@ -122,7 +129,7 @@ class EmitterTest {
 			""",
 			CompileOptions(states = states),
 		)
-		for (target in listOf("value", "draft", "shared", "Settings.volume", "form.name", "local.name", "typed.name", "row.name")) {
+		for (target in listOf("value", "draft", "picked", "chosen", "shared", "Settings.volume", "form.name", "local.name", "typed.name", "row.name")) {
 			assertContains(component.js, "bindValue({ $target }) { $target = it }")
 		}
 		for (expected in listOf(

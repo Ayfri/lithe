@@ -89,8 +89,8 @@ from. A [site build](development.md#compiler-errors) rewrites the places of its 
 - `@name(...)` renders a prop or a `@fun` in scope. `@name` without parentheses is text, and an error when it names a markup prop or a `@fun`. Nothing
   declares `children` on its own, it is an explicit prop.
 - Bindings: `::name` and `receiver::name` bind when they name state the markup can follow (see [Two-way binding](syntax.md#two-way-binding)). The build
-  reads the `.kt` files of every module for their top-level `var ... by state()` and the ones of their classes and objects. An element rejects any other
-  reference as `value` or `checked`, a component receives it as a value.
+  reads the `.kt` files of every module for their top-level `var` by `state` or `derived`, and the ones of their classes and objects. An element rejects
+  any other reference as `value` or `checked`, a component receives it as a value.
 - Components: fills given twice, a fill with the name of an attribute, a default lambda mixed with other content, attribute names that are not Kotlin
   identifiers, and `{*spread}`, `@ref`, `@mount` and `@raw`, which need an element. A bare attribute is `true`.
 - `@fun`: one name per block, and a name that is no block of the markup.

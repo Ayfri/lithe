@@ -11,7 +11,8 @@ A component function runs once. What can change is a lambda, which the browser r
 - `state(initial)` is a reactive variable, used as `var count by state(0)`. Writing a value equal to the current one does nothing.
 - `derived { }` is a value computed from state, `val doubled by derived { count * 2 }`. It computes when something reads it and one of its sources changed,
   and its readers only run again when the result differs. A computation that throws throws to whatever reads the value, and runs again once one of its
-  sources changes.
+  sources changes. A write replaces the value until the next change of a source. A value whose scope left lets go of its sources while nothing reads it:
+  a written one then holds while the computation gives what it gave at the write, and the same goes for static rendering.
 - `ref<T>()` holds an element reference.
 - `prop(accessor, default)` and `bindable(accessor, onChange)` are the locals of props. A prop is a `() -> T` accessor, so a component follows what its
   parent passes. A bound `prop var` writes through the callback and reads the parent's value back. Without a binding a write stays local until the value

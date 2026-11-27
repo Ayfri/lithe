@@ -2,8 +2,8 @@ package io.github.ayfri.lithe.compiler
 
 /**
  * [constants] are the names of the `const val` declarations the module sees, which style blocks inline. [module] keeps the scope classes of two modules
- * apart when their components have the same path. [states] is what the `.kt` files declare with `by state()`, which bindings need. Without [comments] the
- * HTML comments of the markup are left out of the page. [sourceMaps] tells where the generated Kotlin comes from, which slows the compilation.
+ * apart when their components have the same path. [states] is the variables of the `.kt` files that bindings can write. Without [comments] the HTML
+ * comments of the markup are left out of the page. [sourceMaps] tells where the generated Kotlin comes from, which slows the compilation.
  */
 class CompileOptions(
 	val constants: Set<String> = emptySet(),

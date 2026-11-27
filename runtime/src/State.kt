@@ -28,25 +28,13 @@ fun <T> prop(value: (() -> T)?, default: () -> T): () -> T = value ?: Derived(de
  * the value the parent passes changes.
  */
 class Bindable<T> internal constructor(private val read: () -> T, private val change: (() -> (T) -> Unit)?) {
-	private var written: Pair<T, T>? = null
-	private val writes = State(0)
+	/** The inner value only moves when what the parent passes does, not with everything the parent reads to compute it, so a write lasts until then. */
+	private val local = if (change != null) null else Derived(Derived(read).let { passed -> { passed.value } })
 
-	operator fun getValue(thisRef: Any?, property: KProperty<*>): T {
-		if (change != null) return read()
-		writes.value
-		val parent = read()
-		val (base, local) = written ?: return parent
-		if (base == parent) return local
-		written = null
-		return parent
-	}
+	operator fun getValue(thisRef: Any?, property: KProperty<*>): T = if (local != null) local.value else read()
 
 	operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
-		if (change != null) change.invoke().invoke(value)
-		else {
-			written = untracked(read) to value
-			writes.value = untracked { writes.value } + 1
-		}
+		if (local != null) local.value = value else change!!.invoke().invoke(value)
 	}
 }
 

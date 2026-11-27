@@ -103,7 +103,7 @@ These come from reading the Kotlin of the script and of the markup.
 | duplicate prop `name` | Two props share a name. |
 | a children prop can't be called `name` because `@name` is a block, rename it | A `@Markup` prop is called `key`, `await`, `pending` or `catch`. |
 | `onNameChange` is the change callback generated for `prop var name` | A prop has the name of a generated callback. |
-| `attribute={value}` can't bind: only a `prop var`, a `var by state()`, or such a property of a class or `object` the compiler can tell from the receiver, is bound | The target of a [binding](syntax.md#two-way-binding) can't be written. |
+| `attribute={value}` can't bind: only a `prop var`, a `var` by `state` or `derived`, or such a property of a class or `object` the compiler can tell from the receiver, is bound | The target of a [binding](syntax.md#two-way-binding) can't be written. |
 
 ### Using components
 

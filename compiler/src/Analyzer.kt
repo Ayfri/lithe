@@ -73,7 +73,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 
 	/**
 	 * What `::name` or `receiver::name` binds, or null when the reference is a plain value: a binding needs a `prop var`, or a variable the compiler knows
-	 * to be a `by state()`, which for a property takes the class of its receiver.
+	 * to be a `var` by `state` or `derived`, which for a property takes the class of its receiver.
 	 */
 	private fun bindingTarget(code: String, place: Place): String? {
 		val (receiver, name) = REFERENCE.matchEntire(code)?.destructured ?: return null
@@ -96,8 +96,8 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		if (target != null) return BindAttr(attribute.name, Kotlin(target, attribute.expr.span), attribute.span)
 		diagnostics.error(
 			attribute.span,
-			"`${attribute.name}={${attribute.expr.code}}` can't bind: only a `prop var`, a `var by state()`, or such a property of a class or `object` the " +
-				"compiler can tell from the receiver, is bound",
+			"`${attribute.name}={${attribute.expr.code}}` can't bind: only a `prop var`, a `var` by `state` or `derived`, or such a property of a class or " +
+				"`object` the compiler can tell from the receiver, is bound",
 		)
 		return attribute
 	}

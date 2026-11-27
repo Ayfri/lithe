@@ -1,8 +1,8 @@
 package io.github.ayfri.lithe.compiler
 
 /**
- * What Kotlin code declares with `by state()`, which a binding needs since Kotlin types don't show a delegate. [classes] maps the simple name of a class or
- * `object` to its state properties, [objects] names the objects and [topLevel] the state variables outside every class.
+ * The variables Kotlin code declares with `by state()` or `by derived { }`, which a binding needs since Kotlin types don't show a delegate. [classes] maps
+ * the simple name of a class or `object` to such properties, [objects] names the objects and [topLevel] the variables outside every class.
  */
 class StateDeclarations(
 	val classes: Map<String, Set<String>> = emptyMap(),
@@ -51,5 +51,6 @@ internal fun stateDeclarations(text: String, scanner: KotlinScanner, statements:
 	return StateDeclarations(classes, objects, topLevel)
 }
 
-private val STATE_VARIABLE = Regex("(?:(?:public|private|internal|protected|override|open|final|lateinit)\\s+)*var\\s+([A-Za-z_]\\w*)[^={]*?\\sby\\s+state\\s*[(<]")
+private val STATE_VARIABLE =
+	Regex("(?:(?:public|private|internal|protected|override|open|final|lateinit)\\s+)*var\\s+([A-Za-z_]\\w*)[^={]*?\\sby\\s+(?:state\\s*[(<]|derived\\s*[({<])")
 private val TYPE = Regex("(?:(?:public|private|internal|protected|open|final|abstract|sealed|data|inner|enum)\\s+)*(class|object)\\s+([A-Za-z_]\\w*)")

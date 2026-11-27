@@ -6,6 +6,8 @@
 	var submitted by state(0)
 	val doubled by derived { count * 2 }
 	val label by derived { describe(count) }
+	/** Typing replaces it until the count changes. */
+	var name by derived { "run $count" }
 
 	fun reset() {
 		count = 0
@@ -16,6 +18,8 @@
 <button id="add" type="button" @click={count++}>{count} × 2 = {doubled}</button>
 <button id="ratio" type="button" @click={ratio += 0.2}>ratio {ratio}</button>
 <p id="label">{label}</p>
+<input id="name" aria-label="Name" value={::name}>
+<p id="named">{name}</p>
 <p id="note" title={note} data-note={note}>Note: {note}</p>
 <button id="write" type="button" disabled={note != null} aria-pressed={note != null} @click={note = "written at $count"}>Write</button>
 <button id="reset" type="button" @click={reset()}>Reset</button>

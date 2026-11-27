@@ -91,6 +91,16 @@ val doubled by derived { count * 2 }
 val label by derived { describe(count) }
 ```
 
+A `var` by `derived` can be written, and binds like state. What is written stays until one of the values the block read changes, then the block computes
+the value again:
+
+```kotlin
+var items by state(listOf("a", "b"))
+var selected by derived { items.first() } // `selected = "b"` holds until `items` changes
+```
+
+During static rendering, which can't tell what changed, a written value holds while the block still computes what it computed at the write.
+
 `state` and `derived` work in any `.kt` file too, at the top level or in a class or an `object`, which is how components share state:
 
 ```kotlin
@@ -402,8 +412,8 @@ On a component, `prop={::variable}` binds one of its `prop var`.
 
 Only what the markup can follow is bound:
 
-- `::name` is a prop var, or a `var ... by state()` of the script or of the top level of a `.kt` file.
-- `receiver::name` is a `var name by state()` of a class or an `object`. The compiler has to see which one from the receiver: an `object`, or a prop, a loop
+- `::name` is a prop var, or a `var` by `state` or `derived` of the script or of the top level of a `.kt` file.
+- `receiver::name` is such a `var` of a class or an `object`. The compiler has to see which one from the receiver: an `object`, or a prop, a loop
   variable, a `@val` or a script `val` declared with its type or built by calling the class (`val form = Form()`).
 
 An element that gets any other reference as `value` or `checked` is a compile error. A component receives it as the value it is, so `sortBy={User::name}`
