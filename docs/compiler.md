@@ -47,7 +47,10 @@ A warning is printed with `warning:` before its message and doesn't stop the com
   effect. A callback is any lambda other than the ones of control flow, of the standard functions that call it at once (`let`, `forEach`, `map`...), of
   `untracked` and of `onDispose`. A name the block assigns is not reported.
 
-Type errors in the Kotlin of a component are reported by the Kotlin compiler against the generated file.
+Type errors in the Kotlin of a component are reported by the Kotlin compiler against the generated file. With the `sourceMaps` option, off by default,
+each generated file comes with a `SourceMap`, `jsMap` and `jvmMap` of the `CompiledComponent`, which gives the place of the `.lithe` source behind a line
+and column of it: the exact column for the Kotlin the file holds, and what the compiler wrote around it maps to the tag, attribute or statement it comes
+from. A [site build](development.md#compiler-errors) rewrites the places of its log with it.
 
 ## What the parser reads
 
@@ -215,6 +218,7 @@ through the runtime and compares the two outputs.
 - `@html` next to other content isn't possible, it replaces the whole content of its element.
 - A component placed directly in a `<table>` must render its own `<tbody>`, `<thead>` or `<tfoot>`: the compiler reads one file at a time, so it can't
   check the rows a component renders.
-- Mapping the errors of the Kotlin compiler back to the `.lithe` file isn't possible yet because the generated files keep no line information.
+- The stack trace of an exception thrown during static rendering names the generated files, since only the build log of the Kotlin compiler is mapped back
+  to the `.lithe` files.
 - Hydrating only the interactive parts of a page isn't possible yet: a page with one thing that can change links and hydrates the whole app. A
   [static page](development.md#static-pages) ships no JavaScript.

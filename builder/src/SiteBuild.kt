@@ -3,6 +3,7 @@ package io.github.ayfri.lithe.builder
 import io.github.ayfri.lithe.compiler.CompileOptions
 import io.github.ayfri.lithe.compiler.CompiledComponent
 import io.github.ayfri.lithe.compiler.LitheSource
+import io.github.ayfri.lithe.compiler.SourceMap
 import io.github.ayfri.lithe.compiler.StateDeclarations
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.stateDeclarations
@@ -23,7 +24,7 @@ import kotlin.io.path.writeText
  * as they are.
  *
  * The components of every module are compiled to Kotlin, once for the JVM that renders the page and once for the browser. Without [comments], the HTML
- * comments of their markup are left out of the page.
+ * comments of their markup are left out of the page. With [sourceMaps], the errors of the Kotlin compiler point at the `.lithe` files.
  */
 class SiteBuild(
 	moduleDir: Path,
@@ -31,6 +32,7 @@ class SiteBuild(
 	private val toolchain: Toolchain,
 	private val mavenCache: Path,
 	private val comments: Boolean = true,
+	private val sourceMaps: Boolean = false,
 ) : Build {
 	private val modules = loadModules(moduleDir)
 	private val app = modules.last()
@@ -38,7 +40,10 @@ class SiteBuild(
 
 	val dist: Path = work.resolve("dist")
 
-	override fun run() = buildResult { build() }
+	/** The generated files of the components, by their path under [work]. */
+	private val generatedComponents = HashMap<String, Generated>()
+
+	override fun run() = buildResult { build() }.let { it.copy(log = mapToSources(it.log, generatedComponents)) }
 
 	context(_: StringBuilder)
 	private fun build(): Boolean {
@@ -66,8 +71,13 @@ class SiteBuild(
 		for ((module, source, component) in components) {
 			/** Not `<Name>.kt`, whose JVM class would clash with a Kotlin file of the same name next to the component. */
 			val path = "${source.packageName.replace('.', '/')}/${source.componentName}.lithe.kt".removePrefix("/")
-			write(jvmSources, module, "jvm/${module.name}/$path", component.jvm)
-			write(jsSources, module, "js/${module.name}/$path", component.js)
+			fun generate(sources: MutableMap<KotlinModule, MutableList<Path>>, platform: String, code: String, map: SourceMap?) {
+				val file = "$platform/${module.name}/$path"
+				write(sources, module, file, code)
+				if (map != null) generatedComponents["generated/$file"] = Generated("${module.dir.fileName}/${source.id}", map)
+			}
+			generate(jvmSources, "jvm", component.jvm, component.jvmMap)
+			generate(jsSources, "js", component.js, component.jsMap)
 		}
 		write(jvmSources, app, "jvm/LitheServer.kt", server(components))
 		write(jsSources, app, "js/LitheClient.kt", CLIENT)
@@ -122,7 +132,7 @@ class SiteBuild(
 		val states = kotlin.values.fold(StateDeclarations()) { found, code -> found + stateDeclarations(code) }
 		var failed = false
 		val components = modules.flatMap { module ->
-			val options = CompileOptions(constants, module.name, states, comments)
+			val options = CompileOptions(constants, module.name, states, comments, sourceMaps)
 			val src = module.dir.resolve("src")
 			files(src).filter { it.extension == "lithe" }.mapNotNull { file ->
 				val path = "src/${file.relativeTo(src).invariantSeparatorsPathString}"

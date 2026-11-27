@@ -28,8 +28,12 @@ An app that renders to a static site is a `kmp/lib` module with the `jvm` and `j
 <main id="app">{{lithe.app}}</main>
 ```
 
-`./kotlin run -m cli -- <module dir>` writes the site to `build/lithe/<module>/dist`. With `--strip-comments`, the HTML comments of the components are
-left out of the page.
+`./kotlin run -m cli -- <module dir>` writes the site to `build/lithe/<module>/dist`, a production build. Its options:
+
+| Option             | Effect                                                                                              |
+|--------------------|-----------------------------------------------------------------------------------------------------|
+| `--source-maps`    | The errors of the Kotlin compiler point at the `.lithe` files, see [Compiler errors](#compiler-errors). |
+| `--strip-comments` | The HTML comments of the components are left out of the page.                                       |
 
 | File         | Content                                                                    |
 |--------------|----------------------------------------------------------------------------|
@@ -40,6 +44,17 @@ left out of the page.
 The other files of `resources/` are copied next to them. The libraries, and the Compose compiler plugin for a module that [uses Compose](runtime.md#compose),
 come from the toolchain cache, so the module is built once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe`
 file of the module and of the modules it depends on to Kotlin, in `build/lithe/<module>/generated`, and prints the warnings of the Lithe compiler.
+
+### Compiler errors
+
+The errors of the Kotlin compiler name the generated files. With `--source-maps`, they point at the `.lithe` file, like the ones of the Lithe compiler:
+
+```
+app/src/App.lithe:12:8: Unresolved reference 'nope'.
+```
+
+Source maps are off by default because they make the compilation of the components about 10% slower, and a build with errors is the only one that needs
+them. They only concern the build log: a site ships no source map for the browser either way.
 
 ### Static pages
 

@@ -20,8 +20,9 @@ internal class Emitter(
 	private val names: ReactiveNames,
 	private val stylesheet: Stylesheet?,
 	private val diagnostics: Diagnostics,
+	sourceMaps: Boolean,
 ) {
-	private val writer = KotlinWriter()
+	private val writer = KotlinWriter(sourceMaps)
 	private val imports = sortedSetOf("$RUNTIME.Ui")
 	private val referenced = HashSet<String>()
 
@@ -46,6 +47,7 @@ internal class Emitter(
 	private var whens = 0
 	private var tags = 0
 
+	/** The Kotlin file, with the marks of [mapped] when it has source maps. */
 	fun emit(): String {
 		if (stylesheet?.variables?.isNotEmpty() == true) findRoots(file.markup)
 		if (platform == Platform.Jvm) stylesheet?.let(::styles)
@@ -53,12 +55,13 @@ internal class Emitter(
 		val body = writer.toString()
 		for (name in RUNTIME_NAMES) if (name in referenced) imports += "$RUNTIME.$name"
 		if (platform == Platform.Js) for (name in BROWSER_NAMES) if (name in referenced) imports += "$RUNTIME.$name"
-		val kept = file.imports.filterNot { platform == Platform.Jvm && it in browser.browserImports }.map { it.code.code }
-		val generated = imports.map { "import $it" }.filterNot { it in kept }
+		val kept = file.imports.filterNot { platform == Platform.Jvm && it in browser.browserImports }.map { it.code }
+		val written = kept.mapTo(HashSet()) { it.code }
+		val generated = imports.map { "import $it" }.filterNot { it in written }
 		return buildString {
 			append("@file:Suppress($SUPPRESSED)\n\n")
 			if (source.packageName.isNotEmpty()) append("package ").append(source.packageName.split('.').joinToString(".", transform = ::identifier)).append("\n\n")
-			for (line in generated + kept) append(line).append('\n')
+			for (line in generated + kept.map { writer.origin(it.span.start) + writer.copied(it.code, it.span.start) }) append(line).append('\n')
 			append('\n').append(body)
 		}
 	}
@@ -80,7 +83,7 @@ internal class Emitter(
 		if (file.props.isEmpty()) writer.block("fun $name() {") { body() }
 		else {
 			writer.block("fun $name(", ") {") {
-				for (prop in file.props) parameters(prop)
+				for (prop in file.props) writer.from(prop.span.start) { parameters(prop) }
 			}
 			writer.indented { body() }
 			writer.line("}")
@@ -100,7 +103,7 @@ internal class Emitter(
 
 	/** Delegates every prop to its accessor, so the script and the markup read it like a variable. */
 	private fun declareProps() {
-		for (prop in file.props) {
+		for (prop in file.props) writer.from(prop.span.start) {
 			val name = identifier(prop.name)
 			val type = propType(prop)
 			val accessor = prop.default?.let { "${use("prop")}($name) { ${code(it)} }" } ?: name
@@ -114,12 +117,14 @@ internal class Emitter(
 		declareProps()
 		for (statement in script) {
 			if (platform == Platform.Jvm && statement !in browser.kept) continue
+			/** For its checks, the statement is written below. */
 			code(statement.code)
-			writer.line(scriptCode(statement))
+			val start = statement.code.span.start
+			writer.from(start) { writer.line(writer.copied(scriptCode(statement), start)) }
 		}
 		val (heads, markup) = file.markup.partition { it is HeadNode }
 		/** Before the markup, so a block runs before the ones of the components it contains, which then win over it. */
-		for (head in heads) head(head as HeadNode)
+		for (head in heads) writer.from(head.span.start) { head(head as HeadNode) }
 		nodes(markup)
 	}
 
@@ -145,10 +150,10 @@ internal class Emitter(
 			val node = list[index]
 			if (node is TextNode || node is ExprNode) {
 				val run = list.subList(index, list.size).takeWhile { it is TextNode || it is ExprNode }
-				text(run)
+				writer.from(node.span.start) { text(run) }
 				index += run.size
 			} else {
-				node(node)
+				writer.from(node.span.start) { node(node) }
 				index++
 			}
 		}
@@ -473,7 +478,7 @@ internal class Emitter(
 	private fun variable(node: VariableNode) {
 		val start = node.span.start + 1
 		/** The tag name is code like any other, so static rendering checks it too. */
-		val name = identifier(code(Kotlin(node.name, Span(start, start + node.name.length))))
+		val name = code(Kotlin(identifier(node.name), Span(start, start + node.name.length)))
 		fun call() = if (node.attributes.isEmpty()) writer.line("$name()")
 		else writer.block("$name(", ")") { for (attribute in node.attributes) argument(attribute, named = false) }
 		if (node.name in delegated) writer.block("${use("Key")}({ $name }) {") { call() } else call()
@@ -499,9 +504,13 @@ internal class Emitter(
 			scanner.listItems(arguments.span).joinToString { span ->
 				val argument = source.content.at(span)
 				val named = NAMED_ARGUMENT.find(argument)
-				val value = argument.substring(named?.range?.last?.plus(1) ?: 0).trim()
+				val start = named?.range?.last?.plus(1) ?: 0
+				val rest = argument.substring(start)
+				val value = rest.trim()
+				val copy = writer.copied(value, span.start + start + rest.length - rest.trimStart().length)
+				val name = named?.value?.trim()?.let { writer.copied(it, span.start + argument.length - argument.trimStart().length) + " " }.orEmpty()
 				/** A trailing line comment would swallow the closing brace. */
-				"${named?.value?.trim()?.plus(" ").orEmpty()}{ $value${if ("//" in value) "\n" else ""} }"
+				"$name{ $copy${if ("//" in value) "\n" else ""} }"
 			}
 		}
 		writer.line("$call(${args.orEmpty()})")
@@ -695,11 +704,12 @@ internal class Emitter(
 
 	private fun component(component: ComponentNode) {
 		val content = component.children.takeIf { nodes -> nodes.any { it !is CommentNode } }
+		val name = writer.copied(component.name, component.span.start + 1)
 		if (component.attributes.isEmpty() && component.fills.isEmpty() && content == null) {
-			writer.line("${component.name}()")
+			writer.line("$name()")
 			return
 		}
-		writer.block("${component.name}(", ")") {
+		writer.block("$name(", ")") {
 			for (attribute in component.attributes) argument(attribute)
 			for (fill in component.fills) {
 				val pattern = fill.params?.code?.trim().orEmpty()
@@ -709,13 +719,15 @@ internal class Emitter(
 					?.let { splitCommas(pattern).map { name -> name.trim().let { if (it == "_") it else "__$it" } } }.orEmpty()
 				withLocals(declared) {
 					val head = if (parameters.isEmpty()) "" else " ${parameters.joinToString()} ->"
-					writer.block("${identifier(fill.name)} = { {$head", "} },") {
-						if (destructured) destructure(pattern, "__item")
-						else for (name in declared) {
-							use("getValue")
-							writer.line("val $name by __$name")
+					writer.from(fill.span.start) {
+						writer.block("${identifier(fill.name)} = { {$head", "} },") {
+							if (destructured) destructure(pattern, "__item")
+							else for (name in declared) {
+								use("getValue")
+								writer.line("val $name by __$name")
+							}
+							nodes(fill.children)
 						}
-						nodes(fill.children)
 					}
 				}
 			}
@@ -724,7 +736,7 @@ internal class Emitter(
 	}
 
 	/** One argument of a call: [named] after its attribute for a component, passed by position to a variable. */
-	private fun argument(attribute: Attribute, named: Boolean = true) {
+	private fun argument(attribute: Attribute, named: Boolean = true) = writer.from(attribute.span.start) {
 		fun prefix(name: String) = if (named) "${identifier(name)} = " else ""
 		when (attribute) {
 			is StaticAttr -> writer.line("${prefix(attribute.name)}{ ${attribute.value?.let(::literal) ?: "true"} },")
@@ -762,8 +774,9 @@ internal class Emitter(
 				"this isn't possible during static rendering because it needs the browser API `$cause`, use it in `mount`, `effect` or an event handler",
 			)
 		}
+		val marked = writer.copied(fragment.code, fragment.span.start)
 		/** A trailing line comment would swallow what follows the fragment. */
-		return if ("//" in fragment.code) fragment.code + "\n" else fragment.code
+		return if ("//" in fragment.code) marked + "\n" else marked
 	}
 
 	/** Imports a runtime function and gives its name. */
