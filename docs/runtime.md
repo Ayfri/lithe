@@ -241,7 +241,7 @@ fun Counter(nested: context(Ui) () -> Unit) {
 }
 ```
 
-Compose is most of the download of such a site: the example's client is 127.7 KB (Brotli), against 17.1 KB for `todo`, as of [Bundle size](#bundle-size).
+Compose is most of the download of such a site: the example's client is 127.6 KB (Brotli), against 17.2 KB for `todo`, as of [Bundle size](#bundle-size).
 
 What isn't possible yet:
 
@@ -354,9 +354,9 @@ Measured on 2026-11-27 with Kotlin 2.4.21 and esbuild 0.28.2, on `examples/featu
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |     52,687 | 10,841 |  9,547 |  177,079 | 32,430 | 26,937 |
-| `esbuild --bundle --minify` alone                   |     17,986 |  6,789 |  6,057 |   58,115 | 19,669 | 17,387 |
-| **As the site build writes it**                     |     17,821 |  6,735 |  6,008 |   57,165 | 19,308 | 17,096 |
+| As linked                                           |     52,819 | 10,869 |  9,565 |  177,585 | 32,542 | 27,025 |
+| `esbuild --bundle --minify` alone                   |     18,090 |  6,806 |  6,082 |   58,366 | 19,755 | 17,500 |
+| **As the site build writes it**                     |     17,925 |  6,754 |  6,037 |   57,416 | 19,395 | 17,179 |
 
 A [static page](development.md#static-pages) ships nothing at all. A client only carries the blocks its components use: the link drops `@for`, `@await`,
 `<head>` and the others when nothing calls them.
