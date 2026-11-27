@@ -565,18 +565,7 @@ longer one goes in parentheses.
   written. Two of them can't render each other.
 - A tag can call it too (`<price amount={total} />`), see [components in variables](#components-in-variables).
 - `::name` passes it to a component as a `@Markup` prop: `<Table row={::row} />`.
-- Declared directly between a component's tags, it fills the prop of that name, and takes no default value:
-
-```html
-<Table items={users}>
-	@fun header() {
-		<th>Name</th>
-	}
-	@fun row(user: User) {
-		<td>{user.name}</td>
-	}
-</Table>
-```
+- Between a component's tags it is local to that content, like in any block. [`@name { }`](#passing-children) is what fills a prop.
 
 ## Children
 
@@ -597,8 +586,7 @@ The content between a component's tags is its default children. A lambda with pa
 } </List>
 ```
 
-`@name { ... }` inside a component's tags fills the children prop called `name`, so a component can take several of them. A [`@fun`](#local-markup) there
-does the same with typed parameters.
+`@name { ... }` inside a component's tags fills the children prop called `name`, so a component can take several of them.
 
 ```html
 <Table items={users}>
@@ -634,29 +622,35 @@ updates.
 
 ## Components in variables
 
-A lowercase tag that names something the file declares or imports calls what it holds: a prop, a declaration of the script, a loop variable, a parameter of a
-children block, a `@val` or a `@fun`. Names of HTML elements are the exception.
+A lowercase tag that names markup renders it. Markup is a [`@fun`](#local-markup), or a name declared with a `@Markup` type: a prop, a parameter of a
+`@fun`, a `@val` or a declaration of the script. Names of HTML elements are the exception.
 
 ```html
 <script kotlin>
 	prop val user: User
 
 	var editing by state(false)
-
-	fun profile(user: () -> User) = Profile(user = user)
-	fun editor(user: () -> User) = Editor(user = user)
-
-	val view by derived { if (editing) ::editor else ::profile }
 </script>
+
+@fun profile(user: User) {
+	<Profile {user} />
+}
+
+@fun editor(user: User) {
+	<Editor {user} />
+}
+
+@val view: @Markup (User) -> Unit = if (editing) ::editor else ::profile
 
 <button @click={editing = !editing}>Edit</button>
 <view {user} />
 ```
 
 - The attributes are passed in the order they are written, and their names aren't passed: `<view {user} />` calls `view({ user })`. Each argument is an
-  accessor, like a prop of a component, so what receives it follows the value. A `@Markup` prop is such a function too.
-- A component can't be referenced directly (`::Profile`) because it takes a context parameter, so the variable holds a function or a lambda that calls it.
-- When the name is a prop, a `by` declaration, a loop variable or a `@val`, its content is built again each time it holds another function.
+  accessor, like a prop of a component, so what receives it follows the value.
+- A tag naming anything else the file declares or imports is an error, a parameter of a children block included because it has no written type.
+- A component can't be referenced directly (`::Profile`) because it takes a context parameter, so a `@fun` calls it.
+- When the name is a prop, a `by` declaration or a `@val`, its content is built again each time it holds other markup.
 - The tag takes no content, spread, `@ref` or `@mount`. A `::name` is passed as the reference it is, without binding.
 - A tag named like an HTML element is always that element: `<canvas>` or `<header>` write HTML even when a variable has the name, so a variable used as
   a tag needs another one. Tags inside `@head`, `<svg>`, `<math>`, `<template>` and `<noscript>` are always elements too.

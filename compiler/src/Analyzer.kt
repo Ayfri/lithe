@@ -7,13 +7,15 @@ package io.github.ayfri.lithe.compiler
 class Analyzer(private val source: LitheSource, private val diagnostics: Diagnostics, private var states: StateDeclarations = StateDeclarations()) {
 	/**
 	 * Where a list of nodes ends up: [ancestors] are the enclosing element tags, [parent] is the element that receives the nodes, null at the root and in
-	 * component content since only the component knows where it renders them. [names] are the declarations a tag can call, [locals] the ones of the markup,
-	 * [functions] the `@fun` among them, [types] the class of a name when it is written down, and [top] is true outside every element and block.
+	 * component content since only the component knows where it renders them. [names] are what the file declares, [markup] the ones a tag can render,
+	 * [locals] the ones of the markup, [functions] the `@fun` among them, [types] the class of a name when it is written down, and [top] is true outside
+	 * every element and block.
 	 */
 	private data class Place(
 		val ancestors: List<String> = emptyList(),
 		val parent: String? = null,
 		val names: Set<String> = emptySet(),
+		val markup: Set<String> = emptySet(),
 		val locals: Set<String> = emptySet(),
 		val functions: Set<String> = emptySet(),
 		val types: Map<String, String> = emptyMap(),
@@ -22,12 +24,18 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		/** [declared] shadow what had their names, and [type] is the class of a single one. */
 		fun declaring(declared: Collection<String>, type: String? = null): Place {
 			if (declared.isEmpty()) return this
-			val known = types - declared.toSet()
+			val shadowed = declared.toSet()
+			val known = types - shadowed
 			val types = if (type == null) known else known + (declared.single() to type)
-			return copy(names = names + declared, locals = locals + declared, functions = functions - declared.toSet(), types = types)
+			return copy(names = names + declared, markup = markup - shadowed, locals = locals + declared, functions = functions - shadowed, types = types)
 		}
 
-		fun function(name: String) = declaring(listOf(name)).let { it.copy(functions = it.functions + name) }
+		/** A declaration of the markup, which a tag renders when its [type] is a `@Markup` one. */
+		fun value(name: String, type: String?, className: String?) = declaring(listOf(name), className).let {
+			if (type == null || !isMarkupType(type)) it else it.copy(markup = it.markup + name)
+		}
+
+		fun function(name: String) = declaring(listOf(name)).let { it.copy(markup = it.markup + name, functions = it.functions + name) }
 	}
 
 	private var propNames = emptySet<String>()
@@ -53,8 +61,9 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			if (type != null) types[match.groupValues[1]] = type.substringAfterLast('.')
 		}
 		val names = propNames + script.flatMap { it.declares } + file.imports.map { it.simpleName }
+		val markup = markupProps + script.filter(::declaresMarkup).flatMap { it.declares }
 		bindable = file.props.filter { it.mutable }.map { it.name }.toSet()
-		return file.copy(markup = nodes(file.markup, Place(names = names, types = types, top = true)))
+		return file.copy(markup = nodes(file.markup, Place(names = names, markup = markup, types = types, top = true)))
 	}
 
 	/** The `prop var` names, which a binding assigns like the state variables. */
@@ -174,14 +183,14 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			node(child, scope).also { node ->
 				if (node !is ValNode) return@also
 				val type = node.type?.let { className(it.code) } ?: CONSTRUCTOR_CALL.find(node.value.code)?.groupValues?.get(1)
-				scope = scope.declaring(listOf(node.name), type)
+				scope = scope.value(node.name, node.type?.code, type)
 			}
 		}
 	}
 
 	private fun node(source: Node, place: Place): Node {
 		val node = when {
-			source is ElementNode && callsVariable(source, place) -> variable(source)
+			source is ElementNode && callsVariable(source, place) -> variable(source, place)
 			source is RenderNode && source.args == null -> bareName(source, place)
 			else -> source
 		}
@@ -196,7 +205,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 					BindAttr(attribute.name, Kotlin(target, attribute.expr.span), attribute.span)
 				}
 				component(node.copy(attributes = attributes))
-				val content = node.children.filterIsInstance<FunNode>().fold(inside.copy(parent = null)) { scope, function -> scope.function(function.name) }
+				val content = inside.copy(parent = null)
 				val fills = node.fills.map { it.copy(children = nodes(it.children, content.declaring(identifiers(it.params?.code.orEmpty())))) }
 				return node.copy(attributes = attributes, children = nodes(node.children, content), fills = fills)
 			}
@@ -218,7 +227,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 				if (node.name in BLOCK_NAMES) diagnostics.error(node.span, "local markup can't be called `${node.name}` because `@${node.name}` is a block, rename it")
 				/** It renders wherever it is called, so only the names come from around it. */
 				var body = inside.copy(ancestors = emptyList(), parent = null).function(node.name)
-				for (param in node.params) body = body.declaring(listOf(param.name), className(param.type.code))
+				for (param in node.params) body = body.value(param.name, param.type.code, className(param.type.code))
 				return node.copy(children = nodes(node.children, body))
 			}
 			is WhenNode -> {
@@ -290,8 +299,12 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	private fun callsVariable(element: ElementNode, place: Place) =
 		element.tag in place.names && element.tag !in HTML_ELEMENTS && !element.rawText && place.ancestors.none { it in STATIC_ONLY }
 
-	private fun variable(element: ElementNode): VariableNode {
+	private fun variable(element: ElementNode, place: Place): VariableNode {
 		val name = element.tag
+		if (name !in place.markup) diagnostics.error(
+			element.span,
+			"`<$name>` can't render `$name` because only a `@fun` or a name declared with a `@Markup` type is rendered by a tag",
+		)
 		checkDuplicates(element.attributes)
 		if (element.children.any { it !is CommentNode && !(it is TextNode && it.value.isBlank()) }) {
 			diagnostics.error(element.span, "`<$name>` calls the variable `$name`, so it takes no content")
@@ -409,17 +422,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			if (!names.add(fill.name)) diagnostics.error(fill.span, "`${fill.name}` is filled twice")
 			if (component.attributes.any { propName(it) == fill.name }) diagnostics.error(fill.span, "`${fill.name}` is given both as an attribute and as a fill")
 		}
-		/** A `@fun` directly between the tags fills the prop of its name. */
-		for (function in component.children.filterIsInstance<FunNode>()) {
-			if (!names.add(function.name)) diagnostics.error(function.span, "`${function.name}` is filled twice")
-			if (component.attributes.any { propName(it) == function.name }) {
-				diagnostics.error(function.span, "`${function.name}` is given both as an attribute and as a fill")
-			}
-			if (function.params.any { it.default != null }) {
-				diagnostics.error(function.span, "`@fun ${function.name}` fills a prop of `<${component.name}>`, so its parameters can't have a default value")
-			}
-		}
-		if ("children" in names && component.children.any { it !is FunNode && !(it is TextNode && it.value.isBlank()) }) {
+		if ("children" in names && component.children.any { !(it is TextNode && it.value.isBlank()) }) {
 			diagnostics.error(component.span, "the default children are given twice, by a `{ params -> }` lambda and by loose content")
 		}
 	}

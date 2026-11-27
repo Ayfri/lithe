@@ -115,7 +115,7 @@ internal class Emitter(
 		for (statement in script) {
 			if (platform == Platform.Jvm && statement !in browser.kept) continue
 			code(statement.code)
-			writer.line(statement.code.code)
+			writer.line(scriptCode(statement))
 		}
 		val (heads, markup) = file.markup.partition { it is HeadNode }
 		/** Before the markup, so a block runs before the ones of the components it contains, which then win over it. */
@@ -387,7 +387,7 @@ internal class Emitter(
 
 	/** Visible to the rest of its list, [nodes] restores the names around it. */
 	private fun declare(node: ValNode) {
-		val type = node.type?.let { ": ${code(it)}" }.orEmpty()
+		val type = node.type?.let { ": ${markupType(code(it))}" }.orEmpty()
 		val value = code(node.value)
 		use("getValue")
 		writer.line("val ${identifier(node.name)}$type by ${use("derived")} { $value }")
@@ -693,27 +693,14 @@ internal class Emitter(
 		}
 	}
 
-	/** A `@fun` between the tags is declared around the call, which passes its reference as the prop of its name. */
 	private fun component(component: ComponentNode) {
-		val functions = component.children.filterIsInstance<FunNode>()
-		if (functions.isEmpty()) call(component, component.children, functions)
-		else writer.block("run {") {
-			withLocals(emptyList()) {
-				for (function in hoisted(functions)) function(function as FunNode)
-				call(component, component.children - functions.toSet(), functions)
-			}
-		}
-	}
-
-	private fun call(component: ComponentNode, children: List<Node>, functions: List<FunNode>) {
-		val content = children.takeIf { nodes -> nodes.any { it !is CommentNode } }
-		if (component.attributes.isEmpty() && component.fills.isEmpty() && functions.isEmpty() && content == null) {
+		val content = component.children.takeIf { nodes -> nodes.any { it !is CommentNode } }
+		if (component.attributes.isEmpty() && component.fills.isEmpty() && content == null) {
 			writer.line("${component.name}()")
 			return
 		}
 		writer.block("${component.name}(", ")") {
 			for (attribute in component.attributes) argument(attribute)
-			for (function in functions) writer.line("${identifier(function.name)} = { ::${identifier(function.name)} },")
 			for (fill in component.fills) {
 				val pattern = fill.params?.code?.trim().orEmpty()
 				val declared = identifiers(pattern)

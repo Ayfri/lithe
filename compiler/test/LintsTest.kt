@@ -24,7 +24,7 @@ class LintsTest {
 		val text = """
 			<script kotlin>
 				prop val children: @Markup () -> Unit
-				val view = { x: Int -> }
+				val view: @Markup (Int) -> Unit = {}
 				val colour = "red"
 				var input by ref<web.html.HTMLInputElement>()
 				val (first, second) = 1 to 2

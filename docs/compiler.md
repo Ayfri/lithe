@@ -80,17 +80,16 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
 
 - Props: duplicates, a prop named like the change callback of a `prop var` (`onValueChange`), and a children prop named `key`, `await`, `pending` or
   `catch`.
-- Variable tags: a lowercase tag is a call when it names a prop, a script declaration, an import, a loop variable, a fill parameter, an earlier `@val` or
-  a `@fun`, is no element of HTML (nor `svg` or `math`), has no `@raw` and sits outside `<svg>`, `<math>`, `<template>`, `<noscript>` and `@head`. It takes
-  no content, spread, `@ref` or `@mount`.
+- Variable tags: a lowercase tag is a call when it names something the file declares or imports, is no element of HTML (nor `svg` or `math`), has no
+  `@raw` and sits outside `<svg>`, `<math>`, `<template>`, `<noscript>` and `@head`. What it names has to be a `@fun`, or a prop, `@fun` parameter,
+  earlier `@val` or script declaration with a `@Markup` type. It takes no content, spread, `@ref` or `@mount`.
 - `@name(...)` renders a prop or a `@fun` in scope. `@name` without parentheses is text, and an error when it names a markup prop or a `@fun`. Nothing
   declares `children` on its own, it is an explicit prop.
 - Bindings: `::name` and `receiver::name` bind when they name state the markup can follow (see [Two-way binding](syntax.md#two-way-binding)). The build
   reads the `.kt` files of every module for their top-level `var ... by state()` and the ones of their classes and objects. An element rejects any other
   reference as `value` or `checked`, a component receives it as a value.
 - Components: fills given twice, a fill with the name of an attribute, a default lambda mixed with other content, attribute names that are not Kotlin
-  identifiers, `{*spread}`, `@ref`, `@mount` and `@raw`, which need an element, and a default value on a `@fun` that fills a prop. A bare attribute is
-  `true`.
+  identifiers, and `{*spread}`, `@ref`, `@mount` and `@raw`, which need an element. A bare attribute is `true`.
 - `@fun`: one name per block, and a name that is no block of the markup.
 - Elements: duplicate attributes, and a `value` attribute on `<textarea>` or `<select>`.
 - A bound `value` sits on a text input or a `<textarea>`, a bound `checked` on a checkbox, without the event they own.
@@ -153,8 +152,9 @@ fun Counter(
 ```
 
 - A required prop is `name: () -> T`. A default value is computed once, unless it reads state.
-- A `@Markup` prop type is rewritten so each of its parameters is an accessor (`@Markup (User) -> Unit` is `(() -> User) -> Unit`). Component arguments,
-  fills and `@name(args)` pass lambdas, and a fill reads each parameter through a delegate, so markup follows the values it receives.
+- A `@Markup` type of a prop, a `@fun` parameter, a `@val` or a script declaration is rewritten so each of its parameters is an accessor
+  (`@Markup (User) -> Unit` is `(() -> User) -> Unit`). Component arguments, fills and `@name(args)` pass lambdas, and a fill reads each parameter through
+  a delegate, so markup follows the values it receives.
 - An element whose output never changes is one `StaticHtml` string, scope classes included. Adjacent texts and expressions are one `Text`. A text or an
   attribute without any expression, or whose expressions are constant, is written once, the others are lambdas. A constant expression joins literals and the
   names of script `val`s that hold one with operators: a call, a member, a template or a keyword makes it a lambda, because it could read state.
@@ -172,7 +172,7 @@ fun Counter(
 - `@when` is a `Choose` over the index a Kotlin `when` returns. A `val` subject is computed the same way before it. A branch that reads the subject
   redeclares it with the type of its `is` condition, or without `null` after a `null` branch.
 - `@fun` is a local function whose parameters are accessors. Kotlin local functions only see what is above them, so each one is written as early as what it
-  reads allows. Directly between the tags of a component, it is declared in a `run` block around the call, which passes `::name`.
+  reads allows.
 - `@for` is an `Each` over `loopItems(items)`, and each name of the pattern is a delegate of the item accessor. With an `@else`, the list goes in a
   local `__list0` that a `Choose` tests and the `Each` reads: derived in the browser, a plain `val` in the JVM output so the expression runs once.
 - `@key` is a `Key` over its value, and `@val` a `val name by derived { value }`.

@@ -4,6 +4,19 @@ private const val MARKUP = "@Markup"
 
 internal fun isMarkupType(type: String) = MARKUP in type
 
+/** A script declaration with a `@Markup` type, which a tag renders: `val view: @Markup () -> Unit`. */
+private val MARKUP_DECLARATION = Regex("(?:(?:private|internal)\\s+)?(?:val|var)\\s+[A-Za-z_]\\w*\\s*:\\s*\\(?\\s*@Markup\\b")
+
+internal fun declaresMarkup(statement: Statement) = MARKUP_DECLARATION.matchesAt(statement.declaration, 0)
+
+/** The code of [statement], where a `@Markup` type of its declaration is the one of accessors, like in a prop. */
+internal fun scriptCode(statement: Statement): String {
+	val code = statement.code.code
+	if (!declaresMarkup(statement)) return code
+	/** The comments and annotations in front of the declaration are kept as they are. */
+	return code.removeSuffix(statement.declaration) + markupType(statement.declaration)
+}
+
 /**
  * The Kotlin type of a `@Markup` prop: the annotation is dropped and every parameter becomes an accessor, so the markup follows the values it receives.
  * `@Markup (User) -> Unit` is `(() -> User) -> Unit`.

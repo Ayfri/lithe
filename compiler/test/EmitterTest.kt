@@ -288,27 +288,20 @@ class EmitterTest {
 		assertEquals(emptyList(), errors("@fun label() { <b>{a}</b> a@b.com }\n@fun b() { <label>@label()</label> }"))
 	}
 
+	/** Only `@name { }` fills a prop, a `@fun` between the tags is local to the content like anywhere else. */
 	@Test
-	fun localMarkupBetweenTheTagsOfAComponentFillsItsProps() {
+	fun localMarkupBetweenTheTagsOfAComponentStaysInItsContent() {
 		val js = compiled(
 			"""
-			<Table items={users}>
-				@fun header() { <th></th> }
-				@fun row(user: User) { <td>{user.name}</td> }
-			</Table>
 			<Card>
-				@fun title() { <b></b> }
-				<p>content</p>
+				@fun title(big: Boolean = false) { <b>{big}</b> }
+				<p>@title()</p>
 			</Card>
 			""",
 		).js
-		assertContains(js, "run {\n\t\tfun header() {")
-		assertContains(js, "Table(\n\t\t\titems = { users },\n\t\t\theader = { ::header },\n\t\t\trow = { ::row },\n\t\t)")
-		assertContains(js, "title = { ::title },\n\t\t\tchildren = { {")
-		for (invalid in listOf(
-			"<T row={x}>@fun row() { }</T>", "<T>@row { a } @fun row() { }</T>", "<T>@fun row(a: Int = 1) { }</T>",
-			"<T>@fun children() { } loose</T>",
-		)) assertEquals(1, errors(invalid).size, invalid)
+		assertContains(js, "Card(\n\t\tchildren = { {\n\t\t\tfun title(")
+		assertFalse("title = {" in js)
+		assertEquals(1, errors("<T>@row { a } loose @children { }</T>").size)
 	}
 
 	@Test
@@ -400,8 +393,9 @@ class EmitterTest {
 				prop val footer: String
 				var on by state(false)
 
-				fun first(label: () -> String) = Text(label)
-				val view by derived { ::first }
+				val first: @Markup (Boolean, (Boolean) -> Unit) -> Unit = { _, _ -> }
+				// Picks what shows.
+				val view: @Markup (String) -> Unit by derived { ::show }
 			</script>
 
 			<banner title="a" />
@@ -409,14 +403,16 @@ class EmitterTest {
 			<first {on} @pick={on = it}></first>
 			<footer></footer>
 			<table><tbody><first /></tbody></table>
-			@for (row in listOf(view)) { <row /> }
+			@fun wrap(row: @Markup () -> Unit) { <row /> }
 			<row />
-			@val local = view
+			@val local: @Markup (String) -> Unit = view
 			<local value={::on} />
 			<svg><view></view></svg>
 			""",
 		)
 		val js = component.js
+		assertContains(js, "// Picks what shows.\n\tval view: (() -> String) -> Unit by derived { ::show }")
+		assertContains(js, "val local: (() -> String) -> Unit by derived { view }")
 		assertContains(js, "Key({ banner }) {\n\t\tbanner(\n\t\t\t{ \"a\" },\n\t\t)\n\t}")
 		assertContains(js, "Key({ view }) {\n\t\tview(\n\t\t\t{ \"b\" },\n\t\t)")
 		assertContains(js, "\tfirst(\n\t\t{ on },\n\t\t{ {\n\t\t\ton = it\n")
@@ -429,12 +425,24 @@ class EmitterTest {
 	}
 
 	@Test
+	fun tagsOnlyRenderMarkup() {
+		val script = "<script kotlin>\nimport ui.icon\nprop val title: String\nfun item() {}\nval view = ::item\n</script>\n"
+		for (markup in listOf(
+			"<icon />", "<title2 />@val title2 = 1\n<title2 />", "<item />", "<view />", "@for (row in rows) { <row /> }", "<C> { cell -> <cell /> } </C>",
+			"@fun a(b: Int) { <b2 /> }@val b2 = 1\n<b2 />",
+		)) assertTrue(errors(script + markup).any { "is rendered by a tag" in it }, markup)
+	}
+
+	@Test
 	fun variableTagsRejectWhatACallCantTake() {
-		val script = "<script kotlin>\nfun item() {}\n</script>\n"
+		val script = "<script kotlin>\nval item: @Markup () -> Unit = {}\n</script>\n"
 		assertEquals(1, errors("$script<item>text</item>").size)
 		for (attribute in listOf("{*a}", "@ref={b}", "@mount={c()}")) assertEquals(1, errors("$script<item $attribute />").size, attribute)
 		assertEquals(emptyList(), errors("$script<item> <!-- empty --> </item>"))
-		assertEquals(1, errors("<script kotlin>\nimport web.storage.localStorage\nfun store() { localStorage.clear() }\n</script>\n<store />").size)
+		assertEquals(
+			1,
+			errors("<script kotlin>\nimport web.storage.localStorage\nval store: @Markup () -> Unit = { localStorage.clear() }\n</script>\n<store />").size,
+		)
 	}
 
 	@Test

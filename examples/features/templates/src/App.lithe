@@ -96,10 +96,10 @@
 }
 
 <Table id="filled" items={names}>
-	@fun header() {
+	@header {
 		<th>Names ({names.size})</th>
 	}
-	@fun row(name: String) {
+	@row { name ->
 		<td>{name} {size}</td>
 	}
 </Table>
