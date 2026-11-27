@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="description" content="A todo list built from .lithe components.">
+	<title>Lithe - Todo</title>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<main id="app"><!-- Todo list --><header class="l-170qwd4" style="--l-170qwd4-0:50%"><h1>Todos</h1><p>Static intro <strong>with markup</strong> &amp; entities.</p></header><section class="card l-njsoca"><h2 class="l-njsoca">Tasks</h2><form style="--l-170qwd4-0:50%"><input id="draft" value aria-label="New task" placeholder="What next?" autocomplete="off"> <button id="add" type="submit" disabled>Add</button></form><p style="--l-170qwd4-0:50%"><label><input id="show-done" type="checkbox" checked> Show done</label> <button id="reverse" type="button">Reverse</button> <button id="complete" type="button">Complete all</button></p><ul id="todos" class="l-170qwd4" style="--l-170qwd4-0:50%"><li class="item done l-1r5bsqn"><label> <input type="checkbox" checked> <span class="l-1r5bsqn">Write the compiler</span> </label> <button type="button" aria-label="Remove Write the compiler">x</button></li><li class="item l-1r5bsqn"><label> <input type="checkbox"> <span class="l-1r5bsqn">Test it end to end</span> </label> <button type="button" aria-label="Remove Test it end to end">x</button></li></ul><p id="summary" style="--l-170qwd4-0:50%">2 shown, 1 left</p></section><div class="bar l-170qwd4" aria-hidden="true" style="--l-170qwd4-0:50%"><span class="l-170qwd4"></span></div><p id="percent" style="--l-170qwd4-0:50%">50% done</p><div class="stepper l-yokqa5" data-clicks="0" style="--l-yokqa5-0:4px"><button class="less" type="button">-</button> <output>Value 2</output> <button class="more" type="button">+</button></div><p id="step" style="--l-170qwd4-0:50%">Step is 2</p><button id="ticker" type="button" aria-pressed="false" style="--l-170qwd4-0:50%">Ticker</button> <table style="--l-170qwd4-0:50%"><tbody><tr><th>Open</th><th>Done</th></tr><tr><td id="open">1</td><td id="done">1</td></tr></tbody></table><pre style="--l-170qwd4-0:50%">val x = { "@literal" }</pre><article style="--l-170qwd4-0:50%"><em>trusted</em> HTML</article><textarea id="notes" style="--l-170qwd4-0:50%"></textarea><footer data-count="2" class="foot l-170qwd4" style="border-top-width:2px;--l-170qwd4-0:50%">Footer</footer><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite"}</script></main>
+</body>
+</html>

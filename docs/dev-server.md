@@ -138,18 +138,8 @@ isn't done, the page fetches every module again on a reload.
 
 ## Rebuild cost
 
-Measured on 2026-11-27 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21, from the save of a file to the event the tab
-receives, the 50 ms of `--debounce` included, after 4 warm-up edits:
-
-| Edit                                                          | Samples | Event    | Min    | Median | Max    |
-|---------------------------------------------------------------|--------:|----------|-------:|-------:|-------:|
-| `todo`, the markup of a component                             |      40 | `reload` | 1.97 s | 2.53 s | 3.00 s |
-| `todo`, code of a `mount` block, which only the client has    |      40 | `reload` | 1.79 s | 2.23 s | 2.75 s |
-| `todo`, the `<style>` block of a component                    |      20 | `css`    | 0.48 s | 0.59 s | 1.28 s |
-| `todo`, a stylesheet of `resources/`, which needs no build    |      20 | `css`    | 53 ms  | 53 ms  | 58 ms  |
-| `hello`, a Kotlin file                                        |      40 | `reload` | 0.92 s | 1.27 s | 2.14 s |
-
-Linking the client is most of a build that changes it: about 1.5 s of a markup edit of `todo`.
+Linking the client is most of a build that changes it. A style edit of a component links nothing, and a stylesheet of `resources/` needs no build:
+[Benchmarks](benchmarks.md#dev-server) has the time from a save to the event of each kind of edit, and of a first build.
 
 ## Limits
 

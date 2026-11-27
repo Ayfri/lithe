@@ -120,18 +120,8 @@ incrementally in its own folder.
 
 ### Build time
 
-Measured on 2026-11-27 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21. Each row is the median of 20 site builds, 10 in
-each of 2 warm JVMs after 2 warm-up builds, with an edit to the app before each one.
-
-| Example  | Total    | Release link | Minification | Static rendering | Compiling the app (JVM) | Compiling the app (JS) |
-|----------|---------:|-------------:|-------------:|-----------------:|------------------------:|-----------------------:|
-| `markup` | 3,950 ms |     3,277 ms |        81 ms |            26 ms |                  337 ms |                 454 ms |
-| `todo`   | 4,695 ms |     3,524 ms |       107 ms |           119 ms |                  703 ms |                 860 ms |
-
-The JVM output compiles and renders the page while the client compiles, links and is minified, so the phases add up to more than the total.
-
-A `cli` run starts a new JVM, which compiles everything cold: a build of `markup` with an empty cache takes 28.3 s to 28.4 s (3 runs), of which about 1.4 s
-download and run esbuild.
+The release link is most of a build. The JVM output compiles and renders the page while the client compiles, links and is minified. A `cli` run starts a
+new JVM, which compiles cold what changed: [Benchmarks](benchmarks.md#site-builds) has the times.
 
 ## End to end tests
 
@@ -151,32 +141,12 @@ The tests are skipped when no Chrome is found, `CHROME` sets its path. A missing
 every example to `build/lithe/e2e-metrics.md`.
 
 The examples build in parallel, and a page is only tested and measured while none builds. An example whose inputs are unchanged since the last run reuses the
-[build cache](#build-cache): on the machine above, a run of every test takes 66 s to 69 s with an empty cache (3 runs) and a median of 14.5 s when nothing
-changed (14.2 s to 15.2 s, 10 runs).
-`./kotlin test -m e2e --include-classes='*FlowTest'` runs one example.
+[build cache](#build-cache): on the machine of the [benchmarks](benchmarks.md), a run of every test takes 165 s to 175 s with an empty cache (3 runs) and
+37 s to 38 s when nothing changed (10 runs). `./kotlin test -m e2e --include-classes='*FlowTest'` runs one example.
 
 ## Benchmarks
 
-`benchmarks/table` is a page with the table operations of [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark), pre-rendered
-with 1,000 rows, plus the reactivity graphs of
-[Svelte's benchmarks](https://github.com/sveltejs/svelte/tree/main/benchmarking/benchmarks/reactivity). With `LITHE_BENCH` set, the `e2e` test
-`BenchmarkTest` builds it, measures it in headless Chrome and writes the medians and standard deviations to `build/lithe/benchmarks.md`:
-
-```shell
-LITHE_BENCH=1 ./kotlin test -m e2e --include-classes='*BenchmarkTest'
-```
-
-| Variable              | Effect                                                                                                          |
-|-----------------------|-----------------------------------------------------------------------------------------------------------------|
-| `LITHE_BENCH_THROTTLE` | Slows the CPU down that many times.                                                                             |
-| `LITHE_BENCH_DIST`    | Measures the site in that folder instead, like the same page written with another library. The graphs are skipped. |
-| `LITHE_BENCH_PROFILE` | Prints the functions where the named operation spends its time. Point `LITHE_BENCH_DIST` to a build that isn't minified to read their names. |
-
-Two more benchmarks run on the JVM with the same variable: `RenderBenchmarkTest` (`-m runtime -p jvm`) renders a page of 1,000 rows, and
-`CompilerBenchmarkTest` (`-m compiler`) compiles the components of the examples and a large generated one. Both print their medians.
-
-The rows take their labels from a seeded generator, so every run renders the same ones. Close other programs while it runs, and compare runs made back to
-back: the times of one machine move by 10 to 20% between sessions.
+[Benchmarks](benchmarks.md) has every figure, and [how to run them](benchmarks.md#running-them).
 
 ## Tests on Kotlin/JS
 

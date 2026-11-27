@@ -9,3 +9,4 @@
 - [Dev server](dev-server.md): serving an app with live reload while editing.
 - [Editors](editors.md): the language server of `.lithe` files, in VS Code and IntelliJ IDEA.
 - [Errors](errors.md): every error and warning, and what causes it.
+- [Benchmarks](benchmarks.md): sizes and times of the clients, the builds, the dev server and the language server.

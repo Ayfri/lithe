@@ -1,0 +1,168 @@
+{
+	"cpu": "AMD Ryzen 5 3600 6-Core Processor",
+	"threads": 12,
+	"memory": "32 GB",
+	"date": "2026-11-27",
+	"browser": "Chrome/158.0.8127.89",
+	"network": "localhost",
+	"builds": [
+		{
+			"build": "lithe",
+			"raw": 57570,
+			"gzip": 19408,
+			"brotli": 17183,
+			"css": 212,
+			"html": 766
+		},
+		{
+			"build": "svelte",
+			"raw": 63090,
+			"gzip": 24367,
+			"brotli": 22001,
+			"css": 220,
+			"html": 702
+		},
+		{
+			"build": "compose",
+			"raw": 476515,
+			"gzip": 149369,
+			"brotli": 119700,
+			"css": 212,
+			"html": 766
+		}
+	],
+	"rows": [
+		{
+			"build": "lithe",
+			"throttle": 1,
+			"script": {
+				"median": 9.8,
+				"min": 8.5,
+				"max": 13.6,
+				"samples": 40
+			},
+			"ready": {
+				"median": 62.3,
+				"min": 55.2,
+				"max": 80.9,
+				"samples": 40
+			},
+			"click": {
+				"median": 1.9,
+				"min": 1.3,
+				"max": 2.9,
+				"samples": 40
+			}
+		},
+		{
+			"build": "svelte",
+			"throttle": 1,
+			"script": {
+				"median": 9.2,
+				"min": 7.4,
+				"max": 12.8,
+				"samples": 40
+			},
+			"ready": {
+				"median": 61.9,
+				"min": 55.5,
+				"max": 81.5,
+				"samples": 40
+			},
+			"click": {
+				"median": 1.6,
+				"min": 1.4,
+				"max": 2.9,
+				"samples": 40
+			}
+		},
+		{
+			"build": "compose",
+			"throttle": 1,
+			"script": {
+				"median": 41.3,
+				"min": 34.7,
+				"max": 54.9,
+				"samples": 40
+			},
+			"ready": {
+				"median": 98.6,
+				"min": 87.6,
+				"max": 123.3,
+				"samples": 40
+			},
+			"click": {
+				"median": 12.4,
+				"min": 8.9,
+				"max": 17.3,
+				"samples": 40
+			}
+		},
+		{
+			"build": "lithe",
+			"throttle": 4,
+			"script": {
+				"median": 58.6,
+				"min": 47.8,
+				"max": 76.3,
+				"samples": 40
+			},
+			"ready": {
+				"median": 113.3,
+				"min": 101.6,
+				"max": 135.5,
+				"samples": 40
+			},
+			"click": {
+				"median": 12.4,
+				"min": 10.4,
+				"max": 17.4,
+				"samples": 40
+			}
+		},
+		{
+			"build": "svelte",
+			"throttle": 4,
+			"script": {
+				"median": 51.4,
+				"min": 44,
+				"max": 66.9,
+				"samples": 40
+			},
+			"ready": {
+				"median": 106.8,
+				"min": 97.2,
+				"max": 125.3,
+				"samples": 40
+			},
+			"click": {
+				"median": 12.9,
+				"min": 10.5,
+				"max": 15.8,
+				"samples": 40
+			}
+		},
+		{
+			"build": "compose",
+			"throttle": 4,
+			"script": {
+				"median": 209.4,
+				"min": 188.2,
+				"max": 246.4,
+				"samples": 40
+			},
+			"ready": {
+				"median": 423.7,
+				"min": 379.3,
+				"max": 496.9,
+				"samples": 40
+			},
+			"click": {
+				"median": 67.4,
+				"min": 56.9,
+				"max": 75.9,
+				"samples": 40
+			}
+		}
+	]
+}
