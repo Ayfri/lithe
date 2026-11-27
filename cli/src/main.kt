@@ -30,6 +30,7 @@ fun main(args: Array<String>) {
 	val toolchain = Toolchain(wrapper, project)
 	val build = SiteBuild(module, project, toolchain, cache, comments = STRIP_COMMENTS !in args, sourceMaps = SOURCE_MAPS in args)
 	val result = build.run()
+	build.destroy()
 	println(result.log)
 	if (!result.ok) exitProcess(1)
 	println("Built ${build.dist} in ${result.millis} ms")

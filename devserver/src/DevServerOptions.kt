@@ -5,6 +5,7 @@ import io.github.ayfri.lithe.builder.loadModules
 import io.github.ayfri.lithe.builder.toolchainWrapper
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.exists
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -24,12 +25,16 @@ data class DevServerOptions(
 	val port: Int,
 	val debounce: Duration,
 ) {
+	/** Whether [moduleDir] is a static site, which is rendered from its `.lithe` components, rather than an app written in Kotlin only. */
+	val site get() = moduleDir?.resolve("src/App.lithe")?.exists() == true
+
 	companion object {
 		val USAGE = """
 			Usage: devserver (--module <dir> | --root <dir>) [options]
 
 			  --module <dir>     Module to build and serve, its name is the last path segment
-			  --root <dir>       Directory to serve, repeatable, first match wins (default with --module: its resources, then its build output)
+			  --root <dir>       Directory to serve, repeatable, first match wins (default with --module: the built site, or for a Kotlin app
+			                     its resources then its build output)
 			  --watch <dir>      Extra directory to watch, repeatable (default: the module and the modules it depends on by relative path, or the roots)
 			  --project <dir>    Project directory holding the kotlin wrapper (default: current directory)
 			  --toolchain-cache <dir>
@@ -66,13 +71,13 @@ data class DevServerOptions(
 			val moduleDir = flags["--module"]?.let { path(it.single()) }
 			val wrapper = toolchainWrapper(projectDir)
 			if (moduleDir != null) require(Files.isRegularFile(wrapper)) { "No kotlin wrapper in $projectDir, pass --project" }
-			val moduleRoots = moduleDir?.let { listOf(it.resolve("resources"), projectDir.resolve("build/lithe-dev/${it.fileName}/out")) }
-			val roots = flags["--root"].orEmpty().map(::path).ifEmpty { requireNotNull(moduleRoots) { "Pass --module or --root" } }
-			val watch = (moduleDir?.let { dir -> loadModules(dir).map { it.dir } } ?: roots) + flags["--watch"].orEmpty().map(::path)
+			val given = flags["--root"].orEmpty().map(::path)
+			require(moduleDir != null || given.isNotEmpty()) { "Pass --module or --root" }
+			val watch = (moduleDir?.let { dir -> loadModules(dir).map { it.dir } } ?: given) + flags["--watch"].orEmpty().map(::path)
 			watch.forEach { require(Files.isDirectory(it)) { "Cannot watch $it, not a directory" } }
 
-			return DevServerOptions(
-				roots = roots,
+			val options = DevServerOptions(
+				roots = given,
 				watch = watch,
 				projectDir = projectDir,
 				moduleDir = moduleDir,
@@ -81,6 +86,12 @@ data class DevServerOptions(
 				host = bracketed(flags["--host"]?.single() ?: "127.0.0.1"),
 				port = number("--port", 8080, 65535).toInt(),
 				debounce = number("--debounce", 50, 60_000).milliseconds,
+			)
+			if (moduleDir == null || given.isNotEmpty()) return options
+			val output = projectDir.resolve("build/lithe-dev/${moduleDir.fileName}")
+			/** A site build writes the whole page, resources included, while a Kotlin app is served with its resources straight from the source. */
+			return options.copy(
+				roots = if (options.site) listOf(output.resolve("dist")) else listOf(moduleDir.resolve("resources"), output.resolve("out")),
 			)
 		}
 	}

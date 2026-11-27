@@ -9,6 +9,7 @@ import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.stateDeclarations
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import kotlin.concurrent.thread
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
@@ -25,25 +26,42 @@ import kotlin.io.path.writeText
  *
  * The components of every module are compiled to Kotlin, once for the JVM that renders the page and once for the browser. Without [comments], the HTML
  * comments of their markup are left out of the page. With [sourceMaps], the errors of the Kotlin compiler point at the `.lithe` files.
+ *
+ * A [release] build links and minifies the client into one file. A development one links one file per module, and keeps both compilers loaded to compile
+ * only what changed in the next build, so it runs many times and ends with [destroy].
  */
 class SiteBuild(
 	moduleDir: Path,
 	projectDir: Path,
-	private val toolchain: Toolchain,
-	private val mavenCache: Path,
+	toolchain: Toolchain,
+	mavenCache: Path,
 	private val comments: Boolean = true,
 	private val sourceMaps: Boolean = false,
+	release: Boolean = true,
 ) : Build {
 	private val modules = loadModules(moduleDir)
 	private val app = modules.last()
-	private val work = projectDir.resolve("build/lithe/${app.name}")
+	private val work = projectDir.resolve("build/${if (release) "lithe" else "lithe-dev"}/${app.name}")
+	private val project = projectDir.toAbsolutePath().normalize()
+
+	/** The path of a source file in the build log, relative to the project directory, where editors and terminals open it. */
+	private fun logPath(module: KotlinModule, source: String) =
+		"${module.dir.toAbsolutePath().normalize().relativeTo(project).invariantSeparatorsPathString}/$source"
 
 	val dist: Path = work.resolve("dist")
+
+	private val server = KotlinJvmBuild(modules, toolchain, mavenCache)
+	private val client = KotlinJsBuild(modules, work.resolve("js"), toolchain, mavenCache, release, outputName = "app")
 
 	/** The generated files of the components, by their path under [work]. */
 	private val generatedComponents = HashMap<String, Generated>()
 
 	override fun run() = buildResult { build() }.let { it.copy(log = mapToSources(it.log, generatedComponents)) }
+
+	override fun destroy() {
+		server.close()
+		client.close()
+	}
 
 	context(_: StringBuilder)
 	private fun build(): Boolean {
@@ -54,37 +72,45 @@ class SiteBuild(
 		check(app.dir.resolve("src/App.lithe").exists()) { "${app.dir.resolve("src/App.lithe")} is missing, it is the root component of the page" }
 
 		val generated = work.resolve("generated")
-		generated.toFile().deleteRecursively()
 		val kotlin = modules.flatMap { it.sources("jvm") + it.sources("js") }.distinct().associateWith { it.readText() }
 		val components = timed("compile lithe") { components(kotlin) } ?: return false
 		/** A page where nothing can change has no client, which also saves most of the build. */
 		val static = isStatic(components, kotlin.values.flatMapTo(HashSet(), ::functions))
 		val jvmSources = HashMap<KotlinModule, MutableList<Path>>()
 		val jsSources = HashMap<KotlinModule, MutableList<Path>>()
+		val written = HashSet<Path>()
 		fun write(sources: MutableMap<KotlinModule, MutableList<Path>>, module: KotlinModule, path: String, code: String) {
 			val file = generated.resolve(path)
-			file.parent.createDirectories()
-			file.writeText(code)
+			/** A file that holds the code already is left alone, so a development build only compiles the modules that changed. */
+			if (!file.exists() || file.readText() != code) {
+				file.parent.createDirectories()
+				file.writeText(code)
+			}
+			written.add(file)
 			/** `add`, since a `Path` is an `Iterable<Path>` of its segments, which `+=` would add one by one. */
 			sources.getOrPut(module, ::ArrayList).add(file)
 		}
+		generatedComponents.clear()
 		for ((module, source, component) in components) {
 			/** Not `<Name>.kt`, whose JVM class would clash with a Kotlin file of the same name next to the component. */
 			val path = "${source.packageName.replace('.', '/')}/${source.componentName}.lithe.kt".removePrefix("/")
 			fun generate(sources: MutableMap<KotlinModule, MutableList<Path>>, platform: String, code: String, map: SourceMap?) {
 				val file = "$platform/${module.name}/$path"
 				write(sources, module, file, code)
-				if (map != null) generatedComponents["generated/$file"] = Generated("${module.dir.fileName}/${source.id}", map)
+				if (map != null) generatedComponents["generated/$file"] = Generated(logPath(module, source.id), map)
 			}
 			generate(jvmSources, "jvm", component.jvm, component.jvmMap)
 			generate(jsSources, "js", component.js, component.jsMap)
 		}
 		write(jvmSources, app, "jvm/LitheServer.kt", server(components))
 		write(jsSources, app, "js/LitheClient.kt", CLIENT)
+		/** What a removed or renamed component left. */
+		for (file in files(generated)) if (file !in written) Files.delete(file)
 
 		val render = work.resolve("render")
 		render.createDirectories()
-		val classpath = KotlinJvmBuild(modules, toolchain, mavenCache, jvmSources).use { it.classpath() } ?: return false
+		server.generated = jvmSources
+		val classpath = server.classpath() ?: return false
 		if (static) {
 			timed("render") { render(classpath, render, template) }
 			contextOf<StringBuilder>().appendLine("The page is static: nothing in it can change, so it ships no JavaScript.")
@@ -96,8 +122,8 @@ class SiteBuild(
 		val messages = StringBuilder()
 		var rendered: Result<Unit>? = null
 		val renderer = thread { rendered = runCatching { context(messages) { timed("render") { render(classpath, render, template) } } } }
-		val client = KotlinJsBuild(modules, work.resolve("js"), toolchain, mavenCache, release = true, outputName = "app", generated = jsSources)
-		val link = client.use { it.run() }
+		client.generated = jsSources
+		val link = client.run()
 		renderer.join()
 		contextOf<StringBuilder>().append(messages).appendLine(link.log)
 		rendered!!.getOrThrow()
@@ -138,7 +164,7 @@ class SiteBuild(
 				val path = "src/${file.relativeTo(src).invariantSeparatorsPathString}"
 				val source = LitheSource(path, file.readText())
 				val result = compile(source, options)
-				for (diagnostic in result.diagnostics) log.appendLine("${module.dir.fileName}/$diagnostic")
+				for (diagnostic in result.diagnostics) log.appendLine(logPath(module, "$diagnostic"))
 				result.component?.let { Component(module, source, it) }.also { if (it == null) failed = true }
 			}
 		}
@@ -180,7 +206,7 @@ class SiteBuild(
 		log.append(messages)
 	}
 
-	/** Writes [dist], [script] is the folder of the linked client, null for a static page. */
+	/** Writes [dist], [script] is the folder of the linked client, the entry of which is `app.mjs`, null for a static page. */
 	private fun page(render: Path, script: Path?) {
 		dist.toFile().deleteRecursively()
 		dist.createDirectories()
@@ -188,11 +214,14 @@ class SiteBuild(
 		for (file in files(resources)) {
 			val target = dist.resolve(file.relativeTo(resources))
 			target.parent.createDirectories()
-			Files.copy(file, target)
+			/** Replacing, because on Windows a file the dev server is sending survives the deletion above. */
+			Files.copy(file, target, REPLACE_EXISTING)
 		}
 		val css = render.resolve("app.css").readText()
 		if (css.isNotEmpty()) dist.resolve("app.css").writeText(css)
-		if (script != null) Files.copy(script.resolve("app.mjs"), dist.resolve("app.mjs"))
+		if (script != null) for (file in files(script)) {
+			if (file.extension == "mjs") Files.copy(file, dist.resolve(file.fileName), REPLACE_EXISTING)
+		}
 
 		val links = (if (css.isEmpty()) "" else "<link rel=\"stylesheet\" href=\"app.css\">\n") +
 			(if (script == null) "" else "<script type=\"module\" src=\"app.mjs\"></script>\n")

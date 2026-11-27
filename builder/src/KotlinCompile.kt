@@ -91,7 +91,7 @@ abstract class KotlinCompile(
 		}
 
 		override fun warn(msg: String, throwable: Throwable?) {
-			log.appendLine(msg)
+			log.appendLine("warning: $msg")
 		}
 
 		override fun info(msg: String) {}

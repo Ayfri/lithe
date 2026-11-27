@@ -83,6 +83,7 @@ class Site(val dist: Path, val buildMillis: Long) {
 			val toolchain = Toolchain(toolchainWrapper(project), project)
 			val build = SiteBuild(project.resolve(module), project, toolchain, defaultToolchainCache().resolve(".m2.cache"))
 			val result = build.run()
+			build.destroy()
 			check(result.ok) { "Building $module failed:\n${result.log}" }
 			return Site(build.dist, result.millis)
 		}

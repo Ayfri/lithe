@@ -33,8 +33,10 @@ class KotlinJsBuild(
 	mavenCache: Path,
 	private val release: Boolean = false,
 	private val outputName: String = modules.last().name,
-	private val generated: Map<KotlinModule, List<Path>> = emptyMap(),
 ) : KotlinCompile(modules, toolchain, mavenCache), Build {
+	/** The sources the build compiles with the ones of each module. */
+	var generated = emptyMap<KotlinModule, List<Path>>()
+
 	private val klibs = work.resolve("klib")
 	/**
 	 * The incremental cache of the compiler 2.4.21 doesn't notice a change of `-Xes-long-as-bigint`, and linking over one made without it would mix the two
@@ -91,7 +93,7 @@ class KotlinJsBuild(
 		var relink = !Files.isRegularFile(output.resolve("$outputName.mjs"))
 		val rebuilt = mutableSetOf<KotlinModule>()
 		for (module in modules) {
-			val stamp = module.stamp()
+			val stamp = module.stamp(generated[module].orEmpty())
 			if (compiled[module] == stamp && module.dependencies.none { it in rebuilt } && Files.isRegularFile(klib(module))) continue
 			val upstream = modules.takeWhile { it != module }.map(::klib)
 			if (!timed("compile js ${module.name}") { compile(module, upstream, libraries, klibs) }) return false

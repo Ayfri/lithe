@@ -11,7 +11,7 @@ toolchain and a JDK into the user cache. `kotlin.module-template.yaml` sets the 
 | `./kotlin test -m runtime -p jvm`         | Run the tests of one module on one platform. |
 | `./kotlin run -m cli -- examples/todo`    | Build the static site of an app, see [Static sites](#static-sites). |
 | `./kotlin build -m hello -v release`      | Link the `hello` example, see [Browser target](runtime.md#browser-target). |
-| `./kotlin run -m devserver -- --module examples/hello` | Serve `hello` with live reload, see [Dev server](dev-server.md). |
+| `./kotlin run -m devserver -- --module examples/todo` | Serve `todo` with live reload, see [Dev server](dev-server.md). |
 | `./kotlin show modules`                   | List the modules.                       |
 | `./kotlin show dependencies --module=runtime` | Print the resolved dependency graph. |
 
@@ -52,6 +52,8 @@ The errors of the Kotlin compiler name the generated files. With `--source-maps`
 ```
 app/src/App.lithe:12:8: Unresolved reference 'nope'.
 ```
+
+Paths are relative to the project directory.
 
 Source maps are off by default because they make the compilation of the components about 10% slower, and a build with errors is the only one that needs
 them. They only concern the build log: a site ships no source map for the browser either way.
@@ -111,7 +113,8 @@ Builds keep their intermediate outputs in `build/lithe-cache`, addressed by a ha
 | `esbuild`            | The pinned version of esbuild.                                                                       |
 
 Static rendering always runs, because the app can read files or the clock while it renders. Each step keeps its 8 latest outputs, and deleting the folder is
-always safe. The [dev server](dev-server.md) only shares the `dependencies-<app>` step, it compiles and links incrementally in its own folder.
+always safe. The [dev server](dev-server.md) only shares the `dependencies-<app>` step, and `jvm-<module>` for a site: it compiles and links the client
+incrementally in its own folder.
 
 ### Build time
 

@@ -23,13 +23,25 @@ class EventHub(private val boot: String) {
 
 	val failing get() = buildError != null
 
+	/** The running build, which tabs connecting meanwhile are told. */
+	@Volatile
+	private var building: SseEvent? = null
+
+	/** [expected] is how long the build may take in milliseconds, null when nothing tells. */
+	fun buildStarted(expected: Long?) {
+		val event = SseEvent("building", expected?.toString().orEmpty()).also { building = it }
+		broadcast(event)
+	}
+
 	fun buildFailed(log: String) {
+		building = null
 		val event = SseEvent("build-error", log).also { buildError = it }
 		broadcast(event)
 	}
 
 	/** Announces that the served files changed: after a successful build, or for an edit that needs none while no build error is showing. */
 	fun changed(event: SseEvent) {
+		building = null
 		buildError = null
 		version = "$boot-${++changes}"
 		broadcast(event)
@@ -48,7 +60,9 @@ class EventHub(private val boot: String) {
 					out.write(text.toByteArray())
 					out.flush()
 				}
-				write("retry: 300\n\n" + SseEvent("hello", version).frame() + buildError?.frame().orEmpty())
+				/** The error comes first: the loading state of a build that runs over it shows on top. */
+				val state = listOfNotNull(SseEvent("hello", version), buildError, building)
+				write("retry: 300\n\n" + state.joinToString("") { it.frame() })
 				while (true) write(queue.poll(HEARTBEAT_SECONDS, SECONDS)?.frame() ?: ": \n\n")
 			}
 		} catch (_: IOException) {

@@ -20,8 +20,12 @@ class KotlinModule(val dir: Path, val dependencies: List<KotlinModule>) {
 	fun sources(platform: String) = kotlinFiles(dir.resolve("src")) + kotlinFiles(dir.resolve("src@$platform"))
 	val commonSources get() = if (multiplatform) kotlinFiles(dir.resolve("src")) else emptyList()
 
-	/** Changes when a source or the module file changes: the dev build recompiles the module when it differs from the last compiled one. */
-	fun stamp() = (sources("js") + listOf(dir.resolve("module.yaml"))).map { "$it ${Files.getLastModifiedTime(it).toMillis()} ${Files.size(it)}" }
+	/**
+	 * Changes when a source, one of the [generated] ones or the module file changes: the dev build recompiles the module when it differs from the last
+	 * compiled one.
+	 */
+	fun stamp(generated: List<Path> = emptyList()) =(sources("js") + generated + dir.resolve("module.yaml").let(::listOf))
+		.map { "$it ${Files.getLastModifiedTime(it).toMillis()} ${Files.size(it)}" }
 
 	private companion object {
 		val COMPOSE = Regex("""(?m)^\s*compose:\s*(enabled|\n\s+enabled:\s*true)\s*$""")
