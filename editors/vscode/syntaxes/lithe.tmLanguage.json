@@ -45,9 +45,31 @@
 	"injections": {
 		"L:source.lithe -meta.embedded -comment -source.css -source.css.scss -source.js -source.json": {
 			"patterns": [{ "include": "#component" }, { "include": "#condition" }, { "include": "#block" }, { "include": "#expression" }]
+		},
+		"L:meta.tag.style.lithe -meta.embedded -comment": {
+			"patterns": [{ "include": "#style-expression" }, { "include": "#style-name" }]
 		}
 	},
 	"repository": {
+		"style-expression": {
+			"comment": "Kotlin in a style block, which the SCSS grammar would read as the end of a rule.",
+			"begin": "\\$\\{",
+			"beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.lithe" } },
+			"end": "(\\})((?:%|(?:[sld]?v(?:h|w|i|b|min|max)|cq(?:w|h|i|b|min|max)|px|pt|pc|cm|mm|in|Q|r?em|r?ex|r?ch|r?ic|r?lh|r?cap|fr|ms|s|deg|grad|rad|turn|k?Hz|dpi|dpcm|dppx|x)(?![\\w-])))?",
+			"endCaptures": {
+				"1": { "name": "punctuation.section.embedded.end.lithe" },
+				"2": { "name": "keyword.other.unit.css" }
+			},
+			"contentName": "meta.embedded.expression.lithe",
+			"patterns": [{ "include": "#braces" }, { "include": "source.kotlin" }]
+		},
+		"style-name": {
+			"match": "(\\$)([A-Za-z_]\\w*)",
+			"captures": {
+				"1": { "name": "punctuation.section.embedded.begin.lithe" },
+				"2": { "name": "meta.embedded.expression.lithe variable.other.lithe" }
+			}
+		},
 		"component": {
 			"name": "meta.tag.component.lithe",
 			"begin": "(</?)([A-Z]\\w*)",

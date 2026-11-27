@@ -1,0 +1,273 @@
+package io.github.ayfri.lithe.compiler
+
+import io.github.ayfri.lithe.compiler.editor.Component
+import io.github.ayfri.lithe.compiler.editor.EditorFile
+import io.github.ayfri.lithe.compiler.editor.FileIndex
+import io.github.ayfri.lithe.compiler.editor.Form
+import io.github.ayfri.lithe.compiler.editor.Project
+import io.github.ayfri.lithe.compiler.editor.index
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class EditorIndexTest {
+	private fun file(path: String, text: String) = EditorFile(path, LitheSource(path, text.trimIndent()))
+
+	private fun indexOf(text: String, vararg others: EditorFile): FileIndex {
+		val app = file("src/App.lithe", text)
+		val components = others.filter { it.key.endsWith(".lithe") }.map(::Component) + Component(app)
+		return index(app, Project(components, others.filter { it.key.endsWith(".kt") }))
+	}
+
+	/** Each use as `line name -> line of its declaration`, with the file when it is another one. */
+	private fun FileIndex.uses(vararg others: EditorFile): List<String> {
+		val project = Project(others.filter { it.key.endsWith(".lithe") }.map(::Component), others.filter { it.key.endsWith(".kt") })
+		return occurrences.filter { it.form != Form.Declaration }.map { occurrence ->
+			val declaration = declarations[occurrence.symbol] ?: project.declaration(occurrence.symbol)
+			val target = declaration?.let {
+				val line = it.file.source.position(it.name.start).line
+				if (it.file.key == file.key) "$line" else "${it.file.key}:$line"
+			}
+			val written = if (occurrence.write) " =" else ""
+			"${file.source.position(occurrence.span.start).line} ${file.content.substring(occurrence.span.start, occurrence.span.end)}$written -> $target"
+		}
+	}
+
+	@Test
+	fun theScriptAndTheMarkupShareTheDeclarationsOfTheComponent() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				prop val start: Int = 0
+				var count by state(start)
+				val doubled by derived { count * 2 }
+				fun reset() { count = start }
+			</script>
+
+			<button @click={reset()}>{count} ${'$'}{doubled}</button>
+			<p title="{doubled} of {start}" @click={count++}></p>
+			""",
+		)
+		assertEquals(
+			listOf(
+				"3 start -> 2", "4 count -> 3", "5 count = -> 3", "5 start -> 2", "8 reset -> 5", "8 count -> 3", "8 doubled -> 4", "9 doubled -> 4",
+				"9 start -> 2", "9 count = -> 3",
+			),
+			found.uses(),
+		)
+	}
+
+	@Test
+	fun theInnermostDeclarationWins() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				val name = "a"
+				val items = listOf(name)
+				fun label(name: String) = "${'$'}name!"
+				val lengths = items.map { name -> name.length }
+				fun count(): Int {
+					val items = items.size
+					return items
+				}
+			</script>
+
+			@for (name in items, key = name) {
+				<p>{name} {label(name)}</p>
+			} @else {
+				{name}
+			}
+			@val items = name
+			{items}
+			""",
+		)
+		assertEquals(
+			listOf(
+				"3 name -> 2", "4 name -> 4", "5 items -> 3", "5 name -> 5", "7 items -> 3", "8 items -> 7", "12 items -> 3", "12 name -> 12",
+				"13 name -> 12", "13 label -> 4", "13 name -> 12", "15 name -> 2", "17 name -> 2", "18 items -> 17",
+			),
+			found.uses(),
+		)
+	}
+
+	@Test
+	fun membersNamedArgumentsAndLabelsAreNoUse() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				val size = 1
+				val box = Box(size = size)
+				fun scale(factor: Int) = box.size * factor
+				val big = scale(factor = box?.size ?: size)
+				val map: (size: Int) -> String = { it.toString() }
+				val reference = box::size
+				val chosen = if (size > 0) ::scale else ::box
+				val list = (0..size).map outer@{ return@outer it }
+				val typed = when (val other = size) {
+					1 -> other
+					else -> try { other } catch (e: Exception) { e.hashCode() }
+				}
+			</script>
+			""",
+		)
+		assertEquals(
+			listOf(
+				"3 size -> 2", "4 box -> 3", "4 factor -> 4", "5 scale -> 4", "5 factor -> 4", "5 box -> 3", "5 size -> 2", "7 box -> 3", "8 size -> 2",
+				"8 scale -> 4", "8 box -> 3", "9 size -> 2", "10 size -> 2", "11 other -> 10", "12 other -> 10", "12 e -> 12",
+			),
+			found.uses().filterNot { it.contains(" Box ") },
+		)
+	}
+
+	@Test
+	fun classesScopeTheirMembers() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				val label = "outer"
+				class Item(val label: String) : Comparable<Item> {
+					val shout = label.uppercase() + suffix
+					val suffix = "!"
+					override fun compareTo(other: Item) = label.compareTo(other.label)
+				}
+				enum class Tone { Info, Ok }
+				val tone = Tone.Ok
+				val item = Item(label)
+			</script>
+			""",
+		)
+		assertEquals(
+			listOf("3 Item -> 3", "4 label -> 3", "4 suffix -> 5", "6 Item -> 3", "6 label -> 3", "6 other -> 6", "9 Tone -> 8", "10 Item -> 3", "10 label -> 2"),
+			found.uses(),
+		)
+	}
+
+	@Test
+	fun blocksDeclareTheNamesOfTheirContent() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				var field by state<HTMLInputElement?>(null)
+				var text by state("")
+				suspend fun load() = text
+			</script>
+
+			@fun row(value: String, strong: Boolean = false) {
+				<li>{value} {strong}</li>
+			}
+
+			<ul>@row(text, strong = true)</ul>
+			@if (val found = text.ifEmpty { null }) { {found} }
+			@await (val data = load()) { {data} } @catch (e) { {e} }
+			<input value={::text} @ref={field} @mount={ node -> node.focus() } @input={ event -> text = event.type }>
+			<div @mount={ it.focus() } {*mapOf("a" to text)} style={text} class={"x" on (text == "")}></div>
+			""",
+		)
+		assertEquals(
+			listOf(
+				"4 text -> 3", "8 value -> 7", "8 strong -> 7", "11 row -> 7", "11 text -> 3", "11 strong -> 7", "12 text -> 3", "12 found -> 12",
+				"13 load -> 4", "13 data -> 13", "13 e -> 13", "14 text = -> 3", "14 field = -> 2", "14 node -> 14", "14 text = -> 3", "14 event -> 14",
+				"15 text -> 3", "15 text -> 3", "15 text -> 3",
+			),
+			found.uses(),
+		)
+	}
+
+	@Test
+	fun componentsTheirPropsAndAliasesAreFoundAcrossFiles() {
+		val field = file(
+			"src/ui/Field.lithe",
+			"""
+			<script kotlin>
+				prop var value: String
+				prop val label: String
+				prop val hint: @Markup () -> Unit = {}
+			</script>
+			<label>{label}<input value={::value}>@hint()</label>
+			""",
+		)
+		val model = file(
+			"src/model/Names.kt",
+			"""
+			package model
+
+			const val TITLE = "Name"
+			fun shout(text: String) = text.uppercase()
+			""",
+		)
+		val app = """
+			<script kotlin>
+				import ui.Field
+				import ui.Field as Input
+				import model.TITLE
+				import model.*
+
+				var value by state("")
+				val label = TITLE
+			</script>
+
+			<Field {::value} {label} />
+			<Field value={shout(value)} label="a" @onValueChange={value = it}>
+				@hint { <b></b> }
+			</Field>
+			<Input label={label} value={::value}></Input>
+			"""
+		val found = indexOf(app, field, model)
+		val ui = "src/ui/Field.lithe"
+		assertEquals(
+			listOf(
+				"2 Field -> $ui:1", "3 Field -> $ui:1", "4 TITLE -> src/model/Names.kt:3", "8 TITLE -> src/model/Names.kt:3",
+				"11 Field -> $ui:1", "11 value = -> 7", "11 value -> $ui:2", "11 label -> 8", "11 label -> $ui:3",
+				"12 Field -> $ui:1", "12 value -> $ui:2", "12 shout -> src/model/Names.kt:4", "12 value -> 7", "12 label -> $ui:3", "12 onValueChange -> $ui:2",
+				"12 value = -> 7", "13 hint -> $ui:4", "14 Field -> $ui:1",
+				"15 Input -> 3", "15 label -> $ui:3", "15 label -> 8", "15 value -> $ui:2", "15 value = -> 7", "15 Input -> 3",
+			),
+			found.uses(field, model),
+		)
+	}
+
+	@Test
+	fun theCodeOfStyleValuesReadsTheScript() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				val gap = 4
+				var progress by state(.5)
+			</script>
+
+			<p class="bar">a</p>
+
+			<style>
+				.bar { width: ${'$'}{progress * 100}%; margin: url(a.png) ${'$'}{gap}px; }
+				@media (width >= ${'$'}{gap}px) { .bar::after { content: "${'$'}gap"; } }
+			</style>
+			""",
+		)
+		assertEquals(listOf("6 bar -> 9", "9 progress -> 3", "9 gap -> 2", "10 gap -> 2", "10 bar -> 9", "10 gap -> 2"), found.uses())
+	}
+
+	@Test
+	fun classesOfTheStyleBlocksAreTheOnesTheElementsHold() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				val tone = "ok"
+			</script>
+
+			<span class="badge strong other">a</span>
+			<span class="badge {tone} strong">b</span>
+			<span class={"badge", tone, "strong" on (tone == "badge")}>c</span>
+
+			<style>
+				.badge { padding: .5rem; & .strong:hover { color: red; } }
+				/* .other */
+			</style>
+			""",
+		)
+		assertEquals(
+			listOf(
+				"5 badge -> 10", "5 strong -> 10", "6 badge -> 10", "6 tone -> 2", "6 strong -> 10", "7 badge -> 10", "7 tone -> 2", "7 strong -> 10", "7 tone -> 2",
+			),
+			found.uses(),
+		)
+	}
+}

@@ -5,9 +5,14 @@ import io.github.ayfri.lithe.workspace.loadModules
 import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.editor.Component
+import io.github.ayfri.lithe.compiler.editor.EditorFile
+import io.github.ayfri.lithe.compiler.editor.Project
 import io.github.ayfri.lithe.compiler.editor.complete
 import io.github.ayfri.lithe.compiler.editor.definition
+import io.github.ayfri.lithe.compiler.editor.highlights
 import io.github.ayfri.lithe.compiler.editor.hover
+import io.github.ayfri.lithe.compiler.editor.index
+import io.github.ayfri.lithe.compiler.editor.outline
 import io.github.ayfri.lithe.compiler.editor.tokens
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -191,8 +196,10 @@ class LanguageServerTest {
 		assertTrue("href" !in labels)
 		assertTrue("Button(label: String, *attributes: Attributes<HTMLButtonElement>)" in imported.result(2).toString())
 		/** The component is colored, the `<p>` and `<img>` tags are left to the grammar of the editor. */
-		val colored = tokens(LitheSource("src/App.lithe", APP)).map { APP.substring(it.span.start, it.span.end) to it.type.protocolName }
-		assertTrue("Button" to "function" in colored, "$colored")
+		val project = Project(listOf(Component(LitheSource("src/ui/Button.lithe", BUTTON))))
+		val colored = tokens(index(EditorFile("app", LitheSource("src/App.lithe", APP)), project))
+			.map { APP.substring(it.span.start, it.span.end) to it.type.protocolName }
+		assertTrue("Button" to "class" in colored, "$colored")
 		assertTrue(colored.none { (text, _) -> text == "p" || text == "img" }, "$colored")
 		val data = imported.result(3).jsonObject.getValue("data").jsonArray
 		assertTrue(data.isNotEmpty() && data.size % 5 == 0)
@@ -233,10 +240,13 @@ class LanguageServerTest {
 				}
 			},
 			open(button),
+			/** The module is read from the path of the first file, which the other one doesn't spell the same way. */
+			at(2, "textDocument/definition", button, 0, 0),
 		)
 		val published = sent.filter { it["method"]?.jsonPrimitive?.content == "textDocument/publishDiagnostics" }
 		val own = published.first { it.getValue("params").jsonObject.getValue("uri").jsonPrimitive.content == uri }
 		assertTrue(own.getValue("params").jsonObject.getValue("diagnostics").jsonArray.isNotEmpty())
+		sent.result(2)
 		/** The module is found, so the component resolves although the URI differs from the one of the path. */
 		val imported = session(
 			notification("textDocument/didOpen") {
@@ -274,12 +284,18 @@ class LanguageServerTest {
 			for (end in (0..text.length step 3) + text.length) {
 				val source = LitheSource("src/${file.name}", text.substring(0, end))
 				try {
-					val components = listOf(Component(source))
+					val edited = EditorFile(file.name, source)
+					val project = Project(listOf(Component(edited)))
+					val read = index(edited, project)
+					val middle = source.content.length / 2
 					compile(source)
-					tokens(source)
-					complete(source, source.content.length, components)
-					hover(source, source.content.length / 2, components)
-					definition(source, source.content.length / 2, components)
+					tokens(read)
+					complete(read, project, source.content.length)
+					complete(read, project, middle)
+					hover(read, project, middle)
+					definition(read, project, middle)
+					highlights(read, project, middle)
+					outline(source)
 				} catch (failure: Throwable) {
 					throw AssertionError("$file cut at $end fails: $failure", failure)
 				}

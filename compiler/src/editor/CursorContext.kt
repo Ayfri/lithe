@@ -5,7 +5,7 @@ import io.github.ayfri.lithe.compiler.Span
 import io.github.ayfri.lithe.compiler.VOID_ELEMENTS
 
 /**
- * What the markup expects at an offset. It reads the text rather than the tree, because a file being typed seldom parses. [replace] is the part already
+ * What a file expects at an offset. It reads the text rather than the tree, because a file being typed seldom parses. [replace] is the part already
  * written, which a completion replaces.
  */
 internal sealed interface CursorContext {
@@ -17,23 +17,42 @@ internal sealed interface CursorContext {
 	/** Where an attribute goes, in the start tag of [tag], which has the attributes [present] already. */
 	data class AttributeName(override val replace: Span, val tag: String, val present: Set<String>) : CursorContext
 
+	/** In the quoted value of the [attribute] of a [tag], outside any `{}`. */
+	data class AttributeValue(override val replace: Span, val tag: String, val attribute: String) : CursorContext
+
 	/** After a `@` of the markup. */
 	data class BlockName(override val replace: Span) : CursorContext
+
+	/** A name in Kotlin code, [open] when the `{` of the expression isn't closed yet. */
+	data class Expression(override val replace: Span, val open: Boolean) : CursorContext
+
+	/** The path of an `import` of the script. */
+	data class ImportPath(override val replace: Span) : CursorContext
+
+	/** After the `.` of a selector of a style block. */
+	data class ClassName(override val replace: Span) : CursorContext
 }
 
 /** The start tag an offset is in: its [name] and the text between the name and the offset, [inValue] inside a quoted or braced value. */
 internal class OpenTag(val name: String, val start: Int, val attributes: String, val inValue: Boolean)
 
-private val SCRIPT_OR_STYLE = Regex("<(script|style)\\b[^>]*>([\\s\\S]*?)(?:</\\1\\s*>|$)")
+private val SCRIPT_OR_STYLE = Regex("<(script|style)\\b([^>]*)>([\\s\\S]*?)(?:</\\1\\s*>|$)")
 private val TAG_NAME = Regex("</?([A-Za-z][\\w-]*)?$")
 private val BLOCK = Regex("(?<![\\w])@(\\w*)$")
 private val ATTRIBUTE_PREFIX = Regex("(?<=\\s)(@?[A-Za-z_][\\w:-]*|@)?$")
 private val ATTRIBUTE_NAME = Regex("(?<=\\s)@?[A-Za-z_][\\w:-]*")
+private val ATTRIBUTE_VALUE = Regex("([A-Za-z_][\\w:-]*)\\s*=\\s*([\"'])([^\"'{}]*)$")
+private val IMPORT = Regex("(?m)^[ \\t]*import[ \\t]+([\\w.]*)$")
+private val CLASS_PREFIX = Regex("\\.([A-Za-z_-][\\w-]*)?$")
+private val WORD_PREFIX = Regex("[A-Za-z_]\\w*$")
 private val TAG = Regex("<(/?)([A-Za-z][\\w-]*)((?:\"[^\"]*\"|'[^']*'|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|[^<>\"'{}])*?)(/?)>")
 
 /** Whether [offset] is in the content of a `<script>` or `<style>` block. */
-internal fun inRawBlock(content: String, offset: Int) =
-	SCRIPT_OR_STYLE.findAll(content).any { match -> match.groups[2]!!.range.let { offset >= it.first && offset <= it.last + 1 } }
+internal fun inRawBlock(content: String, offset: Int) = rawBlock(content, offset) != null
+
+private fun rawBlock(content: String, offset: Int) = SCRIPT_OR_STYLE.findAll(content).firstOrNull { match ->
+	match.groups[3]!!.range.let { offset >= it.first && offset <= it.last + 1 }
+}
 
 /** The start tag [offset] is in, whatever follows it. */
 internal fun openTag(content: String, offset: Int): OpenTag? {
@@ -81,21 +100,74 @@ private fun unclosed(content: String, offset: Int): String? {
 	return open.lastOrNull()
 }
 
+/** A name of Kotlin code that ends at [offset], null after a `.`: members need types, which only the Kotlin compiler knows. */
+private fun expression(content: String, offset: Int, open: Boolean): CursorContext.Expression? {
+	val word = WORD_PREFIX.find(content.substring(0, offset))?.value.orEmpty()
+	val start = offset - word.length
+	val member = content.getOrNull(start - 1) == '.' && content.getOrNull(start - 2) != '.'
+	return if (member) null else CursorContext.Expression(Span(start, offset), open)
+}
+
+/** Whether the `{` before [offset] starts an expression that isn't closed: markup braces end their line or start with a tag. */
+private fun openExpression(content: String, offset: Int): Boolean {
+	var depth = 0
+	var index = offset - 1
+	while (index >= 0 && content[index] != '\n') {
+		when (content[index]) {
+			'}' -> depth++
+			'{' -> if (depth-- == 0) return content.getOrNull(index + 1)?.let { !it.isWhitespace() && it != '<' } ?: true
+			'>', '<' -> if (depth == 0 && content.getOrNull(index - 1) != '-') return false
+		}
+		index--
+	}
+	return false
+}
+
 internal fun cursorContext(source: LitheSource, offset: Int): CursorContext? {
 	val content = source.content
-	if (inRawBlock(content, offset)) return null
 	val before = content.substring(0, offset)
+	val raw = rawBlock(content, offset)
+	if (raw != null) {
+		val (tag, attributes) = raw.destructured
+		return when {
+			tag == "style" -> CLASS_PREFIX.find(before)?.takeIf { before.substring(before.lastIndexOf('\n') + 1, it.range.first).none { char -> char == ':' } }
+				?.let { CursorContext.ClassName(Span(offset - it.groupValues[1].length, offset)) }
+			attributes.trim() != "kotlin" -> null
+			else -> IMPORT.find(before)?.let { CursorContext.ImportPath(Span(offset - it.groupValues[1].length, offset)) }
+				?: expression(content, offset, open = false)
+		}
+	}
 
-	TAG_NAME.find(before)?.let { match ->
+	TAG_NAME.find(before)?.takeIf { openTag(content, it.range.first)?.inValue != true }?.let { match ->
 		val name = match.groups[1]?.value.orEmpty()
 		val closing = if (match.value.startsWith("</")) unclosed(content, match.range.first) else null
 		return CursorContext.TagName(Span(offset - name.length, offset), closing)
 	}
 	openTag(content, offset)?.let { tag ->
-		if (tag.inValue) return null
+		if (tag.inValue) {
+			ATTRIBUTE_VALUE.find(tag.attributes)?.let { match ->
+				val written = match.groupValues[3].substringAfterLast(' ')
+				return CursorContext.AttributeValue(Span(offset - written.length, offset), tag.name, match.groupValues[1])
+			}
+			return expression(content, offset, open = !closes(content, offset))
+		}
 		val prefix = ATTRIBUTE_PREFIX.find(tag.attributes) ?: return null
 		val present = ATTRIBUTE_NAME.findAll(tag.attributes.substring(0, prefix.range.first)).mapTo(HashSet()) { it.value }
 		return CursorContext.AttributeName(Span(offset - prefix.value.length, offset), tag.name, present)
 	}
-	return BLOCK.find(before)?.let { CursorContext.BlockName(Span(offset - it.groupValues[1].length, offset)) }
+	BLOCK.find(before)?.let { return CursorContext.BlockName(Span(offset - it.groupValues[1].length, offset)) }
+	val code = outline(source).walk().any { it.kind == PartKind.Code && offset >= it.span.start && offset <= it.span.end }
+	if (code) return expression(content, offset, open = false)
+	return if (openExpression(content, offset)) expression(content, offset, open = true) else null
+}
+
+/** Whether a `}` follows on the line before any other `{`. */
+private fun closes(content: String, offset: Int): Boolean {
+	for (index in offset until content.length) {
+		when (content[index]) {
+			'}' -> return true
+			'{', '\n' -> return false
+		}
+	}
+	return false
 }

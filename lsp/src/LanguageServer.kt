@@ -5,6 +5,7 @@ import io.github.ayfri.lithe.compiler.Span
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.editor.Suggestion
 import io.github.ayfri.lithe.compiler.editor.SuggestionKind
+import io.github.ayfri.lithe.compiler.editor.TokenModifier
 import io.github.ayfri.lithe.compiler.editor.TokenType
 import io.github.ayfri.lithe.compiler.editor.complete
 import io.github.ayfri.lithe.compiler.editor.definition
@@ -35,8 +36,8 @@ import java.nio.file.Path
 private const val METHOD_NOT_FOUND = -32601
 private const val INTERNAL_ERROR = -32603
 
-/** The token types in the order of the legend, which several [TokenType] share a name of. */
-private val LEGEND = TokenType.entries.map { it.protocolName }.distinct()
+/** The token types in the order of the legend, which several [TokenType] share a name of. `interface` colors components in some editors. */
+private val LEGEND = (TokenType.entries.map { it.protocolName } + "interface").distinct()
 
 /**
  * Reports the errors and warnings the build would report for each open `.lithe` file as it is typed, completes, goes to definitions, describes and colors
@@ -54,6 +55,7 @@ class LanguageServer(input: InputStream, output: OutputStream) {
 	private var stale = false
 	private var shutdown = false
 	private var watches = false
+	private var componentToken = TokenType.Component.protocolName
 
 	/** Serves until `exit` or the end of the input, and returns the exit code the protocol asks for. */
 	fun serve(): Int {
@@ -112,19 +114,19 @@ class LanguageServer(input: InputStream, output: OutputStream) {
 		"initialize" -> initialize(params)
 		"shutdown" -> JsonNull.also { shutdown = true }
 		"textDocument/completion" -> at(params) { file, positions, offset ->
-			buildJsonArray { complete(file.source, offset, file.components).forEach { add(item(it, positions)) } }
+			buildJsonArray { complete(file.index, file.project, offset).forEach { add(item(it, positions)) } }
 		}
 		"textDocument/definition" -> at(params) { file, _, offset ->
-			val target = definition(file.source, offset, file.components)
-			/** A target in the file itself has no file of its own outside a module. */
-			val path = target?.let { if (it.source === file.source) path(params.document()) else file.file(it.source) }
-			if (path == null) JsonNull else buildJsonObject {
+			val target = definition(file.index, file.project, offset) ?: return@at JsonNull
+			/** A file is known by its path. */
+			val path = Path.of(target.file.key)
+			buildJsonObject {
 				put("uri", uris[path] ?: path.toUri().toString())
-				put("range", Positions(target.source).range(target.span))
+				put("range", Positions(target.file.source).range(target.span))
 			}
 		}
 		"textDocument/hover" -> at(params) { file, positions, offset ->
-			val hover = hover(file.source, offset, file.components) ?: return@at JsonNull
+			val hover = hover(file.index, file.project, offset) ?: return@at JsonNull
 			buildJsonObject {
 				putJsonObject("contents") {
 					put("kind", "markdown")
@@ -142,6 +144,12 @@ class LanguageServer(input: InputStream, output: OutputStream) {
 		val workspaceCapabilities = capabilities?.get("workspace") as? JsonObject
 		val watching = workspaceCapabilities?.get("didChangeWatchedFiles") as? JsonObject
 		watches = watching?.get("dynamicRegistration")?.jsonPrimitive?.content == "true"
+		val client = (params["clientInfo"] as? JsonObject)?.get("name")?.jsonPrimitive?.content.orEmpty()
+		/**
+		 * A component needs a color of its own, apart from HTML tags. IntelliJ IDEA paints a semantic token in one of its generic colors, where `interface`
+		 * is the green one, and editors like VS Code paint `class` in turquoise.
+		 */
+		componentToken = if ("IntelliJ" in client || "JetBrains" in client) "interface" else TokenType.Component.protocolName
 		return buildJsonObject {
 			putJsonObject("capabilities") {
 				putJsonObject("textDocumentSync") {
@@ -156,7 +164,7 @@ class LanguageServer(input: InputStream, output: OutputStream) {
 				putJsonObject("semanticTokensProvider") {
 					putJsonObject("legend") {
 						putJsonArray("tokenTypes") { LEGEND.forEach { add(it) } }
-						putJsonArray("tokenModifiers") {}
+						putJsonArray("tokenModifiers") { TokenModifier.entries.forEach { add(it.protocolName) } }
 					}
 					put("full", true)
 				}
@@ -261,6 +269,13 @@ class LanguageServer(input: InputStream, output: OutputStream) {
 		SuggestionKind.Event -> 23
 		SuggestionKind.Block -> 14
 		SuggestionKind.Markup -> 3
+		SuggestionKind.Variable, SuggestionKind.Parameter -> 6
+		SuggestionKind.Value -> 21
+		SuggestionKind.Function -> 3
+		SuggestionKind.Class -> 7
+		SuggestionKind.Import -> 9
+		SuggestionKind.AttributeValue -> 12
+		SuggestionKind.StyleClass -> 16
 	}
 
 	/** Each token is five numbers: lines and characters from the previous one, length, type and modifiers. */
@@ -269,7 +284,7 @@ class LanguageServer(input: InputStream, output: OutputStream) {
 		var line = 0
 		var character = 0
 		val data = ArrayList<JsonPrimitive>()
-		for (token in tokens(file.source)) {
+		for (token in tokens(file.index)) {
 			val start = positions.position(token.span.start)
 			val tokenLine = start.getValue("line").jsonPrimitive.int
 			val tokenCharacter = start.getValue("character").jsonPrimitive.int
@@ -277,8 +292,8 @@ class LanguageServer(input: InputStream, output: OutputStream) {
 				tokenLine - line,
 				if (tokenLine == line) tokenCharacter - character else tokenCharacter,
 				token.span.end - token.span.start,
-				LEGEND.indexOf(token.type.protocolName),
-				0,
+				LEGEND.indexOf(if (token.type == TokenType.Component) componentToken else token.type.protocolName),
+				token.modifiers.sumOf { 1 shl it.ordinal },
 			)
 			values.mapTo(data) { JsonPrimitive(it) }
 			line = tokenLine
