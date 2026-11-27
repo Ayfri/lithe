@@ -240,7 +240,7 @@ fun Counter(nested: context(Ui) () -> Unit) {
 }
 ```
 
-Compose is most of the download of such a site: the example's client is 127.5 KB (Brotli), against 16.9 KB for `todo`, as of [Bundle size](#bundle-size).
+Compose is most of the download of such a site: the example's client is 127.7 KB (Brotli), against 17.1 KB for `todo`, as of [Bundle size](#bundle-size).
 
 What isn't possible yet:
 
@@ -269,8 +269,8 @@ directly, and site builds [minify](development.md#minification) the result.
 
 ## Decisions
 
-- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 233 ms to hydrate on a
-  CPU slowed 4 times, against 16.9 KB and 59 ms for this runtime (see [Performance](#performance)).
+- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 242 ms to hydrate on a
+  CPU slowed 4 times, against 17.1 KB and 65 ms for this runtime (see [Performance](#performance)).
 - **A component runs once.** Only the lambdas that read state run again, so there is no re-rendering to memoize against. A plain `val` that reads state
   keeps its first value, which the compiler reports.
 - **Context parameter over a global.** `Ui` is a context parameter: components stay plain functions, and the JVM renders several pages at once.
@@ -298,12 +298,12 @@ browser context, the builds take turns, and every build passes the same behavior
 
 | Build   | Brotli     | CPU | Hydrate  | Navigation to hydrated | Click to DOM | Navigation to hydrated, slow 4G |
 |---------|-----------:|----:|---------:|-----------------------:|-------------:|--------------------------------:|
-| Lithe   |  16,933 B  | 1x  |   9.3 ms |                66.2 ms |       2.0 ms |                        462.8 ms |
-| Svelte  |  21,988 B  | 1x  |   7.3 ms |                64.9 ms |       2.0 ms |                        482.5 ms |
-| Compose | 119,700 B  | 1x  |  41.2 ms |               101.9 ms |      12.5 ms |                       1012.7 ms |
-| Lithe   |  16,933 B  | 4x  |  59.4 ms |               125.0 ms |      14.2 ms |                        599.5 ms |
-| Svelte  |  21,988 B  | 4x  |  48.2 ms |               114.7 ms |      15.4 ms |                        587.9 ms |
-| Compose | 119,700 B  | 4x  | 232.5 ms |               486.4 ms |      73.3 ms |                       1235.7 ms |
+| Lithe   |  17,134 B  | 1x  |  10.3 ms |                75.1 ms |       2.2 ms |                        463.7 ms |
+| Svelte  |  21,988 B  | 1x  |   8.6 ms |                74.3 ms |       2.2 ms |                        482.4 ms |
+| Compose | 119,700 B  | 1x  |  44.5 ms |               115.0 ms |      14.0 ms |                       1017.6 ms |
+| Lithe   |  17,134 B  | 4x  |  65.3 ms |               136.0 ms |      15.2 ms |                        620.1 ms |
+| Svelte  |  21,988 B  | 4x  |  52.2 ms |               122.8 ms |      16.9 ms |                        595.2 ms |
+| Compose | 119,700 B  | 4x  | 241.9 ms |               507.0 ms |      85.0 ms |                       1257.3 ms |
 
 40 loads on localhost, 15 on Chrome's slow 4G preset (150 ms round trip, 1.6 Mbit/s).
 
@@ -335,7 +335,7 @@ rows marked 10k, averaged over two benchmark runs of each page, taking turns.
 | Select a row of 10k        |  11.0 |    5.7 |
 | Clear 10k rows             |  65.5 |   66.8 |
 | Heap with 10k rows (MB)    |  13.8 |   13.0 |
-| `app.mjs` (gzip, bytes)    | 19,823 | 24,689 |
+| `app.mjs` (gzip, bytes)    | 20,054 | 24,689 |
 
 Creating rows is where Lithe is behind: it creates each element and its attributes one call at a time, where Svelte clones a parsed template per row.
 
@@ -353,9 +353,9 @@ Measured on 2026-11-27 with Kotlin 2.4.21 and esbuild 0.28.2, on `examples/featu
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |     51,227 | 10,517 |  9,266 |  175,613 | 32,053 | 26,660 |
-| `esbuild --bundle --minify` alone                   |     17,343 |  6,555 |  5,855 |   57,473 | 19,439 | 17,238 |
-| **As the site build writes it**                     |     17,189 |  6,503 |  5,812 |   56,534 | 19,084 | 16,884 |
+| As linked                                           |     52,687 | 10,841 |  9,547 |  177,079 | 32,430 | 26,937 |
+| `esbuild --bundle --minify` alone                   |     17,986 |  6,789 |  6,057 |   58,115 | 19,669 | 17,387 |
+| **As the site build writes it**                     |     17,821 |  6,735 |  6,008 |   57,165 | 19,308 | 17,096 |
 
 A [static page](development.md#static-pages) ships nothing at all. A client only carries the blocks its components use: the link drops `@for`, `@await`,
 `@head` and the others when nothing calls them.
