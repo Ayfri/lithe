@@ -186,7 +186,7 @@ The browser only draws an element of SVG or MathML that is in their namespace, s
 
 ## Head
 
-`Head(content)` builds the elements of `content` for the `<head>` of the page, the [`@head` block](syntax.md#head) of a component. Each call is a block,
+`Head(content)` builds the elements of `content` for the head of the page, the [`<head>`](syntax.md#head) of a component. Each call is a block,
 numbered in the order it runs. A component calls it before building its markup, so the block of a component comes before those of the components it
 contains. Among the elements with the same key (the `title`, a `meta` by `name`, `property` or `http-equiv`, the canonical `link`), those of the highest
 block stay, and a single title.
@@ -359,7 +359,7 @@ Measured on 2026-11-27 with Kotlin 2.4.21 and esbuild 0.28.2, on `examples/featu
 | **As the site build writes it**                     |     17,821 |  6,735 |  6,008 |   57,165 | 19,308 | 17,096 |
 
 A [static page](development.md#static-pages) ships nothing at all. A client only carries the blocks its components use: the link drops `@for`, `@await`,
-`@head` and the others when nothing calls them.
+`<head>` and the others when nothing calls them.
 
 The runtime's browser code stays away from the parts of the Kotlin library that are large for what they do: a `Regex` (a whole engine), `sortBy`, the text
 functions of `String` like `startsWith`, and function references like `::dispose` (reflection support). The [link flags](development.md#link) take care of

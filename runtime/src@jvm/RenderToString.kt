@@ -1,6 +1,6 @@
 package io.github.ayfri.lithe
 
-/** A rendered page: the [body] that `hydrate` adopts, and the elements of its `@head` blocks, [head], for the `<head>` of the page. */
+/** A rendered page: the [body] that `hydrate` adopts, and the elements of its `<head>` blocks, [head], for the head of the page. */
 class RenderedPage internal constructor(val body: String, val head: String, private val keys: Set<String>) {
 	/** The HTML [template] of the page without the elements of its head that [head] replaces. */
 	fun removeReplaced(template: String): String {
@@ -37,7 +37,7 @@ fun renderPage(content: context(Ui) () -> Unit): RenderedPage {
 	}
 }
 
-/** The body of [renderPage], for content without `@head` block. */
+/** The body of [renderPage], for content without `<head>` block. */
 fun renderToString(content: context(Ui) () -> Unit): String = renderPage(content).body
 
 /** An element with its indentation and line break, which leave with it. */

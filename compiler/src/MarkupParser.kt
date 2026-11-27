@@ -134,6 +134,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		while (isIdentifierPart(peek()) || peek() == '-') pos++
 		val name = text.substring(nameStart, pos)
 		if (name == "lithe" && peek() == ':') return global(start)
+		if (name == "head") return headElement(start)
 		val component = name[0].isUpperCase()
 		if (if (component) '-' in name else '_' in name) error(Span(start, pos), "`$name` isn't a valid tag name")
 		val head = head()
@@ -177,6 +178,14 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		if (head.attributes.any { it is RawAttr }) error(Span(start, pos), "`@raw` isn't possible on `<{...}>`")
 		val children = if (head.selfClosing) emptyList() else children("", start, null)
 		return ElementNode("", head.attributes.filterNot { it is RawAttr }, children, false, Span(start, pos), name)
+	}
+
+	/** `<head>` holds elements of the head of the document, wherever its component renders, after `<head`. */
+	private fun headElement(start: Int): Node {
+		val head = head()
+		head.attributes.firstOrNull()?.let { error(it.span, "`<head>` takes no attribute") }
+		val children = if (head.selfClosing) emptyList() else children("head", start, null)
+		return HeadNode(children, Span(start, pos))
 	}
 
 	/** `<lithe:window />` and the like, after `<lithe`. */
@@ -406,7 +415,6 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 				null
 			}
 			name == "raw" && opensBlock() -> rawBlock(start)
-			name == "head" && opensBlock() -> HeadNode(braceBody().children, Span(start, pos))
 			peek() == '(' -> RenderNode(name, kotlin(parens()), Span(start, pos))
 			peek().isWhitespace() && opensBlock() -> {
 				val fill = fill(name, start)

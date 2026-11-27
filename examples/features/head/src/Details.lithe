@@ -2,9 +2,9 @@
 	prop val count: Int
 </script>
 
-@head {
+<head>
 	<title>Details of {count}</title>
 	<meta property="og:title" content="Details">
-}
+</head>
 
 <p id="open">open</p>

@@ -1,6 +1,6 @@
 package io.github.ayfri.lithe
 
-/** The elements of the `@head` blocks of one page, in the order they are written. */
+/** The elements of the `<head>` blocks of one page, in the order they are written. */
 internal class HtmlHead {
 	private class Entry(val block: Int, val key: String?, val html: String)
 

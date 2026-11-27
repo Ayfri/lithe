@@ -84,7 +84,7 @@ from. A [site build](development.md#compiler-errors) rewrites the places of its 
 - Props: duplicates, a prop named like the change callback of a `prop var` (`onValueChange`), and a children prop named `key`, `await`, `pending` or
   `catch`.
 - Variable tags: a lowercase tag is a call when it names something the file declares or imports, is no element of HTML (nor `svg` or `math`), has no
-  `@raw` and sits outside `<svg>`, `<math>`, `<template>`, `<noscript>` and `@head`. What it names has to be a `@fun`, or a prop, `@fun` parameter,
+  `@raw` and sits outside `<svg>`, `<math>`, `<template>`, `<noscript>` and `<head>`. What it names has to be a `@fun`, or a prop, `@fun` parameter,
   earlier `@val` or script declaration with a `@Markup` type. It takes no content, spread, `@ref` or `@mount`.
 - `@name(...)` renders a prop or a `@fun` in scope. `@name` without parentheses is text, and an error when it names a markup prop or a `@fun`. Nothing
   declares `children` on its own, it is an explicit prop.
@@ -98,8 +98,8 @@ from. A [site build](development.md#compiler-errors) rewrites the places of its 
 - A bound `value` sits on a text input or a `<textarea>`, a bound `checked` on a checkbox, without the event they own.
 - `<lithe:...>` tags at the top level of the markup, with events only, and on `<lithe:window>` the bindings of its size and scroll position.
 - `@html` is the only child of an element.
-- `@head` at the top level of the markup, with its elements, attributes and constant keys (see [Head](syntax.md#head)).
-- `@await` outside `<textarea>`, `<title>` and `@head`.
+- `<head>` at the top level of the markup, with its elements, attributes and constant keys (see [Head](syntax.md#head)).
+- `@await` outside `<textarea>`, `<title>` and `<head>`.
 - The file name: an uppercase identifier that is not one of `Text`, `Element`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Key`, `Await`,
   `Head`, `Ui` and `Markup`.
 - The tree the browser parses back (see [Runtime](runtime.md#html-that-parses-back-to-the-same-tree)): nested `<a>`, `<button>` or `<form>`, a block
@@ -187,7 +187,7 @@ fun Counter(
   matches it.
 - A `<lithe:...>` tag is left out of the JVM output. In the browser each event is an `addListener` on the window, the document or the body, and each
   binding a runtime call like `bindScrollY`, after the markup.
-- Each `@head` is a `Head` call before the markup, so the block of a component runs before the ones of the components it contains. Its elements are never
+- Each `<head>` is a `Head` call before the markup, so the block of a component runs before the ones of the components it contains. Its elements are never
   `StaticHtml` and get no scope class.
 - Script statements are written as they are.
 
@@ -211,7 +211,7 @@ through the runtime and compares the two outputs.
 
 - An `@await` expression that needs a browser API isn't possible because static rendering runs it, declare a loader once in `src@jvm` and once in
   `src@js`.
-- An element of `@head` that has no key (see [Head](syntax.md#head)) can't hold Kotlin values yet.
+- An element of `<head>` that has no key (see [Head](syntax.md#head)) can't hold Kotlin values yet.
 - An element binds `value` and `checked` only: other properties, radios and a bound `value` on `<select>` aren't possible yet because the runtime has no
   binding for them. A bound `value` is a `String`.
 - Two `@fun` that render each other aren't possible because Kotlin local functions only see the ones above them.

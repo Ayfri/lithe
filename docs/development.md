@@ -37,7 +37,7 @@ An app that renders to a static site is a `kmp/lib` module with the `jvm` and `j
 
 | File         | Content                                                                    |
 |--------------|----------------------------------------------------------------------------|
-| `index.html` | The page with the app rendered at build time, its [`@head`](syntax.md#head) elements, which replace those of the template, and the links of the two files below. |
+| `index.html` | The page with the app rendered at build time, its [`<head>`](syntax.md#head) elements, which replace those of the template, and the links of the two files below. |
 | `app.css`    | The scoped styles of every component, only when a component has a style block. |
 | `app.mjs`    | The client, which hydrates the page. Linked with dead code removal and [minified](#minification). A [static page](#static-pages) has none. |
 

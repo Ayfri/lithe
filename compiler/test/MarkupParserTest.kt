@@ -165,7 +165,7 @@ class MarkupParserTest {
 
 	@Test
 	fun headAndHtmlBlocks() {
-		assertEquals("@head{' '<title>{t}</title>' '}", markup("@head { <title>{t}</title> }"))
+		assertEquals("<head>{' '<title>{t}</title>' '}", markup("<head> <title>{t}</title> </head>"))
 		assertEquals("<p>@html(post.body)</p>", markup("<p>@html(post.body)</p>"))
 	}
 

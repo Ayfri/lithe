@@ -13,10 +13,10 @@
 	val pages = mapOf("a" to { Note(title = { "page a" }) }, "b" to { Note(title = { "page b" }) })
 </script>
 
-@head {
+<head>
 	@val heading = "$user - blocks"
 	<title>{heading}</title>
-}
+</head>
 
 <button id="user" type="button" @click={user = if (user == "ada") "grace" else "ada"}>User</button>
 <button id="tab" type="button" @click={tab = (tab + 1) % 3}>Tab</button>

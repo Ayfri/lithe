@@ -489,7 +489,7 @@ class EmitterTest {
 
 	@Test
 	fun headRunsBeforeTheMarkupWithoutStyleScope() {
-		val component = compiled("<B />\n@head {\n\t<title>x</title>\n\t<meta name=\"a\" content=\"b\">\n}\n<p>y</p>\n<style>* { color: red }</style>")
+		val component = compiled("<B />\n<head>\n\t<title>x</title>\n\t<meta name=\"a\" content=\"b\">\n</head>\n<p>y</p>\n<style>* { color: red }</style>")
 		val body = component.jvm.substringAfter("fun A() {")
 		assertTrue(body.indexOf("Head {") < body.indexOf("B()"), body)
 		assertContains(body, "Element(\"title\") {")

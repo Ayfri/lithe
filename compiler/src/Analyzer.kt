@@ -105,7 +105,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	private fun styleEntry(item: Kotlin) = if (!IDENTIFIER.matches(item.code)) StyleEntry.Expr(item)
 	else StyleEntry.Shorthand(item.code, item.code.replace(UPPERCASE) { "-" + it.value.lowercase() })
 
-	/** `@head` holds elements of the document head, which the browser finds and replaces one by one. */
+	/** `<head>` holds elements of the document head, which the browser finds and replaces one by one. */
 	private fun headContent(nodes: List<Node>) {
 		for (node in nodes) when (node) {
 			is ElementNode -> headElement(node)
@@ -113,32 +113,32 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			is CommentNode, is ValNode -> Unit
 			/** Whitespace is still there, it is collapsed after the checks. */
 			is TextNode if node.value.isBlank() -> Unit
-			is AwaitNode -> diagnostics.error(node.span, "`@await` isn't possible in `@head`, put the `@head` in a component inside the `@await`")
-			else -> diagnostics.error(node.span, "`@head` only holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}, `@if`, `@when`, `@for` and `@val`")
+			is AwaitNode -> diagnostics.error(node.span, "`@await` isn't possible in `<head>`, put the `<head>` in a component inside the `@await`")
+			else -> diagnostics.error(node.span, "`<head>` only holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}, `@if`, `@when`, `@for` and `@val`")
 		}
 	}
 
 	private fun headElement(element: ElementNode) {
 		val tag = element.tag
-		/** Static rendering writes the elements of `@head` at the end of the head, which is too late for these two. */
+		/** Static rendering writes the elements of `<head>` at the end of the head, which is too late for these two. */
 		val early = if (tag == "base") "<base>" else "<meta charset>".takeIf { tag == "meta" && element.attributes.any { it.name == "charset" } }
 		if (early != null) {
 			diagnostics.error(element.span, "`$early` goes in `resources/index.html` because the browser reads it before the rest of the head")
 			return
 		}
 		if (tag !in HEAD_ELEMENTS) {
-			diagnostics.error(element.span, "`<${element.label}>` isn't possible in `@head`, which holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}")
+			diagnostics.error(element.span, "`<${element.label}>` isn't possible in `<head>`, which holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}")
 			return
 		}
 		val errors = diagnostics.list.size
 		checkDuplicates(element.attributes)
-		if (element.children.any { it !is TextNode && it !is ExprNode }) diagnostics.error(element.span, "`<$tag>` only holds text in `@head`")
+		if (element.children.any { it !is TextNode && it !is ExprNode }) diagnostics.error(element.span, "`<$tag>` only holds text in `<head>`")
 		for (attribute in element.attributes) {
 			if (attribute !is StaticAttr && attribute !is ExprAttr && attribute !is InterpolatedAttr && attribute !is ListAttr) {
 				val described = if (attribute is SpreadAttr) "`{*...}`" else "`${attribute.name}`"
-				diagnostics.error(attribute.span, "$described isn't possible in `@head`, whose elements only take attributes")
+				diagnostics.error(attribute.span, "$described isn't possible in `<head>`, whose elements only take attributes")
 			} else if (attribute.name in HEAD_KEYS && attribute !is StaticAttr) {
-				diagnostics.error(attribute.span, "`${attribute.name}` has to be constant in `@head` because it tells which elements replace one another")
+				diagnostics.error(attribute.span, "`${attribute.name}` has to be constant in `<head>` because it tells which elements replace one another")
 			}
 		}
 		fun constant(name: String) = element.attributes.firstOrNull { it.name == name } as? StaticAttr
@@ -241,7 +241,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			}
 			is HeadNode -> {
 				if (place.top) headContent(node.children)
-				else diagnostics.error(node.span, "`@head` goes at the top level of the markup, outside every element and block, put a condition inside it")
+				else diagnostics.error(node.span, "`<head>` goes at the top level of the markup, outside every element and block, put a condition inside it")
 				return node
 			}
 			is RenderNode -> if (node.name !in propNames && node.name !in place.functions) {
@@ -478,7 +478,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 				"(?::\\s*((?:[A-Za-z_]\\w*\\.)*[A-Z]\\w*)(?:<[^=]*>)?\\??\\s*(?:=|by\\b|$)|=\\s*(?:[a-z]\\w*\\.)*([A-Z]\\w*)\\s*(?:<[^()]*>)?\\()",
 		)
 		/** The `@` words of the markup, which `@fun` can't take. */
-		val BLOCK_NAMES = setOf("key", "await", "pending", "catch", "html", "raw", "head")
+		val BLOCK_NAMES = setOf("key", "await", "pending", "catch", "html", "raw")
 		val HEAD_ELEMENTS = setOf("title", "meta", "link", "script", "style")
 		val META_KEYS = setOf("name", "property", "http-equiv")
 		val HEAD_KEYS = META_KEYS + "rel"

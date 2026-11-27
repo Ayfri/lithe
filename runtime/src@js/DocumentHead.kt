@@ -4,7 +4,7 @@ import web.dom.Element
 import web.dom.document
 
 /**
- * The `<head>` of the document, which every hydrated root shares. Among the elements of the `@head` blocks that have the same key, only the winners are
+ * The `<head>` of the document, which every hydrated root shares. Among the elements of the `<head>` blocks that have the same key, only the winners are
  * in it (see [headWinners]), and what the page had for a key comes back once no block sets it. There is no marker in the HTML: while hydrating, the
  * server elements of a key are replaced, and an element without a key takes over the server one that equals it, so a script doesn't run twice.
  */

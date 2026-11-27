@@ -11,7 +11,7 @@ private val RAW_TEXT_END_TAGS = listOf("script", "style").associateWith { Regex(
 private val NEWLINE_DROPPING_ELEMENTS = setOf("pre", "textarea", "listing")
 private const val FORBIDDEN_IN_NAMES = "\"'<>/="
 
-/** Writes the HTML of a page into [out] as the components run, and collects its `@head` blocks in [pageHead]. */
+/** Writes the HTML of a page into [out] as the components run, and collects its `<head>` blocks in [pageHead]. */
 internal class HtmlUi(private val out: StringBuilder, val pageHead: HtmlHead = HtmlHead()) : Ui() {
 	/** Text is not escaped inside `<script>` and `<style>`. */
 	private var inRawText = false

@@ -38,7 +38,7 @@ internal class Emitter(
 	/** The outermost elements of the markup, which carry the custom properties of the style block. */
 	private val roots: MutableSet<ElementNode> = Collections.newSetFromMap(IdentityHashMap())
 
-	/** Inside `@head`, where every element is built on its own and no style applies. */
+	/** Inside `<head>`, where every element is built on its own and no style applies. */
 	private var inHead = false
 
 	/** The lists of the `@for` blocks with an `@else` and the values of `val` conditions and subjects, numbered so that two can share a scope. */

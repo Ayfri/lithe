@@ -204,7 +204,7 @@ internal class DomUi(root: Element) : Ui() {
 		}
 	}
 
-	/** The `@head` blocks built in place of server nodes take over the server's head elements, as the ones built while hydrating do. */
+	/** The `<head>` blocks built in place of server nodes take over the server's head elements, as the ones built while hydrating do. */
 	override fun head(content: context(Ui) () -> Unit) = content(DocumentHead.block { (hydrating || replacing) && serverRendered })
 
 	/** Moves past the nodes the server wrote for an `@await`, from its `[` comment to the matching `]`, and gives them. */

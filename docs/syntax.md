@@ -537,7 +537,7 @@ its place. Until then that part of the page is plain HTML: it has no events and 
 the replacement. An `@await` inside another one starts again once the outer one has built its block. `@pending` only shows for content the browser creates. When the expression throws and there is no `@catch`, what shows stays and the error is
 reported in the console.
 
-`@await` isn't possible inside `<textarea>`, `<title>` and `@head`.
+`@await` isn't possible inside `<textarea>`, `<title>` and `<head>`.
 
 ### Local values
 
@@ -663,31 +663,31 @@ A lowercase tag that names markup renders it. Markup is a [`@fun`](#local-markup
 - When the name is a prop, a `by` declaration or a `@val`, its content is built again each time it holds other markup.
 - The tag takes no content, spread, `@ref` or `@mount`. A `::name` is passed as the reference it is, without binding.
 - A tag named like an HTML element is always that element: `<canvas>` or `<header>` write HTML even when a variable has the name, so a variable used as
-  a tag needs another one. Tags inside `@head`, `<svg>`, `<math>`, `<template>` and `<noscript>` are always elements too.
+  a tag needs another one. Tags inside `<head>`, `<svg>`, `<math>`, `<template>` and `<noscript>` are always elements too.
 
 ## Head
 
-`@head { }` holds elements for the page's `<head>`: title, meta tags, canonical link, OpenGraph, JSON-LD. Any component can use it, static rendering
-moves its content into the page's `<head>`, and values that read state update in the browser when the state changes.
+`<head>` holds elements for the page's head: title, meta tags, canonical link, OpenGraph, JSON-LD. Any component can use it, static rendering moves its
+content into the page's head, and values that read state update in the browser when the state changes.
 
 ```html
 <script kotlin>
 	prop val post: Post
 </script>
 
-@head {
+<head>
 	<title>{post.title} - Blog</title>
 	<meta name="description" content={post.summary}>
 	<link rel="canonical" href={post.url}>
-}
+</head>
 
 <article>...</article>
 ```
 
-- `@head` goes at the top level of the markup, outside every element and block. A condition goes inside it.
-- It holds `<title>`, `<meta>`, `<link>`, `<script>` and `<style>`, in `@if` and `@for` blocks if needed, with `@val`. Those elements take text and attributes, no
-  event, binding or spread. The component's `<style>` block doesn't apply to them. `<base>` and `<meta charset>` go in `resources/index.html`, because the
-  browser reads them before the rest of the head.
+- `<head>` goes at the top level of the markup, outside every element and block, and takes no attribute. A condition goes inside it.
+- It holds `<title>`, `<meta>`, `<link>`, `<script>` and `<style>`, in `@if` and `@for` blocks if needed, with `@val`. Those elements take text and
+  attributes, no event, binding or spread. The component's `<style>` block doesn't apply to them. `<base>` and `<meta charset>` go in
+  `resources/index.html`, because the browser reads them before the rest of the head.
 - These elements replace one another: the `<title>`, a `<meta>` with the same `name`, `property` or `http-equiv`, and the canonical `<link>`. Their
   `name`, `property`, `http-equiv` and `rel` are constant.
 - When several components set the same one, the most deeply nested component wins, and between two components that don't contain each other, the last
@@ -775,6 +775,6 @@ applies to the whole page, and it goes to the same static stylesheet.
 
 - Inside a tag, [`<lithe:window>` and co](#window-document-and-body) included: `@ref={...}` is an element reference, `@mount={...}` runs with the element once it is in the page, `@raw` marks literal content, and any
   other `@event={...}` is an event.
-- In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@pending`, `@catch`, `@html`, `@raw` and `@head` are blocks, `@val` declares a local value,
+- In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@pending`, `@catch`, `@html` and `@raw` are blocks, `@val` declares a local value,
   `@fun` local markup, `@name(...)` renders the children prop or the `@fun` called `name`, and `@name { ... }` between a component's tags fills a children
   prop. Any other `@name` is text. A children prop can't be called `key`.

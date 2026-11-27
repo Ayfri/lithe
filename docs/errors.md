@@ -171,16 +171,17 @@ These ones don't have that ending:
 
 | Message | Cause |
 |---------|-------|
-| `@head` goes at the top level of the markup, outside every element and block, put a condition inside it | The block is nested. |
-| `@head` only holds `<title>`, `<meta>`, `<link>`, `<script>`, `<style>`, `@if`, `@when`, `@for` and `@val` | Something else is inside. |
-| `@await` isn't possible in `@head`, put the `@head` in a component inside the `@await` | An `@await` is inside. |
-| `<tag>` isn't possible in `@head`, which holds `<title>`, `<meta>`, `<link>`, `<script>`, `<style>` | Another element is inside. |
+| `<head>` takes no attribute | An attribute on `<head>`. |
+| `<head>` goes at the top level of the markup, outside every element and block, put a condition inside it | `<head>` is nested. |
+| `<head>` only holds `<title>`, `<meta>`, `<link>`, `<script>`, `<style>`, `@if`, `@when`, `@for` and `@val` | Something else is inside. |
+| `@await` isn't possible in `<head>`, put the `<head>` in a component inside the `@await` | An `@await` is inside. |
+| `<tag>` isn't possible in `<head>`, which holds `<title>`, `<meta>`, `<link>`, `<script>`, `<style>` | Another element is inside. |
 | `<base>` goes in `resources/index.html` because the browser reads it before the rest of the head | A `<base>` in a component. |
 | `<meta charset>` goes in `resources/index.html` because the browser reads it before the rest of the head | A charset in a component. |
-| `<tag>` only holds text in `@head` | An element or a block inside a head element. |
-| `name` isn't possible in `@head`, whose elements only take attributes | An event or a directive on a head element. |
-| `{*...}` isn't possible in `@head`, whose elements only take attributes | A spread on a head element. |
-| `name` has to be constant in `@head` because it tells which elements replace one another | A computed `name`, `property` or the like. |
+| `<tag>` only holds text in `<head>` | An element or a block inside a head element. |
+| `name` isn't possible in `<head>`, whose elements only take attributes | An event or a directive on a head element. |
+| `{*...}` isn't possible in `<head>`, whose elements only take attributes | A spread on a head element. |
+| `name` has to be constant in `<head>` because it tells which elements replace one another | A computed `name`, `property` or the like. |
 | a `<tag>` that changes isn't possible here yet because the browser finds the server element by its content, only `<title>`, `<meta>` with a `name`, `property` or `http-equiv` and the canonical `<link>` can hold Kotlin values | Another head element holds Kotlin values. |
 
 ## Page tags
@@ -269,7 +270,7 @@ Exceptions of the app while it runs, in the browser or during static rendering.
 | `name` isn't an element name. | A [dynamic tag](syntax.md#dynamic-tags) gets an invalid name, `script` or `style`. |
 | `name` isn't an attribute name. | A spread holds an invalid name, found during static rendering. |
 | The content of `<tag>` can't contain its own end tag. | A `<script>` or `<style>` value holds `</script>` or `</style>`. |
-| `@head` takes elements, not `StaticHtml`, which has no key. | Hand-written Kotlin calls it inside `Head`. |
-| `@head` takes no `Key`, its elements follow the state on their own. | Hand-written Kotlin calls it inside `Head`. |
-| `@head` takes no `Await`, put the `@head` in a component inside it. | Hand-written Kotlin calls it inside `Head`. |
-| `Head` can't be inside another one. | A component with `@head` renders inside another `@head`. |
+| `<head>` takes elements, not `StaticHtml`, which has no key. | Hand-written Kotlin calls it inside `Head`. |
+| `<head>` takes no `Key`, its elements follow the state on their own. | Hand-written Kotlin calls it inside `Head`. |
+| `<head>` takes no `Await`, put the `<head>` in a component inside it. | Hand-written Kotlin calls it inside `Head`. |
+| `Head` can't be inside another one. | A component with a `<head>` renders inside another `<head>`. |

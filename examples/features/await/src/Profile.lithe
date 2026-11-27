@@ -4,8 +4,8 @@
 	var likes by state(0)
 </script>
 
-@head {
+<head>
 	<meta name="author" content={name}>
-}
+</head>
 
 <button class="like" type="button" @click={likes++}>{name}: {likes}</button>
