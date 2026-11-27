@@ -31,7 +31,7 @@ block comments and backtick identifiers, so a `}` inside a string never closes a
 
 Every error is a `Diagnostic`, printed as `path:line:column: message`. Lines and columns start at 1, columns count UTF-16 units and a tab is one column. The
 parser reports an error where it happens and goes on, so one run reports several errors, in source order. The only exception is a Kotlin fragment that never
-closes (`{` without its `}`): the parse stops there, because nothing after it can be trusted.
+closes (`{` without its `}`): the parse stops there, because nothing after it can be trusted. [Errors](errors.md) lists every message.
 
 A warning is printed with `warning:` before its message and doesn't stop the compilation:
 
