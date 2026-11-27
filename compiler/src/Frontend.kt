@@ -6,10 +6,17 @@ package io.github.ayfri.lithe.compiler
  */
 class ParseResult(val file: LitheFile, val diagnostics: List<Diagnostic>, val script: List<Statement>)
 
-/** Parses [source], checks it and collapses its whitespace. [states] is what the Kotlin of the build declares, for the bindings. */
-fun parse(source: LitheSource, states: StateDeclarations = StateDeclarations()): ParseResult {
+/**
+ * Parses [source], checks it and collapses its whitespace. [states] is what the Kotlin of the build declares, for the bindings, and [comments] keeps the
+ * HTML comments of the markup.
+ */
+fun parse(source: LitheSource, states: StateDeclarations = StateDeclarations(), comments: Boolean = true): ParseResult {
 	val diagnostics = Diagnostics(source)
 	val analyzer = Analyzer(source, diagnostics, states)
 	val file = analyzer.analyze(MarkupParser(source, diagnostics).parse())
-	return ParseResult(file.copy(markup = collapse(file.markup, WhitespaceContext.Block)), diagnostics.list, analyzer.script)
+	/** Before the whitespace collapses, so the texts around a comment join like it was never there. */
+	val markup = if (comments) file.markup else withoutComments(file.markup)
+	return ParseResult(file.copy(markup = collapse(markup, WhitespaceContext.Block)), diagnostics.list, analyzer.script)
 }
+
+private fun withoutComments(nodes: List<Node>): List<Node> = nodes.filterNot { it is CommentNode }.map { it.withChildren(::withoutComments) }

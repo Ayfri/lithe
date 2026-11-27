@@ -216,4 +216,3 @@ through the runtime and compares the two outputs.
 - Mapping the errors of the Kotlin compiler back to the `.lithe` file isn't possible yet because the generated files keep no line information.
 - Hydrating only the interactive parts of a page isn't possible yet: a page with one thing that can change links and hydrates the whole app. A
   [static page](development.md#static-pages) ships no JavaScript.
-- Removing HTML comments isn't possible yet because the build has no option for it.

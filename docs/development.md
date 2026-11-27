@@ -28,7 +28,8 @@ An app that renders to a static site is a `kmp/lib` module with the `jvm` and `j
 <main id="app">{{lithe.app}}</main>
 ```
 
-`./kotlin run -m cli -- <module dir>` writes the site to `build/lithe/<module>/dist`:
+`./kotlin run -m cli -- <module dir>` writes the site to `build/lithe/<module>/dist`. With `--strip-comments`, the HTML comments of the components are
+left out of the page.
 
 | File         | Content                                                                    |
 |--------------|----------------------------------------------------------------------------|

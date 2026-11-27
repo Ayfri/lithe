@@ -2,9 +2,15 @@ package io.github.ayfri.lithe.compiler
 
 /**
  * [constants] are the names of the `const val` declarations the module sees, which style blocks inline. [module] keeps the scope classes of two modules
- * apart when their components have the same path. [states] is what the `.kt` files declare with `by state()`, which bindings need.
+ * apart when their components have the same path. [states] is what the `.kt` files declare with `by state()`, which bindings need. Without [comments] the
+ * HTML comments of the markup are left out of the page.
  */
-class CompileOptions(val constants: Set<String> = emptySet(), val module: String = "", val states: StateDeclarations = StateDeclarations())
+class CompileOptions(
+	val constants: Set<String> = emptySet(),
+	val module: String = "",
+	val states: StateDeclarations = StateDeclarations(),
+	val comments: Boolean = true,
+)
 
 /**
  * The Kotlin of a component: [js] runs in the browser, [jvm] renders it at build time. [stylesheet] names the constant of [jvm] that holds the CSS,
@@ -17,7 +23,7 @@ class CompileResult(val diagnostics: List<Diagnostic>, val component: CompiledCo
 
 /** Compiles a `.lithe` file to the Kotlin of both platforms. */
 fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): CompileResult {
-	val parsed = parse(source, options.states)
+	val parsed = parse(source, options.states, options.comments)
 	if (parsed.diagnostics.any { !it.warning }) return CompileResult(parsed.diagnostics, null)
 
 	val file = parsed.file

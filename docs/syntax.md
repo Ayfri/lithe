@@ -195,7 +195,7 @@ With `ready = true`, `open = false` and `url = null`, this renders `<button aria
 Runs of spaces, tabs and newlines in markup collapse to a single space in the output, and whitespace between block-level tags is removed, so the
 indentation of a `.lithe` file costs nothing. `<pre>` and `<textarea>` keep their content exactly.
 
-HTML comments `<!-- -->` are kept in the output by default, a build option removes them.
+HTML comments `<!-- -->` are kept in the output by default, a [build option](development.md#static-sites) removes them.
 
 ### Literal text
 

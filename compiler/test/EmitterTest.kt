@@ -615,6 +615,17 @@ class EmitterTest {
 	}
 
 	@Test
+	fun commentsCanBeLeftOutOfThePage() {
+		val markup = "<!-- top -->\n<div>a <!-- inside --> b</div>\n<C><!-- content --></C>\n@if (x) { <!-- branch --><i></i> }"
+		assertContains(compiled(markup).jvm, "<!--")
+		val stripped = compiled(markup, CompileOptions(comments = false))
+		for (output in listOf(stripped.js, stripped.jvm)) {
+			assertFalse("Comment" in output || "<!--" in output, output)
+			assertContains(output, "<div>a b</div>")
+		}
+	}
+
+	@Test
 	fun componentsGetPropsCallbacksAndChildren() {
 		val component = compiled(
 			"""

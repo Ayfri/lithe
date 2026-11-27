@@ -22,13 +22,15 @@ import kotlin.io.path.writeText
  * styles in `app.css` and the client that hydrates the page in `app.mjs`, unless nothing in the page can change. The other files of `resources` are copied
  * as they are.
  *
- * The components of every module are compiled to Kotlin, once for the JVM that renders the page and once for the browser.
+ * The components of every module are compiled to Kotlin, once for the JVM that renders the page and once for the browser. Without [comments], the HTML
+ * comments of their markup are left out of the page.
  */
 class SiteBuild(
 	moduleDir: Path,
 	projectDir: Path,
 	private val toolchain: Toolchain,
 	private val mavenCache: Path,
+	private val comments: Boolean = true,
 ) : Build {
 	private val modules = loadModules(moduleDir)
 	private val app = modules.last()
@@ -120,7 +122,7 @@ class SiteBuild(
 		val states = kotlin.values.fold(StateDeclarations()) { found, code -> found + stateDeclarations(code) }
 		var failed = false
 		val components = modules.flatMap { module ->
-			val options = CompileOptions(constants, module.name, states)
+			val options = CompileOptions(constants, module.name, states, comments)
 			val src = module.dir.resolve("src")
 			files(src).filter { it.extension == "lithe" }.mapNotNull { file ->
 				val path = "src/${file.relativeTo(src).invariantSeparatorsPathString}"
