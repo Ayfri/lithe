@@ -1,0 +1,17 @@
+<script kotlin>
+	prop val heading: String
+	prop val year: Int
+	prop val children: @Markup () -> Unit
+</script>
+
+<section>
+	<h2>{heading}, {year}</h2>
+	@children()
+</section>
+
+<style>
+	section {
+		border: 1px solid;
+		padding: 1rem;
+	}
+</style>

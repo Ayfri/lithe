@@ -53,10 +53,10 @@ internal class BrowserCode(
 	/** The browser name behind the first unavailable name [span] uses, names in [locals] shadow the others. */
 	fun cause(span: Span, locals: Set<String> = emptySet()): String? {
 		for (reference in scanner.references(span)) {
-			val name = text.substring(reference.start, reference.end)
+			val name = text.at(reference)
 			if (name in locals) continue
 			unavailable[name]?.let { return it }
-			if (QUALIFIED.matchesAt(text, reference.start)) return text.substring(reference.start, reference.end)
+			if (QUALIFIED.matchesAt(text, reference.start)) return name
 		}
 		return null
 	}

@@ -30,6 +30,11 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		click("#accept")
 		assertEquals("Grace|Second\nline|reset|false|false", controls())
 
+		/** Picking an option, like a user does, makes its `selected` attribute stop counting. */
+		eval("(() => { const select = document.querySelector('#size'); select.value = 'm'; select.value = 'l' })()")
+		click("#medium")
+		assertEquals("m", string("document.querySelector('#size').value"))
+
 		click("#star")
 		assertEquals("Rating 3", text("#rating"))
 		assertEquals("3 stars", text("#star"))

@@ -41,6 +41,21 @@ internal object DomTypes {
 			"transitionstart:cssom.TransitionEvent wheel:mouse.WheelEvent",
 	)
 
+	/** The events elements have an `on...` property for, which a listener writes: those of the same interfaces, `Element` and media elements. */
+	private val LISTENABLE = (
+		"abort animationcancel animationend animationiteration animationstart auxclick beforeinput beforematch beforetoggle blur cancel canplay " +
+			"canplaythrough change click close command contextlost contextmenu contextrestored copy cuechange cut dblclick drag dragend dragenter dragleave " +
+			"dragover dragstart drop durationchange emptied encrypted ended enterpictureinpicture error focus formdata fullscreenchange fullscreenerror " +
+			"gotpointercapture input invalid keydown keypress keyup leavepictureinpicture load loadeddata loadedmetadata loadstart lostpointercapture " +
+			"mousedown mouseenter mouseleave mousemove mouseout mouseover mouseup paste pause play playing pointercancel pointerdown pointerenter " +
+			"pointerleave pointermove pointerout pointerover pointerrawupdate pointerup progress ratechange reset resize scroll scrollend " +
+			"securitypolicyviolation seeked seeking select selectionchange selectstart slotchange stalled submit suspend timeupdate toggle touchcancel " +
+			"touchend touchmove touchstart transitioncancel transitionend transitionrun transitionstart volumechange waiting waitingforkey wheel"
+		).split(' ').toSet()
+
+	/** Whether an element can have a listener of the event [name]. */
+	fun hears(name: String) = name in LISTENABLE
+
 	/** Form controls have no element children, so an event on them targets the control itself. */
 	private val OWN_TARGET = setOf("input", "select", "textarea")
 

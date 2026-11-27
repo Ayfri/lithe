@@ -21,5 +21,7 @@ class MarkupTest : ExampleTest("examples/features/markup") {
 		assertEquals("http://www.w3.org/2000/svg", string("document.querySelector('circle').namespaceURI"))
 		assertEquals("<Lithe>", string("JSON.parse(document.querySelector('script[type=\"application/ld+json\"]').textContent).name"))
 		assertEquals(" A comment kept in the page ", string("document.querySelector('#app').firstChild.data"))
+		click("#count")
+		assertEquals("1", text("#count"))
 	}
 }

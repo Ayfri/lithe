@@ -222,9 +222,9 @@ like the attribute is written. `{form::name}` is `name={form::name}`.
 	var value by state("")
 </script>
 
-<img {src}>
+<img {src} alt="">
 <!-- same as -->
-<img src={src}>
+<img src={src} alt="">
 
 <input {::value}>
 <!-- same as -->
@@ -415,7 +415,7 @@ Other checks (`user.avatar != null`) don't narrow anything, so `@if (val name = 
 
 ```html
 @if (val avatar = user.avatar) {
-	<img src={avatar}>
+	<img src={avatar} alt="">
 } @else if (val circle = shape as? Circle) {
 	<p>Radius {circle.radius}</p>
 }

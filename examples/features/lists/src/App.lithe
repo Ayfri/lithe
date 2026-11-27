@@ -1,0 +1,53 @@
+<script kotlin>
+	import model.label
+	import ui.Item
+
+	var order by state("1 2 3 4 5")
+	val ids by derived { order.split(" ").mapNotNull { it.toIntOrNull() } }
+</script>
+
+<input id="order" aria-label="Order" value={::order}>
+
+<!-- Rows made of text only -->
+<p id="texts">@for (id in ids, key = id) {{id};}</p>
+
+<!-- Rows made of a component -->
+<ul id="components">
+	@for (id in ids, key = id) {
+		<Item {id} />
+	}
+</ul>
+
+<!-- Rows that start with a block, and are empty for odd items -->
+<div id="blocks">
+	@for (id in ids, key = id) {
+		@if (id % 2 == 0) {
+			<b>{id}</b>
+		}
+	}
+</div>
+
+<!-- Rows without any node -->
+<div id="nothing">
+	@for (id in ids, key = id) {
+		@val double = id * 2
+	}
+</div>
+
+<!-- Rows that start with a list -->
+<div id="nested">
+	@for (id in ids, key = id) {
+		@for (copy in 0..<id % 3, key = copy) {
+			<span>{id}.{copy};</span>
+		}
+	}
+</div>
+
+<!-- Rows that start with content the server wrote and the browser loads again -->
+<ul id="loaded">
+	@for (id in ids, key = id) {
+		@await (val name = label(id)) {
+			<li>{name}</li>
+		}
+	}
+</ul>

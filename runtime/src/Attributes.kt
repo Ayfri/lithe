@@ -22,12 +22,25 @@ fun attributeValue(value: Any?): String? = when (value) {
 }
 
 /**
- * The entries of a list, `class={a, b}` in markup or `${a, b}` in CSS: `null` and blank ones are dropped and the words of the others are joined with
- * single spaces.
+ * The entries of a list, `class={a, b}` in markup or `${a, b}` in CSS: `null` and blank ones are dropped and the words of the others, which ASCII
+ * whitespace separates like in HTML, are joined with single spaces. It runs for every element of a list that updates, so it walks the characters instead
+ * of splitting with a regex, which also puts Kotlin's regex engine in the client (13 KB minified on `examples/features/markup`) and whose `\s` differs
+ * between the two platforms.
  */
-fun spaced(vararg entries: Any?): String = entries.flatMap { textOf(it).split(WHITESPACE) }.filter { it.isNotEmpty() }.joinToString(" ")
-
-private val WHITESPACE = Regex("\\s+")
+fun spaced(vararg entries: Any?): String = buildString {
+	for (entry in entries) {
+		val text = textOf(entry)
+		var word = -1
+		for (index in 0..text.length) {
+			if (index == text.length || text[index] == ' ' || text[index] in '\t'..'\r') {
+				if (word < 0) continue
+				if (isNotEmpty()) append(' ')
+				appendRange(text, word, index)
+				word = -1
+			} else if (word < 0) word = index
+		}
+	}
+}
 
 /** One declaration of a `style` attribute, a `null` value leaves it out. */
 fun styleEntry(property: String, value: Any?): String? = value?.let { "$property:${textOf(it)}" }

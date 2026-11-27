@@ -7,13 +7,29 @@ package io.github.ayfri.lithe
 context(ui: Ui)
 fun Head(content: context(Ui) () -> Unit) = ui.head(content)
 
+/** Where one `@head` block builds, which takes elements only. */
+internal abstract class HeadUi : Ui() {
+	/** A comment has nothing to say in a head. */
+	override fun comment(text: String) {}
+
+	override fun staticHtml(html: String): Unit = error("`@head` takes elements, not `StaticHtml`, which has no key.")
+
+	override fun key(value: () -> Any?, content: () -> Unit): Unit =
+		error("`@head` takes no `Key`, its elements follow the state on their own.")
+
+	override fun <T> await(load: suspend () -> T, pending: (() -> Unit)?, catch: ((() -> Throwable) -> Unit)?, content: (() -> T) -> Unit): Unit =
+		error("`@head` takes no `Await`, put the `@head` in a component inside it.")
+
+	override fun head(content: context(Ui) () -> Unit): Unit = error("`Head` can't be inside another one.")
+}
+
 private val META_KEYS = listOf("name", "property", "http-equiv")
 
 /** What makes two head elements replace one another, from their tag and constant attributes, null for the elements that all stay. */
 internal fun headKey(tag: String, attribute: (String) -> String?): String? = when (tag) {
 	"title" -> tag
 	"meta" -> META_KEYS.firstNotNullOfOrNull { name -> attribute(name)?.let { "meta $name=$it" } }
-	"link" -> "link canonical".takeIf { attribute("rel").equals("canonical", ignoreCase = true) }
+	"link" -> "link canonical".takeIf { attribute("rel")?.lowercase() == "canonical" }
 	else -> null
 }
 

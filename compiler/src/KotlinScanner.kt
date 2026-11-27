@@ -37,26 +37,28 @@ class KotlinScanner(private val text: String, private val diagnostics: Diagnosti
 
 	/**
 	 * The entries of a list of expressions: [span] split at the commas outside brackets, strings and type arguments, where a `<` right after a name opens
-	 * the latter. A `<` that never closes is a comparison, and every comma splits.
+	 * the latter. A `<` that doesn't close inside its brackets is a comparison, and one that never closes makes every comma split.
 	 */
 	fun listItems(span: Span): List<Span> {
 		val parts = ArrayList<Span>()
 		var start = span.start
-		var typeDepth = 0
+		/** The bracket depth of each open `<`. */
+		val types = ArrayList<Int>()
 		walk(span.start, span.end) { index, depth ->
 			val char = text[index]
+			while (types.isNotEmpty() && types.last() > depth) types.removeLast()
 			when {
-				char == '<' && index > span.start && isIdentifierPart(text[index - 1]) && text.getOrNull(index + 1)?.let { it != '=' && !it.isWhitespace() } == true -> typeDepth++
-				char == '>' && typeDepth > 0 && text[index - 1] != '-' -> typeDepth--
-				char == ',' && depth == 0 && typeDepth == 0 -> {
+				char == '<' && index > span.start && isIdentifierPart(text[index - 1]) && text.getOrNull(index + 1)?.let { it != '=' && !it.isWhitespace() } == true -> types.add(depth)
+				char == '>' && types.isNotEmpty() && text[index - 1] != '-' -> types.removeLast()
+				char == ',' && depth == 0 && types.isEmpty() -> {
 					parts += trim(Span(start, index))
 					start = index + 1
 				}
 			}
 			false
 		}
-		if (typeDepth > 0) return splitTopLevel(span, ',').filter { it.start < it.end }
-		return (parts + trim(Span(start, span.end))).filter { it.start < it.end }
+		val items = if (types.isEmpty()) parts + trim(Span(start, span.end)) else splitTopLevel(span, ',')
+		return items.filter { it.start < it.end }
 	}
 
 	/** The head of a lambda at the start of [span], parameters and `->` included, or null: `user ->`, `a, b ->`, `(a, b) ->`, `_ ->`. */

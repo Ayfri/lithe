@@ -1,0 +1,14 @@
+<script kotlin>
+	import ui.Card
+
+	val title = "Static page"
+	val year = 2026
+</script>
+
+@head { <title>{title}</title> }
+
+<h1 id="title">{title}</h1>
+<Card heading="No JavaScript" year={year}>
+	<p id="body">Nothing here can change, so the site ships no client.</p>
+</Card>
+@if (year > 2000) { <p id="recent">Written in {year}</p> }

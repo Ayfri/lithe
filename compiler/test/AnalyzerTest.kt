@@ -177,6 +177,18 @@ class AnalyzerTest {
 	}
 
 	@Test
+	fun aLoopHeaderNamesItsItemsAndWhatHoldsThem() {
+		for (valid in listOf("item in items", "(key, value) in map", "item: Item in items, key = item.id")) {
+			assertEquals(emptyList(), errors("@for ($valid) { <p></p> }"), valid)
+		}
+		for (invalid in listOf("items", "", "item of items")) assertEquals(
+			listOf("1:7: a `@for` header is `item in items`"),
+			errors("@for ($invalid) { <p></p> }"),
+			invalid,
+		)
+	}
+
+	@Test
 	fun refMountAndEventParametersOnElementsAreValid() {
 		assertEquals(emptyList(), errors("<canvas @ref={c} @mount={f(it)} @input={e -> f(e)}></canvas>"))
 	}

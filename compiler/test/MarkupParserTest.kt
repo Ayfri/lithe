@@ -42,6 +42,13 @@ class MarkupParserTest {
 	}
 
 	@Test
+	fun theCommasOfTypeArgumentsDoNotSplitALoopHeader() {
+		assertEquals("@for(x in listOf<Pair<Int, Int>>();x){' a '}", markup("@for (x in listOf<Pair<Int, Int>>(), key = x) { a }"))
+		/** A `<` that doesn't close inside its brackets is a comparison. */
+		assertEquals("@for(x in xs.filter { it<max };if (x>0) x else 0){' a '}", markup("@for (x in xs.filter { it<max }, key = if (x>0) x else 0) { a }"))
+	}
+
+	@Test
 	fun forTakesAnElseBlockAndKeyABlock() {
 		assertEquals("@for(x in xs;){' a '}@else{' b '}", markup("@for (x in xs) { a }\n@else { b }"))
 		assertEquals("@for(x in xs;){' a '}' c'", markup("@for (x in xs) { a } c"))

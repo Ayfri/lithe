@@ -34,11 +34,37 @@ An app that renders to a static site is a `kmp/lib` module with the `jvm` and `j
 |--------------|----------------------------------------------------------------------------|
 | `index.html` | The page with the app rendered at build time, its [`@head`](syntax.md#head) elements, which replace those of the template, and the links of the two files below. |
 | `app.css`    | The scoped styles of every component, only when a component has a style block. |
-| `app.mjs`    | The client, which hydrates the page. Linked with dead code removal and [minified](#minification). |
+| `app.mjs`    | The client, which hydrates the page. Linked with dead code removal and [minified](#minification). A [static page](#static-pages) has none. |
 
 The other files of `resources/` are copied next to them. The libraries, and the Compose compiler plugin for a module that [uses Compose](runtime.md#compose),
 come from the toolchain cache, so the module is built once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe`
 file of the module and of the modules it depends on to Kotlin, in `build/lithe/<module>/generated`, and prints the warnings of the Lithe compiler.
+
+### Static pages
+
+A page where nothing can change ships no JavaScript: the build writes no `app.mjs`, links no script and doesn't compile the browser code, which skips the
+release link, most of the [build time](#build-time). The build log says when it happens. It needs every component `App` renders, directly or not, to be a
+`.lithe` one that:
+
+- declares only props without `var`, whose default is a constant if they have one, and script `val`s holding a constant, so no `state`, function, effect
+  or other statement;
+- has no event, binding, `@ref`, `@mount`, `@for`, `@when`, `@key`, `@await`, `@fun`, spread attribute, variable tag or runtime value in its style block;
+- writes only constants in its markup: literals, those `val`s, props and `@val`s, joined by operators.
+
+A call (`format(date)`), a member (`user.name`), a string template or an `if` expression isn't constant, because it could read state or run browser code.
+A component nothing renders doesn't count, and a Kotlin function with the name of a component makes the page ship its client.
+
+### Link
+
+The release link takes the whole program, removes dead code and applies compiler flags that nothing in an app has to set:
+
+| Flag                                       | Effect                                                                                          |
+|--------------------------------------------|-------------------------------------------------------------------------------------------------|
+| `-Xes-long-as-bigint`                      | A `Long` is a JavaScript `bigint`, so the classes that emulate 64-bit integers are not shipped. The dev server sets it too, a `Long` is the same value in both builds. |
+| `-Xir-minimized-member-names`              | Short names for members.                                                                        |
+| `-Xir-generate-inline-anonymous-functions` | A lambda is written where it is used instead of through a named function of its own.             |
+
+Together they take the client of `todo` from 72.4 KB to 60.4 KB minified (measured on 2026-11-26).
 
 ### Minification
 
@@ -48,8 +74,8 @@ into the build cache and checks it against the registry checksum, so neither Nod
 - The polyfills of the ES2015 link are removed, because every Baseline browser has those functions. A polyfill the build doesn't know fails it, so a needed
   one is never dropped silently.
 - `--bundle` tree shakes and `--minify --target=es2022` minifies.
-- `--mangle-props=_k\$$` shortens the members Kotlin renames. Its numbered fields (`_1`) keep their names, which costs 0.6 KB (Brotli) on `todo`: the pattern
-  that matches them also renames data keys like `address_line_1`, and a component reading such a key from JSON would break.
+- `--mangle-props=_k\$$` shortens the members Kotlin renames. Its numbered fields (`_1`) keep their names: the pattern that matches them also renames data
+  keys like `address_line_1`, and a component reading such a key from JSON would break. The clients of `markup` and `todo` have no numbered field.
 
 esbuild is chosen over SWC for its speed, for about 2 KB of difference in output size on a Kotlin/JS site. A site ships no source map. The
 [dev server](dev-server.md) doesn't minify.
@@ -72,13 +98,16 @@ always safe. The [dev server](dev-server.md) only shares the `dependencies-<app>
 
 ### Build time
 
-Measured on 2026-11-26 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21. Each row is the median of 10 site builds in one
+Measured on 2026-11-27 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21. Each row is the median of 10 site builds in one
 warm JVM, after 2 warm-up builds, with an edit to the app before each one.
 
 | Example  | Total    | Release link | Minification | Static rendering | Compiling the app (JVM + JS) |
 |----------|---------:|-------------:|-------------:|-----------------:|-----------------------------:|
-| `markup` | 3,506 ms |     2,652 ms |        87 ms |           222 ms |                       464 ms |
-| `todo`   | 4,580 ms |     2,887 ms |       105 ms |           335 ms |                     1,132 ms |
+| `markup` | 3,998 ms |     3,081 ms |        58 ms |           305 ms |                       773 ms |
+| `todo`   | 5,026 ms |     3,365 ms |        67 ms |           382 ms |                     1,341 ms |
+
+The page renders while the client links and is minified, so the phases add up to more than the total: against rendering first, that saves about 185 ms on
+`todo` (medians of 12 builds, 3 alternating rounds).
 
 A `cli` run starts a new JVM, which compiles everything cold: a build of `markup` with an empty cache takes 28.3 s to 28.4 s (3 runs), of which about 1.4 s
 download and run esbuild.
@@ -103,6 +132,29 @@ The examples build in parallel, and a page is only tested and measured while non
 [build cache](#build-cache): on the machine above, a run of every test takes 66 s to 69 s with an empty cache (3 runs) and a median of 14.5 s when nothing
 changed (14.2 s to 15.2 s, 10 runs).
 `./kotlin test -m e2e --include-classes='*FlowTest'` runs one example.
+
+## Benchmarks
+
+`benchmarks/table` is a page with the table operations of [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark), pre-rendered
+with 1,000 rows, plus the reactivity graphs of
+[Svelte's benchmarks](https://github.com/sveltejs/svelte/tree/main/benchmarking/benchmarks/reactivity). With `LITHE_BENCH` set, the `e2e` test
+`BenchmarkTest` builds it, measures it in headless Chrome and writes the medians and standard deviations to `build/lithe/benchmarks.md`:
+
+```shell
+LITHE_BENCH=1 ./kotlin test -m e2e --include-classes='*BenchmarkTest'
+```
+
+| Variable              | Effect                                                                                                          |
+|-----------------------|-----------------------------------------------------------------------------------------------------------------|
+| `LITHE_BENCH_THROTTLE` | Slows the CPU down that many times.                                                                             |
+| `LITHE_BENCH_DIST`    | Measures the site in that folder instead, like the same page written with another library. The graphs are skipped. |
+| `LITHE_BENCH_PROFILE` | Prints the functions where the named operation spends its time. Point `LITHE_BENCH_DIST` to a build that isn't minified to read their names. |
+
+Two more benchmarks run on the JVM with the same variable: `RenderBenchmarkTest` (`-m runtime -p jvm`) renders a page of 1,000 rows, and
+`CompilerBenchmarkTest` (`-m compiler`) compiles the components of the examples and a large generated one. Both print their medians.
+
+The rows take their labels from a seeded generator, so every run renders the same ones. Close other programs while it runs, and compare runs made back to
+back: the times of one machine move by 10 to 20% between sessions.
 
 ## Tests on Kotlin/JS
 

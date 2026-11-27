@@ -23,7 +23,7 @@ class Diagnostics(private val source: LitheSource) {
 
 	fun warning(span: Span, message: String) = add(Diagnostic(source, span, message, warning = true))
 
-	private fun add(diagnostic: Diagnostic) {
+	fun add(diagnostic: Diagnostic) {
 		if (diagnostic !in diagnostics) diagnostics += diagnostic
 	}
 }

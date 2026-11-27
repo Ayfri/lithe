@@ -26,6 +26,9 @@ Effects, derived values and cleanups belong to the scope that created them: the 
 of a `@for`. Leaving the page disposes the scope, which stops its effects and runs its cleanups. A derived value that something outside of the scope still
 reads goes on following its sources, which is what a top-level `derived` needs: the first component that reads it creates it.
 
+A disposed scope owns nothing more: what a block creates after disposing its own scope is disposed at once, and what it reads leaves no subscription. A
+derived value read after its scope left, by a late callback for instance, computes without staying subscribed to its sources.
+
 State writes are applied in a microtask, so the writes of one handler update the DOM once, before the next paint. Effects run in the order they were
 created, so a block runs before what it contains: a branch that disappears is removed before its content reads state that no longer holds. `mount` and
 `effect` blocks run after the DOM updates of the same pass. A block that throws doesn't stop the others, the first failure is thrown at the end of the
@@ -63,8 +66,9 @@ fun Counter() {
 - `Choose(branch, content)` builds the content of the branch `branch` returns, nothing for a negative one, and rebuilds when the number changes.
 - `Key(value, content)` builds `content` again from scratch each time `value` returns something that doesn't equal the last one. Static rendering builds it
   once without reading `value`. It can't be used inside `Head`.
-- `Each(items, key, content)` builds `content` once per item, which it reads through an accessor. With a `key`, reordering moves the nodes of an item, and
-  a new value for the same key updates the item in place. Without a key an item is identified by its position. Two items with the same key are an error.
+- `Each(items, key, content)` builds `content` once per item, which it reads through an accessor. With a `key`, reordering moves the nodes of as few items
+  as possible (swapping two moves two), and a new value for the same key updates the item in place. Without a key an item is identified by its position. Two
+  items with the same key are an error, which leaves the list as it was.
 - `loopItems(x)` gives the list `Each` takes from what a `for` loop accepts: an `Iterable`, a `Map`, an array, a `Sequence` or a `CharSequence`.
 - `Await(load, pending, catch, content)` builds `content` with the value the suspend lambda `load` returns, which it reads through an accessor, `pending`
   while it loads and `catch` when it throws, see [Await](#await). It can't be used inside `Head`.
@@ -76,8 +80,8 @@ fun Counter() {
 
 - `attr(name, value)` sets an attribute that never changes. The server HTML has it, so the browser only writes it on an element it creates. `null` leaves it
   out and `""` renders it bare (`<button disabled>`).
-- `attr(name) { value }` sets an attribute that follows the state it reads. On `<input>`, `value` and `checked` also write the property, which is what the
-  control shows once the user touched it.
+- `attr(name) { value }` sets an attribute that follows the state it reads, and writes it when the value changes. On `<input>`, `value` and `checked` also
+  write the property, which is what the control shows once the user touched it, and so does `selected` on `<option>`.
 - `attrValue(name) { value }` takes any value: `null` and `false` remove the attribute, `true` makes it bare, anything else is its `textOf`.
 - `attributes { map }` writes every attribute of an element that spreads a map, and removes the names that left it.
 - `textOf(value)` renders `null` as nothing and prints numbers like JavaScript on both platforms (`30.0` is `30`), so the server and the browser agree.
@@ -86,7 +90,7 @@ fun Counter() {
 - `on(type, listener)` assigns the `on<type>` property of the element (`onclick`). `onEvent<E>(type) { event -> }` (JS) passes the event. Listeners are
   absent from the server output.
 - `bindValue({ value }) { }` and `bindChecked({ checked }) { }` (JS) bind a control both ways: the property follows the state, the `input` or `change` event
-  writes it back.
+  writes it back. What the user typed or checked in a server rendered control before the page hydrated is written to the state instead of being replaced.
 - `thisRef { }` (JS) sets a reference when the element is built, before any `mount` of the same pass runs, and clears it when the element leaves.
   `setup { element -> }` runs once the element is in the page, and its `onDispose` blocks run when the element leaves.
 
@@ -126,13 +130,19 @@ The DOM code walks the existing DOM in document order with a cursor on the next 
   differs the node is adopted whole and rewritten. An empty `Text` creates an empty text node, since the server writes nothing for it.
 - A comment is adopted when the cursor is a comment.
 - A static node is adopted when the cursor is an element whose tag matches the start of the HTML, after the non-element nodes in front of it are removed too.
-  Otherwise the HTML is parsed through a `<template>`, which parses any context including table rows. The children of a static node are never walked or
-  cleaned, and neither are those of a `RawElement`, which only writes its content when it was not adopted or when the value changes.
+  Otherwise it is cloned from the HTML parsed through a `<template>`, which parses any context including table rows, once per distinct chunk: the HTML of a
+  `StaticHtml` is meant to be a constant. The children of a static node are never walked or cleaned, and neither are those of a `RawElement`, which only
+  writes its content when it was not adopted or when the value changes.
 - The children nothing claimed are removed when the cursor leaves an element, and those of the root before any effect runs, so the nodes a `mount` block
   adds stay.
 
-A branch and the items of a loop are delimited by empty text nodes, which the browser adds while hydrating. Nodes created after hydration are inserted
-before those anchors.
+A branch, a list and the content of an `Await` are delimited by empty text nodes, which the browser adds while hydrating. Nodes created after hydration
+are inserted before those anchors. An item of a list has no node of its own: it is the range from its first to its last node, which stay the same since
+what can change inside it sits between anchors. An item that builds no node gets an empty text node. Code that replaces the first or last element of an
+item, like a library that swaps an element for an icon, breaks the list.
+
+A list that changes keeps the items at both ends that didn't move, then moves only those outside a longest sequence still in order. Emptying a list that is
+the only content of its element removes every node in one write.
 
 Mismatch policy: structure is always repaired, state-driven text and attributes are rewritten. Two things are not repaired: attributes present only in the
 server HTML, and the content of a static chunk when another chunk with the same tag sits at the same position. Both mean that the server and the client
@@ -217,7 +227,7 @@ fun Counter(nested: context(Ui) () -> Unit) {
 }
 ```
 
-Compose is most of the download of such a site: the example's client is 129.0 KB (Brotli), against 21.1 KB for `todo`.
+Compose is most of the download of such a site: the example's client is 127.5 KB (Brotli), against 16.9 KB for `todo`, as of [Bundle size](#bundle-size).
 
 What isn't possible yet:
 
@@ -246,39 +256,74 @@ directly, and site builds [minify](development.md#minification) the result.
 
 ## Decisions
 
-- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 206 ms to hydrate on a
-  CPU slowed 4 times, against 20.9 KB and 61 ms for this runtime (see [Performance](#performance)).
+- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 233 ms to hydrate on a
+  CPU slowed 4 times, against 16.9 KB and 59 ms for this runtime (see [Performance](#performance)).
 - **A component runs once.** Only the lambdas that read state run again, so there is no re-rendering to memoize against. A plain `val` that reads state
   keeps its first value, which the compiler reports.
 - **Context parameter over a global.** `Ui` is a context parameter: components stay plain functions, and the JVM renders several pages at once.
 - **`kotlin-browser` types.** Components get typed events and elements and current web APIs, which the DOM bindings of the standard library lack.
 - **No hydration markers.** The server writes the HTML a person would write, the client matches it by walking the tree. Markers would add bytes to every
   page.
+- **Linked subscriptions.** The reactive graph links each source to its readers through linked lists, in the style of alien-signals: a run that reads
+  what the previous one read allocates nothing, and leaving a source takes the same time whatever the number of its readers. The measurement behind the
+  choice, on 2026-11-26 with nothing else changed: selecting a row of a 10,000 row table takes 179 ms with arrays and 20 ms with links.
+  [Table operations](#table-operations) has the time of the whole runtime.
 - **Property event handlers.** See `on` above. Listener modifiers (`once`, `passive`) will switch to `addEventListener` with an `AbortSignal`.
 - **Compose stays usable, outside the runtime.** Lithe nodes are plain DOM nodes and `hydrate` takes any element, so `runtime-compose` is two short
   functions, and the runtime has no Compose dependency, see [Compose](#compose).
 
 ## Performance
 
-Measured on 2026-11-26 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21, headless Chrome, on the page of `examples/todo`
-and the same page written with Svelte 5.59.2. Every client is minified and served with Brotli, the Lithe one as the site build writes it. The Compose client
-is the Compose version of the runtime, minified more aggressively and kept as a reference. Each load uses a fresh browser context, the builds take turns, and
-every build passes the same behavior checks. Values are medians.
+The measurement behind the choice of Lithe's own runtime over Compose. [Table operations](#table-operations) and [Bundle size](#bundle-size) have the
+times and sizes of the runtime.
 
-| Build   | Brotli     | CPU | Hydrate | Navigation to hydrated | Click to DOM | Navigation to hydrated, slow 4G |
-|---------|-----------:|----:|--------:|-----------------------:|-------------:|--------------------------------:|
-| Lithe   |  20,808 B  | 1x  |  9.5 ms |                64.4 ms |       2.2 ms |                        477.7 ms |
-| Svelte  |  21,988 B  | 1x  |  6.8 ms |                61.4 ms |       1.9 ms |                        479.8 ms |
-| Compose | 119,700 B  | 1x  | 37.2 ms |               100.6 ms |      12.1 ms |                       1005.7 ms |
-| Lithe   |  20,808 B  | 4x  | 60.8 ms |               125.9 ms |      15.8 ms |                        581.1 ms |
-| Svelte  |  21,988 B  | 4x  | 42.8 ms |               107.4 ms |      15.3 ms |                        562.6 ms |
-| Compose | 119,700 B  | 4x  | 205.8 ms |              442.7 ms |      70.7 ms |                       1198.8 ms |
+Measured on 2026-11-27 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21, headless Chrome 158, on the page of
+`examples/todo` and the same page written with Svelte 5.59.2. Every client is minified and served with Brotli at quality 11, the Lithe one as the site build
+writes it. The Compose client is a build of the Compose version of the runtime, minified more aggressively and kept as a reference. Each load uses a fresh
+browser context, the builds take turns, and every build passes the same behavior checks. Values are medians.
+
+| Build   | Brotli     | CPU | Hydrate  | Navigation to hydrated | Click to DOM | Navigation to hydrated, slow 4G |
+|---------|-----------:|----:|---------:|-----------------------:|-------------:|--------------------------------:|
+| Lithe   |  16,933 B  | 1x  |   9.3 ms |                66.2 ms |       2.0 ms |                        462.8 ms |
+| Svelte  |  21,988 B  | 1x  |   7.3 ms |                64.9 ms |       2.0 ms |                        482.5 ms |
+| Compose | 119,700 B  | 1x  |  41.2 ms |               101.9 ms |      12.5 ms |                       1012.7 ms |
+| Lithe   |  16,933 B  | 4x  |  59.4 ms |               125.0 ms |      14.2 ms |                        599.5 ms |
+| Svelte  |  21,988 B  | 4x  |  48.2 ms |               114.7 ms |      15.4 ms |                        587.9 ms |
+| Compose | 119,700 B  | 4x  | 232.5 ms |               486.4 ms |      73.3 ms |                       1235.7 ms |
 
 40 loads on localhost, 15 on Chrome's slow 4G preset (150 ms round trip, 1.6 Mbit/s).
 
 Changes measured without a visible effect on hydration (60 interleaved loads each), so they are not in the runtime: skipping the property reference
 Kotlin/JS builds on every read of a `by` variable, skipping the space normalizing of class lists, computing the root `style` custom properties with one
-join, and a disposable interface in place of bound references like `::dispose`.
+join, and a disposable interface in place of bound references like `::dispose`. The runtime passes lambdas rather than such references for their size: a
+function reference brings Kotlin's reflection support into the client.
+
+### Table operations
+
+Measured on 2026-11-27 on the same machine, headless Chrome, with the [benchmarks](development.md#benchmarks), against the same page written with
+Svelte 5.59.2 and hydrated. Times are in ms of the script (the handler and the DOM writes, without style and layout): the median of 20 runs, 10 for the
+rows marked 10k, averaged over two benchmark runs of each page, taking turns.
+
+| Operation                  | Lithe | Svelte |
+|----------------------------|------:|-------:|
+| Hydrate 1k rows (40 loads) |  25.3 |   16.1 |
+| Create 1k rows             |  14.0 |    9.3 |
+| Replace 1k rows            |  22.4 |   15.1 |
+| Update every 10th row      |   0.9 |    1.0 |
+| Select a row               |   1.3 |    0.9 |
+| Swap two rows              |   0.7 |    0.6 |
+| Move the last row first    |   0.8 |    0.6 |
+| Reverse 1k rows            |   8.8 |   47.3 |
+| Remove a row               |   0.7 |    0.6 |
+| Append 1k rows             |  12.6 |    7.6 |
+| Clear 1k rows              |   7.4 |    6.8 |
+| Create 10k rows            | 114.0 |   74.6 |
+| Select a row of 10k        |  11.0 |    5.7 |
+| Clear 10k rows             |  65.5 |   66.8 |
+| Heap with 10k rows (MB)    |  13.8 |   13.0 |
+| `app.mjs` (gzip, bytes)    | 19,823 | 24,689 |
+
+Creating rows is where Lithe is behind: it creates each element and its attributes one call at a time, where Svelte clones a parsed template per row.
 
 ## Bundle size
 
@@ -290,11 +335,17 @@ $z = [IO.Compression.BrotliStream]::new($ms, [IO.Compression.CompressionLevel]::
 ```
 
 A [site build](development.md#static-sites) links the whole program into one file with dead code removal, then [minifies](development.md#minification) it.
-Measured on 2026-11-26 with Kotlin 2.4.21 and esbuild 0.28.2, on the smallest example (`examples/features/markup`) and on `examples/todo`:
+Measured on 2026-11-27 with Kotlin 2.4.21 and esbuild 0.28.2, on `examples/features/markup` and `examples/todo`:
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |    131,453 | 25,079 | 20,888 |  259,505 | 43,141 | 34,813 |
-| `esbuild --minify` alone                            |     52,723 | 15,774 | 14,055 |  104,085 | 27,727 | 23,849 |
-| **As the site build writes it**                     |     40,085 | 13,863 | 12,289 |   77,012 | 23,946 | 21,078 |
-| Same, with the numbered fields renamed too (unsafe) |     36,978 | 13,380 | 11,858 |   71,258 | 23,169 | 20,447 |
+| As linked                                           |     51,227 | 10,517 |  9,266 |  175,613 | 32,053 | 26,660 |
+| `esbuild --bundle --minify` alone                   |     17,343 |  6,555 |  5,855 |   57,473 | 19,439 | 17,238 |
+| **As the site build writes it**                     |     17,189 |  6,503 |  5,812 |   56,534 | 19,084 | 16,884 |
+
+A [static page](development.md#static-pages) ships nothing at all. A client only carries the blocks its components use: the link drops `@for`, `@await`,
+`@head` and the others when nothing calls them.
+
+The runtime's browser code stays away from the parts of the Kotlin library that are large for what they do: a `Regex` (a whole engine), `sortBy`, the text
+functions of `String` like `startsWith`, and function references like `::dispose` (reflection support). The [link flags](development.md#link) take care of
+the 64-bit integers.

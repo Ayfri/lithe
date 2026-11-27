@@ -8,9 +8,9 @@ class CompileOptions(val constants: Set<String> = emptySet(), val module: String
 
 /**
  * The Kotlin of a component: [js] runs in the browser, [jvm] renders it at build time. [stylesheet] names the constant of [jvm] that holds the CSS,
- * null without a style block.
+ * null without a style block. [inert] is null for a component that needs the browser, and otherwise names the components it renders, see [inertUses].
  */
-class CompiledComponent(val js: String, val jvm: String, val stylesheet: String?)
+class CompiledComponent(val js: String, val jvm: String, val stylesheet: String?, val inert: Set<String>?)
 
 /** [component] is null when [diagnostics] holds an error, warnings alone don't stop the compilation. */
 class CompileResult(val diagnostics: List<Diagnostic>, val component: CompiledComponent?)
@@ -18,13 +18,13 @@ class CompileResult(val diagnostics: List<Diagnostic>, val component: CompiledCo
 /** Compiles a `.lithe` file to the Kotlin of both platforms. */
 fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): CompileResult {
 	val parsed = parse(source, options.states)
-	if (parsed.diagnostics.isNotEmpty()) return CompileResult(parsed.diagnostics, null)
+	if (parsed.diagnostics.any { !it.warning }) return CompileResult(parsed.diagnostics, null)
 
 	val file = parsed.file
 	val diagnostics = Diagnostics(source)
+	parsed.diagnostics.forEach(diagnostics::add)
 	val scanner = KotlinScanner(source.content, diagnostics)
-	val statements = Statements(source.content, scanner)
-	val script = file.script.flatMap(statements::split)
+	val script = parsed.script
 	val browser = BrowserCode(source.content, scanner, file.imports, script, diagnostics)
 	for (prop in file.props) {
 		val cause = browser.cause(prop.type.span) ?: prop.default?.let { browser.cause(it.span) } ?: continue
@@ -32,6 +32,7 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	}
 	val names = ReactiveNames(source.content, scanner, file.props, script)
 	names.warnings(diagnostics)
+	lint(source, file, script, diagnostics)
 	val stylesheet = if (file.styles.isEmpty()) null
 	else StyleCompiler(source.content, scanner, diagnostics, options.constants, scopeClass("${options.module}/${source.id}")).compile(file.styles)
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
@@ -40,5 +41,6 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 		Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics).emit()
 	}
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
-	return CompileResult(diagnostics.list, CompiledComponent(js, jvm, stylesheet?.let { stylesName(source) }))
+	val inert = inertUses(file, script, stylesheet)
+	return CompileResult(diagnostics.list, CompiledComponent(js, jvm, stylesheet?.let { stylesName(source) }, inert))
 }

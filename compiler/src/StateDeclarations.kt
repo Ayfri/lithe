@@ -17,31 +17,38 @@ class StateDeclarations(
 	)
 }
 
-/** Reads the declarations of [code], the content of a `.kt` file or of a `<script kotlin>` chunk. What doesn't parse is left to the Kotlin compiler. */
+/** Reads the declarations of [code], the content of a `.kt` file. What doesn't parse is left to the Kotlin compiler. */
 fun stateDeclarations(code: String): StateDeclarations {
-	val silent = Diagnostics(LitheSource("", code))
-	val scanner = KotlinScanner(code, silent)
-	val statements = Statements(code, scanner)
-	var found = StateDeclarations()
+	val scanner = KotlinScanner(code, Diagnostics(LitheSource("", code)))
+	return stateDeclarations(code, scanner, Statements(code, scanner).split(Kotlin(code, Span(0, code.length))))
+}
 
-	fun read(span: Span, owner: String?) {
-		for (statement in statements.split(Kotlin(code.substring(span.start, span.end), span))) {
-			val text = statement.declaration
-			STATE_VARIABLE.matchAt(text, 0)?.let { match ->
+/** The declarations of the top-level [statements] of [text], and of the classes among them. */
+internal fun stateDeclarations(text: String, scanner: KotlinScanner, statements: List<Statement>): StateDeclarations {
+	val classes = HashMap<String, MutableSet<String>>()
+	val objects = HashSet<String>()
+	val topLevel = HashSet<String>()
+	val splitter = Statements(text, scanner)
+
+	fun read(statements: List<Statement>, owner: String?) {
+		for (statement in statements) {
+			val declaration = statement.declaration
+			STATE_VARIABLE.matchAt(declaration, 0)?.let { match ->
 				val name = match.groupValues[1]
-				found += if (owner == null) StateDeclarations(topLevel = setOf(name)) else StateDeclarations(mapOf(owner to setOf(name)))
+				if (owner == null) topLevel += name else classes.getOrPut(owner, ::HashSet) += name
 			}
-			val type = TYPE.matchAt(text, 0) ?: continue
+			val type = TYPE.matchAt(declaration, 0) ?: continue
 			val name = type.groupValues[2]
-			if (type.groupValues[1] == "object") found += StateDeclarations(objects = setOf(name))
+			if (type.groupValues[1] == "object") objects += name
 			/** The body is the brace that ends the declaration, the ones of constructor defaults and supertypes come before it. */
 			val open = scanner.braces(statement.code.span).firstOrNull { scanner.closing(it) == statement.code.span.end - 1 } ?: continue
-			read(Span(open + 1, statement.code.span.end - 1), name)
+			val body = Span(open + 1, statement.code.span.end - 1)
+			read(splitter.split(text.kotlinAt(body)), name)
 		}
 	}
 
-	read(Span(0, code.length), null)
-	return found
+	read(statements, null)
+	return StateDeclarations(classes, objects, topLevel)
 }
 
 private val STATE_VARIABLE = Regex("(?:(?:public|private|internal|protected|override|open|final|lateinit)\\s+)*var\\s+([A-Za-z_]\\w*)[^={]*?\\sby\\s+state\\s*[(<]")

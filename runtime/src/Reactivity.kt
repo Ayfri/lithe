@@ -2,6 +2,10 @@
  * The reactive core. A [State] holds a value, a [Derived] computes one from others, and an [Effect] runs again when what it read changes. A write marks
  * the dependents and queues the effects, which [flush] runs in creation order, so a block runs before the effects created inside it. A derived value is
  * computed again only when something reads it and one of its sources really changed.
+ *
+ * The graph is made of [Link]s, each in two linked lists, so a run that reads what the previous one read allocates nothing, and leaving a source takes the
+ * same time whatever the number of its readers. Arrays would make every run search them: in a 10,000 row table whose rows all read the selection,
+ * selecting a row would search 10,000 readers once per row.
  */
 package io.github.ayfri.lithe
 
@@ -21,10 +25,13 @@ internal class ReactiveContext {
 
 	/** Static rendering: derived values compute on every read and nothing subscribes to anything, so concurrent renders share no mutable state. */
 	var detached = false
-	val queue = ArrayList<Effect>()
+	var queue = ArrayList<Effect>()
+
+	/** Set when an effect was queued after a newer one, so the queue needs sorting. */
+	var unordered = false
 
 	/** The `mount`, `effect` and `@mount` blocks that run once the queued effects ran. */
-	val after = ArrayList<() -> Unit>()
+	var after = ArrayList<() -> Unit>()
 	var scheduled = false
 	var nextId = 0
 }
@@ -34,27 +41,73 @@ internal expect val reactive: ReactiveContext
 /** Calls [flush] soon: in a microtask in the browser. */
 internal expect fun scheduleFlush()
 
+/** [effects] sorted by creation order. Each platform sorts its own way: the sort of the Kotlin library brings a merge sort and comparators into a client. */
+internal expect fun inCreationOrder(effects: ArrayList<Effect>): List<Effect>
+
+/** One subscription of [target] to [source]. It sits in the list of what the target reads, in reading order, and in the list of what reads the source. */
+internal class Link(val source: Signal<*>, val target: Reaction) {
+	/** The generation of the target that read the source last. It is an older one while the target runs and hasn't read the source again yet. */
+	var generation = target.generation
+	var nextSource: Link? = null
+	var previousObserver: Link? = null
+	var nextObserver: Link? = null
+}
+
 /** A value that effects and derived values subscribe to by reading it. */
 sealed class Signal<T> {
-	internal val observers = ArrayList<Reaction>()
+	internal var firstObserver: Link? = null
+		private set
+	private var lastObserver: Link? = null
 	abstract val value: T
 
 	operator fun getValue(thisRef: Any?, property: KProperty<*>): T = value
 
 	internal fun subscribe() {
 		val context = reactive
-		if (context.detached) return
 		val reaction = context.tracking ?: return
-		if (this !in reaction.sources) {
-			reaction.sources.add(this)
-			observers.add(reaction)
+		if (context.detached) return
+		val previous = reaction.lastRead
+		if (previous != null && previous.source === this) return
+		/** A run mostly reads what the previous one read, in the same order, and then only moves along its links. */
+		val next = if (previous == null) reaction.firstSource else previous.nextSource
+		if (next != null && next.source === this) {
+			next.generation = reaction.generation
+			reaction.lastRead = next
+			return
+		}
+		val newest = lastObserver
+		if (newest != null && newest.target === reaction && newest.generation == reaction.generation) return
+		val link = Link(this, reaction)
+		link.nextSource = next
+		if (previous == null) reaction.firstSource = link else previous.nextSource = link
+		reaction.lastRead = link
+		link.previousObserver = newest
+		if (newest == null) firstObserver = link else newest.nextObserver = link
+		lastObserver = link
+	}
+
+	internal fun unlink(link: Link) {
+		val previous = link.previousObserver
+		val next = link.nextObserver
+		if (previous == null) firstObserver = next else previous.nextObserver = next
+		if (next == null) lastObserver = previous else next.previousObserver = previous
+		if (firstObserver == null) release()
+	}
+
+	/** The readers a change concerns: a running one only counts once it has read this value again, what it read before the run no longer matters. */
+	internal inline fun forEachReader(block: (Reaction) -> Unit) {
+		var link = firstObserver
+		while (link != null) {
+			val target = link.target
+			if (link.generation == target.generation) block(target)
+			link = link.nextObserver
 		}
 	}
 
 	/** Brings the value up to date. */
 	internal open fun refresh() {}
 
-	/** Called when a reaction stops reading this value. */
+	/** Called when nothing reads this value anymore. */
 	internal open fun release() {}
 }
 
@@ -68,7 +121,7 @@ class State<T> internal constructor(private var current: T) : Signal<T>() {
 		set(next) {
 			if (next == current) return
 			current = next
-			for (observer in observers) observer.invalidate(DIRTY)
+			forEachReader { it.invalidate(DIRTY) }
 		}
 
 	operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
@@ -77,9 +130,21 @@ class State<T> internal constructor(private var current: T) : Signal<T>() {
 }
 
 /** A value computed from others, `val doubled by derived { count * 2 }`. Its readers only run again when the result differs. */
-class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(), Reaction {
-	override var status = DIRTY
-	override val sources = ArrayList<Signal<*>>()
+class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>() {
+	/** What follows the sources, apart because the links of the graph are internal and a public class can't implement [Reaction] without showing them. */
+	internal val computation: Reaction = object : Reaction {
+		override var status = DIRTY
+		override var firstSource: Link? = null
+		override var lastRead: Link? = null
+		override var generation = 0
+
+		override fun invalidate(status: Int) {
+			if (this.status >= status) return
+			this.status = status
+			forEachReader { it.invalidate(CHECK) }
+		}
+	}
+
 	/** The result of the last computation, a [Failure] when it threw. */
 	private var current: Any? = Unset
 	private var orphaned = false
@@ -97,6 +162,8 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 			refresh()
 			subscribe()
 			val result = current
+			/** A read outside of every effect, after the scope left, would otherwise subscribe to the sources for good. */
+			release()
 			if (result is Failure) throw result.error
 			@Suppress("UNCHECKED_CAST")
 			return result as T
@@ -104,24 +171,18 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 
 	/** A failing computation is a result like another: readers follow it, and run again once a source of it changes. */
 	override fun refresh() {
-		if (sourcesChanged()) {
+		if (computation.sourcesChanged()) {
 			val next: Any? = try {
-				track(compute)
+				computation.track(compute)
 			} catch (error: Throwable) {
 				Failure(error)
 			}
 			if (next != current) {
 				current = next
-				for (observer in observers) observer.status = DIRTY
+				forEachReader { it.status = DIRTY }
 			}
 		}
-		status = CLEAN
-	}
-
-	override fun invalidate(status: Int) {
-		if (this.status >= status) return
-		this.status = status
-		for (observer in observers) observer.invalidate(CHECK)
+		computation.status = CLEAN
 	}
 
 	/**
@@ -129,9 +190,9 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 	 * `derived` of a `.kt` file is created by whatever reads it first, which may leave long before the others.
 	 */
 	override fun release() {
-		if (!orphaned || observers.isNotEmpty()) return
-		unsubscribe()
-		status = DIRTY
+		if (!orphaned || firstObserver != null) return
+		computation.unsubscribe()
+		computation.status = DIRTY
 	}
 
 	private object Unset
@@ -142,56 +203,79 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 /** Something that reads signals and has to react when they change. */
 internal interface Reaction {
 	var status: Int
-	val sources: ArrayList<Signal<*>>
+
+	/** The first of the links to what the last run read, in reading order. */
+	var firstSource: Link?
+
+	/** The link of the latest read of the current run, the ones after it are what the previous run read and this one hasn't yet. */
+	var lastRead: Link?
+
+	/** Counts the runs, to tell the links the current one confirmed. */
+	var generation: Int
 	fun invalidate(status: Int)
 }
 
 private fun Reaction.unsubscribe() {
-	for (source in sources) {
-		source.observers.remove(this)
-		source.release()
+	lastRead = null
+	dropUnread()
+}
+
+/** Removes the links after [Reaction.lastRead]. */
+private fun Reaction.dropUnread() {
+	val last = lastRead
+	var link = if (last == null) firstSource else last.nextSource
+	if (last == null) firstSource = null else last.nextSource = null
+	while (link != null) {
+		link.source.unlink(link)
+		link = link.nextSource
 	}
-	sources.clear()
 }
 
 /** Runs [block], subscribing to what it reads in place of what the last run read. */
 private inline fun <T> Reaction.track(block: () -> T): T {
-	unsubscribe()
 	val context = reactive
 	val previous = context.tracking
 	context.tracking = this
+	lastRead = null
+	generation++
 	try {
 		return block()
 	} finally {
 		context.tracking = previous
+		dropUnread()
 	}
 }
 
 /** True when a source really changed: refreshing a derived source marks this reaction dirty if its value moved. */
 private fun Reaction.sourcesChanged(): Boolean {
-	if (status == CHECK) for (source in sources) {
-		source.refresh()
-		if (status == DIRTY) break
+	if (status == CHECK) {
+		var link = firstSource
+		while (link != null && status == CHECK) {
+			link.source.refresh()
+			link = link.nextSource
+		}
 	}
 	return status == DIRTY
 }
 
 /** Owns what is created while it runs, effects, derived values and cleanups, and disposes it all together. */
 internal open class Scope {
-	private val owned = ArrayList<() -> Unit>()
+	/** Null while the scope owns nothing, which is the case of most effects. */
+	private var owned: ArrayList<() -> Unit>? = null
 	var disposed = false
 		private set
 
+	/** A disposed scope owns nothing anymore: what is created after that, by a block that disposed its own scope, goes at once. */
 	fun adopt(dispose: () -> Unit) {
-		owned.add(dispose)
+		if (disposed) untracked(dispose)
+		else (owned ?: ArrayList<() -> Unit>().also { owned = it }).add(dispose)
 	}
 
 	/** Disposes what the scope owns, in the order it was adopted, the scope stays usable. */
 	fun reset() {
-		if (owned.isEmpty()) return
-		val disposing = owned.toList()
-		owned.clear()
-		for (dispose in disposing) untracked(dispose)
+		val disposing = owned ?: return
+		owned = null
+		untracked { for (dispose in disposing) dispose() }
 	}
 
 	open fun dispose() {
@@ -219,14 +303,18 @@ internal open class Scope {
 internal class Effect(private val deferred: Boolean, private val block: () -> Unit) : Scope(), Reaction {
 	constructor(block: () -> Unit) : this(false, block)
 
-	private val id = reactive.nextId++
+	/** The creation order. */
+	val id = reactive.nextId++
 	override var status = DIRTY
-	override val sources = ArrayList<Signal<*>>()
+	override var firstSource: Link? = null
+	override var lastRead: Link? = null
+	override var generation = 0
 	private var queued = false
 
 	init {
-		reactive.owner?.adopt(::dispose)
-		start()
+		/** A lambda here and below: a function reference builds a reflection object, which brings reflection support into a client. */
+		reactive.owner?.adopt { dispose() }
+		if (!disposed) start()
 	}
 
 	private fun start() {
@@ -240,7 +328,10 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 		this.status = status
 		if (queued || disposed) return
 		queued = true
-		reactive.queue.add(this)
+		val context = reactive
+		val queue = context.queue
+		if (queue.isNotEmpty() && queue[queue.lastIndex].id > id) context.unordered = true
+		queue.add(this)
 		requestFlush()
 	}
 
@@ -255,6 +346,8 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 			track(block)
 		} finally {
 			context.owner = previous
+			/** A block that disposed its own scope went on reading. */
+			if (disposed) unsubscribe()
 		}
 	}
 
@@ -274,10 +367,11 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 		/** Empties the queue, in creation order. */
 		fun takeQueued(): List<Effect> {
 			val context = reactive
-			context.queue.sortBy { it.id }
-			val batch = context.queue.toList()
-			context.queue.clear()
-			return batch
+			val batch = context.queue
+			context.queue = ArrayList()
+			if (!context.unordered) return batch
+			context.unordered = false
+			return inCreationOrder(batch)
 		}
 	}
 }
@@ -304,8 +398,8 @@ internal fun flush() {
 			if (context.queue.isNotEmpty()) {
 				for (effect in Effect.takeQueued()) failure = attempt(failure) { effect.settle() }
 			} else {
-				val blocks = context.after.toList()
-				context.after.clear()
+				val blocks = context.after
+				context.after = ArrayList()
 				for (block in blocks) failure = attempt(failure, block)
 			}
 		}
@@ -327,7 +421,7 @@ private inline fun attempt(failure: Throwable?, block: () -> Unit): Throwable? =
 internal fun afterRender(block: () -> Unit) {
 	val scope = Scope()
 	val context = reactive
-	context.owner?.adopt(scope::dispose)
+	context.owner?.adopt { scope.dispose() }
 	context.after.add { if (!scope.disposed) scope.run(block) }
 	requestFlush()
 }

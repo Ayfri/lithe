@@ -1,0 +1,5 @@
+<script kotlin>
+	prop val id: Int
+</script>
+
+<li data-key={id}>{id}</li>

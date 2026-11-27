@@ -136,7 +136,7 @@ internal class CssParser(private val text: String, private val scanner: KotlinSc
 		if (text[pos + 1] != '{') {
 			val nameEnd = scanner.identifierEnd(pos + 1)
 			pos = nameEnd
-			return CssPiece.Value(listOf(Kotlin(text.substring(start + 1, nameEnd), Span(start + 1, nameEnd))), quoted, Span(start, pos))
+			return CssPiece.Value(listOf(text.kotlinAt(Span(start + 1, nameEnd))), quoted, Span(start, pos))
 		}
 		val close = scanner.closing(pos + 1)
 		if (close < 0) {
@@ -144,7 +144,7 @@ internal class CssParser(private val text: String, private val scanner: KotlinSc
 			return null
 		}
 		pos = close + 1
-		val items = scanner.splitTopLevel(Span(start + 2, close), ',').filter { it.start < it.end }.map { Kotlin(text.substring(it.start, it.end), it) }
+		val items = scanner.listItems(Span(start + 2, close)).map(text::kotlinAt)
 		return CssPiece.Value(items, quoted, Span(start, pos))
 	}
 }

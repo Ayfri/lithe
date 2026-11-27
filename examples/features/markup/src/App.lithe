@@ -3,6 +3,8 @@
 	val missing: String? = null
 	val price = 30.0
 	val trusted = "<strong>trusted</strong> &amp; raw"
+	/** One thing that changes, so the browser hydrates everything around it. */
+	var clicks by state(0)
 </script>
 
 <!-- A comment kept in the page -->
@@ -36,3 +38,5 @@ line {name}</textarea>
 <svg viewBox="0 0 10 10" width="10" height="10"><circle cx="5" cy="5" r="4"></circle></svg>
 
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "<Lithe>"}</script>
+
+<button id="count" type="button" @click={clicks++}>{clicks}</button>

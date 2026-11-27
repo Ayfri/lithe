@@ -21,6 +21,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	) {
 		/** [declared] shadow what had their names, and [type] is the class of a single one. */
 		fun declaring(declared: Collection<String>, type: String? = null): Place {
+			if (declared.isEmpty()) return this
 			val known = types - declared.toSet()
 			val types = if (type == null) known else known + (declared.single() to type)
 			return copy(names = names + declared, locals = locals + declared, functions = functions - declared.toSet(), types = types)
@@ -32,15 +33,19 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 	private var propNames = emptySet<String>()
 	private var markupProps = emptySet<String>()
 
+	/** The statements of the script, set by [analyze]. */
+	var script = emptyList<Statement>()
+		private set
+
 	fun analyze(file: LitheFile): LitheFile {
 		checkComponentName()
 		checkProps(file.props)
 		propNames = file.props.mapTo(HashSet()) { it.name }
 		markupProps = file.props.filter { isMarkupType(it.type.code) }.mapTo(HashSet()) { it.name }
 		/** The parser reported what is wrong in the script, so this second reading stays silent. */
-		val statements = Statements(source.content, KotlinScanner(source.content, Diagnostics(source)))
-		val script = file.script.flatMap(statements::split)
-		for (chunk in file.script) states += stateDeclarations(chunk.code)
+		val scanner = KotlinScanner(source.content, Diagnostics(source))
+		script = file.script.flatMap(Statements(source.content, scanner)::split)
+		states += stateDeclarations(source.content, scanner, script)
 		val types = HashMap<String, String>()
 		for (prop in file.props) className(prop.type.code)?.let { types[prop.name] = it }
 		for (statement in script) TYPED_DECLARATION.matchAt(statement.declaration, 0)?.let { match ->
@@ -192,13 +197,15 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 				}
 				component(node.copy(attributes = attributes))
 				val content = node.children.filterIsInstance<FunNode>().fold(inside.copy(parent = null)) { scope, function -> scope.function(function.name) }
-				val fills = node.fills.map { it.copy(children = nodes(it.children, content.declaring(identifiers(it.params?.code)))) }
+				val fills = node.fills.map { it.copy(children = nodes(it.children, content.declaring(identifiers(it.params?.code.orEmpty())))) }
 				return node.copy(attributes = attributes, children = nodes(node.children, content), fills = fills)
 			}
 			is ForNode -> {
-				val (pattern, type) = LOOP_HEADER.find(node.header.code)?.destructured?.toList().orEmpty().let { it.getOrNull(0) to it.getOrNull(1) }
+				val header = LOOP_HEADER.find(node.header.code)
+				if (header == null) diagnostics.error(node.header.span, "a `@for` header is `item in items`")
+				val (pattern, type) = header?.destructured?.toList() ?: listOf("", "")
 				val items = identifiers(pattern)
-				val loop = inside.declaring(items, type?.takeIf { items.size == 1 }?.let { className(it.substringAfter(':')) })
+				val loop = inside.declaring(items, type.takeIf { items.size == 1 }?.let { className(it.substringAfter(':')) })
 				return node.copy(children = nodes(node.children, loop), empty = nodes(node.empty, inside))
 			}
 			is IfNode -> return node.copy(
@@ -247,8 +254,6 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		diagnostics.error(node.span, "`@${node.name}` renders markup with parentheses, write `@${node.name}()`")
 		return node
 	}
-
-	private fun identifiers(pattern: String?) = pattern?.let { code -> IDENTIFIER.findAll(code).map { it.value }.toList() }.orEmpty()
 
 	/** The names of HTML win over declarations, and where no component can render, or with `@raw`, a tag is an element too. */
 	private fun callsVariable(element: ElementNode, place: Place) =
@@ -301,10 +306,19 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 			diagnostics.error(element.span, "`<$tag>` has no `value` attribute, $instead")
 		}
 		for (event in element.attributes.filterIsInstance<EventAttr>()) {
-			if ('-' in event.event) {
-				diagnostics.error(event.span, "`@${event.event}` isn't possible yet because custom events need `addEventListener`, which the runtime doesn't use")
+			val name = event.event
+			if ('-' in name) {
+				diagnostics.error(event.span, "`@$name` isn't possible yet because custom events need `addEventListener`, which the runtime doesn't use")
+			} else if ('-' !in tag && !DomTypes.hears(name)) {
+				/** A custom element can define the property, so this is only a warning. */
+				val meant = name.lowercase().removePrefix("on").takeIf(DomTypes::hears)?.let { ", write `@$it`" }.orEmpty()
+				diagnostics.warning(event.span, "`@$name` never runs on `<$tag>` because elements have no `on$name` property$meant")
 			}
 		}
+		if (tag == "img" && element.attributes.none { it.name == "alt" || it is SpreadAttr }) diagnostics.warning(
+			element.span,
+			"`<img>` without `alt` says nothing to screen readers and search engines, `alt=\"\"` marks a decorative image",
+		)
 
 		val children = if (tag == "table") insertTbody(element.children) else element.children
 		val inner = place.copy(ancestors = place.ancestors + tag, parent = tag, top = false)
@@ -363,7 +377,7 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 					continue
 				}
 			}
-			if (!PROP_NAME.matches(name)) diagnostics.error(attribute.span, "`$name` isn't a valid prop name because a prop is a Kotlin identifier")
+			if (!IDENTIFIER.matches(name)) diagnostics.error(attribute.span, "`$name` isn't a valid prop name because a prop is a Kotlin identifier")
 		}
 
 		val names = HashSet<String>()
@@ -422,11 +436,9 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 
 	private companion object {
 		val COMPONENT_NAME = Regex("[A-Z][A-Za-z0-9_]*")
-		val PROP_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
 		val RESERVED_NAMES = setOf("Text", "Element", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Key", "Await", "Head", "Ui", "Markup")
 		/** The blocks a children prop could otherwise be named like. */
 		val BLOCK_PROPS = setOf("key", "await", "pending", "catch")
-		val IDENTIFIER = Regex("[A-Za-z_]\\w*")
 		val UPPERCASE = Regex("[A-Z]")
 		/** `::name` or `receiver::name`. */
 		val REFERENCE = Regex("(?:([A-Za-z_]\\w*)\\s*)?::\\s*([A-Za-z_]\\w*)")

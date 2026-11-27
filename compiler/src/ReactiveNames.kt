@@ -110,9 +110,9 @@ internal class ReactiveNames(
 	/** An assignment, `+=` and `++` included, which doesn't need the effect to run again. */
 	private fun isWrite(reference: Span) = WRITE.matchesAt(text, reference.end)
 
-	private fun name(reference: Span) = text.substring(reference.start, reference.end)
+	private fun name(reference: Span) = text.at(reference)
 
-	private fun reads(span: Span, names: Set<String>) = scanner.references(span).map { text.substring(it.start, it.end) }.firstOrNull { it in names }
+	private fun reads(span: Span, names: Set<String>) = scanner.references(span).map(::name).firstOrNull { it in names }
 
 	private fun Statement.isFunction() = FUNCTION.containsMatchIn(code.code)
 

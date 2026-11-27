@@ -1,0 +1,138 @@
+package io.github.ayfri.lithe
+
+import web.dom.ChildNode
+import web.dom.Element
+import web.dom.Node
+
+/**
+ * The rows of a `@for` between [start] and its end anchor. A row is the range of nodes from its first to its last one, without anchors of its own:
+ * whatever can change inside it sits between anchors that stay, so those two nodes never change. Code that replaces them, like a library that swaps an
+ * element for another, breaks the list.
+ */
+internal class EachBlock<T>(
+	private val ui: DomUi,
+	private val start: Node,
+	private val key: ((T) -> Any?)?,
+	private val content: (() -> T) -> Unit,
+) {
+	/** Set by the first [show], which builds the rows where the page is being built. */
+	private var end: Node? = null
+	private var rows = ArrayList<Row<T>>()
+
+	fun show(values: List<T>) {
+		val end = end
+		if (end != null) return update(values, end)
+		val keys = keysOf(values)
+		checkUnique(keys)
+		for ((index, item) in values.withIndex()) rows.add(create(keys[index], item))
+		this.end = ui.anchor()
+	}
+
+	fun dispose() {
+		for (row in rows) row.scope.dispose()
+		end?.let { ui.removeBetween(start, it) }
+	}
+
+	/** Without a key an item is identified by its position. */
+	private fun keysOf(values: List<T>): List<Any?> = List(values.size) { if (key == null) it else key.invoke(values[it]) }
+
+	private fun checkUnique(keys: List<Any?>) = check(key == null || keys.toHashSet().size == keys.size) { "Two items of a `@for` have the same key." }
+
+	private fun create(rowKey: Any?, item: T): Row<T> {
+		val row = Row(rowKey, State(item))
+		row.scope.run { ui.range(row) { content { row.state.value } } }
+		return row
+	}
+
+	/**
+	 * The rows that keep their place at both ends are left alone. In between, the rows of a longest sequence that is still in order stay, and the others
+	 * move or are built around them: swapping two rows moves two rows, whatever lies between them.
+	 */
+	private fun update(values: List<T>, end: Node) {
+		if (values.isEmpty()) return clear(end)
+		val old = rows
+		val keys = keysOf(values)
+		val shortest = minOf(old.size, keys.size)
+		var head = 0
+		while (head < shortest && old[head].key == keys[head]) head++
+		var tail = 0
+		while (head + tail < shortest && old[old.size - 1 - tail].key == keys[keys.size - 1 - tail]) tail++
+		val oldEnd = old.size - tail
+
+		/** Where each item between those ends was, or -1 for a new one. */
+		val positions = IntArray(keys.size - tail - head) { -1 }
+		if (positions.isNotEmpty()) {
+			/** Before the page changes. With nothing in between, the keys are some of the old ones. */
+			checkUnique(keys)
+			val before = HashMap<Any?, Int>()
+			for (index in head..<oldEnd) before[old[index].key] = index
+			for (offset in positions.indices) positions[offset] = before[keys[head + offset]] ?: -1
+		}
+
+		val kept = IntArray(oldEnd - head)
+		var ordered = true
+		var last = -1
+		for (position in positions) {
+			if (position < 0) continue
+			kept[position - head] = 1
+			if (position < last) ordered = false
+			last = position
+		}
+		/** Every row of a list goes at once, an empty list has nothing to remove. */
+		if (last < 0 && head == 0 && tail == 0 && old.isNotEmpty()) clear(end)
+		else for (index in head..<oldEnd) {
+			if (kept[index - head] == 1) continue
+			old[index].scope.dispose()
+			remove(old[index])
+		}
+
+		/** From the end, so every row only has to sit right before the one after it. */
+		val staying = if (ordered) null else stayingItems(positions)
+		val between = ArrayList<Row<T>>(positions.size)
+		var following = if (tail > 0) old[oldEnd].first else end
+		for (offset in positions.indices.reversed()) {
+			val position = positions[offset]
+			val row = if (position < 0) ui.at(following) { create(keys[head + offset], values[head + offset]) }
+			else old[position].also { if (staying != null && staying[offset] == 0) move(it, following) }
+			between.add(row)
+			following = row.first
+		}
+
+		val next = ArrayList<Row<T>>(keys.size)
+		for (index in 0..<head) next.add(old[index])
+		for (index in between.indices.reversed()) next.add(between[index])
+		for (index in oldEnd..<old.size) next.add(old[index])
+		for (index in next.indices) next[index].state.value = values[index]
+		rows = next
+	}
+
+	/** Removes every row, in one write when they are all their parent holds. */
+	private fun clear(end: Node) {
+		for (row in rows) row.scope.dispose()
+		if (start.previousSibling == null && end.nextSibling == null) start.parentNode!!.unsafeCast<Element>().replaceChildren(start, end)
+		else ui.removeBetween(start, end)
+		rows = ArrayList()
+	}
+
+	private fun remove(row: Row<T>) = forEachNode(row) { it.unsafeCast<ChildNode>().remove() }
+
+	private fun move(row: Row<T>, before: Node) {
+		val parent = before.parentNode!!
+		forEachNode(row) { parent.insertBefore(it, before) }
+	}
+
+	/** Calls [block] with each node of [row], which may take it elsewhere. */
+	private inline fun forEachNode(row: Row<T>, block: (Node) -> Unit) {
+		var node = row.first
+		while (node != row.last) {
+			val following = node.nextSibling!!
+			block(node)
+			node = following
+		}
+		block(node)
+	}
+
+	private class Row<T>(val key: Any?, val state: State<T>) : NodeRange() {
+		val scope = Scope()
+	}
+}

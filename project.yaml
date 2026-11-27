@@ -1,4 +1,5 @@
 modules:
+  - benchmarks/table
   - builder
   - cli
   - compiler
@@ -12,9 +13,11 @@ modules:
   - examples/features/effects
   - examples/features/flow
   - examples/features/head
+  - examples/features/lists
   - examples/features/markup
   - examples/features/shared
   - examples/features/state
+  - examples/features/static
   - examples/features/styles
   - examples/features/templates
   - examples/hello
