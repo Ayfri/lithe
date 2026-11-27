@@ -24,7 +24,7 @@ Counter.lithe ──(lithe compiler)──> Counter.kt for the JVM + Counter.kt 
 
 Components run on Lithe's own [runtime](runtime.md): reactive signals in the style of Svelte and Solid, where a component runs once and each dynamic part
 of the page updates on its own. Components don't run on the Compose runtime, which recomposes whole functions and needs its machinery on the client: on
-`examples/todo`, the Compose version of the client is 119.7 KB (Brotli) against 20.9 KB, and hydrates 3 to 4 times slower
+`examples/todo`, the Compose version of the client is 119.7 KB (Brotli) against 16.9 KB, and hydrates about 4 times slower
 ([measurements](runtime.md#performance)). Compose Multiplatform UI isn't an option either, because it draws on a canvas through Skia and Wasm: the page has
 no real HTML, and the download is several megabytes.
 
@@ -59,8 +59,9 @@ Every page is complete, semantic HTML before any JavaScript runs, so crawlers an
 ship no JavaScript at all, and the output HTML, CSS and JS contain nothing that the page does not use.
 
 The compiler decides on its own which parts of a page are interactive: a component with no state, no event and no effect, whose children are static too,
-is rendered at build time only and never hydrated. There is no setting for it, the output is always the smallest one. This is the design: the
-[compiler](compiler.md#limits) hydrates the whole app for now.
+is rendered at build time only and never hydrated. There is no setting for it, the output is always the smallest one. This is the design: it applies to
+whole pages for now, a page where nothing can change [ships no JavaScript](development.md#static-pages) and any other one
+[hydrates the whole app](compiler.md#limits).
 
 ### Browser-only code
 

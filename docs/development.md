@@ -46,7 +46,8 @@ A page where nothing can change ships no JavaScript: the build writes no `app.mj
 release link, most of the [build time](#build-time). The build log says when it happens. It needs every component `App` renders, directly or not, to be a
 `.lithe` one that:
 
-- declares only props without `var` and script `val`s holding a constant, so no `state`, function, effect or other statement;
+- declares only props without `var`, whose default is a constant if they have one, and script `val`s holding a constant, so no `state`, function, effect
+  or other statement;
 - has no event, binding, `@ref`, `@mount`, `@for`, `@when`, `@key`, `@await`, `@fun`, spread attribute, variable tag or runtime value in its style block;
 - writes only constants in its markup: literals, those `val`s, props and `@val`s, joined by operators.
 
@@ -97,13 +98,13 @@ always safe. The [dev server](dev-server.md) only shares the `dependencies-<app>
 
 ### Build time
 
-Measured on 2026-11-26 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21. Each row is the median of 10 site builds in one
+Measured on 2026-11-27 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21. Each row is the median of 10 site builds in one
 warm JVM, after 2 warm-up builds, with an edit to the app before each one.
 
 | Example  | Total    | Release link | Minification | Static rendering | Compiling the app (JVM + JS) |
 |----------|---------:|-------------:|-------------:|-----------------:|-----------------------------:|
-| `markup` | 4,015 ms |     3,206 ms |        58 ms |           299 ms |                       708 ms |
-| `todo`   | 5,183 ms |     3,517 ms |        77 ms |           419 ms |                     1,449 ms |
+| `markup` | 3,998 ms |     3,081 ms |        58 ms |           305 ms |                       773 ms |
+| `todo`   | 5,026 ms |     3,365 ms |        67 ms |           382 ms |                     1,341 ms |
 
 The page renders while the client links and is minified, so the phases add up to more than the total: against rendering first, that saves about 185 ms on
 `todo` (medians of 12 builds, 3 alternating rounds).

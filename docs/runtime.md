@@ -227,7 +227,7 @@ fun Counter(nested: context(Ui) () -> Unit) {
 }
 ```
 
-Compose is most of the download of such a site: the example's client is 129.0 KB (Brotli), against 20.3 KB for `todo`, as of [Bundle size](#bundle-size).
+Compose is most of the download of such a site: the example's client is 127.5 KB (Brotli), against 16.9 KB for `todo`, as of [Bundle size](#bundle-size).
 
 What isn't possible yet:
 
@@ -256,8 +256,8 @@ directly, and site builds [minify](development.md#minification) the result.
 
 ## Decisions
 
-- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 206 ms to hydrate on a
-  CPU slowed 4 times, against 20.9 KB and 61 ms for this runtime (see [Performance](#performance)).
+- **Own runtime, not the Compose runtime.** On `examples/todo`, the Compose version of the client is 119.7 KB (Brotli) and takes 233 ms to hydrate on a
+  CPU slowed 4 times, against 16.9 KB and 59 ms for this runtime (see [Performance](#performance)).
 - **A component runs once.** Only the lambdas that read state run again, so there is no re-rendering to memoize against. A plain `val` that reads state
   keeps its first value, which the compiler reports.
 - **Context parameter over a global.** `Ui` is a context parameter: components stay plain functions, and the JVM renders several pages at once.
@@ -277,50 +277,51 @@ directly, and site builds [minify](development.md#minification) the result.
 The measurement behind the choice of Lithe's own runtime over Compose. [Table operations](#table-operations) and [Bundle size](#bundle-size) have the
 times and sizes of the runtime.
 
-Measured on 2026-11-26 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21, headless Chrome, on the page of `examples/todo`
-and the same page written with Svelte 5.59.2. Every client is minified and served with Brotli, the Lithe one as the site build writes it. The Compose client
-is the Compose version of the runtime, minified more aggressively and kept as a reference. Each load uses a fresh browser context, the builds take turns, and
-every build passes the same behavior checks. Values are medians.
+Measured on 2026-11-27 on an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21, headless Chrome 158, on the page of
+`examples/todo` and the same page written with Svelte 5.59.2. Every client is minified and served with Brotli at quality 11, the Lithe one as the site build
+writes it. The Compose client is a build of the Compose version of the runtime, minified more aggressively and kept as a reference. Each load uses a fresh
+browser context, the builds take turns, and every build passes the same behavior checks. Values are medians.
 
-| Build   | Brotli     | CPU | Hydrate | Navigation to hydrated | Click to DOM | Navigation to hydrated, slow 4G |
-|---------|-----------:|----:|--------:|-----------------------:|-------------:|--------------------------------:|
-| Lithe   |  20,808 B  | 1x  |  9.5 ms |                64.4 ms |       2.2 ms |                        477.7 ms |
-| Svelte  |  21,988 B  | 1x  |  6.8 ms |                61.4 ms |       1.9 ms |                        479.8 ms |
-| Compose | 119,700 B  | 1x  | 37.2 ms |               100.6 ms |      12.1 ms |                       1005.7 ms |
-| Lithe   |  20,808 B  | 4x  | 60.8 ms |               125.9 ms |      15.8 ms |                        581.1 ms |
-| Svelte  |  21,988 B  | 4x  | 42.8 ms |               107.4 ms |      15.3 ms |                        562.6 ms |
-| Compose | 119,700 B  | 4x  | 205.8 ms |              442.7 ms |      70.7 ms |                       1198.8 ms |
+| Build   | Brotli     | CPU | Hydrate  | Navigation to hydrated | Click to DOM | Navigation to hydrated, slow 4G |
+|---------|-----------:|----:|---------:|-----------------------:|-------------:|--------------------------------:|
+| Lithe   |  16,933 B  | 1x  |   9.3 ms |                66.2 ms |       2.0 ms |                        462.8 ms |
+| Svelte  |  21,988 B  | 1x  |   7.3 ms |                64.9 ms |       2.0 ms |                        482.5 ms |
+| Compose | 119,700 B  | 1x  |  41.2 ms |               101.9 ms |      12.5 ms |                       1012.7 ms |
+| Lithe   |  16,933 B  | 4x  |  59.4 ms |               125.0 ms |      14.2 ms |                        599.5 ms |
+| Svelte  |  21,988 B  | 4x  |  48.2 ms |               114.7 ms |      15.4 ms |                        587.9 ms |
+| Compose | 119,700 B  | 4x  | 232.5 ms |               486.4 ms |      73.3 ms |                       1235.7 ms |
 
 40 loads on localhost, 15 on Chrome's slow 4G preset (150 ms round trip, 1.6 Mbit/s).
 
 Changes measured without a visible effect on hydration (60 interleaved loads each), so they are not in the runtime: skipping the property reference
 Kotlin/JS builds on every read of a `by` variable, skipping the space normalizing of class lists, computing the root `style` custom properties with one
-join, and a disposable interface in place of bound references like `::dispose`.
+join, and a disposable interface in place of bound references like `::dispose`. The runtime passes lambdas rather than such references for their size: a
+function reference brings Kotlin's reflection support into the client.
 
 ### Table operations
 
-Measured on 2026-11-26 on the same machine, headless Chrome, with the [benchmarks](development.md#benchmarks), against the same page written with
-Svelte 5.59.2 and hydrated. Times are medians in ms of the script (the handler and the DOM writes, without style and layout) over 20 runs, 10 for the
-rows marked 10k.
+Measured on 2026-11-27 on the same machine, headless Chrome, with the [benchmarks](development.md#benchmarks), against the same page written with
+Svelte 5.59.2 and hydrated. Times are in ms of the script (the handler and the DOM writes, without style and layout): the median of 20 runs, 10 for the
+rows marked 10k, averaged over two benchmark runs of each page, taking turns.
 
 | Operation                  | Lithe | Svelte |
 |----------------------------|------:|-------:|
-| Hydrate 1k rows (40 loads) |  25.1 |   16.8 |
-| Create 1k rows             |  15.0 |    9.2 |
-| Replace 1k rows            |  21.9 |   15.7 |
-| Update every 10th row      |   1.0 |    1.0 |
-| Select a row               |   1.2 |    0.9 |
+| Hydrate 1k rows (40 loads) |  25.3 |   16.1 |
+| Create 1k rows             |  14.0 |    9.3 |
+| Replace 1k rows            |  22.4 |   15.1 |
+| Update every 10th row      |   0.9 |    1.0 |
+| Select a row               |   1.3 |    0.9 |
 | Swap two rows              |   0.7 |    0.6 |
-| Move the last row first    |   0.7 |    0.7 |
-| Reverse 1k rows            |   8.3 |   45.6 |
-| Remove a row               |   0.9 |    0.6 |
-| Append 1k rows             |  12.4 |    7.1 |
-| Clear 1k rows              |   7.2 |    7.4 |
-| Create 10k rows            | 119.6 |   70.7 |
-| Select a row of 10k        |   9.5 |    6.8 |
-| Clear 10k rows             |  68.5 |   68.2 |
-| Heap with 10k rows (MB)    |  16.6 |   13.0 |
-| `app.mjs` (gzip, bytes)    | 23,069 | 24,689 |
+| Move the last row first    |   0.8 |    0.6 |
+| Reverse 1k rows            |   8.8 |   47.3 |
+| Remove a row               |   0.7 |    0.6 |
+| Append 1k rows             |  12.6 |    7.6 |
+| Clear 1k rows              |   7.4 |    6.8 |
+| Create 10k rows            | 114.0 |   74.6 |
+| Select a row of 10k        |  11.0 |    5.7 |
+| Clear 10k rows             |  65.5 |   66.8 |
+| Heap with 10k rows (MB)    |  13.8 |   13.0 |
+| `app.mjs` (gzip, bytes)    | 19,823 | 24,689 |
 
 Creating rows is where Lithe is behind: it creates each element and its attributes one call at a time, where Svelte clones a parsed template per row.
 
@@ -334,12 +335,17 @@ $z = [IO.Compression.BrotliStream]::new($ms, [IO.Compression.CompressionLevel]::
 ```
 
 A [site build](development.md#static-sites) links the whole program into one file with dead code removal, then [minifies](development.md#minification) it.
-Measured on 2026-11-26 with Kotlin 2.4.21 and esbuild 0.28.2, on the smallest example (`examples/features/markup`) and on `examples/todo`:
+Measured on 2026-11-27 with Kotlin 2.4.21 and esbuild 0.28.2, on `examples/features/markup` and `examples/todo`:
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |     86,411 | 17,290 | 14,536 |  245,415 | 41,585 | 33,728 |
-| `esbuild --bundle --minify` alone                   |     33,155 | 10,808 |  9,739 |   96,112 | 26,530 | 22,919 |
-| **As the site build writes it**                     |     26,575 |  9,699 |  8,694 |   72,389 | 22,995 | 20,341 |
+| As linked                                           |     51,227 | 10,517 |  9,266 |  175,613 | 32,053 | 26,660 |
+| `esbuild --bundle --minify` alone                   |     17,343 |  6,555 |  5,855 |   57,473 | 19,439 | 17,238 |
+| **As the site build writes it**                     |     17,189 |  6,503 |  5,812 |   56,534 | 19,084 | 16,884 |
 
-A `Regex` anywhere in a client adds Kotlin's regex engine, about 13 KB of minified code on `markup`, so the runtime's browser code uses none.
+A [static page](development.md#static-pages) ships nothing at all. A client only carries the blocks its components use: the link drops `@for`, `@await`,
+`@head` and the others when nothing calls them.
+
+The runtime's browser code stays away from the parts of the Kotlin library that are large for what they do: a `Regex` (a whole engine), `sortBy`, the text
+functions of `String` like `startsWith`, and function references like `::dispose` (reflection support). The [link flags](development.md#link) take care of
+the 64-bit integers.

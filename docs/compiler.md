@@ -210,5 +210,6 @@ through the runtime and compares the two outputs.
   check the rows a component renders.
 - Dynamic SVG and MathML aren't possible yet because their elements need `createElementNS`.
 - Mapping the errors of the Kotlin compiler back to the `.lithe` file isn't possible yet because the generated files keep no line information.
-- Shipping no JavaScript for static pages isn't possible yet: every site build links and hydrates the whole app.
+- Hydrating only the interactive parts of a page isn't possible yet: a page with one thing that can change links and hydrates the whole app. A
+  [static page](development.md#static-pages) ships no JavaScript.
 - Removing HTML comments isn't possible yet because the build has no option for it.
