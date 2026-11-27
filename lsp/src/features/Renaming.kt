@@ -3,6 +3,7 @@ package io.github.ayfri.lithe.lsp.features
 import io.github.ayfri.lithe.compiler.editor.RenameRefused
 import io.github.ayfri.lithe.compiler.editor.Renaming
 import io.github.ayfri.lithe.compiler.editor.prepareRename
+import io.github.ayfri.lithe.compiler.editor.referenced
 import io.github.ayfri.lithe.compiler.editor.rename
 import io.github.ayfri.lithe.lsp.FileEdit
 import io.github.ayfri.lithe.lsp.OptionalVersionedTextDocumentIdentifier
@@ -55,7 +56,7 @@ fun Router.renaming(session: Session) {
 
 	request<RenameParams, WorkspaceEdit>("textDocument/rename") { params ->
 		session.at(PositionParams(params.textDocument, params.position)) { file, offset ->
-			val declaration = file.index.at(offset).firstNotNullOfOrNull { file.index.declarations[it.symbol] ?: file.project.declaration(it.symbol) }
+			val declaration = referenced(file.index, file.project, offset)
 			val indexes = declaration?.let { session.workspace.indexes(it) } ?: sequenceOf(file.index)
 			session.workspaceEdit(refusing { rename(file.index, offset, params.newName, indexes, session.workspace::reread) })
 		}

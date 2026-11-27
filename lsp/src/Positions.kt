@@ -10,10 +10,9 @@ private val BOM = Char(0xFEFF)
  * editor counts on the first line.
  */
 class Positions(private val source: LitheSource) {
-	private val lineStarts = listOf(0) + source.content.indices.filter { source.content[it] == '\n' }.map { it + 1 }
 	private val bom = if (source.text.startsWith(BOM)) 1 else 0
 
-	val lines get() = lineStarts.size
+	val lines get() = source.lineStarts.size
 
 	fun position(offset: Int): Position {
 		val position = source.position(offset)
@@ -24,9 +23,9 @@ class Positions(private val source: LitheSource) {
 
 	/** The offset of a position of the editor, kept inside the file and its line. */
 	fun offset(position: Position): Int {
-		if (position.line >= lineStarts.size) return source.content.length
-		val start = lineStarts[position.line]
-		val end = lineStarts.getOrNull(position.line + 1)?.let { it - 1 } ?: source.content.length
+		if (position.line >= lines) return source.content.length
+		val start = source.lineStarts[position.line]
+		val end = source.lineStarts.getOrNull(position.line + 1)?.let { it - 1 } ?: source.content.length
 		return (start + position.character - if (position.line == 0) bom else 0).coerceIn(start, end)
 	}
 

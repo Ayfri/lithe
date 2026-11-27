@@ -117,15 +117,11 @@ private fun names(index: FileIndex, project: Project, offset: Int, replace: Span
 private fun renderable(index: FileIndex, project: Project, offset: Int): List<Declaration> =
 	index.visibleAt(offset).mapNotNull { name ->
 		val declaration = index.declaration(name.symbol, project) ?: return@mapNotNull null
-		val prop = (declaration.id as? SymbolId.OfProp)?.let { project.componentOf(it.file)?.prop(it.name) }
-			?: (declaration.id as? SymbolId.OfProp)?.let { id ->
-				Component(index.file).takeIf { index.file.key == id.file }?.prop(id.name)
-			}
-		declaration.takeIf {
-			it.kind == SymbolKind.LocalMarkup || prop != null && (isMarkupType(prop.type.code) || isComposableType(
-				prop.type.code
-			))
+		/** The file being read has its props even when it isn't one of the sources of the project. */
+		val prop = (declaration.id as? SymbolId.OfProp)?.let { id ->
+			(project.componentOf(id.file) ?: Component(index.file).takeIf { index.file.key == id.file })?.prop(id.name)
 		}
+		declaration.takeIf { it.kind == SymbolKind.LocalMarkup || prop != null && (isMarkupType(prop.type.code) || isComposableType(prop.type.code)) }
 	}
 
 private fun tags(

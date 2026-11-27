@@ -69,31 +69,24 @@ internal class ReactiveNames(
 
 	/** The name of what takes the lambda that opens at [brace], `""` for a lambda kept as a value, or null for the braces of a block. */
 	private fun callee(brace: Int): String? {
-		var end = previous(brace)
+		val end = previous(brace)
 		return when (text[end]) {
-			')' -> {
-				var depth = 0
-				while (end > 0) {
-					if (text[end] == ')') depth++ else if (text[end] == '(' && --depth == 0) break
-					end--
-				}
-				wordEndingAt(previous(end)).takeIf { it !in CONDITIONS }
-			}
-			'(', ',' -> {
-				var depth = if (text[end] == '(') 1 else 0
-				while (depth == 0 || text[end] != '(') {
-					end--
-					if (end <= 0) break
-					if (text[end] == ')') depth++ else if (text[end] == '(') {
-						if (depth == 0) break
-						depth--
-					}
-				}
-				wordEndingAt(previous(end))
-			}
+			')' -> wordEndingAt(previous(opening(end, 0))).takeIf { it !in CONDITIONS }
+			'(', ',' -> wordEndingAt(previous(opening(end, 1)))
 			'=' -> ""
 			else -> wordEndingAt(end).takeIf { it.isNotEmpty() && it !in BLOCK_KEYWORDS }
 		}
+	}
+
+	/** Scans back from [from] for the `(` that closes the count of open `)`, which starts at [depth]. */
+	private fun opening(from: Int, depth: Int): Int {
+		var closed = depth
+		var index = from
+		while (index > 0 && !(text[index] == '(' && --closed == 0)) {
+			if (text[index] == ')') closed++
+			index--
+		}
+		return index
 	}
 
 	private fun previous(index: Int): Int {
