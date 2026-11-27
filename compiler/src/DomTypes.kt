@@ -27,9 +27,11 @@ internal object DomTypes {
 	private val EVENTS = table(
 		"abort:uievents.UIEvent animationcancel:animations.AnimationEvent animationend:animations.AnimationEvent " +
 			"animationiteration:animations.AnimationEvent animationstart:animations.AnimationEvent auxclick:pointer.PointerEvent beforeinput:input.InputEvent " +
-			"beforetoggle:popover.ToggleEvent blur:focus.FocusEvent click:pointer.PointerEvent command:command.CommandEvent contextmenu:pointer.PointerEvent " +
-			"copy:clipboard.ClipboardEvent cut:clipboard.ClipboardEvent dblclick:mouse.MouseEvent drag:dnd.DragEvent dragend:dnd.DragEvent " +
-			"dragenter:dnd.DragEvent dragleave:dnd.DragEvent dragover:dnd.DragEvent dragstart:dnd.DragEvent drop:dnd.DragEvent focus:focus.FocusEvent " +
+			"beforetoggle:popover.ToggleEvent blur:focus.FocusEvent click:pointer.PointerEvent command:command.CommandEvent " +
+			"compositionend:input.CompositionEvent compositionstart:input.CompositionEvent compositionupdate:input.CompositionEvent " +
+			"contextmenu:pointer.PointerEvent copy:clipboard.ClipboardEvent cut:clipboard.ClipboardEvent dblclick:mouse.MouseEvent drag:dnd.DragEvent " +
+			"dragend:dnd.DragEvent dragenter:dnd.DragEvent dragleave:dnd.DragEvent dragover:dnd.DragEvent dragstart:dnd.DragEvent drop:dnd.DragEvent " +
+			"focus:focus.FocusEvent focusin:focus.FocusEvent focusout:focus.FocusEvent " +
 			"formdata:form.FormDataEvent gotpointercapture:pointer.PointerEvent input:input.InputEvent keydown:keyboard.KeyboardEvent " +
 			"keyup:keyboard.KeyboardEvent lostpointercapture:pointer.PointerEvent mousedown:mouse.MouseEvent mouseenter:mouse.MouseEvent " +
 			"mouseleave:mouse.MouseEvent mousemove:mouse.MouseEvent mouseout:mouse.MouseEvent mouseover:mouse.MouseEvent mouseup:mouse.MouseEvent " +
@@ -53,15 +55,22 @@ internal object DomTypes {
 			"touchend touchmove touchstart transitioncancel transitionend transitionrun transitionstart volumechange waiting waitingforkey wheel"
 		).split(' ').toSet()
 
-	/** Whether an element can have a listener of the event [name]. */
-	fun hears(name: String) = name in LISTENABLE
+	/** The events browsers send but elements have no `on...` property for. */
+	private val PROPERTYLESS = setOf("compositionend", "compositionstart", "compositionupdate", "focusin", "focusout")
+
+	/** Whether elements have an `on<name>` property, which is how a listener of the event is set. Any other event takes `addEventListener`. */
+	fun hasProperty(name: String) = name in LISTENABLE
+
+	/** Whether browsers send an event called [name] to elements. */
+	fun sends(name: String) = name in LISTENABLE || name in PROPERTYLESS
 
 	/** Form controls have no element children, so an event on them targets the control itself. */
 	private val OWN_TARGET = setOf("input", "select", "textarea")
 
 	fun element(tag: String) = "web.${ELEMENTS[tag] ?: "html.HTMLElement"}"
 
-	fun event(name: String) = "web.${EVENTS[name] ?: "events.Event"}"
+	/** An event browsers don't send is a custom one, whose `detail` the handler can read. */
+	fun event(name: String) = "web.${EVENTS[name] ?: if (sends(name)) "events.Event" else "events.CustomEvent<*>"}"
 
 	/** The type of the `target` of an event heard on a [tag] element. */
 	fun target(tag: String) = if (tag in OWN_TARGET) element(tag) else "web.events.EventTarget"

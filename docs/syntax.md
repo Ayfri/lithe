@@ -292,6 +292,16 @@ The event object is typed per event and element: `@click` gives a `PointerEvent`
 `HTMLInputElement`, so `it.target.value` is a typed `String`. `currentTarget` has the type of the element on every element, `target` on `<input>`,
 `<textarea>` and `<select>`, which have no element children. The handler's result is ignored, so a handler can be any expression.
 
+Any event name works, custom events included, like the ones of web components. The name is written as it is dispatched, and an event browsers don't send
+is a `CustomEvent`, whose `detail` the handler reads:
+
+```html
+<sl-select @sl-change={size = it.detail.toString()}></sl-select>
+<ul @item-picked={picked++} @focusout={open = false}>...</ul>
+```
+
+On an element whose tag has no `-`, a name without one that browsers don't send is a warning, because it is usually a typo.
+
 A component declares its own events as function props, and `@name={...}` on a component passes the `name` prop:
 
 ```html

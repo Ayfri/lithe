@@ -570,6 +570,15 @@ class EmitterTest {
 	}
 
 	@Test
+	fun eventsWithoutAPropertyAreAddedAsListeners() {
+		val component = compiled("<div @sl-change={log(it.detail)} @focusout={leave()}></div>")
+		assertContains(component.js, "import io.github.ayfri.lithe.addListener\n")
+		assertContains(component.js, "addListener<web.events.CustomEvent<*>>(\"sl-change\") { it ->\n\t\t\tit as web.events.HasTargets<web.html.HTMLDivElement, web.events.EventTarget>")
+		assertContains(component.js, "addListener<web.focus.FocusEvent>(\"focusout\") {\n\t\t\tleave()")
+		assertFalse("addListener" in component.jvm)
+	}
+
+	@Test
 	fun componentsGetPropsCallbacksAndChildren() {
 		val component = compiled(
 			"""

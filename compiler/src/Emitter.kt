@@ -630,11 +630,17 @@ internal class Emitter(
 			/** A body that reads `it` reads the event, which takes the listener that gives it. */
 			val params = attribute.params?.code?.removeSurrounding("(", ")")?.trim() ?: "it".takeIf { it in used(attribute.body.span) }
 			val body = code(attribute.body)
-			if (params == null) writer.block("on(${literal(attribute.event)}) {") { writer.line(body) }
-			else writer.block("${use("onEvent")}<${DomTypes.event(attribute.event)}>(${literal(attribute.event)}) { $params ->") {
-				/** The cast gives `currentTarget` and, on form controls, `target` the type of the element. */
-				if (IDENTIFIER.matches(params) && params != "_") writer.line("$params as web.events.HasTargets<$type, ${DomTypes.target(element.tag)}>")
-				writer.line(body)
+			val property = DomTypes.hasProperty(attribute.event)
+			if (params == null && property) writer.block("on(${literal(attribute.event)}) {") { writer.line(body) }
+			else {
+				val listener = "${use(if (property) "onEvent" else "addListener")}<${DomTypes.event(attribute.event)}>(${literal(attribute.event)}) {"
+				writer.block(if (params == null) listener else "$listener $params ->") {
+					/** The cast gives `currentTarget` and, on form controls, `target` the type of the element. */
+					if (params != null && IDENTIFIER.matches(params) && params != "_") {
+						writer.line("$params as web.events.HasTargets<$type, ${DomTypes.target(element.tag)}>")
+					}
+					writer.line(body)
+				}
 			}
 		}
 		for (attribute in element.attributes.filterIsInstance<BindAttr>()) {

@@ -38,8 +38,8 @@ A warning is printed with `warning:` before its message and doesn't stop the com
 - A prop, or a script `val`, `var` or `fun`, whose name appears nowhere else in the file is never used. The check reads the whole text, so a name in a comment
   or a string counts, and a destructuring or an `operator fun` is never reported.
 - A `var` by `state` that nothing assigns, increments, binds (`::name`) or fills with `@ref` never changes, so a `val` without `state` is enough.
-- `@name` on an element that has no `on<name>` property never runs (`@focusout`, `@onClick`). Elements with a `-` in their tag can define their own and are
-  not reported.
+- `@name` for an event browsers don't send only runs for a custom event, so it is usually a typo (`@onClick`). Elements with a `-` in their tag and names
+  with a `-` are how custom events are told, and are not reported.
 - An `<img>` without `alt` says nothing to screen readers and search engines, `alt=""` marks a decorative image.
 - A plain `val` of the script computed from a prop, a `by` declaration or a function that reads one keeps its first value, so the compiler suggests
   `by derived { }`. A value that is a lambda is not reported, since it reads when it is called.
@@ -90,7 +90,7 @@ Type errors in the Kotlin of a component are reported by the Kotlin compiler aga
   identifiers, `{*spread}`, `@ref`, `@mount` and `@raw`, which need an element, and a default value on a `@fun` that fills a prop. A bare attribute is
   `true`.
 - `@fun`: one name per block, and a name that is no block of the markup.
-- Elements: duplicate attributes, a `value` attribute on `<textarea>` or `<select>`, and custom events (`@my-event`).
+- Elements: duplicate attributes, and a `value` attribute on `<textarea>` or `<select>`.
 - A bound `value` sits on a text input or a `<textarea>`, a bound `checked` on a checkbox, without the event they own.
 - `@html` is the only child of an element.
 - `@head` at the top level of the markup, with its elements, attributes and constant keys (see [Head](syntax.md#head)).
@@ -160,7 +160,8 @@ fun Counter(
 - Attributes are written in source order, `class` merged with the scope class, `style` with the custom properties. A list is one `spaced(...)` call. An
   element with a spread writes every attribute in one map, later entries overriding earlier ones.
 - Listeners, bindings and element hooks come after the attributes, so a bound input has its `type`, `min` and `max` first. A listener that reads `it` or
-  names its parameter is typed from its event and element (`PointerEvent`, an `<input>` event with an `HTMLInputElement` target).
+  names its parameter is typed from its event and element (`PointerEvent`, an `<input>` event with an `HTMLInputElement` target). An event elements have
+  no `on<name>` property for is an `addListener`.
 - `@if` is a `Choose` over the branch index. Kotlin can't smart cast a delegated name, so a branch that checks one (`x != null`, `x is T`, and the `else` of
   `x == null` or `x !is T`) redeclares it with the checked type: `val x by derived { x!! }`.
 - `@if (val name = expr)` computes `expr` before the `Choose`, which tests it against `null`, and the branch reads it as `name`. The value is a `derived`
@@ -205,7 +206,6 @@ through the runtime and compares the two outputs.
   binding for them. A bound `value` is a `String`.
 - Two `@fun` that render each other aren't possible because Kotlin local functions only see the ones above them.
 - `@html` next to other content isn't possible, it replaces the whole content of its element.
-- Custom events aren't possible yet because the runtime listens through `on<event>` properties.
 - A component placed directly in a `<table>` must render its own `<tbody>`, `<thead>` or `<tfoot>`: the compiler reads one file at a time, so it can't
   check the rows a component renders.
 - Dynamic SVG and MathML aren't possible yet because their elements need `createElementNS`.

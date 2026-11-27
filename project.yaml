@@ -11,6 +11,7 @@ modules:
   - examples/features/components
   - examples/features/compose
   - examples/features/effects
+  - examples/features/events
   - examples/features/flow
   - examples/features/head
   - examples/features/lists

@@ -1,0 +1,10 @@
+<script kotlin>
+	var picked by state("")
+	var inside by state(false)
+</script>
+
+<div id="list" @item-picked={picked += it.detail.toString()} @focusin={inside = true} @focusout={inside = false}>
+	<input id="field" aria-label="Field">
+</div>
+<p id="picked">Picked: {picked}</p>
+<p id="inside">Focus inside: {inside}</p>

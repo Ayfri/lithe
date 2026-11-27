@@ -307,12 +307,10 @@ class Analyzer(private val source: LitheSource, private val diagnostics: Diagnos
 		}
 		for (event in element.attributes.filterIsInstance<EventAttr>()) {
 			val name = event.event
-			if ('-' in name) {
-				diagnostics.error(event.span, "`@$name` isn't possible yet because custom events need `addEventListener`, which the runtime doesn't use")
-			} else if ('-' !in tag && !DomTypes.hears(name)) {
-				/** A custom element can define the property, so this is only a warning. */
-				val meant = name.lowercase().removePrefix("on").takeIf(DomTypes::hears)?.let { ", write `@$it`" }.orEmpty()
-				diagnostics.warning(event.span, "`@$name` never runs on `<$tag>` because elements have no `on$name` property$meant")
+			/** Custom elements and names with a `-` are how custom events are told, so only the rest can be a typo. */
+			if ('-' !in tag && '-' !in name && !DomTypes.sends(name)) {
+				val meant = name.lowercase().removePrefix("on").takeIf(DomTypes::sends)?.let { ", write `@$it`" }.orEmpty()
+				diagnostics.warning(event.span, "`@$name` only runs for a custom event, because browsers send none called `$name`$meant")
 			}
 		}
 		if (tag == "img" && element.attributes.none { it.name == "alt" || it is SpreadAttr }) diagnostics.warning(

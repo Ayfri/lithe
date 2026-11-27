@@ -69,3 +69,8 @@ internal val ElementScope.element get() = (this as DomElementScope).element
 fun <E : Event> ElementScope.onEvent(type: String, listener: (E) -> Unit) {
 	element.asDynamic()["on$type"] = listener
 }
+
+/** [onEvent] for an event elements have no `on<type>` property for, a custom one or `focusout`. The listener stays as long as the element. */
+fun <E : Event> ElementScope.addListener(type: String, listener: (E) -> Unit) {
+	element.asDynamic().addEventListener(type, listener)
+}

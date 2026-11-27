@@ -108,7 +108,6 @@ class AnalyzerTest {
 			"<input value={::a} value=\"x\">", "<textarea value={::a}>x</textarea>",
 		)) assertEquals(1, errors(STATES + markup).size, markup)
 		assertEquals(1, errors("$STATES<input type=\"radio\" checked={::b}>").size)
-		assertEquals(1, errors("<div @my-event={f()}></div>").size)
 		assertEquals(emptyList(), errors("$STATES<textarea value={::a}></textarea><input type=\"checkbox\" checked={::b}><input type=\"number\" value={::c}>"))
 	}
 
