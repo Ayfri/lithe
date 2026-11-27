@@ -21,7 +21,6 @@ fun dump(node: Node): String = when (node) {
 		node.catch?.let { "@catch(${it.name}){${dump(it.children)}}" }.orEmpty()
 	is HtmlNode -> "@html(${node.expr.code})"
 	is HeadNode -> "<head>{${dump(node.children)}}"
-	is GlobalNode -> "<lithe:${node.target}${node.attributes.joinToString("") { " " + dump(it) }}>"
 	is RenderNode -> "@${node.name}${node.args?.let { "(${it.code})" }.orEmpty()}"
 }
 

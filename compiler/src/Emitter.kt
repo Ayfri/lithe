@@ -54,7 +54,11 @@ internal class Emitter(
 		component()
 		val body = writer.toString()
 		for (name in RUNTIME_NAMES) if (name in referenced) imports += "$RUNTIME.$name"
-		if (platform == Platform.Js) for (name in BROWSER_NAMES) if (name in referenced) imports += "$RUNTIME.$name"
+		if (platform == Platform.Js) {
+			for (name in BROWSER_NAMES) if (name in referenced) imports += "$RUNTIME.$name"
+			/** The listeners and page values, `window.onkeydown { }`, are extensions: a star import brings them without telling their receivers apart. */
+			imports += "$RUNTIME.dom.*"
+		}
 		val kept = file.imports.filterNot { platform == Platform.Jvm && it in browser.browserImports }.map { it.code }
 		val written = kept.mapTo(HashSet()) { it.code }
 		val generated = imports.map { "import $it" }.filterNot { it in written }
@@ -117,9 +121,15 @@ internal class Emitter(
 		declareProps()
 		for (statement in script) {
 			if (platform == Platform.Jvm && statement !in browser.kept) continue
+			val start = statement.code.span.start
+			val standIn = if (platform == Platform.Jvm) browser.standIns[statement] else null
+			if (standIn != null) {
+				use("state")
+				writer.from(start) { writer.line(standIn) }
+				continue
+			}
 			/** For its checks, the statement is written below. */
 			code(statement.code)
-			val start = statement.code.span.start
 			writer.from(start) { writer.line(writer.copied(scriptCode(statement), start)) }
 		}
 		val (heads, markup) = file.markup.partition { it is HeadNode }
@@ -189,26 +199,7 @@ internal class Emitter(
 			is VariableNode -> variable(node)
 			is FunNode -> function(node)
 			is RenderNode -> render(node)
-			is GlobalNode -> if (platform == Platform.Js) global(node)
 			is TextNode, is ExprNode, is HtmlNode, is HeadNode -> error("handled before: $node")
-		}
-	}
-
-	/** The listeners and bindings of a `<lithe:...>` tag, which only exist in the browser. */
-	private fun global(node: GlobalNode) {
-		val (receiver, type) = DomTypes.page(node.target)
-		for (attribute in node.attributes) when (attribute) {
-			is EventAttr -> listener(
-				"$receiver.${use("addListener")}", DomTypes.pageEvent(attribute.event), attribute, params(attribute), type, "web.events.EventTarget",
-			)
-			is BindAttr -> {
-				val function = use("bind" + attribute.property.replaceFirstChar { it.uppercase() })
-				val target = code(attribute.target)
-				/** The size of the window is only read, the scroll position is also written. */
-				val read = if (attribute.property.startsWith("scroll")) "({ $target })" else ""
-				writer.line("$function$read { $target = it }")
-			}
-			else -> error("rejected by the analyzer: $attribute")
 		}
 	}
 

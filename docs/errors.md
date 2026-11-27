@@ -55,8 +55,7 @@ These come from reading the Kotlin of the script and of the markup.
 | `@raw` isn't possible on `<{...}>` | A [dynamic tag](syntax.md#dynamic-tags) takes no raw content. |
 | only one `<style>` block is allowed | The file has a second `<style>`. |
 | only one `<style global>` block is allowed | The file has a second `<style global>`. |
-| `<lithe:name>` takes no content | A page tag has children. |
-| `<lithe:name>` isn't a tag, the ones for the page are `<lithe:window>`, `<lithe:document>`, `<lithe:body>` | Another `<lithe:...>` name. |
+| `name:` isn't a valid tag name | A tag name has a `:`. |
 
 ### Attributes and expressions
 
@@ -184,14 +183,6 @@ These ones don't have that ending:
 | `name` has to be constant in `<head>` because it tells which elements replace one another | A computed `name`, `property` or the like. |
 | a `<tag>` that changes isn't possible here yet because the browser finds the server element by its content, only `<title>`, `<meta>` with a `name`, `property` or `http-equiv` and the canonical `<link>` can hold Kotlin values | Another head element holds Kotlin values. |
 
-## Page tags
-
-| Message | Cause |
-|---------|-------|
-| `<lithe:name>` goes at the top level of the markup, outside every element and block | The tag is nested. |
-| `<lithe:window>` only takes events and binds `innerWidth={::name}`, `innerHeight={::name}`, `scrollX={::name}`, `scrollY={::name}` | Another attribute on `<lithe:window>`. |
-| `<lithe:document>` only takes events | An attribute that isn't an event, the same for `<lithe:body>`. |
-
 ## Style block
 
 | Message | Cause |
@@ -265,7 +256,7 @@ Exceptions of the app while it runs, in the browser or during static rendering.
 | Message | Cause |
 |---------|-------|
 | An effect keeps changing the state it reads. | An [effect](syntax.md#effects) writes what it follows, and never settles. |
-| `onDispose` only works in `mount`, `effect`, `@mount` or the body of a component. | It is called from an event handler or other code. |
+| `onDispose`, event listeners and page values only work in `mount`, `effect`, `@mount` or the body of a component. | One is called from an event handler or other code. |
 | Two items of a `@for` have the same key. | The `key` of a loop isn't unique. |
 | `name` isn't an element name. | A [dynamic tag](syntax.md#dynamic-tags) gets an invalid name, `script` or `style`. |
 | `name` isn't an attribute name. | A spread holds an invalid name, found during static rendering. |

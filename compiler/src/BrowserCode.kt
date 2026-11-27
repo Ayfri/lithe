@@ -17,8 +17,13 @@ internal class BrowserCode(
 	/** Why a name isn't available during static rendering: the browser name it comes from. */
 	private val unavailable = HashMap<String, String>()
 
-	/** The statements of the JVM output. */
+	/** The statements of the JVM output, [standIns] included. */
 	val kept: Set<Statement>
+
+	/** What the JVM output writes instead of the statements that follow a value of the page, see [BrowserValues]. */
+	val standIns: Map<Statement, String> = imports.mapTo(HashSet()) { it.path() }.let { paths ->
+		statements.mapNotNull { statement -> BrowserValues.standIn(statement, paths)?.let { statement to it } }.toMap()
+	}
 
 	/** The imports the JVM output leaves out. */
 	val browserImports: Set<Import> = imports.filterTo(HashSet()) { isBrowserPackage(it.path()) }
@@ -32,12 +37,13 @@ internal class BrowserCode(
 		for (global in GLOBALS) unavailable.putIfAbsent(global, global)
 
 		val remaining = statements.filterTo(LinkedHashSet()) { statement ->
+			if (statement in standIns) return@filterTo true
 			val cause = BROWSER_BLOCKS.firstOrNull(statement::calls) ?: cause(statement.code.span)
 			cause?.also { drop(statement, it) } == null
 		}
 		/** A statement that uses a dropped declaration is dropped too, until nothing changes. */
 		do {
-			val dependents = remaining.mapNotNull { statement -> cause(statement.code.span)?.let { statement to it } }
+			val dependents = remaining.filterNot { it in standIns }.mapNotNull { statement -> cause(statement.code.span)?.let { statement to it } }
 			for ((statement, cause) in dependents) {
 				remaining -= statement
 				drop(statement, cause)

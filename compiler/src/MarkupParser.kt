@@ -133,7 +133,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		val nameStart = pos
 		while (isIdentifierPart(peek()) || peek() == '-') pos++
 		val name = text.substring(nameStart, pos)
-		if (name == "lithe" && peek() == ':') return global(start)
+		if (peek() == ':') error(Span(start, pos + 1), "`$name:` isn't a valid tag name")
 		if (name == "head") return headElement(start)
 		val component = name[0].isUpperCase()
 		if (if (component) '-' in name else '_' in name) error(Span(start, pos), "`$name` isn't a valid tag name")
@@ -186,21 +186,6 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		head.attributes.firstOrNull()?.let { error(it.span, "`<head>` takes no attribute") }
 		val children = if (head.selfClosing) emptyList() else children("head", start, null)
 		return HeadNode(children, Span(start, pos))
-	}
-
-	/** `<lithe:window />` and the like, after `<lithe`. */
-	private fun global(start: Int): Node? {
-		pos++
-		val target = text.substring(pos, scanner.identifierEnd(pos))
-		pos += target.length
-		val head = head()
-		if (!head.selfClosing && children("lithe:$target", start, null).any { it !is TextNode || it.value.isNotBlank() }) {
-			error(Span(start, pos), "`<lithe:$target>` takes no content")
-		}
-		if (target in GLOBAL_TARGETS) return GlobalNode(target, head.attributes, Span(start, pos))
-		val tags = GLOBAL_TARGETS.joinToString { "`<lithe:$it>`" }
-		error(Span(start, pos), "`<lithe:$target>` isn't a tag, the ones for the page are $tags")
-		return null
 	}
 
 	private fun scriptBlock(attributes: List<Attribute>, content: Span, span: Span) {
@@ -647,7 +632,6 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 	private companion object {
 		/** The name is empty for the `</>` of a `<{...}>` element. */
 		val END_TAG = Regex("</((?:[A-Za-z][A-Za-z0-9_.:-]*)?)")
-		val GLOBAL_TARGETS = setOf("window", "document", "body")
 		val REFERENCE = Regex("(?:[A-Za-z_]\\w*\\s*)?::\\s*[A-Za-z_]\\w*")
 		val PARAMETER = Regex("([A-Za-z_]\\w*)\\s*:")
 		val KEY = Regex("key\\s*=(?!=)")

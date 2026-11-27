@@ -73,7 +73,6 @@ from. A [site build](development.md#compiler-errors) rewrites the places of its 
   `name={expr}`, `{name}`, `{::name}`, `{receiver::name}`, `{*expr}`, `@ref={}`, `@mount={}`, `@raw` and `@event={}`. `/>` closes any element. Void
   elements have no end tag. An end tag that matches an ancestor closes the elements still open in between, each one reported as never closed.
 - **Dynamic tags.** `<{expression}>` is an element too, closed by `</>` or `/>`.
-- **Page tags.** `<lithe:window>`, `<lithe:document>` and `<lithe:body>` are the only tags with a `:`, any other `<lithe:...>` is an error.
 - **Attribute values.** `{expr}` is the dynamic part of a quoted value, `$` is text. A braced value with commas outside of brackets, strings and type
   arguments is a list, which keeps every entry in the tree: dropping `null` and blank ones is the job of the code that is emitted.
 - **Raw text.** The content of `<script>`, `<style>` and elements with `@raw` is never parsed. It ends at the first end tag with the same name, in any case.
@@ -96,7 +95,6 @@ from. A [site build](development.md#compiler-errors) rewrites the places of its 
 - `@fun`: one name per block, and a name that is no block of the markup.
 - Elements: duplicate attributes, and a `value` attribute on `<textarea>` or `<select>`.
 - A bound `value` sits on a text input or a `<textarea>`, a bound `checked` on a checkbox, without the event they own.
-- `<lithe:...>` tags at the top level of the markup, with events only, and on `<lithe:window>` the bindings of its size and scroll position.
 - `@html` is the only child of an element.
 - `<head>` at the top level of the markup, with its elements, attributes and constant keys (see [Head](syntax.md#head)).
 - `@await` outside `<textarea>`, `<title>` and `<head>`.
@@ -118,12 +116,16 @@ the first newline after the start tag, which the HTML parser drops, and `<script
 
 The JVM output leaves out what only runs in the browser:
 
-- `mount`, `effect` and `onDispose` statements, element listeners, `@ref`, `@mount`, the listeners of bindings and the `<lithe:...>` tags.
+- `mount`, `effect` and `onDispose` statements, element listeners, `@ref`, `@mount` and the listeners of bindings.
 - Every statement of the script that uses a browser API, directly or through another statement left out: a name imported from `web.*`, `js.*`,
   `org.w3c.*`, `kotlinx.browser.*`, `kotlinx.dom.*`, `kotlin.js.*`, `seskar.*`, `org.jetbrains.compose.web.*` or `io.github.ayfri.lithe.compose.*`, a
   global of Kotlin/JS (`console`, `js`, `Date`, `Promise`, `JSON`, `jsTypeOf`, `undefined`) or a fully qualified `web.` name. Those imports are left out too. A star import of such a package is an error, because the names it brings
   are unknown.
 - The body of a component event handler that uses a browser API: the prop keeps an empty lambda.
+
+A declaration that follows a [value of the page](syntax.md#window-document-and-body), such as `val width by window.innerWidth()`, stays as a state of the
+value static rendering takes (`val width by state(0)`). `document.activeElement()` and `fullscreenElement()` have none, so they are left out like the
+rest.
 
 Markup, props and styles that need one of the names left out are errors, since static rendering has to run them. Loop variables and lambda parameters shadow
 those names. A prop whose type or default uses a browser API is an error. The detection reads one file, so a helper declared in a `src@js` Kotlin file isn't
@@ -185,8 +187,7 @@ fun Counter(
   `Key({ view })`, so another function replaces the content.
 - A `<{...}>` element is a `Key` over its name, checked by `tagName`, around an `Element` of that name. It is never `StaticHtml`, and every type selector
   matches it.
-- A `<lithe:...>` tag is left out of the JVM output. In the browser each event is an `addListener` on the window, the document or the body, and each
-  binding a runtime call like `bindScrollY`, after the markup.
+- The JavaScript output imports `io.github.ayfri.lithe.dom.*`, the listener functions and page values of the runtime.
 - Each `<head>` is a `Head` call before the markup, so the block of a component runs before the ones of the components it contains. Its elements are never
   `StaticHtml` and get no scope class.
 - Script statements are written as they are.

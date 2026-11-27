@@ -12,9 +12,16 @@ class EventsTest : ExampleTest("examples/features/events") {
 	}
 
 	@Test
-	fun eventsRunTheirHandlers() = page {
-		click("#measure")
+	fun eventsRunTheirHandlers() = page(hydratedText = null) {
+		/** The server renders 0 for what only the browser knows, see the golden file, and the page takes the real values. */
+		frame()
 		assertEquals("Width: ${string("String(innerWidth)")}", text("#width"))
+		assertEquals("Body height: ${string("String(document.body.clientHeight)")}", text("#tall"))
+		eval("document.body.style.paddingBottom = '40px'")
+		frame()
+		assertEquals("Body height: ${string("String(document.body.clientHeight)")}", text("#tall"))
+		assertEquals("Hidden: false", text("#hidden"))
+		eval("Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })")
 		click("#top")
 		assertEquals("40", string("String(scrollY)"))
 		eval("scrollTo(0, 15)")
@@ -23,6 +30,7 @@ class EventsTest : ExampleTest("examples/features/events") {
 		eval("document.dispatchEvent(new Event('visibilitychange'))")
 		frame()
 		assertEquals("changed;", text("#visibility"))
+		assertEquals("Hidden: true", text("#hidden"))
 
 		press("a")
 		assertEquals("Keys: a", text("#keys"))
@@ -43,8 +51,10 @@ class EventsTest : ExampleTest("examples/features/events") {
 		eval("document.querySelector('#field').focus()")
 		frame()
 		assertEquals("Focus inside: true", text("#inside"))
+		assertEquals("Focused: INPUT", text("#focused"))
 		eval("document.querySelector('#field').blur()")
 		frame()
 		assertEquals("Focus inside: false", text("#inside"))
+		assertEquals("Focused: BODY", text("#focused"))
 	}
 }

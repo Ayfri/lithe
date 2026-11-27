@@ -94,8 +94,11 @@ fun Counter() {
   `addListener<E>(type) { event -> }` (JS) is for the events that have no such property, custom ones and `focusout` for instance. Listeners are absent
   from the server output.
 - `target.addListener<E>(type) { event -> }` (JS) listens on any `EventTarget`, like the window, until what called it leaves the page.
-  `bindInnerWidth { }`, `bindInnerHeight { }`, `bindScrollX({ x }) { }` and `bindScrollY({ y }) { }` (JS) give the state what the window has once the
-  component is in the page and after each change, and the scroll ones also scroll the page when the state is written.
+- `io.github.ayfri.lithe.dom` (JS) holds one function per typed event of the window, the document and elements (`window.onkeydown { }`), which calls
+  `addListener`. `EventListenersTest` of the builder generates them from the sources of the Kotlin browser wrappers. A build only ships the ones it calls.
+- The same package holds the [values of the page](syntax.md#window-document-and-body), such as `window.innerWidth()` and `window.scrollY()`. Each returns a
+  state that takes the real value once the component is in the page and after each change. Writing a scroll one scrolls the page, except on its first run,
+  because the browser restores the position on reload.
 - `bindValue({ value }) { }` and `bindChecked({ checked }) { }` (JS) bind a control both ways: the property follows the state, the `input` or `change` event
   writes it back. What the user typed or checked in a server rendered control before the page hydrated is written to the state instead of being replaced.
 - `thisRef { }` (JS) sets a reference when the element is built, before any `mount` of the same pass runs, and clears it when the element leaves.
@@ -354,9 +357,9 @@ Measured on 2026-11-27 with Kotlin 2.4.21 and esbuild 0.28.2, on `examples/featu
 
 | `app.mjs`                                           | markup raw | gzip   | Brotli | todo raw | gzip   | Brotli |
 |-----------------------------------------------------|-----------:|-------:|-------:|---------:|-------:|-------:|
-| As linked                                           |     52,819 | 10,869 |  9,565 |  177,585 | 32,542 | 27,025 |
-| `esbuild --bundle --minify` alone                   |     18,090 |  6,806 |  6,082 |   58,366 | 19,755 | 17,500 |
-| **As the site build writes it**                     |     17,925 |  6,754 |  6,037 |   57,416 | 19,395 | 17,179 |
+| As linked                                           |     52,819 | 10,869 |  9,565 |  177,617 | 32,558 | 27,067 |
+| `esbuild --bundle --minify` alone                   |     18,090 |  6,806 |  6,082 |   58,398 | 19,774 | 17,528 |
+| **As the site build writes it**                     |     17,925 |  6,754 |  6,037 |   57,448 | 19,413 | 17,199 |
 
 A [static page](development.md#static-pages) ships nothing at all. A client only carries the blocks its components use: the link drops `@for`, `@await`,
 `<head>` and the others when nothing calls them.

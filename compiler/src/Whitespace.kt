@@ -26,10 +26,10 @@ private val BLOCK_ELEMENTS = setOf(
  */
 fun collapse(nodes: List<Node>, context: WhitespaceContext): List<Node> {
 	/**
-	 * `<head>`, `@fun` and the `<lithe:...>` tags render nothing where they are written, so the whitespace around them collapses as if they weren't there.
-	 * Functions go first, the others last.
+	 * `<head>` and `@fun` render nothing where they are written, so the whitespace around them collapses as if they weren't there. Functions go first, heads
+	 * last.
 	 */
-	val (silent, content) = nodes.partition { it is HeadNode || it is FunNode || it is GlobalNode }
+	val (silent, content) = nodes.partition { it is HeadNode || it is FunNode }
 	val (functions, last) = silent.partition { it is FunNode }
 	val merged = mergeText(content)
 	val result = ArrayList<Node>()

@@ -594,39 +594,62 @@ class EmitterTest {
 	}
 
 	@Test
-	fun pageTagsListenAndBindInTheBrowserOnly() {
+	fun pageListenersAreBrowserCode() {
 		val component = compiled(
 			"""
 			<script kotlin>
-				import web.storage.localStorage
+				import web.dom.document
+				import web.window.window
 
-				var width by state(0)
-				var y by state(0.0)
+				window.onkeydown { log(it.key) }
+				document.onvisibilitychange { log("hidden") }
+				document.body.onmouseenter { log("in") }
 			</script>
 
-			<lithe:window @keydown={log(it.key)} @online={retry()} innerWidth={::width} scrollY={::y} />
-			<lithe:document @visibilitychange={localStorage.clear()}></lithe:document>
-			<lithe:body @mouseenter={e -> log(e.clientX)} />
-			<p>{width} {y}</p>
+			<p>y</p>
 			""",
 		)
-		for (expected in listOf(
-			"web.window.window.addListener<web.keyboard.KeyboardEvent>(\"keydown\") { it ->\n\t\tit as web.events.HasTargets<web.window.Window, web.events.EventTarget>",
-			"web.window.window.addListener<web.events.Event>(\"online\") {\n\t\tretry()",
-			"bindInnerWidth { width = it }", "bindScrollY({ y }) { y = it }", "web.dom.document.addListener<web.events.Event>(\"visibilitychange\") {",
-			"web.dom.document.body.addListener<web.mouse.MouseEvent>(\"mouseenter\") { e ->",
-		)) assertContains(component.js, expected)
-		for (dropped in listOf("addListener", "bindScrollY", "localStorage")) assertFalse(dropped in component.jvm, dropped)
+		assertContains(component.js, "import io.github.ayfri.lithe.dom.*")
+		for (kept in listOf("window.onkeydown", "document.onvisibilitychange", "document.body.onmouseenter")) assertContains(component.js, kept)
+		for (dropped in listOf("onkeydown", "onvisibilitychange", "onmouseenter", "lithe.dom")) assertFalse(dropped in component.jvm, dropped)
 		assertEquals(null, component.inert)
 	}
 
 	@Test
-	fun pageTagsOnlyTakeEventsAndBindingsAtTheTopLevel() {
-		assertEquals(1, errors("<div><lithe:window @resize={} /></div>").size)
-		assertEquals(1, errors("<lithe:window title=\"x\" />").size)
-		assertEquals(1, errors("<lithe:window>text</lithe:window>").size)
-		assertEquals(1, errors("<lithe:head />").size)
-		assertEquals(1, errors("<script kotlin>\nvar w by state(0)\n</script>\n<lithe:document innerWidth={::w} />{w}").size)
+	fun staticRenderingHoldsAStandInForThePageValues() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				import web.dom.document
+				import web.window.window
+
+				val width by window.innerWidth()
+				var y: Double by window.scrollY() // the position
+				private val hidden by document.hidden()
+				val tall by document . body . clientHeight()
+				val label by derived { "${'$'}width ${'$'}y" }
+			</script>
+
+			<input value={::y} type="number">
+			<p>{label} {hidden} {tall}</p>
+			""",
+		)
+		for (expected in listOf(
+			"val width by state(0)", "var y: Double by state(0.0)", "private val hidden by state(false)", "val tall by state(0)", "val label by derived",
+		)) assertContains(component.jvm, expected)
+		for (dropped in listOf("window", "document")) assertFalse(dropped in component.jvm, dropped)
+		assertContains(component.js, "val width by window.innerWidth()")
+		assertEquals(null, component.inert)
+	}
+
+	@Test
+	fun elementValuesOfThePageAreBrowserCode() {
+		val errors = errors("<script kotlin>\nimport web.dom.document\nval focused by document.activeElement()\n</script>\n<p>{focused == null}</p>")
+		assertEquals(1, errors.size, "$errors")
+		assertContains(errors.single(), "the browser API `document`")
+		/** A `window` of the file's own gets no stand-in. */
+		val own = compiled("<script kotlin>\nval window = Frame()\nval width by window.innerWidth()\n</script>\n<p>{width}</p>")
+		assertContains(own.jvm, "val width by window.innerWidth()")
 	}
 
 	@Test

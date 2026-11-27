@@ -412,7 +412,8 @@ On a component, `prop={::variable}` binds one of its `prop var`.
 
 Only what the markup can follow is bound:
 
-- `::name` is a prop var, or a `var` by `state` or `derived` of the script or of the top level of a `.kt` file.
+- `::name` is a prop var, or a `var` by `state`, `derived` or a [scroll position](#window-document-and-body) of the script or of the top level of a `.kt`
+  file.
 - `receiver::name` is such a `var` of a class or an `object`. The compiler has to see which one from the receiver: an `object`, or a prop, a loop
   variable, a `@val` or a script `val` declared with its type or built by calling the class (`val form = Form()`).
 
@@ -421,26 +422,53 @@ passes the reference.
 
 ### Window, document and body
 
-`<lithe:window>`, `<lithe:document>` and `<lithe:body>` listen on what the markup doesn't hold. Their listeners leave with the component, so a tag in a
-component rendered by an `@if` only listens while it shows.
+The script listens to the window, the document and any element with one function per event, named `on` and the event: `window.onkeydown { }`. The event is
+`it`, typed. The listener leaves with what added it, so one of a component rendered by an `@if` only listens while it shows.
 
 ```html
 <script kotlin>
-	var width by state(0)
-	var scroll by state(0.0)
-</script>
+	import web.dom.document
+	import web.window.window
 
-<lithe:window @keydown={if (it.key == "Escape") close()} innerWidth={::width} scrollY={::scroll} />
-<lithe:document @visibilitychange={pause()} />
-<lithe:body @mouseleave={showExitOffer()} />
+	val width by window.innerWidth()
+	var scroll by window.scrollY()
+
+	window.onkeydown { if (it.key == "Escape") close() }
+	document.onvisibilitychange { pause() }
+	document.body.onmouseleave { showExitOffer() }
+</script>
 
 <button @click={scroll = 0.0}>Back to top, from {scroll} on a {width} px window</button>
 ```
 
-- They go at the top level of the markup, outside every element and block, render nothing and take no content.
-- They take [events](#events), the ones of the page like `popstate`, `online` or `visibilitychange` typed too.
-- `<lithe:window>` binds `innerWidth` and `innerHeight` to an `Int`, and `scrollX` and `scrollY` to a `Double`. The size is only read, writing a scroll
-  position scrolls the page. The variable takes the value of the window once the component is in the page, static rendering keeps its initial one.
+- There is a function for every event Kotlin's browser types declare for the window, the document and elements. A custom event takes
+  `addListener<CustomEvent<*>>("item-picked") { }` on the same targets.
+- A block calls the function, and `=` writes the property of the same name: `window.onclick = ...` is a single handler that never leaves on its own.
+- They work in the script of a component, `mount`, `effect` and `@mount`. Elsewhere, such as in an event handler, nothing would remove the listener, so
+  calling one is an error.
+- A `.kt` file of the browser sources imports them from `io.github.ayfri.lithe.dom`. A component has that import already.
+
+These values follow the page, as a `val` or, for the scroll position, a `var` that scrolls the page when written:
+
+| Value                         | Type       | Static rendering |
+|-------------------------------|------------|------------------|
+| `window.innerWidth()`         | `Int`      | `0`              |
+| `window.innerHeight()`        | `Int`      | `0`              |
+| `window.scrollX()`            | `Double`   | `0.0`, writable  |
+| `window.scrollY()`            | `Double`   | `0.0`, writable  |
+| `document.hidden()`           | `Boolean`  | `false`          |
+| `document.activeElement()`    | `Element?` | Browser only     |
+| `document.fullscreenElement()`| `Element?` | Browser only     |
+| `document.body.clientWidth()` | `Int`      | `0`              |
+| `document.body.clientHeight()`| `Int`      | `0`              |
+
+- With `()` the value follows the page, without it `window.innerWidth` reads it once.
+- Static rendering knows them only when a declaration of the script is the call itself, `val width by window.innerWidth()`. The page takes the real value
+  once the component is in it.
+- `activeElement()` and `fullscreenElement()` can't be read by the markup because static rendering has no element types, so they serve `effect` and event
+  handlers.
+- `clientWidth()` and `clientHeight()` work on any HTML element, such as `it.clientWidth()` in `@mount`.
+- `{::scroll}` binds a scroll position declared as a `var`.
 
 ### Raw HTML
 
@@ -773,7 +801,7 @@ applies to the whole page, and it goes to the same static stylesheet.
 
 ## The `@` sign
 
-- Inside a tag, [`<lithe:window>` and co](#window-document-and-body) included: `@ref={...}` is an element reference, `@mount={...}` runs with the element once it is in the page, `@raw` marks literal content, and any
+- Inside a tag: `@ref={...}` is an element reference, `@mount={...}` runs with the element once it is in the page, `@raw` marks literal content, and any
   other `@event={...}` is an event.
 - In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@pending`, `@catch`, `@html` and `@raw` are blocks, `@val` declares a local value,
   `@fun` local markup, `@name(...)` renders the children prop or the `@fun` called `name`, and `@name { ... }` between a component's tags fills a children

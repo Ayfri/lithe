@@ -477,5 +477,7 @@ fun <T> untracked(block: () -> T): T {
  * block with its element.
  */
 fun onDispose(cleanup: () -> Unit) {
-	checkNotNull(reactive.owner) { "`onDispose` only works in `mount`, `effect`, `@mount` or the body of a component." }.adopt(cleanup)
+	checkNotNull(reactive.owner) {
+		"`onDispose`, event listeners and page values only work in `mount`, `effect`, `@mount` or the body of a component."
+	}.adopt(cleanup)
 }

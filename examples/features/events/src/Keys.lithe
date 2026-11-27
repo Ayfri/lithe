@@ -1,6 +1,9 @@
 <script kotlin>
+	import web.window.window
+
 	prop val key: (String) -> Unit
+
+	window.onkeydown { key(it.key) }
 </script>
 
-<lithe:window @keydown={key(it.key)} />
 <p>Listening to the keyboard.</p>

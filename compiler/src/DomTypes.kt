@@ -68,14 +68,6 @@ internal object DomTypes {
 			"touchend touchmove touchstart transitioncancel transitionend transitionrun transitionstart volumechange waiting waitingforkey wheel"
 		).split(' ').toSet()
 
-	/** The events the window and the document get that elements don't. */
-	private val PAGE_EVENTS = table(
-		"DOMContentLoaded:events.Event afterprint:events.Event beforeprint:events.Event beforeunload:window.BeforeUnloadEvent " +
-			"hashchange:history.HashChangeEvent languagechange:events.Event message:messaging.MessageEvent<*> offline:events.Event online:events.Event " +
-			"pagehide:history.PageTransitionEvent pageshow:history.PageTransitionEvent popstate:history.PopStateEvent readystatechange:events.Event " +
-			"storage:storage.StorageEvent unhandledrejection:promise.PromiseRejectionEvent visibilitychange:events.Event",
-	)
-
 	/** The events browsers send but elements have no `on...` property for. */
 	private val PROPERTYLESS = setOf("compositionend", "compositionstart", "compositionupdate", "focusin", "focusout")
 
@@ -93,19 +85,6 @@ internal object DomTypes {
 
 	/** An event browsers don't send is a custom one, whose `detail` the handler can read. */
 	fun event(name: String) = "web.${EVENTS[name] ?: if (sends(name)) "events.Event" else "events.CustomEvent<*>"}"
-
-	/** Whether browsers send an event called [name] to the window, the document or the body. */
-	fun sendsToPage(name: String) = name in PAGE_EVENTS || sends(name)
-
-	/** [event] for a listener of the window, the document or the body. */
-	fun pageEvent(name: String) = PAGE_EVENTS[name]?.let { "web.$it" } ?: event(name)
-
-	/** The object behind `<lithe:[target]>` and its type. */
-	fun page(target: String) = when (target) {
-		"window" -> "web.window.window" to "web.window.Window"
-		"document" -> "web.dom.document" to "web.dom.Document"
-		else -> "web.dom.document.body" to "web.html.HTMLElement"
-	}
 
 	/** The type of the `target` of an event heard on a [tag] element. */
 	fun target(tag: String) = if (tag in OWN_TARGET) element(tag) else "web.events.EventTarget"

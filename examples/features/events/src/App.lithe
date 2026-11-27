@@ -1,22 +1,27 @@
 <script kotlin>
+	import web.dom.document
+	import web.window.window
+
 	var picked by state("")
 	var inside by state(false)
 	var listening by state(true)
 	var keys by state("")
-	var width by state(0)
-	/** The server can't know the window, so its width only shows once asked for. */
-	var measured by state(false)
-	var scroll by state(0.0)
 	var visibility by state("")
+	var focused by state("")
+
+	val width by window.innerWidth()
+	var scroll by window.scrollY()
+	val hidden by document.hidden()
+	val tall by document.body.clientHeight()
+	val active by document.activeElement()
+
+	document.onvisibilitychange { visibility += "changed;" }
+	effect { focused = active?.tagName.orEmpty() }
 </script>
 
-<lithe:window innerWidth={::width} scrollY={::scroll} />
-<lithe:document @visibilitychange={visibility += "changed;"} />
-
-@if (measured) {
-	<p id="width">Width: {width}</p>
-}
-<button id="measure" type="button" @click={measured = true}>Measure</button>
+<p id="width">Width: {width}</p>
+<p id="tall">Body height: {tall}</p>
+<p id="hidden">Hidden: {hidden}</p>
 <button id="top" type="button" @click={scroll = 40.0}>Scroll to 40</button>
 <p id="scroll">Scroll: {scroll}</p>
 <p id="visibility">{visibility}</p>
@@ -31,4 +36,5 @@
 </div>
 <p id="picked">Picked: {picked}</p>
 <p id="inside">Focus inside: {inside}</p>
+<p id="focused">Focused: {focused}</p>
 <div style="height:200vh"></div>
