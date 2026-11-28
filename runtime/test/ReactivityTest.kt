@@ -312,6 +312,56 @@ class ReactivityTest {
 	}
 
 	@Test
+	fun anEffectThatFailsWhileAPageBuildsLetsTheRestBeBuilt() {
+		var broken by state(true)
+		building {
+			effect {
+				if (broken) error("first")
+				log += "first"
+			}
+			effect { log += "second" }
+		}
+		assertEquals(listOf("second"), log)
+		assertEquals("first", assertFailsWith<IllegalStateException> { flush() }.message)
+		/** The failure is thrown once, and the effect follows what it read before it failed. */
+		flush()
+		broken = false
+		flush()
+		assertEquals(listOf("second", "first"), log)
+		/** Outside of a build nothing would throw it later, so it throws at once. */
+		assertEquals("now", assertFailsWith<IllegalStateException> { effect { error("now") } }.message)
+	}
+
+	@Test
+	fun aBuildThatThrowsLeavesNoFailureForTheNextPass() {
+		var count by state(0)
+		val failure = assertFailsWith<IllegalStateException> {
+			building {
+				effect { error("effect") }
+				error("script")
+			}
+		}
+		assertEquals("script", failure.message)
+		effect { log += "$count" }
+		count = 1
+		flush()
+		assertEquals(listOf("0", "1"), log)
+	}
+
+	@Test
+	fun anEffectThatFailsInsideAnotherOneLetsItFinish() {
+		var shown by state(false)
+		effect {
+			if (!shown) return@effect
+			Effect { error("inner") }
+			log += "outer done"
+		}
+		shown = true
+		assertEquals("inner", assertFailsWith<IllegalStateException> { flush() }.message)
+		assertEquals(listOf("outer done"), log)
+	}
+
+	@Test
 	fun aDerivedValueThatThrowsRecoversAndRunsItsReadersAgain() {
 		var divisor by state(1)
 		val quotient by derived { 100 / divisor }

@@ -4,6 +4,7 @@
 
 	var order by state("1 2 3 4 5")
 	val ids by derived { order.split(" ").mapNotNull { it.toIntOrNull() } }
+	var late by state(false)
 </script>
 
 <input id="order" aria-label="Order" value={::order}>
@@ -51,3 +52,14 @@
 		}
 	}
 </ul>
+
+<!-- A list built once the page is up, whose first rows fail when a key repeats -->
+<button id="late" type="button" @click={late = !late}>Late</button>
+@if (late) {
+	<ul id="late-rows">
+		@for (id in ids, key = id) {
+			<li>{id}</li>
+		}
+	</ul>
+	<p id="after">After</p>
+}

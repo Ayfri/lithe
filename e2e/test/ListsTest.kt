@@ -88,4 +88,23 @@ class ListsTest : ExampleTest("examples/features/lists") {
 		assertEquals("2;4;3;", text("#texts"))
 		assertEquals("243", string("document.querySelector('#components').textContent.replace(/\\s/g, '')"))
 	}
+
+	/** The list keeps its place in the element being built, what follows it is built, and its rows come there once the keys are right. */
+	@Test
+	fun aListWhoseFirstRowsFailKeepsItsPlace() = loadedPage {
+		val end = "[...document.querySelector('#app').children].slice(-3).map(node => node.id + ':' + node.children.length).join(' ')"
+		type("#order", "7 7")
+		eval("__errors.length = 0")
+		click("#late")
+		assertEquals("late:0 late-rows:0 after:0", string(end))
+		assertEquals("true", string("String(__errors.length > 0 && __errors.every(error => error.includes('same key')))"))
+		eval("__errors.length = 0")
+		type("#order", "2 4 3")
+		assertEquals("late:0 late-rows:3 after:0", string(end))
+		assertEquals("243", text("#late-rows"))
+		type("#order", "4 3")
+		assertEquals("43", text("#late-rows"))
+		click("#late")
+		assertEquals("loaded late", string("[...document.querySelector('#app').children].slice(-2).map(node => node.id).join(' ')"))
+	}
 }

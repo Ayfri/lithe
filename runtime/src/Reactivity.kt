@@ -34,6 +34,15 @@ internal class ReactiveContext {
 	var after = ArrayList<() -> Unit>()
 	var scheduled = false
 	var nextId = 0
+
+	/**
+	 * True while a page is built or a pass runs: an effect that fails then lets what follows it be built, and waits in [failure] for the end. Anywhere
+	 * else nothing would throw it later, so it throws at once.
+	 */
+	var building = false
+
+	/** The first failure of the effects that ran while [building], which the end of the pass throws. */
+	var failure: Throwable? = null
 }
 
 internal expect val reactive: ReactiveContext
@@ -404,9 +413,12 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 	}
 
 	private fun start() {
-		if (!deferred) return update()
-		reactive.after.add { if (!disposed) update() }
-		requestFlush()
+		val context = reactive
+		if (deferred) {
+			context.after.add { if (!disposed) update() }
+			requestFlush()
+		} else if (context.building) context.attempt { update() }
+		else update()
 	}
 
 	override fun invalidate(status: Int) {
@@ -470,37 +482,64 @@ private fun requestFlush() {
 }
 
 /**
- * Runs the queued effects, then the blocks waiting for them, until nothing changes. A failing one doesn't stop the others, which would never run again:
- * the first failure is thrown once everything ran.
+ * Runs the queued effects, then the blocks waiting for them, until nothing changes. A failing one doesn't stop the others, which would never run again,
+ * and neither does an effect that fails while one of them builds a part of the page: the first failure is thrown once everything ran. A pass inside
+ * another one, like the one of a page hydrated by a block, leaves it to the outer one.
  */
 internal fun flush() {
 	val context = reactive
 	context.scheduled = true
+	val outer = context.building
+	context.building = true
 	var failure: Throwable? = null
 	try {
 		var rounds = 0
 		while (context.queue.isNotEmpty() || context.after.isNotEmpty()) {
 			check(rounds++ < MAX_ROUNDS) { "An effect keeps changing the state it reads." }
 			if (context.queue.isNotEmpty()) {
-				for (effect in Effect.takeQueued()) failure = attempt(failure) { effect.settle() }
+				for (effect in Effect.takeQueued()) context.attempt { effect.settle() }
 			} else {
 				val blocks = context.after
 				context.after = ArrayList()
-				for (block in blocks) failure = attempt(failure, block)
+				for (block in blocks) context.attempt(block)
 			}
 		}
 	} finally {
 		context.scheduled = false
+		context.building = outer
+		if (!outer) {
+			failure = context.failure
+			context.failure = null
+		}
 	}
 	failure?.let { throw it }
 }
 
-/** Runs [block] and returns the first failure so far, [failure] or the one of this run. */
-private inline fun attempt(failure: Throwable?, block: () -> Unit): Throwable? = try {
-	block()
-	failure
-} catch (error: Throwable) {
-	failure ?: error
+/**
+ * Runs [block], which builds a page: an effect that fails in it waits for the next [flush], so the rest of the page is built. When [block] itself
+ * throws, as the script of a component does, that failure is the one thrown, and the outermost build forgets the ones that waited.
+ */
+internal inline fun building(block: () -> Unit) {
+	val context = reactive
+	val outer = context.building
+	context.building = true
+	try {
+		block()
+	} catch (error: Throwable) {
+		if (!outer) context.failure = null
+		throw error
+	} finally {
+		context.building = outer
+	}
+}
+
+/** Runs [block], whose failure waits for the end of the pass when it is the first one. */
+private inline fun ReactiveContext.attempt(block: () -> Unit) {
+	try {
+		block()
+	} catch (error: Throwable) {
+		if (failure == null) failure = error
+	}
 }
 
 /** Runs [block] once the pending effects ran, in a scope of its own inside the current one. */

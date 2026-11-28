@@ -68,8 +68,14 @@ internal class DomUi(root: Element) : Ui() {
 		/** The last written value, so an update doesn't read the DOM. */
 		var written = ""
 		Effect {
-			val current = value()
 			val text = node
+			/** A first value that fails takes its place in the page all the same, where a later run writes it. */
+			val current = if (text != null) value() else try {
+				value()
+			} catch (failure: Throwable) {
+				node = claimText("")
+				throw failure
+			}
 			if (text == null) node = claimText(current) else if (current != written) text.data = current
 			written = current
 		}
@@ -179,14 +185,19 @@ internal class DomUi(root: Element) : Ui() {
 		val start = anchor()
 		var end: Node? = null
 		Effect {
-			val current = derived.value
-			val render = { untracked { content(current) } }
-			val tail = end
-			if (tail == null) {
-				render()
-				end = anchor()
-			} else at(tail, render)
+			/** Registered before the content is built, so what a run that fails built leaves with it. */
 			onDispose { removeBetween(start, end!!) }
+			val tail = end
+			if (tail != null) {
+				val current = derived.value
+				at(tail) { untracked { content(current) } }
+			} else try {
+				val current = derived.value
+				untracked { content(current) }
+			} finally {
+				/** Also when the value or the content fails, so the block has its place and a later run builds there. */
+				end = anchor()
+			}
 		}
 	}
 
@@ -195,7 +206,13 @@ internal class DomUi(root: Element) : Ui() {
 		val block = EachBlock(this, anchor(), key, content)
 		onDispose { block.dispose() }
 		Effect {
-			val values = list.value
+			val values = try {
+				list.value
+			} catch (failure: Throwable) {
+				/** A list that fails before its first rows takes its place in the page all the same, where a later run builds them. */
+				if (!block.placed) untracked { block.show(emptyList()) }
+				throw failure
+			}
 			untracked { block.show(values) }
 		}
 	}
@@ -301,13 +318,16 @@ internal class DomUi(root: Element) : Ui() {
 		parent.insertBefore(node, next)
 	}
 
-	/** Runs [content] and sets [range] to the nodes it built, or to an anchor when it built none. */
+	/** Runs [content] and sets [range] to the nodes it built, or to an anchor when it built none. A content that fails leaves the ones it built so far. */
 	fun range(range: NodeRange, content: () -> Unit) {
 		val before = if (next == null) parent.lastChild else next!!.previousSibling
-		content()
-		val built = if (before == null) parent.firstChild else before.nextSibling
-		range.first = if (built == null || built == next) anchor() else built
-		range.last = if (next == null) parent.lastChild!! else next!!.previousSibling!!
+		try {
+			content()
+		} finally {
+			val built = if (before == null) parent.firstChild else before.nextSibling
+			range.first = if (built == null || built == next) anchor() else built
+			range.last = if (next == null) parent.lastChild!! else next!!.previousSibling!!
+		}
 	}
 
 	/** Builds the children of [element], and while hydrating removes the server children nothing claimed. */
@@ -316,10 +336,14 @@ internal class DomUi(root: Element) : Ui() {
 		val outerNext = next
 		parent = element
 		next = if (hydrating) element.firstChild else null
-		content()
-		if (hydrating) removeRest()
-		parent = outerParent
-		next = outerNext
+		try {
+			content()
+			if (hydrating) removeRest()
+		} finally {
+			/** Also when the content fails, so the block around it puts its end where it was building. */
+			parent = outerParent
+			next = outerNext
+		}
 	}
 
 	/** Runs [content] later, creating nodes before [anchor]. */

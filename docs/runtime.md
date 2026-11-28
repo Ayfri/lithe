@@ -36,7 +36,8 @@ derived value read after its scope left, by a late callback for instance, comput
 State writes are applied in a microtask, so the writes of one handler update the DOM once, before the next paint. Effects run in the order they were
 created, so a block runs before what it contains: a branch that disappears is removed before its content reads state that no longer holds. `mount` and
 `effect` blocks run after the DOM updates of the same pass. A block that throws doesn't stop the others, the first failure is thrown at the end of the
-pass. An effect that keeps writing the state it reads fails after 1000 rounds.
+pass. That also holds for what a pass builds: a text, an attribute, a branch or a list that throws the first time it runs keeps its place in the page, what
+follows it is built, and it runs again when the state it read changes. An effect that keeps writing the state it reads fails after 1000 rounds.
 
 State shared between components is a `state` or a `derived` declared in a Kotlin file, at the top level, in an `object` or in a class. The JVM renders
 pages on the same declarations, so a shared state written during static rendering is visible to the other renders of the process.
@@ -78,7 +79,8 @@ fun Counter() {
   once without reading `value`. It can't be used inside `Head`.
 - `Each(items, key, content)` builds `content` once per item, which it reads through an accessor. With a `key`, reordering moves the nodes of as few items
   as possible (swapping two moves two), and a new value for the same key updates the item in place. Without a key an item is identified by its position. Two
-  items with the same key are an error, which leaves the list as it was.
+  items with the same key are an error, which leaves the list as it was: a list that gets them as its first items is empty, at its place, until the keys
+  are unique. When an item fails while the list is first built, the list holds the items before it.
 - `loopItems(x)` gives the list `Each` takes from what a `for` loop accepts: an `Iterable`, a `Map`, an array, a `Sequence` or a `CharSequence`.
 - `Await(load, pending, catch, content)` builds `content` with the value the suspend lambda `load` returns, which it reads through an accessor, `pending`
   while it loads and `catch` when it throws, see [Await](#await). It can't be used inside `Head`.
@@ -141,6 +143,11 @@ renders are independent.
 `hydrate(root, content)` (JS) runs `content` against the children of `root`. A root without children is rendered from scratch, so the same call serves both
 cases. It returns once the `mount` and `effect` blocks ran, with a `Hydration` handle, and can be called for several roots. `Hydration.dispose()` stops the
 effects, runs the cleanups and removes the nodes.
+
+A text, an attribute or a block that throws while the page is hydrated doesn't stop it: the text is empty, the attribute is the one the server wrote, the
+block holds what it built so far, each at its place, and the rest of the page is hydrated, listeners included. `hydrate` throws the first failure once the
+page is up, and what failed runs again when the state it read changes. Code that throws outside of those, like the script of a component, stops the
+hydration where it is.
 
 The DOM code walks the existing DOM in document order with a cursor on the next unclaimed child of the current parent:
 

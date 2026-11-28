@@ -25,13 +25,20 @@ internal class EachBlock<T>(
 	private var end: Node? = null
 	private var rows = ArrayList<Row<T>>()
 
+	/** Whether the first [show] ran, so the block has its place in the page. */
+	val placed get() = end != null
+
 	fun show(values: List<T>) {
 		val end = end
 		if (end != null) return update(values, end)
-		val keys = keysOf(values)
-		checkUnique(keys)
-		for ((index, item) in values.withIndex()) rows.add(create(keys[index], item))
-		this.end = ui.anchor()
+		try {
+			val keys = keysOf(values)
+			checkUnique(keys)
+			for ((index, item) in values.withIndex()) rows.add(create(keys[index], item))
+		} finally {
+			/** Also when a key or a row fails, so the rows built so far are the list, which the next change updates where it is. */
+			this.end = ui.anchor()
+		}
 	}
 
 	fun dispose() {
@@ -46,7 +53,14 @@ internal class EachBlock<T>(
 
 	private fun create(rowKey: Any?, item: T): Row<T> {
 		val row = Row(rowKey, State(item))
-		row.scope.run { ui.range(row) { content { row.state.value } } }
+		try {
+			row.scope.run { ui.range(row) { content { row.state.value } } }
+		} catch (failure: Throwable) {
+			/** What a row that fails built leaves with it, so the list only holds whole rows. */
+			row.scope.dispose()
+			remove(row)
+			throw failure
+		}
 		return row
 	}
 
