@@ -2,75 +2,82 @@
 	"cpu": "AMD Ryzen 5 3600 6-Core Processor",
 	"threads": 12,
 	"memory": "32 GB",
-	"date": "2026-11-27",
+	"date": "2026-11-28",
 	"production": {
 		"unchanged": {
-			"median": 4158.2,
-			"min": 4099.3,
-			"max": 4540.3,
+			"median": 4851,
+			"min": 4600.6,
+			"max": 4991.6,
 			"samples": 10
 		},
 		"edited": {
-			"median": 16644.4,
-			"min": 16327.5,
-			"max": 16977.9,
+			"median": 22289.6,
+			"min": 19430.8,
+			"max": 23886.2,
 			"samples": 10
 		}
 	},
 	"dev": {
-		"markup": {
+		"text": {
 			"event": "reload",
-			"median": 2056.6,
-			"min": 1875.9,
-			"max": 2317.9,
+			"median": 170.4,
+			"min": 154.1,
+			"max": 203.4,
+			"samples": 10
+		},
+		"expression": {
+			"event": "reload",
+			"median": 2458.1,
+			"min": 2184.8,
+			"max": 2766.2,
 			"samples": 10
 		},
 		"script": {
 			"event": "reload",
-			"median": 1786.7,
-			"min": 1722.7,
-			"max": 1879.2,
+			"median": 2093.9,
+			"min": 1847.8,
+			"max": 2172.4,
 			"samples": 10
 		},
 		"style": {
 			"event": "css",
-			"median": 442.1,
-			"min": 414.6,
-			"max": 488.4,
+			"median": 539.5,
+			"min": 493.4,
+			"max": 721.5,
 			"samples": 10
 		},
 		"resource": {
 			"event": "css",
-			"median": 52.5,
-			"min": 52.2,
-			"max": 54,
+			"median": 53.1,
+			"min": 52.3,
+			"max": 56,
 			"samples": 10
 		},
 		"kotlin": {
 			"event": "reload",
-			"median": 1147.1,
-			"min": 969.4,
-			"max": 1211.1,
+			"median": 1234.6,
+			"min": 1018.6,
+			"max": 1372.8,
 			"samples": 10
 		}
 	},
 	"first": {
 		"production": {
-			"median": 27777.4,
-			"min": 27413.2,
-			"max": 28137.8,
+			"median": 31952.7,
+			"min": 31007.3,
+			"max": 39859.3,
 			"samples": 3
 		},
 		"devTodo": {
-			"median": 27876,
-			"min": 27768,
-			"max": 28343,
+			"median": 32219,
+			"min": 31867,
+			"max": 33555,
 			"samples": 3
 		},
 		"devHello": {
-			"median": 24753,
-			"min": 24041,
-			"max": 25550,
+			"median": 28631,
+			"min": 27851,
+			"max": 30358,
 			"samples": 3
 		}
 	}

@@ -71,7 +71,15 @@ class SiteBuildTest {
 		assertTrue(unchanged.ok, unchanged.log)
 		assertFalse("compile js" in unchanged.log || "link js" in unchanged.log, unchanged.log)
 
-		app.writeText(app.readText().replace("First", "Second"))
+		/** The texts of the markup are read from tables, so their edit compiles nothing and both the page and the client get the new ones. */
+		app.writeText(app.readText().replace("First", "Say &lt;\\ \"Second\""))
+		val retexted = build.run()
+		assertTrue(retexted.ok, retexted.log)
+		assertFalse("compile js" in retexted.log || "link js" in retexted.log, retexted.log)
+		assertContains(page.readText(), "Say &lt;\\ \"Second\" 0</button>")
+		assertContains(page.readText(), "\"Say \\u003c\\\\ \\\"Second\\\" \"")
+
+		app.writeText(app.readText().replace("Say &lt;\\ \"Second\"", "Second").replace("count++", "count += 2"))
 		val edited = build.run()
 		assertTrue(edited.ok, edited.log)
 		assertContains(page.readText(), "Second 0")
@@ -92,9 +100,11 @@ class SiteBuildTest {
 		assertContains(broken.log, "site/src/App.lithe:5:")
 		assertContains(page.readText(), "Second 0")
 
-		app.writeText(app.readText().replace("{missing}", "{count}"))
+		/** The client linked before the broken edit doesn't match the code anymore, so a text edit with the fix still compiles. */
+		app.writeText(app.readText().replace("{missing}", "{count}").replace("Second", "Third"))
 		val fixed = build.run()
 		assertTrue(fixed.ok, fixed.log)
+		assertContains(page.readText(), "Third 0")
 
 		app.writeText(app.readText() + "\n<style>\n\tbutton { color: red; }\n</style>\n")
 		assertTrue(build.run().ok)

@@ -31,7 +31,8 @@ const MARKUP = replace("<h1>Todos</h1>", (index) => `<h1>Todos ${index}</h1>`);
 /** A file without content yet is created by the first edit and removed at the end. */
 const SCENARIOS: Record<"todo" | "hello", { name: string; file: string; edit: Edit }[]> = {
 	todo: [
-		{ name: "markup", file: "src/App.lithe", edit: MARKUP },
+		{ name: "text", file: "src/App.lithe", edit: MARKUP },
+		{ name: "expression", file: "src/App.lithe", edit: replace("<h1>Todos</h1>", (index) => `<h1>Todos {todos.size + ${index}}</h1>`) },
 		{ name: "script", file: "src/App.lithe", edit: replace('"data-mounted", "', (index) => `"data-mounted", "${index} `) },
 		{ name: "style", file: "src/App.lithe", edit: (original, index) => replace("</style>", () => `\t.probe { order: ${index}; }\n</style>`)(original, index) },
 		{ name: "resource", file: "resources/probe.css", edit: (_, index) => `body { order: ${index}; }\n` },

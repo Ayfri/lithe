@@ -81,6 +81,8 @@ fun Counter() {
 - `Await(load, pending, catch, content)` builds `content` with the value the suspend lambda `load` returns, which it reads through an accessor, `pending`
   while it loads and `catch` when it throws, see [Await](#await). It can't be used inside `Head`.
 - `Head(content)` builds elements of the document `<head>`, see [Head](#head).
+- `devLiterals(component)` gives the texts of the markup of a component in a [development build](dev-server.md#build), from the tables `loadDevLiterals`
+  reads before it renders. A production build calls neither.
 
 `@Markup` marks the type of a prop that receives markup. The compiler gives each of its parameters as an accessor.
 

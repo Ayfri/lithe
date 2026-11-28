@@ -901,6 +901,39 @@ class EmitterTest {
 	}
 
 	@Test
+	fun editsOfTheMarkupTextsAloneLeaveADevelopmentBuildsKotlinAsItWas() {
+		fun page(word: String, kind: String) = compiled(
+			"""
+			<script kotlin>
+				var rows by state(listOf<Row>())
+			</script>
+
+			<!-- $word -->
+			<Card title="$word" />
+			<p class="$kind" title="$word {rows.size}">$word {rows.size} $word</p>
+			<section><h2>$word</h2></section>
+			@for (row in rows) { <li><b data-kind="$kind">$word</b>{row.label}</li> }
+			""",
+			CompileOptions(module = "app", devLiterals = true),
+		)
+		val first = page("one", "a")
+		val second = page("two", "b")
+		assertEquals(first.js, second.js)
+		assertEquals(first.jvm, second.jvm)
+		assertContains(first.js, "val __literals = devLiterals(\"app/src/ui/A.lithe\")")
+		assertEquals("app/src/ui/A.lithe", first.literals!!.component)
+		for (table in listOf(second.literals!!.js, second.literals!!.jvm)) {
+			assertContains(table, " two ")
+			assertContains(table, "two")
+			assertContains(table, "<section><h2>two</h2></section>")
+			assertFalse(table.any { "one" in it })
+		}
+		/** The browser clones the row from its template, which holds what never changes in it. */
+		assertContains(second.literals!!.js, "<li><b data-kind=\"b\">two</b>\n</li>")
+		assertFalse("__literals" in compiled("<p>one</p>").js)
+	}
+
+	@Test
 	fun componentsGetPropsCallbacksAndChildren() {
 		val component = compiled(
 			"""
