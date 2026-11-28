@@ -122,13 +122,14 @@ The reactivity graphs of [Svelte's benchmarks](https://github.com/sveltejs/svelt
 
 ## Site builds
 
-A [production build](development.md#static-sites) of `todo` through the `cli` command, as the wall time of the command:
+A [production build](development.md#static-sites) of `todo` through the `cli` command, as the wall time of the command. These times and the ones of the
+[dev server](#dev-server) are measured while an IDE, a browser and a game run on the machine, which slows what compiles:
 
 | Build                                       | Samples |  Median |     Min |     Max |
 |---------------------------------------------|--------:|--------:|--------:|--------:|
-| Nothing changed since the last one          |      10 |  4.16 s |  4.10 s |  4.54 s |
-| After an edit of the markup of a component  |      10 | 16.64 s | 16.33 s | 16.98 s |
-| First one, with an empty build cache        |       3 | 27.78 s | 27.41 s | 28.14 s |
+| Nothing changed since the last one          |      10 |  4.85 s |  4.60 s |  4.99 s |
+| After an edit of the markup of a component  |      10 | 22.29 s | 19.43 s | 23.89 s |
+| First one, with an empty build cache        |       3 | 31.95 s | 31.01 s | 39.86 s |
 
 Each command starts a JVM, which compiles cold what changed. Inside one warm JVM, with an edit to the app before each build, most of the time is the release
 link. The JVM output compiles and renders the page while the client compiles, links and is minified, so the phases add up to more than the total:
@@ -153,18 +154,20 @@ edits:
 
 | Edit                                                          | Event    |  Median |     Min |     Max |
 |---------------------------------------------------------------|----------|--------:|--------:|--------:|
-| `todo`, the markup of a component                             | `reload` |  2.06 s |  1.88 s |  2.32 s |
-| `todo`, code of a `mount` block, which only the client has    | `reload` |  1.79 s |  1.72 s |  1.88 s |
-| `todo`, the `<style>` block of a component                    | `css`    |  0.44 s |  0.41 s |  0.49 s |
-| `todo`, a stylesheet of `resources/`, which needs no build    | `css`    |   53 ms |   52 ms |   54 ms |
-| `hello`, a Kotlin file                                        | `reload` |  1.15 s |  0.97 s |  1.21 s |
+| `todo`, a text of the markup, which compiles nothing          | `reload` |  170 ms |  154 ms |  203 ms |
+| `todo`, an expression of the markup                           | `reload` |  2.46 s |  2.18 s |  2.77 s |
+| `todo`, code of a `mount` block, which only the client has    | `reload` |  2.09 s |  1.85 s |  2.17 s |
+| `todo`, the `<style>` block of a component                    | `css`    |  0.54 s |  0.49 s |  0.72 s |
+| `todo`, a stylesheet of `resources/`, which needs no build    | `css`    |   53 ms |   52 ms |   56 ms |
+| `hello`, a Kotlin file                                        | `reload` |  1.23 s |  1.02 s |  1.37 s |
 
-Linking the client is most of a build that changes it. The first build of a server, with an empty build cache (3 runs):
+Linking the client is most of a build that changes it, and an edit of the [strings of the markup](dev-server.md#build) alone needs none. The first build of a
+server, with an empty build cache (3 runs):
 
 | App     |  Median |     Min |     Max |
 |---------|--------:|--------:|--------:|
-| `todo`  | 27.88 s | 27.77 s | 28.34 s |
-| `hello` | 24.75 s | 24.04 s | 25.55 s |
+| `todo`  | 32.22 s | 31.87 s | 33.56 s |
+| `hello` | 28.63 s | 27.85 s | 30.36 s |
 
 ## Language server
 
