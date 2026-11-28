@@ -1,5 +1,6 @@
 <script kotlin>
 	import web.dom.document
+	import web.pointer.PointerEvent
 	import web.window.window
 
 	var picked by state("")
@@ -15,8 +16,13 @@
 	val tall by document.body.clientHeight()
 	val active by document.activeElement()
 
+	var pressed by state("")
+
 	document.onvisibilitychange { visibility += "changed;" }
 	effect { focused = active?.tagName.orEmpty() }
+
+	fun typed(key: String) { keys += key }
+	fun press(event: PointerEvent) { pressed = "${event.type} ${event.button}" }
 </script>
 
 <p id="width">Width: {width}</p>
@@ -27,9 +33,11 @@
 <p id="visibility">{visibility}</p>
 <button id="listen" type="button" @click={listening = !listening}>Listen</button>
 @if (listening) {
-	<Keys @key={keys += it} />
+	<Keys @key={::typed} />
 }
 <p id="keys">Keys: {keys}</p>
+<button id="press" type="button" @click={::press}>Press</button>
+<p id="pressed">Pressed: {pressed}</p>
 
 <div id="list" @item-picked={picked += it.detail.toString()} @focusin={inside = true} @focusout={inside = false}>
 	<input id="field" aria-label="Field">

@@ -146,6 +146,26 @@ data class SpreadAttr(val expr: Kotlin, override val span: Span) : Attribute {
 
 data class EventAttr(val event: String, val params: Kotlin?, val body: Kotlin, override val span: Span) : Attribute {
 	override val name get() = "@$event"
+
+	/**
+	 * What a handler written as a reference runs, with the event as `it`: `::save` is `save(it)` and `form::save` is `form.save(it)`, null for any other
+	 * code. The call is written where a listener is built, so no function reference reaches the output, which would bring Kotlin's reflection support
+	 * into the client.
+	 */
+	val call: Kotlin?
+		get() {
+			val (receiver, function) = HANDLER_REFERENCE.matchEntire(body.code.trim())?.takeIf { params == null }?.destructured ?: return null
+			return Kotlin(if (receiver.isEmpty()) "$function(it)" else "$receiver.$function(it)", body.span)
+		}
+
+	/** The name a handler reads without calling it, `save` or `form.save`: an error, since the event would do nothing. */
+	val uncalled get() = body.code.trim().takeIf { params == null && NAME_PATH.matches(it) }
+
+	private companion object {
+		const val PATH = "[A-Za-z_]\\w*(?:\\s*\\.\\s*[A-Za-z_]\\w*)*"
+		val HANDLER_REFERENCE = Regex("($PATH)?\\s*::\\s*([A-Za-z_]\\w*)")
+		val NAME_PATH = Regex(PATH)
+	}
 }
 
 /** `value={::name}`, which the analyzer reads from the [ExprAttr] it looks like, [target] is what the binding assigns. */

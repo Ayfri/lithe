@@ -183,7 +183,8 @@ fun Counter(
   element with a spread writes every attribute in one map, later entries overriding earlier ones.
 - Listeners, bindings and element hooks come after the attributes, so a bound input has its `type`, `min` and `max` first. A listener that reads `it` or
   names its parameter is typed from its event and element (`PointerEvent`, an `<input>` event with an `HTMLInputElement` target). An event elements have
-  no `on<name>` property for is an `addListener`.
+  no `on<name>` property for is an `addListener`. A handler written as a reference, `::save` or `form::save`, is the call `save(it)` or `form.save(it)`
+  in a listener that names the event.
 - `@if` is a `Choose` over the branch index. Kotlin can't smart cast a delegated name, so a branch that checks one (`x != null`, `x is T`, and the `else` of
   `x == null` or `x !is T`) redeclares it with the checked type: `val x by derived { x!! }`.
 - `@if (val name = expr)` computes `expr` before the `Choose`, which tests it against `null`, and the branch reads it as `name`. The value is a `derived`

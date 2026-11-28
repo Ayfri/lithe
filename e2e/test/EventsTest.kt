@@ -42,6 +42,10 @@ class EventsTest : ExampleTest("examples/features/events") {
 		press("c")
 		assertEquals("Keys: ac", text("#keys"))
 
+		/** A handler written as a reference hands the event to its function. */
+		click("#press")
+		assertEquals("Pressed: click 0", text("#pressed"))
+
 		eval("document.querySelector('#field').dispatchEvent(new CustomEvent('item-picked', { bubbles: true, detail: 'a' }))")
 		frame()
 		assertEquals("Picked: a", text("#picked"))

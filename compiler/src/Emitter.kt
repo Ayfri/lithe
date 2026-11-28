@@ -895,13 +895,13 @@ internal class Emitter(
 		}
 	}
 
-	/** The names a handler gives the event: a body that reads `it` reads the event. */
+	/** The names a handler gives the event: a body that reads `it` reads the event, and a reference hands it to its function. */
 	private fun params(attribute: EventAttr) =
-		attribute.params?.code?.removeSurrounding("(", ")")?.trim() ?: "it".takeIf { it in used(attribute.body.span) }
+		attribute.params?.code?.removeSurrounding("(", ")")?.trim() ?: "it".takeIf { attribute.call != null || it in used(attribute.body.span) }
 
 	/** A call of the listener [function] for an [event] type, [current] and [target] are the types of what it is heard on and sent to. */
 	private fun listener(function: String, event: String, attribute: EventAttr, params: String?, current: String, target: String) {
-		val body = code(attribute.body)
+		val body = code(attribute.call ?: attribute.body)
 		val head = "$function<$event>(${literal(attribute.event)}) {"
 		writer.block(if (params == null) head else "$head $params ->") {
 			/** The cast gives `currentTarget` and, on form controls, `target` the type of the element. */
@@ -991,7 +991,7 @@ internal class Emitter(
 				withLocals(identifiers(params.orEmpty())) {
 					/** A handler that needs the browser stays a prop of the static output, without its body. */
 					if (platform == Platform.Jvm && browser.cause(attribute.body.span, locals) != null) writer.line("$head} },")
-					else writer.block(head, "} },") { writer.line(code(attribute.body)) }
+					else writer.block(head, "} },") { writer.line(code(attribute.call ?: attribute.body)) }
 				}
 			}
 			is BindAttr -> {

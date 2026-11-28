@@ -70,7 +70,7 @@ class HtmlTest {
 	fun dynamicPartsMakeAnElementNonStatic() {
 		assertFalse(parsedElement("<p>{x}</p>").isStatic())
 		assertFalse(parsedElement("<p class=\"a {b}\">x</p>").isStatic())
-		assertFalse(parsedElement("<p><b @click={x}>y</b></p>").isStatic())
+		assertFalse(parsedElement("<p><b @click={x()}>y</b></p>").isStatic())
 		assertTrue(parsedElement("<p>a<!-- c --><b>y</b></p>").isStatic())
 	}
 }

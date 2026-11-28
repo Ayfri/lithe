@@ -73,6 +73,7 @@ These come from reading the Kotlin of the script and of the markup.
 | expected an attribute name after `@` | `@` is alone in a tag. |
 | `@name` needs a value, write `={...}` | An event or directive has no `={ }`. |
 | expected `{` | The value of an event or directive isn't in braces. |
+| `@event={name}` reads `name` without calling it, write `@event={name()}`, or `@event={::name}` for a function that takes the event | A handler is a name alone, which would never run. |
 | `@ref` takes the variable that holds the element, write `@mount={ }` to run code with it | `@ref` is given a lambda with parameters. |
 
 ### Blocks

@@ -375,6 +375,22 @@ The event object is typed per event and element: `@click` gives a `PointerEvent`
 `HTMLInputElement`, so `it.target.value` is a typed `String`. `currentTarget` has the type of the element on every element, `target` on `<input>`,
 `<textarea>` and `<select>`, which have no element children. The handler's result is ignored, so a handler can be any expression.
 
+A handler calls what it names. `@click={save()}` calls a function that takes nothing. `@click={::save}` hands the event to a function that takes it,
+like `@click={save(it)}`, and `@click={form::save}` is `form.save(it)`:
+
+```html
+<script kotlin>
+	fun close() { open = false }
+	fun pick(event: PointerEvent) { x = event.clientX }
+</script>
+
+<button @click={close()}>Close</button>
+<canvas @click={::pick}></canvas>
+```
+
+The compiler writes the call itself, so the page holds no function reference. A name alone, `@click={save}`, is an error, because it would read the
+function without calling it.
+
 Any event name works, custom events included, like the ones of web components. The name is written as it is dispatched, and an event browsers don't send
 is a `CustomEvent`, whose `detail` the handler reads:
 
@@ -398,6 +414,8 @@ A component declares its own events as function props, and `@name={...}` on a co
 ```html
 <Item @select={selected = it.id} />
 ```
+
+`@select={::pick}` hands the event to `pick`, like on an element, so it needs an event prop that takes one value.
 
 ### Element references
 

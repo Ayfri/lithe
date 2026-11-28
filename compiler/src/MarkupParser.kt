@@ -303,7 +303,11 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			else error(span, "`@ref` takes the variable that holds the element, write `@mount={ }` to run code with it").let { null }
 			/** The element is `it` unless the block names it. */
 			"mount" -> ThisAttr(params ?: Kotlin("it", body.span), body, span)
-			else -> EventAttr(name, params, body, span)
+			else -> EventAttr(name, params, body, span).also { event ->
+				val read = event.uncalled ?: return@also
+				val reference = if ('.' in read) "${read.substringBeforeLast('.').trim()}::${read.substringAfterLast('.').trim()}" else "::$read"
+				error(span, "`@$name={$read}` reads `$read` without calling it, write `@$name={$read()}`, or `@$name={$reference}` for a function that takes the event")
+			}
 		}
 	}
 

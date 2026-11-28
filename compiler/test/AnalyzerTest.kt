@@ -172,9 +172,9 @@ class AnalyzerTest {
 			assertEquals(1, errors("<script kotlin>\nprop val $name: @Markup () -> Unit\n</script>").size, name)
 		}
 		assertEquals(1, errors("$STATES<input foo={::a}>").size)
-		assertEquals(1, errors("$STATES<input value={::a} @input={b}>").size)
-		assertEquals(1, errors("$STATES<input type=\"checkbox\" checked={::a} @change={b}>").size)
-		assertEquals(emptyList(), errors("$STATES<input value={::a} @change={b}>"))
+		assertEquals(1, errors("$STATES<input value={::a} @input={b()}>").size)
+		assertEquals(1, errors("$STATES<input type=\"checkbox\" checked={::a} @change={b()}>").size)
+		assertEquals(emptyList(), errors("$STATES<input value={::a} @change={b()}>"))
 		assertEquals(1, errors("<div>a @html(x)</div>").size)
 		assertEquals(emptyList(), errors("<div>\n\t@html(x)\n</div>"))
 	}
@@ -194,6 +194,24 @@ class AnalyzerTest {
 	@Test
 	fun refMountAndEventParametersOnElementsAreValid() {
 		assertEquals(emptyList(), errors("<canvas @ref={c} @mount={f(it)} @input={e -> f(e)}></canvas>"))
+	}
+
+	@Test
+	fun aHandlerThatReadsANameWithoutCallingItIsAnError() {
+		assertEquals(
+			listOf("1:9: `@click={save}` reads `save` without calling it, write `@click={save()}`, or `@click={::save}` for a function that takes the event"),
+			errors("<button @click={save}>x</button>"),
+		)
+		assertEquals(
+			listOf(
+				"1:7: `@select={form.save}` reads `form.save` without calling it, write `@select={form.save()}`, or `@select={form::save}` for a function " +
+					"that takes the event",
+			),
+			errors("<Item @select={ form.save } />"),
+		)
+		for (valid in listOf("save()", "::save", " form::save ", "form.save()", "count++", "e -> save", "open = !open")) {
+			assertEquals(emptyList(), errors("<button @click={$valid}>x</button>"), valid)
+		}
 	}
 
 	private companion object {
