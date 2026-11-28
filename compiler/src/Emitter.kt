@@ -20,7 +20,11 @@ internal class Emitter(
 	private val stylesheet: Stylesheet?,
 	private val diagnostics: Diagnostics,
 	sourceMaps: Boolean,
+	/** The name of the table the texts of the markup are read from, null to write them in the code. */
+	private val literalTable: String?,
 ) {
+	/** The texts of the markup the code reads from its table, in the order it numbers them. */
+	val literals = ArrayList<String>()
 	private val writer = KotlinWriter(sourceMaps)
 	private val imports = sortedSetOf("$RUNTIME.Ui")
 	private val referenced = HashSet<String>()
@@ -140,6 +144,7 @@ internal class Emitter(
 		if (platform == Platform.Jvm && isComposableType(prop.type.code)) "null" else code(default)
 
 	private fun body() {
+		if (literalTable != null) writer.line("val $LITERALS = ${use("devLiterals")}(${literal(literalTable)})")
 		declareProps()
 		for (statement in script) {
 			if (platform == Platform.Jvm && statement !in browser.kept) continue
@@ -226,10 +231,20 @@ internal class Emitter(
 	/** Whether [name] is a constant of the script that no name of the markup shadows. */
 	private fun isScriptConstant(name: String) = name in constants && name !in locals
 
+	/** A text of the markup as an expression: a string literal, or the read of its entry in the table. */
+	private fun markupText(text: String): String {
+		if (literalTable == null) return literal(text)
+		literals += text
+		return "$LITERALS[${literals.lastIndex}]"
+	}
+
+	/** [markupText] inside a string template. */
+	private fun markupPart(text: String) = if (literalTable == null) escapeKotlin(text) else "\${${markupText(text)}}"
+
 	/** Adjacent texts and expressions are one text node. */
 	private fun text(run: List<Node>) {
 		if (run.all { it is TextNode }) {
-			writer.line("${use("Text")}(${literal(run.joinToString("") { (it as TextNode).value })})")
+			writer.line("${use("Text")}(${markupText(run.joinToString("") { (it as TextNode).value })})")
 			return
 		}
 		val (value, constant) = textValue(run)
@@ -241,7 +256,7 @@ internal class Emitter(
 		val single = run.singleOrNull()
 		val value = binding {
 			if (single is ExprNode) textOf(single.expr)
-			else run.joinToString("", "\"", "\"") { if (it is TextNode) escapeKotlin(it.value) else "\${${textOf((it as ExprNode).expr)}}" }
+			else run.joinToString("", "\"", "\"") { if (it is TextNode) markupPart(it.value) else "\${${textOf((it as ExprNode).expr)}}" }
 		}
 		/**
 		 * A row keeps its key, so a text that reads nothing else is written once, and hydration still repairs it. An attribute stays followed: that is
@@ -349,7 +364,7 @@ internal class Emitter(
 		when (node) {
 			is ElementNode -> element(node)
 			is ComponentNode -> component(node)
-			is CommentNode -> writer.line("${use("Comment")}(${literal(node.text)})")
+			is CommentNode -> writer.line("${use("Comment")}(${markupText(node.text)})")
 			is IfNode -> conditional(node)
 			is WhenNode -> choose(node)
 			is ForNode -> loop(node)
@@ -491,7 +506,7 @@ internal class Emitter(
 				}
 				val row = (node.children.singleOrNull() as? ElementNode)?.takeIf { platform == Platform.Js && cloned(it) }
 				if (row == null) nodes(node.children)
-				else writer.from(row.span.start) { writer.block("${use("ClonedElement")}(${literal(template(row).toHtml())}) {") { wire(row) } }
+				else writer.from(row.span.start) { writer.block("${use("ClonedElement")}(${markupText(template(row).toHtml())}) {") { wire(row) } }
 			}
 			rows = outer
 			writer.line("}")
@@ -706,7 +721,7 @@ internal class Emitter(
 
 	private fun element(element: ElementNode) {
 		if (!inHead && element.isStatic() && element !in roots) {
-			writer.line("${use("StaticHtml")}(${literal(scoped(element).toHtml())})")
+			writer.line("${use("StaticHtml")}(${markupText(scoped(element).toHtml())})")
 			return
 		}
 		val dynamic = element.dynamic ?: return element(element, literal(element.tag))
@@ -724,7 +739,7 @@ internal class Emitter(
 		val name = use(if (html != null || raw) "RawElement" else "Element")
 		val rawContent = when {
 			html != null -> textOf(html.expr)
-			raw -> literal((element.children.singleOrNull() as TextNode?)?.value.orEmpty())
+			raw -> markupText((element.children.singleOrNull() as TextNode?)?.value.orEmpty())
 			else -> null
 		}
 		/** A bound `<textarea>` shows its value as its content. */
@@ -788,7 +803,7 @@ internal class Emitter(
 				attribute !is StaticAttr && attribute !is ExprAttr && attribute !is InterpolatedAttr && attribute !is ListAttr -> Unit
 				name == "class" && !classWritten && !spread -> {
 					classWritten = true
-					if (attribute is StaticAttr) write(name, literal("${attribute.value.orEmpty()} $scope".trim()), dynamic = false)
+					if (attribute is StaticAttr) write(name, markupText("${attribute.value.orEmpty()} $scope".trim()), dynamic = false)
 					else write(name, "${use("spaced")}(${value(attribute)}, ${literal(scope!!)})", dynamic)
 				}
 				name == "style" && !styleWritten && !spread -> {
@@ -811,7 +826,7 @@ internal class Emitter(
 
 	/** An attribute value as a `String?` expression. */
 	private fun value(attribute: Attribute): String = when (attribute) {
-		is StaticAttr -> literal(attribute.value.orEmpty())
+		is StaticAttr -> markupText(attribute.value.orEmpty())
 		is ExprAttr -> "${use("textOrNull")}(${code(attribute.expr)})"
 		is InterpolatedAttr -> interpolation(attribute.parts)
 		is ListAttr -> spaced(attribute.items)
@@ -820,7 +835,7 @@ internal class Emitter(
 
 	private fun interpolation(parts: List<ValuePart>) = parts.joinToString("", "\"", "\"") { part ->
 		when (part) {
-			is ValuePart.Literal -> escapeKotlin(part.text)
+			is ValuePart.Literal -> markupPart(part.text)
 			is ValuePart.Expr -> "\${${textOf(part.expr)}}"
 		}
 	}
@@ -966,7 +981,7 @@ internal class Emitter(
 	private fun argument(attribute: Attribute, named: Boolean = true) = writer.from(attribute.span.start) {
 		fun prefix(name: String) = if (named) "${identifier(name)} = " else ""
 		when (attribute) {
-			is StaticAttr -> writer.line("${prefix(attribute.name)}{ ${attribute.value?.let(::literal) ?: "true"} },")
+			is StaticAttr -> writer.line("${prefix(attribute.name)}{ ${attribute.value?.let(::markupText) ?: "true"} },")
 			is ExprAttr -> writer.line("${prefix(attribute.name)}{ ${code(attribute.expr)} },")
 			is InterpolatedAttr -> writer.line("${prefix(attribute.name)}{ ${interpolation(attribute.parts)} },")
 			is ListAttr -> writer.line("${prefix(attribute.name)}{ ${spaced(attribute.items)} },")
@@ -1054,6 +1069,7 @@ internal class Emitter(
 
 	private companion object {
 		const val RUNTIME = "io.github.ayfri.lithe"
+		const val LITERALS = "__literals"
 		/** What a row key is written as to check whether an expression only reads constants and keys. */
 		const val ROW_KEY = "__key"
 		val MEMBER_PATH = Regex("[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*")

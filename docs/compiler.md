@@ -173,6 +173,10 @@ fun Counter(
 - An element whose output never changes is one `StaticHtml` string, scope classes included. Adjacent texts and expressions are one `Text`. A text or an
   attribute without any expression, or whose expressions are constant, is written once, the others are lambdas. A constant expression joins literals and the
   names of script `val`s that hold one with operators: a call, a member, a template or a keyword makes it a lambda, because it could read state.
+- With `CompileOptions.devLiterals`, which the [development build](dev-server.md#build) of a site sets, the code reads these strings of the markup from
+  `__literals`, the [`devLiterals`](runtime.md#node-api) of the component: texts, the literal parts of interpolations, comments, static attribute values
+  (the quoted props of a component included), `StaticHtml` chunks and `ClonedElement` templates. `CompiledComponent.literals` holds them, numbered apart
+  for each platform, so two files that only differ by them compile to the same Kotlin.
 - `CompiledComponent.inert` is null for a component that needs the browser, otherwise it names the components it renders, which is how a site build tells a
   [static page](development.md#static-pages).
 - Attributes are written in source order, `class` merged with the scope class, `style` with the custom properties. A list is one `spaced(...)` call. An

@@ -37,8 +37,8 @@ class LitheModules(val modules: List<KotlinModule>, unsaved: Collection<Path> = 
 	/** A parent in one module may give attributes to the rest prop of a component in another one. */
 	val components = componentIndex(sources.map { it.source })
 
-	fun options(module: KotlinModule, comments: Boolean = true, sourceMaps: Boolean = false) =
-		CompileOptions(constants, module.name, states, comments, sourceMaps, components)
+	fun options(module: KotlinModule, comments: Boolean = true, sourceMaps: Boolean = false, devLiterals: Boolean = false) =
+		CompileOptions(constants, module.name, states, comments, sourceMaps, components, devLiterals)
 
 	private companion object {
 		val CONSTANT = Regex("\\bconst\\s+val\\s+([A-Za-z_]\\w*)")

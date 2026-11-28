@@ -46,6 +46,12 @@ in the server's JVM too. What a component prints during static rendering shows i
 page, the resources, `app.css` and the linked modules, of which a build only writes the files that differ. A [static page](development.md#static-pages) has
 no client to build.
 
+The Kotlin of this build reads the strings of the markup from [tables](compiler.md#generated-code): the texts, the comments, the values of static
+attributes and of the quoted props of components, and the HTML of the parts that never change. An edit of those alone, like a word, a class or a static
+element added inside static markup, leaves the Kotlin as it was, so nothing compiles: the build runs the Lithe compiler, renders the page with the new
+tables and writes the ones of the browser into `index.html`, in a script the client reads before it hydrates. An edit that touches Kotlin, or that adds or
+removes something the client builds on its own, like an expression, a block or a component, compiles as usual.
+
 The library klibs come from the toolchain. The server runs `kotlin show dependencies --module=<module>`, looks every coordinate it prints up in the
 Maven-layout cache of the toolchain and keeps those that have a `.klib`. The answer is kept in the [build cache](development.md#build-cache), so the
 toolchain only runs again once the wrapper, `project.yaml`, a version catalog, a `module.yaml` or a template changes. `compose: enabled` makes the
@@ -143,7 +149,8 @@ Linking the client is most of a build that changes it. A style edit of a compone
 
 ## Limits
 
-- Seeing a change of a component without a Kotlin compile isn't possible yet, and a change of its markup or script also reloads the page.
+- Seeing a change of the code of a component without a Kotlin compile isn't possible, because the browser runs the compiled code: only the
+  [strings of the markup](#build) are read at runtime.
 - Watching directories on macOS isn't possible without polling, because the JDK watcher polls there: changes show up with a delay.
 - More than a few tabs on one origin isn't possible, because each tab holds one of the 6 HTTP/1.1 connections a browser opens per origin.
 - Network access isn't possible by default, because the server binds to `127.0.0.1` and rejects any `Host` other than the loopback names and the bind
@@ -158,7 +165,7 @@ Linking the client is most of a build that changes it. A style edit of a compone
   is. `--toolchain-cache` overrides the default.
 - Relying on a stable compiler interface isn't possible, because the Kotlin Build Tools API is experimental. The dependency is pinned in
   `builder/module.yaml` and has to follow the Kotlin version of `kotlin.module-template.yaml`.
-- Keeping the page state across edits of Kotlin, markup or script isn't possible, because the output is reloaded as a whole.
+- Keeping the page state across edits of Kotlin, markup or script isn't possible, because the page reloads.
 - Seeing a change of the `dependencies:` or settings flags of a module isn't possible without restarting the server, which reads the module graph once.
 - Following symlinks out of a served root isn't possible, because every path is checked against the real path of its root.
 - Old browsers aren't supported, because the client targets Baseline early 2025 (ES modules, `EventSource`, the Popover API) and has no fallback.

@@ -4,7 +4,8 @@ package io.github.ayfri.lithe.compiler
  * [constants] are the names of the `const val` declarations the module sees, which style blocks inline. [module] keeps the scope classes of two modules
  * apart when their components have the same path. [states] is the variables of the `.kt` files that bindings can write. Without [comments] the HTML
  * comments of the markup are left out of the page. [sourceMaps] tells where the generated Kotlin comes from, which slows the compilation. [components]
- * is the [componentIndex] of the build, without which no component receives other attributes than its props.
+ * is the [componentIndex] of the build, without which no component receives other attributes than its props. With [devLiterals] the Kotlin reads the
+ * texts and attribute values of the markup from tables given at runtime, so an edit of them alone leaves it as it was.
  */
 class CompileOptions(
 	val constants: Set<String> = emptySet(),
@@ -13,13 +14,17 @@ class CompileOptions(
 	val comments: Boolean = true,
 	val sourceMaps: Boolean = false,
 	val components: Map<String, ComponentProps?> = emptyMap(),
+	val devLiterals: Boolean = false,
 )
+
+/** The tables of the Kotlin of a component compiled with [CompileOptions.devLiterals]: [component] names them, each platform numbers its own. */
+class DevLiterals(val component: String, val js: List<String>, val jvm: List<String>)
 
 /**
  * The Kotlin of a component: [js] runs in the browser and [jvm] renders it at build time. [stylesheet] names the constant of [jvm] that holds the CSS,
  * and [css] is that CSS with each constant the Kotlin compiler inlines written `${NAME}`, both null without a style block. [inert] is null for a component
  * that needs the browser, and otherwise names the components it renders, see [inertUses]. [jsMap] and [jvmMap] tell where the lines of [js] and [jvm]
- * come from, null without source maps.
+ * come from, null without source maps. [literals] is null unless the options ask for them.
  */
 class CompiledComponent(
 	val js: String,
@@ -29,6 +34,7 @@ class CompiledComponent(
 	val inert: Set<String>?,
 	val jsMap: SourceMap?,
 	val jvmMap: SourceMap?,
+	val literals: DevLiterals?,
 )
 
 /** [component] is null when [diagnostics] holds an error, warnings alone don't stop the compilation. */
@@ -58,12 +64,17 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
 	if (stylesheet != null) lintStyles(source, file.markup, stylesheet, diagnostics)
 
+	val component = "${options.module}/${source.id}".takeIf { options.devLiterals }
 	val (js, jvm) = listOf(Platform.Js, Platform.Jvm).map {
-		val code = Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics, options.sourceMaps).emit()
-		if (options.sourceMaps) mapped(code, source) else code to null
+		val emitter = Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics, options.sourceMaps, component)
+		val code = emitter.emit()
+		(if (options.sourceMaps) mapped(code, source) else code to null) to emitter.literals
 	}
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
 	val inert = inertUses(file, script, stylesheet)
 	val styles = stylesheet?.let { stylesName(source) }
-	return CompileResult(diagnostics.list, CompiledComponent(js.first, jvm.first, styles, stylesheet?.css, inert, js.second, jvm.second))
+	val (jsCode, jsMap) = js.first
+	val (jvmCode, jvmMap) = jvm.first
+	val literals = component?.let { DevLiterals(it, js.second, jvm.second) }
+	return CompileResult(diagnostics.list, CompiledComponent(jsCode, jvmCode, styles, stylesheet?.css, inert, jsMap, jvmMap, literals))
 }

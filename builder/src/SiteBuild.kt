@@ -1,6 +1,7 @@
 package io.github.ayfri.lithe.builder
 
 import io.github.ayfri.lithe.compiler.CompiledComponent
+import io.github.ayfri.lithe.compiler.DevLiterals
 import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.SourceMap
 import io.github.ayfri.lithe.compiler.compile
@@ -8,6 +9,7 @@ import io.github.ayfri.lithe.workspace.KotlinModule
 import io.github.ayfri.lithe.workspace.LitheModules
 import io.github.ayfri.lithe.workspace.filesUnder
 import io.github.ayfri.lithe.workspace.loadModules
+import java.io.DataOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
@@ -18,6 +20,7 @@ import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
+import kotlin.io.path.outputStream
 import kotlin.io.path.readBytes
 import kotlin.io.path.readText
 import kotlin.io.path.relativeTo
@@ -36,7 +39,8 @@ private val ASSETS = setOf("avif", "css", "gif", "ico", "jpeg", "jpg", "otf", "p
  * comments of their markup are left out of the page. With [sourceMaps], the errors of the Kotlin compiler point at the `.lithe` files.
  *
  * A [release] build links and minifies the client into one file. A development one links one file per module, and keeps both compilers loaded to compile
- * only what changed in the next build, so it runs many times and ends with [destroy].
+ * only what changed in the next build, so it runs many times and ends with [destroy]. Its Kotlin reads the texts and attribute values of the markup from
+ * [DevLiterals] tables, written in the page and given to the render, so an edit of them alone compiles nothing.
  */
 class SiteBuild(
 	moduleDir: Path,
@@ -45,7 +49,7 @@ class SiteBuild(
 	mavenCache: Path,
 	private val comments: Boolean = true,
 	private val sourceMaps: Boolean = false,
-	release: Boolean = true,
+	private val release: Boolean = true,
 ) : Build {
 	private val modules = loadModules(moduleDir)
 	private val app = modules.last()
@@ -127,7 +131,7 @@ class SiteBuild(
 			generate(jsSources, "js", component.js, component.jsMap)
 		}
 		write(jvmSources, app, "jvm/LitheServer.kt", server(components))
-		write(jsSources, app, "js/LitheClient.kt", CLIENT)
+		write(jsSources, app, "js/LitheClient.kt", clientMain())
 		/** What a removed or renamed component left. */
 		for (file in filesUnder(generated)) if (file !in written) Files.delete(file)
 
@@ -137,8 +141,11 @@ class SiteBuild(
 		/** The client builds while the JVM output compiles and renders the page, since neither needs the other. */
 		var linked: Result<BuildResult>? = null
 		val linker = if (static) null else thread { linked = runCatching(client::run) }
+		val literals = components.mapNotNull { it.compiled.literals }
+		val serverArguments = mutableListOf("$render", "$template")
+		if (!release) serverArguments += "${render.resolve("literals.bin").also { writeTables(it, literals) }}"
 		val rendered = try {
-			server.run("LitheServerKt", "$render", "$template")
+			server.run("LitheServerKt", *serverArguments.toTypedArray())
 		} finally {
 			linker?.join()
 		}
@@ -150,7 +157,7 @@ class SiteBuild(
 		}
 		val link = linked!!.getOrThrow()
 		log.appendLine(link.log)
-		return if (link.ok) page(render, client.output) else null
+		return if (link.ok) page(render, client.output, literals) else null
 	}
 
 	private data class Component(val module: KotlinModule, val source: LitheSource, val compiled: CompiledComponent)
@@ -174,7 +181,9 @@ class SiteBuild(
 	/** Compiles every `.lithe` file of the modules, on every core, or null with every error in the build log. */
 	context(log: StringBuilder)
 	private fun components(project: LitheModules): List<Component>? {
-		val results = project.sources.parallelStream().map { it to compile(it.source, project.options(it.module, comments, sourceMaps)) }.toList()
+		val results = project.sources.parallelStream().map {
+			it to compile(it.source, project.options(it.module, comments, sourceMaps, devLiterals = !release))
+		}.toList()
 		for ((entry, result) in results) for (diagnostic in result.diagnostics) log.appendLine(logPath(entry.module, "$diagnostic"))
 		return results.mapNotNull { (entry, result) -> result.component?.let { Component(entry.module, entry.source, it) } }
 			.takeIf { it.size == results.size }
@@ -182,24 +191,38 @@ class SiteBuild(
 
 	/**
 	 * The JVM entry point: writes the rendered app, its head elements, the template without the ones they replace and the stylesheet of every component,
-	 * sorted by path, into the folder it is given.
+	 * sorted by path, into the folder it is given. A development one reads the literal tables of its third argument first.
 	 */
 	private fun server(components: List<Component>): String {
 		val styles = components.sortedBy { "${it.module.name}/${it.source.id}" }.mapNotNull { component ->
 			component.compiled.stylesheet?.let { name -> listOf(component.source.packageName, name).filter { it.isNotEmpty() }.joinToString(".") }
 		}
+		val imports = listOfNotNull("io.github.ayfri.lithe.loadDevLiterals".takeIf { !release }, "io.github.ayfri.lithe.renderPage", "java.io.File")
+		val load = if (release) "" else "\n|\tloadDevLiterals(args[2])"
 		return """
-			import io.github.ayfri.lithe.renderPage
-			import java.io.File
+			|${imports.joinToString("\n|") { "import $it" }}
+			|
+			|fun main(args: Array<String>) {$load
+			|	val page = renderPage { App() }
+			|	File(args[0], "app.html").writeText(page.body)
+			|	File(args[0], "head.html").writeText(page.head)
+			|	File(args[0], "template.html").writeText(page.removeReplaced(File(args[1]).readText()))
+			|	File(args[0], "app.css").writeText(listOf<String>(${styles.joinToString()}).joinToString(""))
+			|}
+		""".trimMargin()
+	}
 
-			fun main(args: Array<String>) {
-				val page = renderPage { App() }
-				File(args[0], "app.html").writeText(page.body)
-				File(args[0], "head.html").writeText(page.head)
-				File(args[0], "template.html").writeText(page.removeReplaced(File(args[1]).readText()))
-				File(args[0], "app.css").writeText(listOf<String>(${styles.joinToString()}).joinToString(""))
-			}
-		""".trimIndent()
+	/** The JavaScript entry point, which hydrates the page. A development one reads the literal tables the page holds first. */
+	private fun clientMain(): String {
+		val load = if (release) "" else "\n|\tloadDevLiterals()"
+		val imports = listOfNotNull("io.github.ayfri.lithe.hydrate", "io.github.ayfri.lithe.loadDevLiterals".takeIf { !release }, "web.dom.document")
+		return """
+			|${imports.joinToString("\n|") { "import $it" }}
+			|
+			|fun main() {$load
+			|	hydrate(document.querySelector("#app")!!) { App() }
+			|}
+		""".trimMargin()
 	}
 
 	/**
@@ -207,7 +230,7 @@ class SiteBuild(
 	 * written, so a page loading meanwhile finds every file and a style edit changes `app.css` alone. Returns those files, with [dist] itself when one
 	 * left.
 	 */
-	private fun page(render: Path, script: Path?): Set<Path> {
+	private fun page(render: Path, script: Path?, literals: List<DevLiterals> = emptyList()): Set<Path> {
 		val files = LinkedHashMap<Path, ByteArray>()
 		for (file in filesUnder(resources)) files[dist.resolve(file.relativeTo(resources))] = file.readBytes()
 		if (script != null) for (file in filesUnder(script)) if (file.extension == "mjs") files[dist.resolve(file.fileName)] = file.readBytes()
@@ -219,7 +242,12 @@ class SiteBuild(
 		val template = render.resolve("template.html").readText()
 		val end = template.indexOf("</head>")
 		/** The placeholder is only replaced after the head, whose elements can hold any text. */
-		val body = template.substring(end).replace(APP, render.resolve("app.html").readText())
+		var body = template.substring(end).replace(APP, render.resolve("app.html").readText())
+		if (literals.isNotEmpty()) {
+			/** Past the app, which hydration walks, and out of the head, where a `<head>` block could take it for one of its scripts. */
+			val last = body.lastIndexOf("</body>").takeIf { it >= 0 } ?: body.length
+			body = body.substring(0, last) + "<script type=\"application/json\" id=\"lithe-literals\">${json(literals)}</script>\n" + body.substring(last)
+		}
 		files[dist.resolve("index.html")] = (template.substring(0, end) + render.resolve("head.html").readText() + links + body).encodeToByteArray()
 
 		/** Compared as text, so a file renamed in another case is written anew on Windows. */
@@ -236,15 +264,37 @@ class SiteBuild(
 	private companion object {
 		/** Where the template gets the rendered app, its parent is the element the client hydrates and has the id `app`. */
 		const val APP = "{{lithe.app}}"
-		val CLIENT = """
-			import io.github.ayfri.lithe.hydrate
-			import web.dom.document
-
-			fun main() {
-				hydrate(document.querySelector("#app")!!) { App() }
-			}
-		""".trimIndent()
 	}
+}
+
+/** The format `loadDevLiterals` reads on the JVM. */
+private fun writeTables(file: Path, tables: List<DevLiterals>) = DataOutputStream(file.outputStream().buffered()).use { output ->
+	fun string(value: String) {
+		val bytes = value.encodeToByteArray()
+		output.writeInt(bytes.size)
+		output.write(bytes)
+	}
+	output.writeInt(tables.size)
+	for (table in tables) {
+		string(table.component)
+		output.writeInt(table.jvm.size)
+		table.jvm.forEach(::string)
+	}
+}
+
+/** The tables of the browser as the JSON object `loadDevLiterals` reads, without a `<`, which could end the script element that holds it. */
+private fun json(tables: List<DevLiterals>): String = tables.joinToString(",", "{", "}") { table ->
+	"${jsonString(table.component)}:${table.js.joinToString(",", "[", "]", transform = ::jsonString)}"
+}
+
+private fun jsonString(value: String) = buildString {
+	append('"')
+	for (char in value) when {
+		char == '"' || char == '\\' -> append('\\').append(char)
+		char < ' ' || char == '<' -> append("\\u").append(char.code.toString(16).padStart(4, '0'))
+		else -> append(char)
+	}
+	append('"')
 }
 
 private val FUNCTION = Regex("\\bfun\\s+(?:<[^>]*>\\s*)?(?:[\\w.]+\\.)?([A-Za-z_]\\w*)\\s*\\(")
