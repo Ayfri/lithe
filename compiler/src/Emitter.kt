@@ -1,6 +1,5 @@
 package io.github.ayfri.lithe.compiler
 
-import java.util.Collections
 import java.util.IdentityHashMap
 
 /** [Js] runs in the browser and holds everything, [Jvm] renders pages at build time without the browser-only code. */
@@ -42,8 +41,8 @@ internal class Emitter(
 	private var selecting = false
 	private var selectors = 0
 
-	/** The outermost elements of the markup, which carry the custom properties of the style block. */
-	private val roots: MutableSet<ElementNode> = Collections.newSetFromMap(IdentityHashMap())
+	/** The outermost elements of the markup that carry custom properties of the style block, with the ones each carries. */
+	private val roots = IdentityHashMap<ElementNode, List<CssVariable>>()
 
 	/** Inside `<head>`, where every element is built on its own and no style applies. */
 	private var inHead = false
@@ -56,7 +55,7 @@ internal class Emitter(
 
 	/** The Kotlin file, with the marks of [mapped] when it has source maps. */
 	fun emit(): String {
-		if (stylesheet?.variables?.isNotEmpty() == true) findRoots(file.markup)
+		if (stylesheet?.variables?.isNotEmpty() == true) findRoots(stylesheet.variables)
 		if (platform == Platform.Jvm) stylesheet?.let(::styles)
 		component()
 		val body = writer.toString()
@@ -167,11 +166,41 @@ internal class Emitter(
 		inHead = false
 	}
 
-	private fun findRoots(nodes: List<Node>) {
-		for (node in nodes) {
-			if (node is HeadNode) continue
-			if (node !is ElementNode) node.withChildren { it.also(::findRoots) }
-			else if (node.tag !in UNRENDERED) roots += node
+	/**
+	 * Gives each outermost element the custom properties its content reads. A property goes to every one of them when what reads it can't be told from the
+	 * markup: classes or ids set by code, or an element of a `@fun`, which renders away from where it is written.
+	 */
+	private fun findRoots(variables: List<CssVariable>) {
+		val outermost = ArrayList<ElementNode>()
+		val inFunctions = ArrayList<ElementNode>()
+		fun collect(nodes: List<Node>, inElement: Boolean, inFunction: Boolean) {
+			for (node in nodes) {
+				if (node is HeadNode) continue
+				if (node is ElementNode) {
+					if (!inElement && node.tag !in UNRENDERED) outermost += node
+					if (inFunction) inFunctions += node
+				}
+				node.withChildren { it.also { children -> collect(children, inElement || node is ElementNode, inFunction || node is FunNode) } }
+			}
+		}
+		collect(file.markup, inElement = false, inFunction = false)
+
+		val changesClasses by lazy { CLASS_CHANGE.containsMatchIn(source.content) }
+		val changesIds by lazy { ID_CHANGE.containsMatchIn(source.content) }
+		val targeted = variables.associateWith { variable ->
+			variable.subjects?.takeUnless { subjects ->
+				subjects.any { it.classes.isNotEmpty() && changesClasses || it.ids.isNotEmpty() && changesIds || inFunctions.any(it::matches) }
+			}
+		}
+		fun holds(node: Node, subjects: List<SelectorTarget>): Boolean {
+			if (node is ElementNode && subjects.any { it.matches(node) }) return true
+			var found = false
+			node.withChildren { children -> children.also { found = found || it.any { child -> holds(child, subjects) } } }
+			return found
+		}
+		for (element in outermost) {
+			val carried = variables.filter { variable -> targeted.getValue(variable)?.let { holds(element, it) } != false }
+			if (carried.isNotEmpty()) roots[element] = carried
 		}
 	}
 
@@ -741,8 +770,8 @@ internal class Emitter(
 	/** The `styleEntry` calls of `style={...}` and of the custom properties of the style block. */
 	private fun styleDeclarations(element: ElementNode): List<String> {
 		val declarations = element.attributes.filterIsInstance<StyleAttr>().flatMap(::styleEntries)
-		if (element !in roots) return declarations
-		return declarations + stylesheet!!.variables.map { variable ->
+		val carried = roots[element] ?: return declarations
+		return declarations + carried.map { variable ->
 			val single = (variable.parts.singleOrNull() as? VariablePart.Value)?.value
 			val value = if (single != null) variableValue(single) else variable.parts.joinToString("", "\"", "\"") { part ->
 				when (part) {
@@ -978,6 +1007,9 @@ internal class Emitter(
 		val RUNTIME_NAMES = listOf("state", "derived", "ref", "on", "untracked", "onDispose")
 		val BROWSER_NAMES = listOf("mount", "effect")
 		val NAMED_ARGUMENT = Regex("^\\s*[A-Za-z_]\\w*\\s*=(?!=)")
+
+		/** Code that gives an element an id while the page runs. */
+		val ID_CHANGE = Regex("\\.id\\s*=(?!=)")
 
 		/** A branch that checks one type, with or without a guard: `is Circle`, `is List<*> if x`. */
 		val IS_BRANCH = Regex("^is\\s+([\\w.]+(?:<[^,]*>)?\\??)\\s*(?:if\\b[\\s\\S]*)?$")

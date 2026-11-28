@@ -216,7 +216,10 @@ dynamic or spread attributes.
 
 A value that reads only `const val` names (declared in a `.kt` file of the build) is inlined by the Kotlin compiler in the stylesheet constant. Any other
 value becomes a custom property holding its whole token (`${progress * 100}%`, or the whole `url(...)`), set on the outermost elements of the component that
-render something. A runtime value in a selector, an at-rule, a property name, a CSS string or `<style global>` is an error. The output is minified.
+render something and may hold what reads it: an element the last compound of a selector of the rule can match, by the test that gives elements the scope
+class. Every outermost element gets it when that isn't known: for a nested rule, a rule in an at-rule, a selector with `:global` or `&`, a selector with a
+class or id in a file whose Kotlin sets classes (`classList`, `className`) or ids, or one that can match an element of a `@fun`. A runtime value in a
+selector, an at-rule, a property name, a CSS string or `<style global>` is an error. The output is minified.
 
 ## Static HTML
 

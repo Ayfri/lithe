@@ -823,9 +823,10 @@ text glued to it (`${progress * 100}%` is one value). Several expressions in one
 </style>
 ```
 
-Each value becomes a CSS custom property: the static stylesheet reads it with `var()`, and the component's root elements carry its value in their `style`
-attribute, which the runtime updates when the state changes. Custom properties inherit, so every element of the component sees them, and no style code is
-generated.
+Each value becomes a CSS custom property: the static stylesheet reads it with `var()`, and the component's root elements that hold an element the rule
+styles carry its value in their `style` attribute, which the runtime updates when the state changes. Custom properties inherit, so the styled elements see
+it, and no style code is generated. When the markup can't tell what a rule styles, every root element carries the value: a nested rule, a rule in an
+at-rule, `:global(...)`, a class or id the Kotlin of the file may set, or an element of a `@fun`.
 
 ```css
 .bar.l-x7{background:var(--l-x7-0)}.bar.l-x7 span.l-x7{width:var(--l-x7-1)}
