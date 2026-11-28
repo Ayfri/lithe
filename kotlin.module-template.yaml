@@ -1,3 +1,7 @@
 settings:
   kotlin:
     version: 2.4.21
+  # The coordinates of the modules that enable their publication.
+  publishing:
+    group: io.github.ayfri.lithe
+    version: 0.1.0-SNAPSHOT

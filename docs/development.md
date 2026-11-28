@@ -13,6 +13,7 @@ toolchain and a JDK into the user cache. `kotlin.module-template.yaml` sets the 
 | `./kotlin build -m hello -v release`      | Link the `hello` example, see [Browser target](runtime.md#browser-target). |
 | `./kotlin run -m devserver -- --module examples/todo` | Serve `todo` with live reload, see [Dev server](dev-server.md). |
 | `./kotlin run -m devserver -- --module examples/tasks` | Serve the task app. |
+| `./kotlin publish mavenLocal`             | Publish the library modules to the local Maven repository, see [Publishing](#publishing). |
 | `./kotlin show modules`                   | List the modules.                       |
 | `./kotlin show dependencies --module=runtime` | Print the resolved dependency graph. |
 
@@ -124,6 +125,12 @@ incrementally in its own folder.
 
 The release link is most of a build. The JVM output compiles and renders the page while the client compiles, links and is minified. A `cli` run starts a
 new JVM, which compiles cold what changed: [Benchmarks](benchmarks.md#site-builds) has the times.
+
+## Publishing
+
+`runtime`, `runtime-compose` and `compiler` enable their publication, as `io.github.ayfri.lithe:<module>:0.1.0-SNAPSHOT`: the group and the version are in
+`kotlin.module-template.yaml`. `./kotlin publish mavenLocal` writes them to `~/.m2/repository` with their Gradle module metadata, so a Gradle project
+resolves their JVM and JavaScript variants. No module is published to a remote repository.
 
 ## End to end tests
 

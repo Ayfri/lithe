@@ -12,5 +12,12 @@ dependencies:
 dependencies@js:
   - org.jetbrains.compose.html:html-core:1.12.1: exported
 
+repositories:
+  - id: mavenLocal
+    url: mavenLocal
+    publish: true
+
 settings:
   compose: enabled
+  publishing:
+    enabled: true
