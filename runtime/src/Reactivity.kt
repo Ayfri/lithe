@@ -241,6 +241,51 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 	private class Failure(val error: Throwable)
 }
 
+/**
+ * Whether a key is the value [source] gives, one signal per key that is read: a change only runs the readers of the old and the new key, so selecting a
+ * row of a `@for` leaves the bindings of the other rows alone. The compiler writes `selected == row.id` in a keyed `@for` as a call of it.
+ */
+class Selector internal constructor(source: () -> Any?) {
+	private val choices = HashMap<Any?, Choice>()
+	private var current: Any? = null
+
+	init {
+		/** Created before the list, so a flush brings it up to date before the rows read it. */
+		Effect {
+			val next = source()
+			if (next != current) {
+				choices[current]?.choose(false)
+				choices[next]?.choose(true)
+				current = next
+			}
+		}
+	}
+
+	operator fun invoke(key: Any?): Boolean {
+		/** A read nothing follows would keep its signal for good. */
+		if (reactive.tracking == null) return key == current
+		return choices.getOrPut(key) { Choice(choices, key, key == current) }.value
+	}
+}
+
+/** The signal of one key of a [Selector], which leaves it once nothing reads it. */
+private class Choice(private val choices: HashMap<Any?, Choice>, private val key: Any?, private var chosen: Boolean) : Signal<Boolean>() {
+	override val value: Boolean
+		get() {
+			subscribe()
+			return chosen
+		}
+
+	fun choose(next: Boolean) {
+		chosen = next
+		forEachReader { it.invalidate(DIRTY) }
+	}
+
+	override fun release() {
+		choices.remove(key)
+	}
+}
+
 /** Something that reads signals and has to react when they change. */
 internal interface Reaction {
 	var status: Int

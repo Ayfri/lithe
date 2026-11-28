@@ -11,6 +11,9 @@ fun <T> ref(): State<T?> = State(null)
 /** A value computed from state: `val doubled by derived { count * 2 }`. */
 fun <T> derived(compute: () -> T): Derived<T> = Derived(compute)
 
+/** A [Selector] of the value [source] gives, which compiled `@for` blocks create for the rows. */
+fun keySelector(source: () -> Any?): Selector = Selector(source)
+
 /** Marks a prop that receives markup: `prop val row: @Markup (User) -> Unit`. The compiler turns each parameter into an accessor. */
 @Target(AnnotationTarget.TYPE)
 @Retention(AnnotationRetention.SOURCE)

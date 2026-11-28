@@ -188,6 +188,10 @@ fun Counter(
   redeclares it with the type of its `is` condition, or without `null` after a `null` branch.
 - `@fun` is a local function whose parameters are accessors. Kotlin local functions only see what is above them, so each one is written as early as what it
   reads allows.
+- In a keyed `@for` whose key is a member of the item (`key = row.id`), a row never changes its key. A text that only reads it, with constants and
+  operators, is written once. In the JavaScript output, a comparison of the key with a delegated name (`selected == row.id`) in a text or an element
+  attribute is a call of a `keySelector` declared before the `Each`: a change of `selected` then only runs the bindings of the old and the new row. The
+  comparison stays as written in a lambda, in an event handler, which can run before the selector follows a write, and as part of a larger operand.
 - `@for` is an `Each` over `loopItems(items)`, and each name of the pattern is a delegate of the item accessor. With an `@else`, the list goes in a
   local `__list0` that a `Choose` tests and the `Each` reads: derived in the browser, a plain `val` in the JVM output so the expression runs once.
 - `@key` is a `Key` over its value, and `@val` a `val name by derived { value }`.

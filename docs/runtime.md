@@ -19,6 +19,8 @@ A component function runs once. What can change is a lambda, which the browser r
   the parent passes changes.
 - `mount { }` (JS) runs a block once the component is in the page. `effect { }` (JS) runs it after the first render and again whenever something it read
   changes.
+- `keySelector { }` tells whether a key is the value its block gives, and a change only runs the readers of the old and the new key. The compiler writes
+  it for the [rows of a `@for`](compiler.md#generated-code) that compare their key with a value.
 - `untracked { }` runs a block without following what it reads, so a change of those values doesn't run the effect again.
 - `onDispose { }` registers a cleanup: it runs when the component, the `mount` block or the element of a `@mount` block leaves the page, and in an
   `effect` also before the next run. Called outside of all of them, it throws.

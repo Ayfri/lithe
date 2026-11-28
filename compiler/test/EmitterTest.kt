@@ -796,6 +796,77 @@ class EmitterTest {
 	}
 
 	@Test
+	fun aTextThatOnlyReadsTheKeyOfARowIsWrittenOnce() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				var rows by state(listOf<Row>())
+				var offset by state(0)
+			</script>
+
+			@for (row in rows, key = row.id) {
+				<li data-id={row.id}>{row.id} {row.label}</li>
+				<li>#{row.id}</li>
+				<li>{row.id + offset} {row.id.toString()}</li>
+				<b>{row.id.hashCode()}</b>
+				@val row = rows.first()
+				<li>{row.id}</li>
+			}
+			@for (row in rows, key = row.id + offset) { <p>{row.id}</p> }
+			@for (row in rows) { <p>{row.id}</p> }
+			""",
+		)
+		val js = component.js
+		/** Hydration only repairs the attributes it follows. */
+		assertContains(js, "attr(\"data-id\") { textOrNull(row.id) }")
+		assertContains(js, "Text { \"\${textOf(row.id)} \${textOf(row.label)}\" }")
+		assertContains(js, "Text(\"#\${textOf(row.id)}\")")
+		assertContains(js, "Text { \"\${textOf(row.id + offset)} \${textOf(row.id.toString())}\" }")
+		assertContains(js, "Text { textOf(row.id.hashCode()) }")
+		/** The same read after a `@val` of the name, a key that isn't a member of the item and no key. */
+		assertEquals(3, Regex("Text \\{ textOf\\(row\\.id\\) \\}").findAll(js).count())
+	}
+
+	@Test
+	fun aComparisonWithTheRowKeyGoesThroughTheSelectorOfTheLoop() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				var rows by state(listOf<Row>())
+				var selected by state(0)
+				var other by state(0)
+				fun pick(id: Int) {}
+			</script>
+
+			@for (row in rows, key = row.id) {
+				<tr class={"row", "danger" on (selected == row.id)} aria-current={row.id == selected && other > 0} @click={if (selected == row.id) pick(row.id)}>
+					<td data-a={other + selected == row.id} data-b={listOf(1).any { selected -> selected == row.id }}>{selected == row.id}</td>
+					<td>{"(selected == row.id)"}</td>
+				</tr>
+				@val other = row.id
+				<tr title={other == row.id}></tr>
+			}
+			""",
+		)
+		val js = component.js
+		assertContains(js, "\tval __selector0 = keySelector { selected }\n\t")
+		/** `other` is only compared after a `@val` declares it again, so it gets no selector. */
+		assertEquals(1, Regex("keySelector \\{").findAll(js).count())
+		assertContains(js, "\"danger\" on (__selector0(row.id))")
+		assertContains(js, "__selector0(row.id) && other > 0")
+		assertContains(js, "Text { textOf(__selector0(row.id)) }")
+		/** Text, an event handler, which runs before the selector follows a write, a part of an operand, and names declared again. */
+		for (kept in listOf(
+			"\"(selected == row.id)\"", "if (selected == row.id) pick(row.id)", "other + selected == row.id", "selected -> selected == row.id",
+			"other == row.id",
+		)) {
+			assertContains(js, kept)
+		}
+		assertFalse("keySelector" in component.jvm)
+		assertContains(component.jvm, "\"danger\" on (selected == row.id)")
+	}
+
+	@Test
 	fun componentsGetPropsCallbacksAndChildren() {
 		val component = compiled(
 			"""
