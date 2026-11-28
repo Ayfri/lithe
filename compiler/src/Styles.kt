@@ -257,7 +257,8 @@ internal class StyleCompiler(
 		if (rest.isEmpty()) return globals.toString()
 		val pseudo = PSEUDO.find(rest)?.range?.first ?: rest.length
 		val head = rest.take(pseudo)
-		targets += target(head)
+		/** `:root` is the element of the page, which no component writes, so a scoped selector with it never applies. */
+		targets += if (ROOT.containsMatchIn(rest)) SelectorTarget("html", emptyList(), emptyList()) else target(head)
 		return "$head.$scope$globals${rest.substring(pseudo)}"
 	}
 
@@ -329,6 +330,7 @@ internal class StyleCompiler(
 		val COMMA_SPACES = Regex(" ?, ?")
 		val NAMES = Regex("(?<![\\w.\"'])[A-Za-z_]\\w*|(?<=\\.)[A-Za-z_]\\w*")
 		val PSEUDO = Regex("(?<!\\\\):")
+		val ROOT = Regex("(?<!\\\\):root(?![\\w-])", RegexOption.IGNORE_CASE)
 		val ATTRIBUTE_SELECTOR = Regex("\\[[^\\]]*]")
 		val TAG = Regex("[A-Za-z][\\w-]*")
 		val CLASS = Regex("\\.([\\w-]+)")

@@ -79,7 +79,10 @@ class LintsTest {
 	@Test
 	fun selectorsThatMatchNoElementWarn() {
 		assertEquals(
-			listOf("2:1: warning: the selector `.card p` matches no element of this component, `:global(...)` reaches the elements it doesn't write"),
+			listOf(
+				"2:1: warning: the selector `.card p` matches no element of this component, `:global(...)` or a `<style global>` block reaches the elements " +
+					"it doesn't write",
+			),
 			warnings("<div class=\"card\"></div>\n<style>\n.card, /* , */ .card p { color: red }\n</style>").map { it.replaceFirst("3:", "2:").replace(Regex("^2:\\d+:"), "2:1:") },
 		)
 		assertEquals(
@@ -89,6 +92,10 @@ class LintsTest {
 					"@media (width > 1px) { [data-x=\",\"] b { a: b } }\n.a\n\t.b { a: b }\n</style>",
 			),
 		)
+		/** The page is never an element of a component: its rules go in `<style global>`, which nothing reports. */
+		val page = ":root { a: b }\nhtml { a: b }\nbody > main { a: b }\nmain:root:hover { a: b }"
+		assertEquals(listOf(":root", "html", "body > main", "main:root:hover"), unmatched("<main></main>\n<style>\n$page\n</style>"))
+		assertEquals(emptyList(), unmatched("<main></main>\n<style global>\n$page\n</style>"))
 		/** The class of a component tag goes to the component, whose elements the style doesn't scope. */
 		assertEquals(listOf(".primary"), unmatched("<Button class=\"primary\" />\n<style>\n.primary { a: b }\n</style>"))
 	}

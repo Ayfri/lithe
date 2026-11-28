@@ -55,7 +55,8 @@ internal fun lintStyles(source: LitheSource, markup: List<Node>, stylesheet: Sty
 	for (selector in stylesheet.selectors) {
 		if (selector.targets.all { target -> elements.any(target::matches) || added(target) }) continue
 		val written = source.content.substring(selector.span.start, selector.span.end).replace(WHITESPACE, " ")
-		val message = "the selector `$written` matches no element of this component, `:global(...)` reaches the elements it doesn't write"
+		val message = "the selector `$written` matches no element of this component, `:global(...)` or a `<style global>` block reaches the elements it " +
+			"doesn't write"
 		diagnostics.warning(selector.span, message, DiagnosticCode.UnusedSelector)
 	}
 }
