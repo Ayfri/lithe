@@ -64,6 +64,16 @@ class ListsTest : ExampleTest("examples/features/lists") {
 	@Test
 	fun rowsOfEveryShapeFollowReorders() = loadedPage { assertEquals("ok", reorder(600)) }
 
+	/** Chrome has `moveBefore`, which keeps the focus of a node it moves. */
+	@Test
+	fun aRowThatMovesKeepsItsFocus() = loadedPage {
+		eval("(() => { const row = document.querySelector('#components li'); row.tabIndex = 0; row.focus() })()")
+		for (order in listOf("2 3 4 5 1", "1 5 4 3 2", "5 4 1 3 2")) {
+			eval("(() => { const input = document.querySelector('#order'); input.value = '$order'; input.dispatchEvent(new Event('input')) })()")
+			assertEquals("1 $order", string("document.activeElement.dataset.key + ' ' + [...document.querySelectorAll('#components li')].map(row => row.dataset.key).join(' ')"))
+		}
+	}
+
 	@Test
 	fun aDuplicateKeyIsReportedAndLeavesTheListAsItWas() = loadedPage {
 		type("#order", "3 1 2")

@@ -5,6 +5,12 @@ import web.dom.Element
 import web.dom.Node
 
 /**
+ * `moveBefore` keeps what a node holds while it moves, its focus, selection, animations or a loading `<iframe>`, which `insertBefore` loses. It only
+ * moves a node within the document it is in, which a row staying in its parent always does. Safari lacks it.
+ */
+private val MOVE: String = if (js("'moveBefore' in Element.prototype").unsafeCast<Boolean>()) "moveBefore" else "insertBefore"
+
+/**
  * The rows of a `@for` between [start] and its end anchor. A row is the range of nodes from its first to its last one, without anchors of its own:
  * whatever can change inside it sits between anchors that stay, so those two nodes never change. Code that replaces them, like a library that swaps an
  * element for another, breaks the list.
@@ -117,8 +123,8 @@ internal class EachBlock<T>(
 	private fun remove(row: Row<T>) = forEachNode(row) { it.unsafeCast<ChildNode>().remove() }
 
 	private fun move(row: Row<T>, before: Node) {
-		val parent = before.parentNode!!
-		forEachNode(row) { parent.insertBefore(it, before) }
+		val parent = before.parentNode!!.asDynamic()
+		forEachNode(row) { parent[MOVE](it, before) }
 	}
 
 	/** Calls [block] with each node of [row], which may take it elsewhere. */
