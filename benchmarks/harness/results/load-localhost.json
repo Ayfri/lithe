@@ -2,17 +2,17 @@
 	"cpu": "AMD Ryzen 5 3600 6-Core Processor",
 	"threads": 12,
 	"memory": "32 GB",
-	"date": "2026-11-27",
+	"date": "2026-11-28",
 	"browser": "Chrome/158.0.8127.89",
 	"network": "localhost",
 	"builds": [
 		{
 			"build": "lithe",
-			"raw": 57570,
-			"gzip": 19408,
-			"brotli": 17183,
+			"raw": 55522,
+			"gzip": 19045,
+			"brotli": 16885,
 			"css": 212,
-			"html": 766
+			"html": 749
 		},
 		{
 			"build": "svelte",
@@ -36,21 +36,21 @@
 			"build": "lithe",
 			"throttle": 1,
 			"script": {
-				"median": 9.8,
-				"min": 8.5,
-				"max": 13.6,
+				"median": 8.6,
+				"min": 7.1,
+				"max": 12.4,
 				"samples": 40
 			},
 			"ready": {
-				"median": 62.3,
-				"min": 55.2,
-				"max": 80.9,
+				"median": 58.9,
+				"min": 37.9,
+				"max": 79.9,
 				"samples": 40
 			},
 			"click": {
-				"median": 1.9,
-				"min": 1.3,
-				"max": 2.9,
+				"median": 1.4,
+				"min": 1.1,
+				"max": 2.1,
 				"samples": 40
 			}
 		},
@@ -59,20 +59,20 @@
 			"throttle": 1,
 			"script": {
 				"median": 9.2,
-				"min": 7.4,
-				"max": 12.8,
+				"min": 7.1,
+				"max": 13.2,
 				"samples": 40
 			},
 			"ready": {
-				"median": 61.9,
-				"min": 55.5,
-				"max": 81.5,
+				"median": 60.5,
+				"min": 50.6,
+				"max": 77.4,
 				"samples": 40
 			},
 			"click": {
-				"median": 1.6,
-				"min": 1.4,
-				"max": 2.9,
+				"median": 1.7,
+				"min": 1.3,
+				"max": 2.5,
 				"samples": 40
 			}
 		},
@@ -80,21 +80,21 @@
 			"build": "compose",
 			"throttle": 1,
 			"script": {
-				"median": 41.3,
-				"min": 34.7,
-				"max": 54.9,
+				"median": 39.1,
+				"min": 33.3,
+				"max": 56.8,
 				"samples": 40
 			},
 			"ready": {
-				"median": 98.6,
-				"min": 87.6,
-				"max": 123.3,
+				"median": 94,
+				"min": 80,
+				"max": 129.7,
 				"samples": 40
 			},
 			"click": {
-				"median": 12.4,
-				"min": 8.9,
-				"max": 17.3,
+				"median": 11.3,
+				"min": 9.1,
+				"max": 19.4,
 				"samples": 40
 			}
 		},
@@ -102,21 +102,21 @@
 			"build": "lithe",
 			"throttle": 4,
 			"script": {
-				"median": 58.6,
-				"min": 47.8,
-				"max": 76.3,
+				"median": 48.7,
+				"min": 41.8,
+				"max": 63.9,
 				"samples": 40
 			},
 			"ready": {
-				"median": 113.3,
-				"min": 101.6,
-				"max": 135.5,
+				"median": 101.2,
+				"min": 89.6,
+				"max": 273.3,
 				"samples": 40
 			},
 			"click": {
-				"median": 12.4,
-				"min": 10.4,
-				"max": 17.4,
+				"median": 9.5,
+				"min": 7.6,
+				"max": 13,
 				"samples": 40
 			}
 		},
@@ -124,21 +124,21 @@
 			"build": "svelte",
 			"throttle": 4,
 			"script": {
-				"median": 51.4,
-				"min": 44,
-				"max": 66.9,
+				"median": 47.5,
+				"min": 43.5,
+				"max": 66.6,
 				"samples": 40
 			},
 			"ready": {
-				"median": 106.8,
-				"min": 97.2,
-				"max": 125.3,
+				"median": 99.3,
+				"min": 90.6,
+				"max": 238.5,
 				"samples": 40
 			},
 			"click": {
-				"median": 12.9,
-				"min": 10.5,
-				"max": 15.8,
+				"median": 11.8,
+				"min": 9.4,
+				"max": 15.9,
 				"samples": 40
 			}
 		},
@@ -146,21 +146,21 @@
 			"build": "compose",
 			"throttle": 4,
 			"script": {
-				"median": 209.4,
-				"min": 188.2,
-				"max": 246.4,
+				"median": 187,
+				"min": 169.2,
+				"max": 223.1,
 				"samples": 40
 			},
 			"ready": {
-				"median": 423.7,
-				"min": 379.3,
-				"max": 496.9,
+				"median": 383,
+				"min": 366.7,
+				"max": 407.1,
 				"samples": 40
 			},
 			"click": {
-				"median": 67.4,
-				"min": 56.9,
-				"max": 75.9,
+				"median": 57.5,
+				"min": 53.3,
+				"max": 80.2,
 				"samples": 40
 			}
 		}

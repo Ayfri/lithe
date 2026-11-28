@@ -1,6 +1,5 @@
 package io.github.ayfri.lithe.compiler
 
-import java.util.Collections
 import java.util.IdentityHashMap
 
 /** [Js] runs in the browser and holds everything, [Jvm] renders pages at build time without the browser-only code. */
@@ -35,8 +34,15 @@ internal class Emitter(
 	/** The script `val`s that never change, so the markup that only reads them is written once. */
 	private val constants = Constants.declared(script)
 
-	/** The outermost elements of the markup, which carry the custom properties of the style block. */
-	private val roots: MutableSet<ElementNode> = Collections.newSetFromMap(IdentityHashMap())
+	/** The keys of the loops around the code being written, whose names aren't shadowed. */
+	private var rows = emptyList<RowKey>()
+
+	/** Set while the bindings of an element and texts are written, where a comparison with a row key goes through the selector of its loop. */
+	private var selecting = false
+	private var selectors = 0
+
+	/** The outermost elements of the markup that carry custom properties of the style block, with the ones each carries. */
+	private val roots = IdentityHashMap<ElementNode, List<CssVariable>>()
 
 	/** Inside `<head>`, where every element is built on its own and no style applies. */
 	private var inHead = false
@@ -49,7 +55,7 @@ internal class Emitter(
 
 	/** The Kotlin file, with the marks of [mapped] when it has source maps. */
 	fun emit(): String {
-		if (stylesheet?.variables?.isNotEmpty() == true) findRoots(file.markup)
+		if (stylesheet?.variables?.isNotEmpty() == true) findRoots(stylesheet.variables)
 		if (platform == Platform.Jvm) stylesheet?.let(::styles)
 		component()
 		val body = writer.toString()
@@ -160,29 +166,61 @@ internal class Emitter(
 		inHead = false
 	}
 
-	private fun findRoots(nodes: List<Node>) {
-		for (node in nodes) {
-			if (node is HeadNode) continue
-			if (node !is ElementNode) node.withChildren { it.also(::findRoots) }
-			else if (node.tag !in UNRENDERED) roots += node
+	/**
+	 * Gives each outermost element the custom properties its content reads. A property goes to every one of them when what reads it can't be told from the
+	 * markup: classes or ids set by code, or an element of a `@fun`, which renders away from where it is written.
+	 */
+	private fun findRoots(variables: List<CssVariable>) {
+		val outermost = ArrayList<ElementNode>()
+		val inFunctions = ArrayList<ElementNode>()
+		fun collect(nodes: List<Node>, inElement: Boolean, inFunction: Boolean) {
+			for (node in nodes) {
+				if (node is HeadNode) continue
+				if (node is ElementNode) {
+					if (!inElement && node.tag !in UNRENDERED) outermost += node
+					if (inFunction) inFunctions += node
+				}
+				node.withChildren { it.also { children -> collect(children, inElement || node is ElementNode, inFunction || node is FunNode) } }
+			}
+		}
+		collect(file.markup, inElement = false, inFunction = false)
+
+		val changesClasses by lazy { CLASS_CHANGE.containsMatchIn(source.content) }
+		val changesIds by lazy { ID_CHANGE.containsMatchIn(source.content) }
+		val targeted = variables.associateWith { variable ->
+			variable.subjects?.takeUnless { subjects ->
+				subjects.any { it.classes.isNotEmpty() && changesClasses || it.ids.isNotEmpty() && changesIds || inFunctions.any(it::matches) }
+			}
+		}
+		fun holds(node: Node, subjects: List<SelectorTarget>): Boolean {
+			if (node is ElementNode && subjects.any { it.matches(node) }) return true
+			var found = false
+			node.withChildren { children -> children.also { found = found || it.any { child -> holds(child, subjects) } } }
+			return found
+		}
+		for (element in outermost) {
+			val carried = variables.filter { variable -> targeted.getValue(variable)?.let { holds(element, it) } != false }
+			if (carried.isNotEmpty()) roots[element] = carried
 		}
 	}
 
 	/** The names a `@val` of the list declares go out of scope with it. */
 	private fun nodes(written: List<Node>) = withLocals(emptyList()) {
-		val list = hoisted(written)
-		var index = 0
-		while (index < list.size) {
-			val node = list[index]
-			if (node is TextNode || node is ExprNode) {
-				val run = list.subList(index, list.size).takeWhile { it is TextNode || it is ExprNode }
-				writer.from(node.span.start) { text(run) }
-				index += run.size
-			} else {
-				writer.from(node.span.start) { node(node) }
-				index++
-			}
+		for (run in runs(hoisted(written))) {
+			val node = run.first()
+			writer.from(node.span.start) { if (node.isText()) text(run) else node(node) }
 		}
+	}
+
+	private fun Node.isText() = this is TextNode || this is ExprNode
+
+	/** Adjacent texts and expressions are one text node, so they come together, and every other node alone. */
+	private fun runs(nodes: List<Node>): List<List<Node>> {
+		val runs = ArrayList<MutableList<Node>>()
+		for (node in nodes) {
+			if (node.isText() && runs.lastOrNull()?.first()?.isText() == true) runs.last() += node else runs += mutableListOf(node)
+		}
+		return runs
 	}
 
 	/** Whether [name] is a constant of the script that no name of the markup shadows. */
@@ -194,11 +232,117 @@ internal class Emitter(
 			writer.line("${use("Text")}(${literal(run.joinToString("") { (it as TextNode).value })})")
 			return
 		}
-		val single = run.singleOrNull()
-		val value = if (single is ExprNode) textOf(single.expr)
-		else run.joinToString("", "\"", "\"") { if (it is TextNode) escapeKotlin(it.value) else "\${${textOf((it as ExprNode).expr)}}" }
-		val constant = run.all { it !is ExprNode || Constants.isConstant(it.expr.code, ::isScriptConstant) }
+		val (value, constant) = textValue(run)
 		writer.line(if (constant) "${use("Text")}($value)" else "${use("Text")} { $value }")
+	}
+
+	/** The code of the value of a run of texts and expressions, and whether it is written once. */
+	private fun textValue(run: List<Node>): Pair<String, Boolean> {
+		val single = run.singleOrNull()
+		val value = binding {
+			if (single is ExprNode) textOf(single.expr)
+			else run.joinToString("", "\"", "\"") { if (it is TextNode) escapeKotlin(it.value) else "\${${textOf((it as ExprNode).expr)}}" }
+		}
+		/**
+		 * A row keeps its key, so a text that reads nothing else is written once, and hydration still repairs it. An attribute stays followed: that is
+		 * what repairs one when the browser lists other rows than the server did.
+		 */
+		val constant = run.all { node ->
+			node !is ExprNode || Constants.isConstant(
+				rows.fold(node.expr.code) { code, (key) -> if (key.path in code) key.occurrences.replace(code, ROW_KEY) else code },
+			) { it == ROW_KEY || isScriptConstant(it) }
+		}
+		return value to constant
+	}
+
+	/**
+	 * Whether the browser builds the row [element] by cloning it, which saves the calls of the elements inside: a lone element gains nothing and would ship
+	 * the template code. A head only takes elements without elements inside, so none of its rows is cloned.
+	 */
+	private fun cloned(element: ElementNode) = !element.isStatic() && element.children.any { it is ElementNode } && templatable(element)
+
+	/** Plain HTML elements and texts: blocks and components keep their own nodes, and the parser reads raw text and foreign elements apart. */
+	private fun templatable(element: ElementNode): Boolean = element.dynamic == null && element.tag !in UNTEMPLATED && !element.rawText &&
+		element.attributes.none { it is SpreadAttr || it is RawAttr } &&
+		element.children.all { it.isText() || it is CommentNode || it is ElementNode && templatable(it) }
+
+	/** The attributes of [element] a template holds: the static ones no value is merged into, with the scope class. */
+	private fun templateAttributes(element: ElementNode): List<StaticAttr> {
+		val styled = element in roots || element.attributes.any { it is StyleAttr }
+		val attributes = element.attributes.filterIsInstance<StaticAttr>().filterNot { it.name == "style" && styled }
+		val scope = stylesheet?.takeIf { it.scopes(element) }?.scope ?: return attributes
+		if (element.attributes.any { it.name == "class" && it !is StaticAttr }) return attributes
+		val written = attributes.firstOrNull { it.name == "class" }?.value
+		val value = listOfNotNull(written?.takeIf { it.isNotEmpty() }, scope).joinToString(" ")
+		return attributes.filterNot { it.name == "class" } + StaticAttr("class", value, element.span)
+	}
+
+	/** [element] with what never changes in it: an expression leaves a line break, the text node the browser then writes into. */
+	private fun template(element: ElementNode): ElementNode = element.copy(
+		attributes = templateAttributes(element),
+		children = runs(element.children).map { run ->
+			val node = run.first()
+			when {
+				node is ElementNode -> template(node)
+				node is CommentNode -> node
+				else -> TextNode(if (run.all { it is TextNode }) run.joinToString("") { (it as TextNode).value } else "\n", node.span)
+			}
+		},
+	)
+
+	/** What the template of [element] doesn't hold, in the order its clone gets it. */
+	private fun wire(element: ElementNode) {
+		val baked = templateAttributes(element).mapTo(HashSet()) { it.name }
+		val attributes = binding { attributeLines(element, baked) }
+		val hooks = element.attributes.any { it is EventAttr || it is BindAttr || it is ThisAttr }
+		if (attributes.isNotEmpty() || hooks) writer.block("bindings {") {
+			attributes.forEach(writer::line)
+			if (hooks) listeners(element)
+		}
+		for ((index, run) in runs(element.children).withIndex()) {
+			val node = run.first()
+			if (node is ElementNode) {
+				if (!node.isStatic()) writer.from(node.span.start) { writer.block("childAt($index) {") { wire(node) } }
+			} else if (node.isText() && run.any { it is ExprNode }) writer.from(node.span.start) {
+				val (value, constant) = textValue(run)
+				writer.line(if (constant) "textAt($index, $value)" else "textAt($index) { $value }")
+			}
+		}
+	}
+
+	private inline fun <T> binding(body: () -> T): T {
+		selecting = platform == Platform.Js
+		return body().also { selecting = false }
+	}
+
+	/**
+	 * The code of [fragment] with each `name == key` of a loop around it written as a call of the selector of that name, which only runs the bindings of
+	 * the rows whose answer changes. A comparison stays as written unless it is a whole operand, and so does code with a lambda, which could declare the
+	 * names again.
+	 */
+	private fun select(fragment: Kotlin): String {
+		val code = fragment.code
+		if (rows.isEmpty() || "==" !in code || '{' in code) return code
+		/** Where the code reads a name, so a comparison spelled in a string stays text. */
+		val reads by lazy { scanner.references(fragment.span).mapTo(HashSet()) { it.start - fragment.span.start } }
+		val calls = rows.filter { it.key.path in code }.flatMap { (key, names, hidden) ->
+			key.comparison.findAll(code).mapNotNull { match ->
+				val name = match.groups[1]?.value ?: match.groups[2]!!.value
+				val before = code.substring(0, match.range.first).trimEnd()
+				val after = code.substring(match.range.last + 1).trimStart()
+				val whole = (before.isEmpty() || OPERAND_OPENINGS.any(before::endsWith)) && (after.isEmpty() || OPERAND_ENDS.any(after::startsWith))
+				if (!whole || name !in names || name in hidden || match.range.first !in reads) return@mapNotNull null
+				match.range to "${key.selectors.getOrPut(name) { "__selector${selectors++}" }}(${key.path})"
+			}
+		}
+		/** From the end, so the earlier ranges keep their place. */
+		return calls.sortedByDescending { it.first.first }.fold(code) { text, (range, call) -> text.replaceRange(range, call) }
+	}
+
+	/** The key of a loop, when it is a member of one of the names of the loop, `row.id`, which then never changes for a row. */
+	private fun rowKey(node: ForNode, loopNames: List<String>): RowKey? {
+		val path = node.key?.code?.trim()?.takeIf { MEMBER_PATH.matches(it) && it.substringBefore('.') in loopNames } ?: return null
+		return RowKey(LoopKey(path), delegated, loopNames.toSet())
 	}
 
 	private fun node(node: Node) {
@@ -331,19 +475,29 @@ internal class Emitter(
 		val itemsCode = "${use("loopItems")}(${code(node.header.from(match.range.last + 1))})"
 		val loopNames = identifiers(pattern)
 		fun rows(list: String) = withLocals(loopNames) {
+			val row = rowKey(node, loopNames)
+			val start = writer.position
 			val key = node.key?.let { ", { $pattern$type -> ${code(it)} }" }.orEmpty()
 			val destructured = pattern.startsWith('(')
 			val parameter = if (destructured) "__item" else "__${loopNames.firstOrNull() ?: "item"}"
 			writer.line("${use("Each")}({ $list }$key) { $parameter ->")
+			val outer = rows
+			if (row != null) rows = rows + row
 			writer.indented {
 				if (destructured) destructure(pattern, parameter)
 				else if (loopNames.isNotEmpty()) {
 					use("getValue")
 					writer.line("val $pattern$type by $parameter")
 				}
-				nodes(node.children)
+				val row = (node.children.singleOrNull() as? ElementNode)?.takeIf { platform == Platform.Js && cloned(it) }
+				if (row == null) nodes(node.children)
+				else writer.from(row.span.start) { writer.block("${use("ClonedElement")}(${literal(template(row).toHtml())}) {") { wire(row) } }
 			}
+			rows = outer
 			writer.line("}")
+			/** Declared above the list, once the rows told which names they compare with their key. */
+			val declared = row?.key?.selectors.orEmpty().map { (name, variable) -> "val $variable = ${use("keySelector")} { ${identifier(name)} }" }
+			writer.insert(start, declared)
 		}
 		if (node.empty.isEmpty()) return rows(itemsCode)
 
@@ -403,6 +557,7 @@ internal class Emitter(
 		val value = if (platform == Platform.Jvm && node.type?.let { isComposableType(it.code) } == true) "null" else code(node.value)
 		use("getValue")
 		writer.line("val ${identifier(node.name)}$type by ${use("derived")} { $value }")
+		shadow(listOf(node.name))
 		locals = locals + node.name
 		delegated = delegated + node.name
 	}
@@ -460,6 +615,7 @@ internal class Emitter(
 	/** A local function whose parameters are accessors, like the ones of a children prop, so `::name` can fill one. */
 	private fun function(node: FunNode) {
 		/** Visible to itself and to the rest of its list. */
+		shadow(listOf(node.name))
 		locals = locals + node.name
 		delegated = delegated - node.name
 		val name = identifier(node.name)
@@ -562,7 +718,7 @@ internal class Emitter(
 
 	/** An element that is built on its own, [tag] is the code of its name. */
 	private fun element(element: ElementNode, tag: String) {
-		val attributes = attributeLines(element)
+		val attributes = binding { attributeLines(element) }
 		val html = element.children.singleOrNull() as? HtmlNode
 		val raw = element.rawText && element.tag in RAW_TEXT_ELEMENTS
 		val name = use(if (html != null || raw) "RawElement" else "Element")
@@ -603,7 +759,7 @@ internal class Emitter(
 	}
 
 	/** The attribute calls of an element, in source order: a constant one is written once, a [dynamic] one follows the state it reads. */
-	private fun attributeLines(element: ElementNode): List<String> {
+	private fun attributeLines(element: ElementNode, baked: Set<String> = emptySet()): List<String> {
 		val scope = stylesheet?.takeIf { !inHead && it.scopes(element) }?.scope
 		val spread = element.attributes.any { it is SpreadAttr }
 		val declarations = styleDeclarations(element)
@@ -618,12 +774,13 @@ internal class Emitter(
 			}
 		}
 
-		var classWritten = scope == null
+		var classWritten = scope == null || "class" in baked
 		var styleWritten = declarations.isEmpty()
 		for (attribute in element.attributes) {
 			val name = attribute.name
 			val dynamic = !Constants.isConstant(attribute, ::isScriptConstant)
 			when {
+				attribute is StaticAttr && name in baked -> Unit
 				attribute is SpreadAttr -> lines += "putAll(${code(attribute.expr)})"
 				attribute is BindAttr -> if (platform == Platform.Jvm && element.tag != "textarea") {
 					write(attribute.property, code(attribute.target), dynamic = true, converts = true)
@@ -679,8 +836,8 @@ internal class Emitter(
 	/** The `styleEntry` calls of `style={...}` and of the custom properties of the style block. */
 	private fun styleDeclarations(element: ElementNode): List<String> {
 		val declarations = element.attributes.filterIsInstance<StyleAttr>().flatMap(::styleEntries)
-		if (element !in roots) return declarations
-		return declarations + stylesheet!!.variables.map { variable ->
+		val carried = roots[element] ?: return declarations
+		return declarations + carried.map { variable ->
 			val single = (variable.parts.singleOrNull() as? VariablePart.Value)?.value
 			val value = if (single != null) variableValue(single) else variable.parts.joinToString("", "\"", "\"") { part ->
 				when (part) {
@@ -844,7 +1001,7 @@ internal class Emitter(
 				"this isn't possible during static rendering because it needs the browser API `$cause`, use it in `mount`, `effect` or an event handler",
 			)
 		}
-		val marked = writer.copied(fragment.code, fragment.span.start)
+		val marked = writer.copied(if (selecting) select(fragment) else fragment.code, fragment.span.start)
 		/** A trailing line comment would swallow what follows the fragment. */
 		return if ("//" in fragment.code) marked + "\n" else marked
 	}
@@ -858,26 +1015,59 @@ internal class Emitter(
 	private inline fun withLocals(declared: List<String>, body: () -> Unit) {
 		val outerLocals = locals
 		val outerDelegated = delegated
+		val outerRows = rows
 		/** Most lists declare nothing, and copying the names of a large script for each of them takes most of the compilation. */
 		if (declared.isNotEmpty()) {
+			shadow(declared)
 			locals = outerLocals + declared
 			delegated = outerDelegated + declared
 		}
 		body()
 		locals = outerLocals
 		delegated = outerDelegated
+		rows = outerRows
+	}
+
+	/** A name declared again no longer reads the row key or the selected value of the loops around. */
+	private fun shadow(declared: List<String>) {
+		if (rows.isNotEmpty()) rows = rows.filterNot { it.key.root in declared }.map { it.copy(hidden = it.hidden + declared) }
 	}
 
 	/** The [name] a `val` condition declares, its `: Type` or nothing, and the shared [value] it holds when that isn't null. */
 	private class Bound(val name: String, val type: String, val value: String)
 
+	/** The [key] of a loop around the code, [names] holds the delegated names above that loop, of which [hidden] are declared again. */
+	private data class RowKey(val key: LoopKey, val names: Set<String>, val hidden: Set<String>)
+
+	/** A key that is a member of a loop name, `row.id`, and the variable of the selector of each name the rows compare with it. */
+	private class LoopKey(val path: String) {
+		val root = path.substringBefore('.')
+		val selectors = LinkedHashMap<String, String>()
+
+		/** Lazy, since compiling them for every loop of a large component takes a fifth of its compilation, and most rows need neither. */
+		val occurrences by lazy { Regex("(?<![\\w.])${Regex.escape(path)}(?![\\w(\\[?.])") }
+		val comparison by lazy {
+			val key = Regex.escape(path)
+			Regex("(?<![\\w.])(?:(\\w+)\\s*==\\s*$key|$key\\s*==\\s*(\\w+))(?![\\w(\\[?.!=])")
+		}
+	}
+
 	private companion object {
 		const val RUNTIME = "io.github.ayfri.lithe"
+		/** What a row key is written as to check whether an expression only reads constants and keys. */
+		const val ROW_KEY = "__key"
+		val MEMBER_PATH = Regex("[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*")
+		/** What can come before and after a comparison that is a whole operand. */
+		val OPERAND_OPENINGS = listOf("(", "&&", "||", ",")
+		val OPERAND_ENDS = listOf(")", "&&", "||", ",")
 
 		/** The functions of `runtime-compose`, written in full since only the modules that compose depend on it. */
 		const val COMPOSE = "$RUNTIME.compose"
 		const val SUPPRESSED = "\"USELESS_CAST\", \"UNCHECKED_CAST\", \"UNCHECKED_CAST_TO_EXTERNAL_INTERFACE\", \"UNUSED_VARIABLE\", \"NAME_SHADOWING\", " +
 			"\"REDUNDANT_ELSE_IN_WHEN\""
+
+		/** Elements a template can't hold as the builder writes them: foreign and raw text content, and the ones whose first newline the parser drops. */
+		val UNTEMPLATED = RAW_TEXT_ELEMENTS + NEWLINE_DROPPING_ELEMENTS + setOf("svg", "math", "template", "noscript")
 
 		/** Elements that render nothing, so they never need the custom properties of the style block. */
 		val UNRENDERED = setOf("base", "link", "meta", "noscript", "script", "style", "template")
@@ -886,6 +1076,9 @@ internal class Emitter(
 		val RUNTIME_NAMES = listOf("state", "derived", "ref", "on", "untracked", "onDispose")
 		val BROWSER_NAMES = listOf("mount", "effect")
 		val NAMED_ARGUMENT = Regex("^\\s*[A-Za-z_]\\w*\\s*=(?!=)")
+
+		/** Code that gives an element an id while the page runs. */
+		val ID_CHANGE = Regex("\\.id\\s*=(?!=)")
 
 		/** A branch that checks one type, with or without a guard: `is Circle`, `is List<*> if x`. */
 		val IS_BRANCH = Regex("^is\\s+([\\w.]+(?:<[^,]*>)?\\??)\\s*(?:if\\b[\\s\\S]*)?$")

@@ -57,7 +57,7 @@ private val GRAPHS = listOf("deep", "broad", "diamond", "triangle", "mux", "repe
 /** Counts the DOM writes of one operation, installed on a page of its own so that the timed pages run untouched. */
 private const val COUNTERS = """
 window.__counts = {};
-for (const name of ['insertBefore', 'appendChild', 'removeChild', 'replaceChildren', 'remove']) {
+for (const name of ['insertBefore', 'moveBefore', 'appendChild','removeChild', 'replaceChildren', 'remove']) {
 	for (const prototype of [Node.prototype, Element.prototype, CharacterData.prototype]) {
 		if (!Object.hasOwn(prototype, name)) continue;
 		const original = prototype[name];

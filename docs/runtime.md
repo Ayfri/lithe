@@ -19,6 +19,8 @@ A component function runs once. What can change is a lambda, which the browser r
   the parent passes changes.
 - `mount { }` (JS) runs a block once the component is in the page. `effect { }` (JS) runs it after the first render and again whenever something it read
   changes.
+- `keySelector { }` tells whether a key is the value its block gives, and a change only runs the readers of the old and the new key. The compiler writes
+  it for the [rows of a `@for`](compiler.md#generated-code) that compare their key with a value.
 - `untracked { }` runs a block without following what it reads, so a change of those values doesn't run the effect again.
 - `onDispose { }` registers a cleanup: it runs when the component, the `mount` block or the element of a `@mount` block leaves the page, and in an
   `effect` also before the next run. Called outside of all of them, it throws.
@@ -66,6 +68,9 @@ fun Counter() {
 - `Text(value)` builds a text node that never changes, `Text { value }` one that follows the state it reads. `Comment(text)` builds a comment.
 - `StaticHtml(html)` builds a subtree that never changes. `html` holds exactly one top-level element. A static run of markup with several siblings is
   several `StaticHtml` calls and one `Text` per static text.
+- `ClonedElement(html) { }` (JS) builds one element by cloning its HTML, parsed once, which holds the tags and what never changes. The lambda gives the
+  rest: `bindings { }` the attributes and listeners of an element, `childAt(index) { }` goes into a child element and `textAt(index) { value }` writes a
+  text node, children counted as the HTML holds them. The compiler writes the [rows of a `@for`](compiler.md#generated-code) this way.
 - `Choose(branch, content)` builds the content of the branch `branch` returns, nothing for a negative one, and rebuilds when the number changes.
 - `Key(value, content)` builds `content` again from scratch each time `value` returns something that doesn't equal the last one. Static rendering builds it
   once without reading `value`. It can't be used inside `Head`.
@@ -145,6 +150,8 @@ The DOM code walks the existing DOM in document order with a cursor on the next 
   Otherwise it is cloned from the HTML parsed through a `<template>`, which parses any context including table rows, once per distinct chunk: the HTML of a
   `StaticHtml` is meant to be a constant. The children of a static node are never walked or cleaned, and neither are those of a `RawElement`, which only
   writes its content when it was not adopted or when the value changes.
+- A cloned element is adopted by its tag, and its content is brought to the shape of its HTML before it is bound: texts are written or added, and what the
+  HTML doesn't have is removed. When an element of the HTML is missing, a clone takes the place of the whole element.
 - The children nothing claimed are removed when the cursor leaves an element, and those of the root before any effect runs, so the nodes a `mount` block
   adds stay.
 
@@ -291,9 +298,16 @@ directly, and site builds [minify](development.md#minification) the result.
   choice, on 2026-11-26 with nothing else changed: selecting a row of a 10,000 row table takes 179 ms with arrays and 20 ms with links.
   [Table operations](benchmarks.md#table-operations) has the time of the whole runtime.
 - **No micro-optimization without an effect.** These change nothing visible in hydration (60 interleaved loads each), so the runtime doesn't have them:
-  skipping the property reference Kotlin/JS builds on every read of a `by` variable, skipping the space normalizing of class lists, computing the root
-  `style` custom properties with one join, and a disposable interface in place of bound references like `::dispose`. The runtime passes lambdas rather
-  than such references for their size: a function reference brings Kotlin's reflection support into the client.
+  skipping the space normalizing of class lists, computing the root `style` custom properties with one join, and a disposable interface in place of bound
+  references like `::dispose`. The runtime passes lambdas rather than such references for their size: a function reference brings Kotlin's reflection
+  support into the client.
+- **Cloned rows.** The rows of a `@for` that nest elements, and hold nothing but elements and texts, are cloned from a template, while the rest of the
+  page is built element by element, which hydration repairs node by node. The measurement behind the choice, on `benchmarks/table` over 3 alternating runs with nothing else changed:
+  creating 10,000 rows takes 92.0 ms element by element and 71.8 ms cloned, 478 ms and 457 ms with style and layout.
+- **Inline delegate operators.** Kotlin/JS builds a property object for every read and write of a `by` variable, which no operator of the runtime uses.
+  Inline operators leave it apart from the access, and [the site build removes it](development.md#minification). The measurement behind the choice, on
+  `benchmarks/table` over 3 alternating runs with nothing else changed: selecting a row of 10,000 takes 9.4 ms with the property objects and 6.4 ms
+  without, hydrating 1,000 rows 18.7 ms and 14.9 ms.
 - **Property event handlers.** See `on` above, `addEventListener` only serves the events that have no property. Listener modifiers (`once`, `passive`)
   will switch to `addEventListener` with an `AbortSignal`.
 - **Compose stays usable, outside the runtime.** Lithe nodes are plain DOM nodes and `hydrate` takes any element, so `runtime-compose` is two short

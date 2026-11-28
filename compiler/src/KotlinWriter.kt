@@ -29,6 +29,14 @@ internal class KotlinWriter(private val sourceMaps: Boolean) {
 		origin = outer
 	}
 
+	/** Where the next line goes, to [insert] there what is only known once more is written. */
+	val position get() = out.length
+
+	/** Writes [lines] at [position], taken at the current depth. */
+	fun insert(position: Int, lines: List<String>) {
+		if (lines.isNotEmpty()) out.insert(position, lines.joinToString("") { "\t".repeat(depth) + origin(origin) + it + "\n" })
+	}
+
 	fun block(open: String, close: String = "}", body: () -> Unit) {
 		line(open)
 		indented(body)

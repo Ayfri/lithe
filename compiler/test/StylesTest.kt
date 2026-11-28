@@ -31,6 +31,30 @@ class StylesTest {
 
 	/** Utility class names hold characters that separate selectors when they are not escaped. */
 	@Test
+	fun aCustomPropertyGoesToTheRootsThatHoldWhatItStyles() {
+		/** The tags of the elements of the page that carry `--S-0`, in a component whose width the rules of [style] read. */
+		fun carriers(style: String, markup: String, script: String = ""): List<String> {
+			val text = "<script kotlin>\n\tvar w by state(1)\n\t$script\n</script>\n$markup\n<style>$style</style>"
+			val result = compiled(text)
+			val jvm = checkNotNull(result.component) { result.diagnostics.joinToString { it.toString() } }.jvm
+			return Regex("(?:Raw)?Element\\(\"(\\w+)\"[^\\n]*\\{\\n(?:\\t+attr[^\\n]*\\n)*?\\t+attr\\(\"style\"\\)[^\\n]*-0\"")
+				.findAll(jvm).map { it.groupValues[1] }.toList()
+		}
+		val page = "<header><p class=\"a\">x</p></header><nav><i>y</i></nav><aside><Box><b class=\"{w}\">z</b></Box></aside>"
+		assertEquals(listOf("header", "aside"), carriers(".a { width: \${w}px }", page))
+		assertEquals(listOf("nav"), carriers("nav > i::after { width: \${w}px }", page))
+		assertEquals(listOf("header", "nav", "aside"), carriers("i { width: \${w}px } .a:hover, p { width: \${w}px } b { width: \${w}px }", page))
+		for (style in listOf(
+			"i :global(em) { width: \${w}px }", "i { & em { width: \${w}px } }", "@media (width > 1px) { i { width: \${w}px } }",
+		)) {
+			assertEquals(listOf("header", "nav", "aside"), carriers(style, page), style)
+		}
+		/** A class set by code, and an element of a `@fun`, which renders anywhere. */
+		assertEquals(listOf("header", "nav", "aside"), carriers(".a { width: \${w}px }", page, "fun f() { node.classList.add(\"a\") }"))
+		assertEquals(listOf("li", "ul", "div"), carriers("li { width: \${w}px }", "@fun row() { <li>x</li> }\n<ul>@row()</ul><div>y</div>"))
+	}
+
+	@Test
 	fun escapedCharactersStayPartOfTheirName() {
 		assertEquals(".a\\+b.S{c:d}", css(".a\\+b { c: d }").unescaped())
 		assertEquals(".a\\>b.S{c:d}", css(".a\\>b { c: d }").unescaped())

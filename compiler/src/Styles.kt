@@ -12,8 +12,11 @@ internal sealed interface VariablePart {
 	data class Value(val value: CssPiece.Value) : VariablePart
 }
 
-/** The custom property [name] that carries a runtime value of a style block, set on the root elements of the component. */
-internal data class CssVariable(val name: String, val parts: List<VariablePart>)
+/**
+ * The custom property [name] that carries a runtime value of a style block, set on the root elements of the component that hold one of the [subjects], the
+ * elements the rules reading it style. Null subjects mean every root, when those rules can reach other elements.
+ */
+internal data class CssVariable(val name: String, val parts: List<VariablePart>, val subjects: List<SelectorTarget>?)
 
 /** What an element must have for a scoped selector to match it, an empty target matches every element. */
 internal data class SelectorTarget(val tag: String?, val classes: List<String>, val ids: List<String>) {
@@ -84,7 +87,8 @@ internal class StyleCompiler(
 		return Stylesheet(segments, variables, scope, selectors)
 	}
 
-	private data class Context(val global: Boolean, val nested: Boolean, val keyframes: Boolean)
+	/** [subjects] are the elements the declarations style, null when that isn't known. */
+	private data class Context(val global: Boolean, val nested: Boolean, val keyframes: Boolean, val subjects: List<SelectorTarget>? = null)
 
 	private fun items(items: List<CssItem>, context: Context) {
 		for ((index, item) in items.withIndex()) {
@@ -105,13 +109,14 @@ internal class StyleCompiler(
 			val name = head.substring(1).takeWhile { it.isLetter() || it == '-' }
 			constantsOnly(prelude, collapse(head))
 			literal("{")
-			items(rule.items, context.copy(nested = true, keyframes = name.endsWith("keyframes")))
+			items(rule.items, context.copy(nested = true, keyframes = name.endsWith("keyframes"), subjects = null))
 		} else {
 			if (head.isEmpty()) diagnostics.error(rule.span, "a rule of the style block has no selector")
 			val list = collapse(head).replace(COMBINATOR_SPACES, "$1")
 			constantsOnly(prelude, if (context.global || context.keyframes) list else scopeList(list, selectorSpans(text, scanner, rule)))
 			literal("{")
-			items(rule.items, context.copy(nested = true))
+			/** A nested rule can select anything around its parent, so only a top level one tells what it styles. */
+			items(rule.items, context.copy(nested = true, subjects = if (context.global || context.nested) null else subjects(list)))
 		}
 		literal("}")
 	}
@@ -129,7 +134,7 @@ internal class StyleCompiler(
 
 			else -> {
 				constantsOnly(template, code.take(colon).trim() + ":")
-				value(template, collapse(code.substring(colon + 1).trim()).replace(COMMA_SPACES, ","), context.global)
+				value(template, collapse(code.substring(colon + 1).trim()).replace(COMMA_SPACES, ","), context)
 			}
 		}
 	}
@@ -152,7 +157,7 @@ internal class StyleCompiler(
 	}
 
 	/** Writes a declaration value, each token with a runtime value becomes a `var()` of a custom property holding the whole token. */
-	private fun value(template: Template, css: String, global: Boolean) {
+	private fun value(template: Template, css: String, context: Context) {
 		var written = 0
 		var index = 0
 		while (index < css.length) {
@@ -170,7 +175,7 @@ internal class StyleCompiler(
 				quoted.span,
 				"only a `const val` can go in a CSS string because `var()` isn't read there"
 			)
-			else if (global) diagnostics.error(
+			else if (context.global) diagnostics.error(
 				runtime.first().span,
 				"only a `const val` can go in `<style global>` because it styles the whole page"
 			)
@@ -181,7 +186,7 @@ internal class StyleCompiler(
 				index = end
 			}
 			constantsAndText(template, css.substring(written, start))
-			literal("var(${variable(template, css.substring(start, end))})")
+			literal("var(${variable(template, css.substring(start, end), context.subjects)})")
 			written = end
 		}
 		constantsAndText(template, css.substring(written))
@@ -190,7 +195,7 @@ internal class StyleCompiler(
 	private fun constantsAndText(template: Template, css: String) =
 		template.expand(css, ::literal) { segments += CssSegment.Constant(it) }
 
-	private fun variable(template: Template, token: String): String {
+	private fun variable(template: Template, token: String, subjects: List<SelectorTarget>?): String {
 		val parts = ArrayList<VariablePart>()
 		fun text(value: String) {
 			val last = parts.lastOrNull()
@@ -198,8 +203,18 @@ internal class StyleCompiler(
 				VariablePart.Literal(last.text + value) else parts += VariablePart.Literal(value)
 		}
 		template.expand(token, ::text) { parts += VariablePart.Value(it) }
-		val same = variables.firstOrNull { variable -> variable.parts.map(::key) == parts.map(::key) }
-		return same?.name ?: "--$scope-${variables.size}".also { variables += CssVariable(it, parts) }
+		val same = variables.indexOfFirst { variable -> variable.parts.map(::key) == parts.map(::key) }
+		if (same < 0) return "--$scope-${variables.size}".also { variables += CssVariable(it, parts, subjects) }
+		val shared = variables[same]
+		variables[same] = shared.copy(subjects = shared.subjects?.let { before -> subjects?.let { before + it } })
+		return shared.name
+	}
+
+	/** What each selector of a scoped list styles, null when one reaches elements the component doesn't write, through `:global` or `&`. */
+	private fun subjects(list: String): List<SelectorTarget>? = splitTopLevel(list, ",").map { complex ->
+		if (":global(" in complex || '&' in complex) return null
+		val compound = splitTopLevel(complex.trim(), " >+~").last()
+		target(compound.take(PSEUDO.find(compound)?.range?.first ?: compound.length))
 	}
 
 	private fun key(part: VariablePart) = when (part) {

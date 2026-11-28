@@ -548,7 +548,9 @@ Blocks start with `@`, take a Kotlin expression in parentheses, and use Kotlin b
 its DOM nodes instead of rebuilding them, and two items can't share a key. Without a key an item is identified by its position. The `@else` block of a
 `@for` shows while there is no item. It takes no condition.
 
-An item that moves loses the focus it holds, because the browser takes it from an element that leaves its place.
+An item that moves keeps its focus, its selection, its animations and its loading `<iframe>`s, through
+[`moveBefore`](https://developer.mozilla.org/docs/Web/API/Element/moveBefore). Keeping them in Safari isn't possible because it lacks `moveBefore`: the
+browser takes the focus from an element that leaves its place.
 
 `@key (value)` builds its content again from scratch each time the value changes, compared with `equals`: new elements, new component state, and effects
 that start over. Use it when a component must forget what it holds, like a form that moves to another user.
@@ -823,9 +825,10 @@ text glued to it (`${progress * 100}%` is one value). Several expressions in one
 </style>
 ```
 
-Each value becomes a CSS custom property: the static stylesheet reads it with `var()`, and the component's root elements carry its value in their `style`
-attribute, which the runtime updates when the state changes. Custom properties inherit, so every element of the component sees them, and no style code is
-generated.
+Each value becomes a CSS custom property: the static stylesheet reads it with `var()`, and the component's root elements that hold an element the rule
+styles carry its value in their `style` attribute, which the runtime updates when the state changes. Custom properties inherit, so the styled elements see
+it, and no style code is generated. When the markup can't tell what a rule styles, every root element carries the value: a nested rule, a rule in an
+at-rule, `:global(...)`, a class or id the Kotlin of the file may set, or an element of a `@fun`.
 
 ```css
 .bar.l-x7{background:var(--l-x7-0)}.bar.l-x7 span.l-x7{width:var(--l-x7-1)}

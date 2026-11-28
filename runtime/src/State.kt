@@ -11,6 +11,9 @@ fun <T> ref(): State<T?> = State(null)
 /** A value computed from state: `val doubled by derived { count * 2 }`. */
 fun <T> derived(compute: () -> T): Derived<T> = Derived(compute)
 
+/** A [Selector] of the value [source] gives, which compiled `@for` blocks create for the rows. */
+fun keySelector(source: () -> Any?): Selector = Selector(source)
+
 /** Marks a prop that receives markup: `prop val row: @Markup (User) -> Unit`. The compiler turns each parameter into an accessor. */
 @Target(AnnotationTarget.TYPE)
 @Retention(AnnotationRetention.SOURCE)
@@ -31,10 +34,19 @@ class Bindable<T> internal constructor(private val read: () -> T, private val ch
 	/** The inner value only moves when what the parent passes does, not with everything the parent reads to compute it, so a write lasts until then. */
 	private val local = if (change != null) null else Derived(Derived(read).let { passed -> { passed.value } })
 
-	operator fun getValue(thisRef: Any?, property: KProperty<*>): T = if (local != null) local.value else read()
+	@PublishedApi
+	internal var value: T
+		get() = if (local != null) local.value else read()
+		set(value) {
+			if (local != null) local.value = value else change!!.invoke().invoke(value)
+		}
 
-	operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
-		if (local != null) local.value = value else change!!.invoke().invoke(value)
+	@Suppress("NOTHING_TO_INLINE")
+	inline operator fun getValue(thisRef: Any?, property: KProperty<*>): T = value
+
+	@Suppress("NOTHING_TO_INLINE")
+	inline operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+		this.value = value
 	}
 }
 

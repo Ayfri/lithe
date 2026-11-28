@@ -23,6 +23,29 @@ class ReactivityTest {
 
 	/** A top-level `derived` of a `.kt` file is created by whatever reads it first, which may leave the page while others still read it. */
 	@Test
+	fun aSelectorOnlyRunsTheReadersOfTheOldAndTheNewKey() {
+		var selected by state(1)
+		val isSelected = scope.run { keySelector { selected } }
+		val rows = Scope()
+		for (key in 1..3) rows.run { Effect { log += "$key:${isSelected(key)}" } }
+		/** A second reader of a key, which leaves before it changes. */
+		val gone = Scope()
+		gone.run { Effect { log += "gone:${isSelected(2)}" } }
+		gone.dispose()
+		log.clear()
+		selected = 2
+		flush()
+		assertEquals(listOf("1:false", "2:true"), log)
+		rows.dispose()
+		log.clear()
+		effect { log += "again:${isSelected(2)} ${isSelected(1)}" }
+		selected = 3
+		flush()
+		assertEquals(listOf("again:true false", "again:false false"), log)
+		assertEquals(true, isSelected(3), "a read nothing follows")
+	}
+
+	@Test
 	fun aDerivedValueOutlivesTheScopeThatCreatedItWhileSomethingReadsIt() {
 		var count by state(1)
 		val creator = Scope()

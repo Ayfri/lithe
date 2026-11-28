@@ -60,7 +60,8 @@ internal fun lintStyles(source: LitheSource, markup: List<Node>, stylesheet: Sty
 	}
 }
 
-private val CLASS_CHANGE = Regex("\\bclass(?:List|Name)\\b")
+/** Code that gives elements classes while the page runs. */
+internal val CLASS_CHANGE = Regex("\\bclass(?:List|Name)\\b")
 private val WHITESPACE = Regex("\\s+")
 
 private val OWN_NAME = Regex("^(?:val|var|fun)\\b")

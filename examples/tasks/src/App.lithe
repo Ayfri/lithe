@@ -94,7 +94,7 @@
 		val neighbor = shown.getOrNull(shown.indexOf(task) + offset) ?: return
 		val focused = document.activeElement.unsafeCast<HTMLElement?>()
 		board = board.move(task.id, neighbor.id)
-		/** Moving the row takes its focus away, so it comes back in a microtask that runs after the one updating the DOM. */
+		/** Safari takes the focus of a row that moves, so it comes back in a microtask that runs after the one updating the DOM. */
 		queueMicrotask { focused?.focus() }
 	}
 
