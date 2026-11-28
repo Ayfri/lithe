@@ -1,27 +1,92 @@
 # Lithe
 
-Lithe is a web UI library where Kotlin and HTML live together in `.lithe` component files, in the spirit of single-file components. Components compile to
-Kotlin that runs on a small reactive runtime of its own.
+A web UI library for Kotlin. A component is a `.lithe` file that mixes Kotlin, HTML and scoped CSS, in the spirit of single-file components. It compiles to
+plain Kotlin on a small reactive runtime: the page is rendered to HTML at build time, then hydrated in the browser by Kotlin/JS.
 
-The goals:
+```html
+<script kotlin>
+	prop val step: Int = 1
 
-- **Clean output**: pages are pre-rendered to plain HTML/CSS at build time, then hydrated by a small Kotlin/JS bundle only where they are interactive.
-- **Light runtime**: the client ships fine-grained signals and a thin DOM layer, nothing else.
-- **Fast feedback**: editing a component shows up in the browser almost instantly.
+	var count by state(0)
+	val doubled by derived { count * 2 }
+</script>
 
-Lithe is at an early stage: the project structure and the core decisions are in place, the `.lithe` syntax is being designed.
+<button class="counter" @click={count += step}>{count} × 2 = {doubled}</button>
 
-## Build
+@if (count > 10) {
+	<p>That's a lot of clicks.</p>
+}
 
-The project uses the [Kotlin toolchain](https://github.com/JetBrains/amper), the wrappers are committed, so nothing needs to be installed besides a shell.
-
-```shell
-./kotlin build   # compile every module
-./kotlin test    # run the tests
+<style>
+	.counter { padding: .5rem 1rem; }
+</style>
 ```
 
-On Windows, use `.\kotlin.bat` instead of `./kotlin`.
+Lithe is experimental. Nothing is published to a package repository, so an app is a module of this repository.
+
+## What it does
+
+- **HTML first.** Every page is complete before any JavaScript runs, and a page where nothing can change ships none.
+- **Fine-grained updates.** A component runs once, and each dynamic part of the page follows the state it reads. There is no virtual DOM.
+- **Plain Kotlin.** Props, state and handlers are Kotlin, with the typed DOM of `kotlin-browser`, and a client only carries what its components use.
+- **A template language.** `@if`, `@for` with keys, `@when`, `@await`, `@key`, local `@fun` fragments, two-way bindings, `<head>` elements and scoped styles
+  that take Kotlin values.
+- **Compose interop.** Components and Compose HTML composables mount each other, and only the sites that use Compose ship it.
+- **Tooling.** A dev server that rebuilds on save, and reloads an edit of the markup texts without a Kotlin compile, plus a language server with a VS Code
+  extension and a setup for IntelliJ IDEA.
+
+Browser target: [Baseline](https://web.dev/baseline) early 2025.
+
+## Quick start
+
+The [Kotlin toolchain](https://github.com/JetBrains/amper) wrappers are committed and provide the JDK, so a shell is all it takes. On Windows, use
+`.\kotlin.bat` instead of `./kotlin`.
+
+```shell
+git clone https://github.com/Ayfri/lithe.git
+cd lithe
+
+# Build the example once, which fetches its libraries
+./kotlin build -m todo
+
+# Serve it on http://127.0.0.1:8080 and rebuild on every save
+./kotlin run -m devserver -- --module examples/todo
+
+# Or write the production site to build/lithe/todo/dist
+./kotlin run -m cli -- examples/todo
+```
+
+`examples/tasks` is a complete app, and `examples/features/` has one small app per feature. `./kotlin test` runs every test, the end to end ones in a
+headless Chrome when one is installed.
+
+## How it compares
+
+The `todo` example against the same page written with Svelte, both pre-rendered and hydrated:
+
+| `todo` page                | Lithe    | Svelte   |
+|----------------------------|---------:|---------:|
+| JavaScript, Brotli         | 16.9 KB  | 22.0 KB  |
+| Hydration, desktop CPU     | 8.6 ms   | 9.2 ms   |
+| Hydration, CPU slowed 4x   | 48.7 ms  | 47.5 ms  |
+
+On a table, Svelte is ahead for creating 1,000 rows (6.4 ms against 9.8 ms) and hydrating them (9.8 ms against 16.3 ms), and Lithe for selecting one row
+among 10,000 (1.9 ms against 4.1 ms). [Benchmarks](docs/benchmarks.md) has the method, the ranges and every other figure.
 
 ## Documentation
 
-See [`docs/`](docs/README.md).
+| Page                                     | Content                                                |
+|------------------------------------------|--------------------------------------------------------|
+| [Syntax](docs/syntax.md)                 | How to write a component.                              |
+| [Architecture](docs/architecture.md)     | How a `.lithe` file becomes HTML and JavaScript.       |
+| [Runtime](docs/runtime.md)               | The node API, server rendering and hydration.          |
+| [Compiler](docs/compiler.md)             | How components are checked and compiled.               |
+| [Errors](docs/errors.md)                 | Every error and warning, with its cause.               |
+| [Dev server](docs/dev-server.md)         | Serving an app while editing it.                       |
+| [Editors](docs/editors.md)               | The language server, VS Code and IntelliJ IDEA.        |
+| [Development](docs/development.md)       | Site builds, tests and the build cache.                |
+| [Project layout](docs/project-layout.md) | The modules of this repository.                        |
+| [Benchmarks](docs/benchmarks.md)         | Sizes and times.                                       |
+
+## License
+
+This project is licensed under the GNU 3.0 License, see the [LICENSE](LICENSE) file for details.
