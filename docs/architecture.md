@@ -75,11 +75,11 @@ The DOM types are the ones of `kotlin-browser`, because the DOM bindings of the 
 
 ### A custom file format
 
-Components live in `.lithe` files instead of `.kt` files, so the template syntax is not limited by Kotlin's grammar, and template-only changes can be reloaded
-without recompiling Kotlin.
+Components live in `.lithe` files instead of `.kt` files, so the template syntax is not limited by Kotlin's grammar, and the markup can be read apart from
+the Kotlin around it.
 
 ### Hot reload
 
-Compose Hot Reload only works on the JVM desktop target, so Lithe needs its own mechanism for the browser. Template-only edits can be patched without a Kotlin
-recompile; edits to Kotlin code inside a component still go through an incremental Kotlin/JS compilation. The [dev server](dev-server.md) runs that rebuild
-and pushes reload events to the browser.
+Compose Hot Reload only works on the JVM desktop target, so Lithe needs its own mechanism for the browser. The [dev server](dev-server.md) rebuilds a changed
+component through an incremental Kotlin/JS compilation and pushes reload events to the browser. Patching a template-only edit without a Kotlin compile is
+the goal, and isn't possible yet.

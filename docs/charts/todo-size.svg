@@ -12,8 +12,8 @@
 <rect width="720" height="112" rx="8" fill="var(--surface)"/>
 <text class="title" x="16" y="16">JavaScript of the todo page, compressed with Brotli</text>
 <text class="muted" x="202" y="41.5" text-anchor="end">Lithe</text>
-<path d="M210 30h56.291228070175436q4 0 4 4v6q0 4 -4 4h-56.291228070175436z" fill="var(--lithe)"/>
-<text class="value" x="278.2912280701754" y="41.5">17.2 KB</text>
+<path d="M210 30h55.04912280701755q4 0 4 4v6q0 4 -4 4h-55.04912280701755z" fill="var(--lithe)"/>
+<text class="value" x="277.04912280701757" y="41.5">16.8 KB</text>
 <text class="muted" x="202" y="65.5" text-anchor="end">Svelte</text>
 <path d="M210 54h73.19649122807017q4 0 4 4v6q0 4 -4 4h-73.19649122807017z" fill="var(--svelte)"/>
 <text class="value" x="295.19649122807016" y="65.5">22.0 KB</text>

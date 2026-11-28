@@ -1,7 +1,7 @@
 # Benchmarks
 
 Every figure of this page comes from one machine: an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM) on Windows 11, with Kotlin 2.4.21, esbuild
-0.28.2, Svelte 5.59.2 and headless Chrome 158, measured on 2026-11-27. Times are medians. They move by 10 to 20% from one session to the next, so only
+0.28.2, Svelte 5.59.2 and headless Chrome 158, measured on 2026-11-27 and 2026-11-28. Times are medians. They move by 10 to 20% from one session to the next, so only
 times measured back to back compare.
 
 | What                                    | Figure for                                                    |
@@ -23,7 +23,7 @@ The `todo` page of `examples/todo`, the same page written with Svelte and hydrat
 
 | `app.mjs` of `todo` | Raw     | gzip    | Brotli  |
 |---------------------|--------:|--------:|--------:|
-| Lithe               |  57,570 |  19,410 |  17,197 |
+| Lithe               |  56,338 |  19,053 |  16,829 |
 | Svelte              |  63,090 |  24,367 |  22,001 |
 | Compose             | 476,515 | 149,369 | 119,700 |
 
@@ -44,9 +44,9 @@ What the [minification](development.md#minification) of a site build gains, in b
 
 | `app.mjs`                         | `markup` raw | gzip   | Brotli | `todo` raw | gzip   | Brotli |
 |-----------------------------------|-------------:|-------:|-------:|-----------:|-------:|-------:|
-| As linked                         |       52,819 | 10,869 |  9,565 |    177,964 | 32,595 | 27,064 |
-| `esbuild --bundle --minify` alone |       18,090 |  6,806 |  6,082 |     58,520 | 19,773 | 17,480 |
-| As the site build writes it       |       17,925 |  6,754 |  6,037 |     57,570 | 19,410 | 17,197 |
+| As linked                         |       52,852 | 10,857 |  9,556 |    179,358 | 32,626 | 27,076 |
+| `esbuild --bundle --minify` alone |       18,026 |  6,781 |  6,060 |     58,377 | 19,739 | 17,466 |
+| As the site build writes it       |       17,263 |  6,497 |  5,810 |     56,338 | 19,053 | 16,829 |
 
 ## Page load
 
@@ -61,15 +61,15 @@ each build first passes the same behavior checks.
 
 | Build   | CPU | Hydrate  | Ready    | Click   | Ready on slow 4G |
 |---------|----:|---------:|---------:|--------:|-----------------:|
-| Lithe   |  1x |   9.8 ms |  62.3 ms |  1.9 ms |         461.3 ms |
-| Svelte  |  1x |   9.2 ms |  61.9 ms |  1.6 ms |         479.0 ms |
-| Compose |  1x |  41.3 ms |  98.6 ms | 12.4 ms |       1,006.4 ms |
-| Lithe   |  4x |  58.6 ms | 113.3 ms | 12.4 ms |         558.9 ms |
-| Svelte  |  4x |  51.4 ms | 106.8 ms | 12.9 ms |         550.6 ms |
-| Compose |  4x | 209.4 ms | 423.7 ms | 67.4 ms |       1,180.3 ms |
+| Lithe   |  1x |   9.1 ms |  59.5 ms |  1.7 ms |         459.1 ms |
+| Svelte  |  1x |   8.6 ms |  57.8 ms |  1.6 ms |         480.9 ms |
+| Compose |  1x |  38.8 ms |  92.7 ms | 10.8 ms |       1,003.5 ms |
+| Lithe   |  4x |  53.7 ms | 108.9 ms | 10.7 ms |         553.5 ms |
+| Svelte  |  4x |  46.8 ms |  98.7 ms | 11.2 ms |         544.8 ms |
+| Compose |  4x | 187.1 ms | 376.4 ms | 56.3 ms |       1,177.5 ms |
 
 40 loads on localhost, 20 on Chrome's slow 4G preset (150 ms round trip, 1.6 Mbit/s). Between Lithe and Svelte, the ranges of the hydration times overlap
-widely: 8.5 to 13.6 ms against 7.4 to 12.8 ms at 1x.
+widely: 7.5 to 13.4 ms against 7.4 to 11.5 ms at 1x.
 
 ## Table operations
 
@@ -82,24 +82,25 @@ seeded generator, so every run renders the same ones.
 
 | Operation                  |    Lithe |  Svelte |
 |----------------------------|---------:|--------:|
-| Hydrate 1k rows (40 loads) |  19.7 ms | 10.7 ms |
-| Create 1k rows             |  13.9 ms |  8.9 ms |
-| Replace 1k rows            |  17.7 ms | 12.9 ms |
-| Update every 10th row      |   0.9 ms |  0.9 ms |
-| Select a row               |   1.1 ms |  0.8 ms |
+| Hydrate 1k rows (40 loads) |  16.3 ms |  9.3 ms |
+| Create 1k rows             |  11.1 ms |  6.3 ms |
+| Replace 1k rows            |  14.3 ms | 11.6 ms |
+| Update every 10th row      |   0.7 ms |  0.8 ms |
+| Select a row               |   0.5 ms |  0.8 ms |
 | Swap two rows              |   0.6 ms |  0.6 ms |
-| Move the last row first    |   0.7 ms |  0.6 ms |
-| Reverse 1k rows            |   7.2 ms | 33.1 ms |
-| Remove a row               |   0.6 ms |  0.5 ms |
-| Append 1k rows             |  10.2 ms |  5.8 ms |
-| Clear 1k rows              |   6.0 ms |  5.5 ms |
-| Create 10k rows            | 103.7 ms | 60.4 ms |
-| Select a row of 10k        |   9.4 ms |  4.2 ms |
-| Clear 10k rows             |  54.9 ms | 54.9 ms |
-| Heap with 10k rows         |  13.8 MB | 12.1 MB |
+| Move the last row first    |   0.5 ms |  0.6 ms |
+| Reverse 1k rows            |   6.7 ms | 31.2 ms |
+| Remove a row               |   0.5 ms |  0.5 ms |
+| Append 1k rows             |   9.0 ms |  5.6 ms |
+| Clear 1k rows              |   5.6 ms |  5.3 ms |
+| Create 10k rows            |  92.9 ms | 61.8 ms |
+| Select a row of 10k        |   2.0 ms |  3.9 ms |
+| Clear 10k rows             |  52.0 ms | 51.4 ms |
+| Heap with 10k rows         |  11.4 MB | 12.1 MB |
 
-Creating rows is where Lithe is behind: it creates each element and its attributes one call at a time, where Svelte clones a parsed template per row. The
-heap of the Lithe page goes from 1.0 MB with no row to 13.8 MB with 10,000, and back to 1.1 MB once they are cleared.
+Creating and hydrating rows is where Lithe is behind: it creates each element and its attributes one call at a time, where Svelte clones a parsed template
+per row. Selecting a row runs the bindings of two rows only, through the [selector](compiler.md#generated-code) the compiler writes for the loop. The heap
+of the Lithe page goes from 1.0 MB with no row to 11.4 MB with 10,000, and back to 1.2 MB once they are cleared.
 
 ## Reactivity
 
@@ -107,15 +108,15 @@ The reactivity graphs of [Svelte's benchmarks](https://github.com/sveltejs/svelt
 
 | Graph     | Median  | Standard deviation |
 |-----------|--------:|-------------------:|
-| deep      | 2.55 ms |            0.35 ms |
-| broad     | 1.40 ms |            0.24 ms |
-| diamond   | 1.00 ms |            0.26 ms |
-| triangle  | 0.60 ms |            0.28 ms |
-| mux       | 2.10 ms |            0.25 ms |
-| repeated  | 1.00 ms |            0.32 ms |
-| unstable  | 1.20 ms |            0.39 ms |
-| avoidable | 1.40 ms |            0.35 ms |
-| fanout    | 5.70 ms |            0.85 ms |
+| deep      | 2.45 ms |            0.33 ms |
+| broad     | 1.35 ms |            0.24 ms |
+| diamond   | 1.00 ms |            0.28 ms |
+| triangle  | 0.55 ms |            0.27 ms |
+| mux       | 1.85 ms |            0.29 ms |
+| repeated  | 0.80 ms |            0.20 ms |
+| unstable  | 1.05 ms |            0.22 ms |
+| avoidable | 1.30 ms |            0.24 ms |
+| fanout    | 5.50 ms |            0.60 ms |
 | wide      | 0.50 ms |            0.09 ms |
 
 ## Site builds
@@ -187,8 +188,8 @@ The first request after a change reads the changed module again: the errors in t
 | What                                                              | Median  | 10th to 90th percentile |
 |-------------------------------------------------------------------|--------:|------------------------:|
 | Static rendering of a page of 1,000 rows (186,980 characters)     | 1.28 ms |         1.23 to 1.39 ms |
-| Compiling the 55 components of the examples (58,505 characters)   | 20.3 ms |         19.4 to 22.3 ms |
-| Compiling a component of 300 sections (160,690 characters)        | 71.4 ms |         69.7 to 76.7 ms |
+| Compiling the 55 components of the examples (58,505 characters)   | 19.1 ms |         18.4 to 19.9 ms |
+| Compiling a component of 300 sections (160,690 characters)        | 67.3 ms |         65.4 to 72.6 ms |
 
 Each figure is the median run of three, 300 measured iterations after 300 warm-up ones, 20 after 20 for the large component.
 
