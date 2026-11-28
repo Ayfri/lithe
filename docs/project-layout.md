@@ -20,7 +20,8 @@ platform-specific code in `src@jvm/` or `src@js/`. `kotlin.module-template.yaml`
 | `examples/hello` | Kotlin/JS app        | A counter hydrating HTML pre-rendered by `renderToString`, written in Kotlin without `.lithe`. |
 
 `editors/vscode` is the VS Code extension, and `benchmarks/harness` the scripts that measure the [benchmarks](benchmarks.md) and draw their charts: both are
-TypeScript projects run with Bun that are no module of the toolchain.
+TypeScript projects run with Bun that are no module of the toolchain. `examples/kobweb` is a [Kobweb](runtime.md#kobweb) site that mounts components: a
+Gradle project of its own, which takes Lithe from the local Maven repository.
 
 ## Versions
 

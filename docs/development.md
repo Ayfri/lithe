@@ -132,6 +132,18 @@ new JVM, which compiles cold what changed: [Benchmarks](benchmarks.md#site-build
 `kotlin.module-template.yaml`. `./kotlin publish mavenLocal` writes them to `~/.m2/repository` with their Gradle module metadata, so a Gradle project
 resolves their JVM and JavaScript variants. No module is published to a remote repository.
 
+### Kobweb example
+
+`examples/kobweb` is a Gradle project, not a module of the toolchain: it needs the publication above and a JDK 17 or later. From `examples/kobweb/site`,
+with the Kobweb CLI:
+
+| Command                                      | Effect                                                    |
+|----------------------------------------------|-----------------------------------------------------------|
+| `kobweb export --layout static`              | Write the static site to `.kobweb/site`.                  |
+| `kobweb run --env prod --layout static`      | Serve that site on port 8080, `kobweb stop` ends it.      |
+
+[Kobweb](runtime.md#kobweb) describes what the site does with Lithe.
+
 ## End to end tests
 
 The `e2e` module builds each example of `examples/features/`, `examples/tasks` and `examples/todo`, compares the page and the stylesheet with

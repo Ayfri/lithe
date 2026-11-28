@@ -270,6 +270,20 @@ fun Counter(nested: context(Ui) () -> Unit) {
 
 Compose is most of the download of such a site, see [the size of every example](benchmarks.md#examples).
 
+### Kobweb
+
+A [Kobweb](https://github.com/varabyte/kobweb) site is a Gradle project on Compose HTML, so `Lithe { }`, `composeInto` and composable tags work in its pages.
+`examples/kobweb` is such a site, on Kobweb 0.25.1: a page mounts a component and gives it a composable, which follows the state of the component.
+
+- The site takes `runtime`, `runtime-compose` and `compiler` from the local Maven repository, where a [publication](development.md#publishing) puts them.
+- Its `compileLithe` task compiles the `.lithe` files that sit next to the Kotlin sources to the Kotlin of the browser, which the site compiles with the
+  rest, and their styles to one stylesheet that the pages link. A `.kt` file of the site therefore calls a component: `Lithe { Counter(start = { 3 }) }`.
+- The site compiles with the Kotlin version of Lithe, because an older compiler isn't guaranteed to read its libraries.
+- Leaving a page disposes its components, and coming back mounts new ones.
+
+A Kobweb export renders each page in a headless browser, so the static rendering of Lithe on the JVM has no part in it: the exported HTML holds what the
+components rendered there, and the client builds the page again instead of hydrating it.
+
 What isn't possible yet:
 
 - Reading one kind of state from the other without a bridge: Compose `mutableStateOf` doesn't update Lithe markup, and a Lithe `state` read inside a
@@ -278,8 +292,10 @@ What isn't possible yet:
   or a Lithe `state` that the composable writes.
 - Calling a component from a `.kt` file of a module that the toolchain also builds, because only Lithe builds generate the Kotlin of a component. The
   example passes it as a lambda from the `.lithe` file.
-- Using `.lithe` files in a Gradle project such as a Kobweb app, because there is no Gradle plugin and the runtime isn't published. The tests cover
-  Compose HTML, which Kobweb is built on, not Kobweb itself.
+- Using `.lithe` files in a Gradle project without declaring the task that compiles them, because there is no Gradle plugin and no module is on a
+  remote repository: `examples/kobweb` declares that task in its build file. Its task gives the compiler neither the `const val` names that styles
+  inline nor the state of `.kt` files that bindings write.
+- Testing Kobweb with the rest: the tests cover Compose HTML, which Kobweb is built on, and no test builds `examples/kobweb`.
 
 ## Browser target
 

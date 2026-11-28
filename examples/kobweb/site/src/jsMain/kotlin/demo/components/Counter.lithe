@@ -1,0 +1,32 @@
+<script kotlin>
+	import androidx.compose.runtime.Composable
+
+	prop val start: Int = 0
+	prop val badge: @Composable (Int) -> Unit
+
+	var count by state(start)
+	val parity by derived { if (count % 2 == 0) "even" else "odd" }
+</script>
+
+<div class="counter">
+	<button id="less" type="button" @click={count--}>-</button>
+	<output class={parity}>{count}</output>
+	<button id="more" type="button" @click={count++}>+</button>
+	<badge {count} />
+</div>
+
+<style>
+	.counter {
+		align-items: center;
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	.even {
+		color: seagreen;
+	}
+
+	.odd {
+		color: crimson;
+	}
+</style>
