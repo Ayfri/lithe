@@ -6,10 +6,13 @@ package io.github.ayfri.lithe.compiler
  */
 class Analyzer(
 	private val source: LitheSource,
-	private val diagnostics: Diagnostics,
+	diagnostics: Diagnostics,
 	private var states: StateDeclarations = StateDeclarations(),
 	private val components: Map<String, ComponentProps?> = emptyMap(),
 ) {
+	/** Where the errors go: a `@fun` read again for one of its calls reports into a list of its own, see [checkCall]. */
+	private var diagnostics = diagnostics
+
 	/**
 	 * Where a list of nodes ends up: [ancestors] are the enclosing element tags, [parent] is the element that receives the nodes, null at the root and in
 	 * component content since only the component knows where it renders them. [names] are what the file declares, [markup] the ones a tag can render,
@@ -23,7 +26,7 @@ class Analyzer(
 		val markup: Set<String> = emptySet(),
 		val composables: Set<String> = emptySet(),
 		val locals: Set<String> = emptySet(),
-		val functions: Set<String> = emptySet(),
+		val functions: Map<String, FunNode> = emptyMap(),
 		val types: Map<String, String> = emptyMap(),
 		val top: Boolean = false,
 	) {
@@ -49,7 +52,7 @@ class Analyzer(
 			}
 		}
 
-		fun function(name: String) = declaring(listOf(name)).let { it.copy(markup = it.markup + name, functions = it.functions + name) }
+		fun function(node: FunNode) = declaring(listOf(node.name)).let { it.copy(markup = it.markup + node.name, functions = it.functions + (node.name to node)) }
 	}
 
 	private var propNames = emptySet<String>()
@@ -205,11 +208,13 @@ class Analyzer(
 
 	/** A `@val` is visible to the nodes after it, a `@fun` to its whole list. */
 	private fun nodes(list: List<Node>, place: Place): List<Node> {
-		val functions = HashSet<String>()
+		val functions = LinkedHashMap<String, FunNode>()
 		for (function in list.filterIsInstance<FunNode>()) {
-			if (!functions.add(function.name)) diagnostics.error(function.span, "`@fun ${function.name}` is declared twice in the same block")
+			if (functions.putIfAbsent(function.name, function) != null) {
+				diagnostics.error(function.span, "`@fun ${function.name}` is declared twice in the same block")
+			}
 		}
-		var scope = functions.fold(place, Place::function)
+		var scope = functions.values.fold(place, Place::function)
 		return list.map { child ->
 			node(child, scope).also { node ->
 				if (node !is ValNode) return@also
@@ -264,7 +269,7 @@ class Analyzer(
 			is FunNode -> {
 				if (node.name in BLOCK_NAMES) diagnostics.error(node.span, "local markup can't be called `${node.name}` because `@${node.name}` is a block, rename it")
 				/** It renders wherever it is called, so only the names come from around it. */
-				var body = inside.copy(ancestors = emptyList(), parent = null).function(node.name)
+				var body = inside.copy(ancestors = emptyList(), parent = null).function(node)
 				for (param in node.params) body = body.value(param.name, param.type.code, className(param.type.code))
 				return node.copy(children = nodes(node.children, body))
 			}
@@ -278,9 +283,14 @@ class Analyzer(
 				else diagnostics.error(node.span, "`<head>` goes at the top level of the markup, outside every element and block, put a condition inside it")
 				return node
 			}
-			is RenderNode -> if (node.name !in propNames && node.name !in place.functions) {
-				diagnostics.error(node.span, "`@${node.name}(...)` renders a prop or a `@fun`, and none is named `${node.name}` here")
+			is RenderNode -> {
+				val function = place.functions[node.name]
+				if (function != null && node.args != null) checkCall(function, node.span, place)
+				else if (function == null && node.name !in propNames) {
+					diagnostics.error(node.span, "`@${node.name}(...)` renders a prop or a `@fun`, and none is named `${node.name}` here")
+				}
 			}
+			is VariableNode -> place.functions[node.name]?.let { checkCall(it, node.span, place) }
 			is HtmlNode -> diagnostics.error(node.span, "`@html` must be the only child of an element because it replaces the whole content of that element")
 			is AwaitNode -> {
 				val declared = VAL_BINDING.find(node.header.code)?.groupValues?.get(1)
@@ -290,9 +300,50 @@ class Analyzer(
 					catch = node.catch?.let { it.copy(children = nodes(it.children, inside.declaring(listOf(it.name)))) },
 				)
 			}
-			is TextNode, is ExprNode, is CommentNode, is KeyNode, is ValNode, is VariableNode -> Unit
+			is TextNode, is ExprNode, is CommentNode, is KeyNode, is ValNode -> Unit
 		}
 		return node.withChildren { nodes(it, inside) }
+	}
+
+	/** What the `@fun` read again for one of its calls has that the browser would move or close, null while the markup is read where it is written. */
+	private var misplacedInCall: MutableList<String>? = null
+
+	/** The `@fun` being read again, so one that calls itself is read once. */
+	private val reading = HashSet<FunNode>()
+
+	/** Markup the browser would move or close where it sits. */
+	private fun misplaced(span: Span, message: String) {
+		val found = misplacedInCall ?: return diagnostics.error(span, message)
+		found += message
+	}
+
+	/**
+	 * A `@fun` renders where it is called, so its markup is read again as the content of the place of each call, and what the browser would move or
+	 * close there is reported at the call. Reading it without that place too tells apart what is wrong wherever it renders, which is reported where it
+	 * is written.
+	 */
+	private fun checkCall(function: FunNode, span: Span, place: Place) {
+		if (place.ancestors.isEmpty() || !reading.add(function)) return
+		fun read(target: Place): List<String> {
+			val outer = diagnostics
+			val outerFound = misplacedInCall
+			val found = ArrayList<String>()
+			diagnostics = Diagnostics(source)
+			misplacedInCall = found
+			try {
+				var body = target.copy(top = false)
+				for (param in function.params) body = body.value(param.name, param.type.code, className(param.type.code))
+				nodes(function.children, body)
+			} finally {
+				diagnostics = outer
+				misplacedInCall = outerFound
+			}
+			return found
+		}
+		val anywhere = read(place.copy(ancestors = emptyList(), parent = null)).toSet()
+		val here = read(place)
+		reading -= function
+		for (message in here.distinct()) if (message !in anywhere) misplaced(span, "in `@${function.name}`, $message")
 	}
 
 	private fun customEventWarning(event: EventAttr) {
@@ -340,13 +391,13 @@ class Analyzer(
 	private fun checkChild(node: Node, parent: String) {
 		/** An `@await` writes comments around its content, which would be text there. */
 		if (parent in TEXT_ONLY && (node is ElementNode || node is CommentNode || node is ComponentNode || node is VariableNode || node is AwaitNode)) {
-			diagnostics.error(node.span, "`<$parent>` only holds text because the browser reads its content as text")
+			misplaced(node.span, "`<$parent>` only holds text because the browser reads its content as text")
 		}
 		val allowed = TABLE_CHILDREN[parent] ?: return
 		val isText = node is ExprNode || node is TextNode && node.value.isNotBlank()
-		if (isText) diagnostics.error(node.span, "text can't sit directly in `<$parent>` because the browser moves it out of the table")
+		if (isText) misplaced(node.span, "text can't sit directly in `<$parent>` because the browser moves it out of the table")
 		if (node is ElementNode && node.tag !in allowed) {
-			diagnostics.error(node.span, "`<${node.label}>` can't sit directly in `<$parent>` because the browser would build another tree than the one rendered")
+			misplaced(node.span, "`<${node.label}>` can't sit directly in `<$parent>` because the browser would build another tree than the one rendered")
 		}
 	}
 
@@ -375,7 +426,8 @@ class Analyzer(
 			DiagnosticCode.ImageWithoutAlt,
 		)
 
-		val children = if (tag == "table") insertTbody(element.children) else element.children
+		val children = if (tag != "table") element.children
+		else insertTbody(element.children, place.functions + element.children.filterIsInstance<FunNode>().associateBy { it.name })
 		val inner = place.copy(ancestors = place.ancestors + tag, parent = tag, top = false)
 		val content = children.filterNot { it is TextNode && it.value.isBlank() }
 		val html = content.singleOrNull() as? HtmlNode
@@ -391,7 +443,7 @@ class Analyzer(
 
 	private fun checkNesting(element: ElementNode, place: Place) {
 		val tag = element.tag
-		fun error(reason: String) = diagnostics.error(element.span, "$reason, so the page would not match what was rendered")
+		fun error(reason: String) = misplaced(element.span, "$reason, so the page would not match what was rendered")
 		if (tag in NO_NESTING && tag in place.ancestors) error("`<$tag>` can't sit inside another `<$tag>` because the browser splits them")
 		if (tag in PARAGRAPH_CLOSERS && "p" in place.ancestors) error("`<$tag>` can't sit inside `<p>` because the browser closes the paragraph before it")
 		AUTO_CLOSED[tag]?.let { (closed, boundaries) ->
@@ -498,24 +550,30 @@ class Analyzer(
 	}
 
 	/** The browser wraps rows that sit directly in a `<table>` in a `<tbody>`, so the rendered tree gets the same one. */
-	private fun insertTbody(children: List<Node>): List<Node> {
-		val first = children.indexOfFirst(::startsRows)
+	private fun insertTbody(children: List<Node>, functions: Map<String, FunNode>): List<Node> {
+		val first = children.indexOfFirst { startsRows(it, functions) }
 		if (first < 0) return children
 		val end = (first + 1 until children.size).firstOrNull { (children[it] as? ElementNode)?.tag in ROW_SECTIONS } ?: children.size
 		/** A `@fun` stays in the table, where every block of the table can call it. */
-		val (functions, rows) = children.subList(first, end).partition { it is FunNode }
+		val (declared, rows) = children.subList(first, end).partition { it is FunNode }
 		val tbody = ElementNode("tbody", emptyList(), rows, false, Span(rows.first().span.start, rows.last().span.end))
-		return children.take(first) + functions + tbody + insertTbody(children.drop(end))
+		return children.take(first) + declared + tbody + insertTbody(children.drop(end), functions)
 	}
 
-	private fun startsRows(node: Node): Boolean = when (node) {
-		is ElementNode -> node.tag == "tr"
-		is IfNode -> node.branches.any { branch -> branch.children.any(::startsRows) }
-		is ForNode -> node.children.any(::startsRows) || node.empty.any(::startsRows)
-		is KeyNode -> node.children.any(::startsRows)
-		is WhenNode -> node.branches.any { branch -> branch.children.any(::startsRows) }
-		is AwaitNode -> listOfNotNull(node.children, node.pending, node.catch?.children).any { it.any(::startsRows) }
-		else -> false
+	/** Whether [node] puts a `<tr>` where it sits. A call of one of the [functions] does when its markup does, and one that calls itself is read once. */
+	private fun startsRows(node: Node, functions: Map<String, FunNode>): Boolean {
+		fun rows(nodes: List<Node>) = nodes.any { startsRows(it, functions) }
+		fun calls(name: String) = functions[name]?.let { function -> function.children.any { startsRows(it, functions - name) } } == true
+		return when (node) {
+			is ElementNode -> node.tag == "tr" || node.tag !in HTML_ELEMENTS && calls(node.tag)
+			is RenderNode -> node.args != null && calls(node.name)
+			is IfNode -> node.branches.any { rows(it.children) }
+			is ForNode -> rows(node.children) || rows(node.empty)
+			is KeyNode -> rows(node.children)
+			is WhenNode -> node.branches.any { rows(it.children) }
+			is AwaitNode -> listOfNotNull(node.children, node.pending, node.catch?.children).any(::rows)
+			else -> false
+		}
 	}
 
 	private companion object {

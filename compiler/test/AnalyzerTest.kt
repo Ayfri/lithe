@@ -98,6 +98,52 @@ class AnalyzerTest {
 	}
 
 	@Test
+	fun rowsThatAFunRendersGetATbodyWhereItIsCalled() {
+		assertEquals(
+			"@fun row(name;String;){<tr><td>{name}</td></tr>}<table><tbody>@for(name in names;){@row(name)}</tbody></table>",
+			markup("@fun row(name: String) { <tr><td>{name}</td></tr> }<table>@for (name in names) { @row(name) }</table>"),
+		)
+		assertEquals(
+			"<table>@fun row(){<tr></tr>}<tbody><=row>@if(a){@row()}</tbody></table>",
+			markup("<table>@fun row() { <tr></tr> }<row />@if (a) { @row() }</table>"),
+		)
+		assertEquals(
+			"@fun row(){<tr></tr>}@fun rows(){@row()}<table><tbody>@rows()</tbody></table>",
+			markup("@fun row() { <tr></tr> }@fun rows() { @row() }<table>@rows()</table>"),
+		)
+		/** One that calls itself is read once. */
+		assertEquals(
+			"@fun tree(depth;Int;){<tr></tr>@tree(depth - 1)}<table><tbody>@tree(2)</tbody></table>",
+			markup("@fun tree(depth: Int) { <tr></tr>@tree(depth - 1) }<table>@tree(2)</table>"),
+		)
+		assertEquals("@fun note(){<b></b>}<table><caption>@note()</caption></table>", markup("@fun note() { <b></b> }<table><caption>@note()</caption></table>"))
+	}
+
+	@Test
+	fun aFunIsCheckedWhereItIsCalled() {
+		val block = "@fun block() { <div>a</div> }"
+		assertEquals(
+			listOf("1:33: in `@block`, `<div>` can't sit inside `<p>` because the browser closes the paragraph before it, so the page would not match what was rendered"),
+			errors("$block<p>@block()</p>"),
+		)
+		assertEquals(1, errors("$block<p><span><block /></span></p>").size)
+		assertEquals(1, errors("@fun link() { <span><a href=\"/\">a</a></span> }<a href=\"/b\">@link()</a>").size)
+		assertEquals(1, errors("@fun text(value: String) { {value} }<table><tr>@text(\"a\")</tr></table>").size)
+		assertEquals(1, errors("@fun item() { <li></li> }<ul><li>@item()</li></ul>").size)
+		/** Through another `@fun`, the call that puts the markup at a wrong place names both. */
+		assertEquals(
+			listOf("1:58: in `@outer`, in `@block`, `<div>` can't sit inside `<p>` because the browser closes the paragraph before it, so the page would not match what was rendered"),
+			errors("$block@fun outer() { @block() }<p>@outer()</p>"),
+		)
+		/** What is wrong wherever the markup renders is reported once, where it is written. */
+		assertEquals(1, errors("@fun broken() { <p><div></div></p> }<section>@broken()</section>@broken()").size)
+		for (valid in listOf(
+			"$block<section>@block()</section>@block()", "@fun cell(name: String) { <td>{name}</td> }<table><tr>@cell(\"a\")</tr></table>",
+			"@fun item() { <li></li> }<ul><li><ul>@item()</ul></li></ul>", "@fun tree(depth: Int) { <ul><li>@tree(depth - 1)</li></ul> }<div>@tree(2)</div>",
+		)) assertEquals(emptyList(), errors(valid), valid)
+	}
+
+	@Test
 	fun htmlMustBeTheOnlyChildOfAnElement() {
 		for (markup in listOf("@html(x)", "<div>@if (a) { @html(x) }</div>", "<C>@html(x)</C>")) assertEquals(1, errors(markup).size, markup)
 	}

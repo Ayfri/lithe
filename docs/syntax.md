@@ -665,6 +665,8 @@ longer one goes in parentheses.
 - It sees what is around it: props, the script, and the `@val` declared before it in the same block or in an enclosing one.
 - The whole block that declares it can render it, nested blocks included, before or after the declaration. It can render itself, which is how a tree is
   written. Two of them can't render each other.
+- It renders where it is called, so it holds what fits there: one that holds a `<tr>` is called in a table, one that holds a `<td>` in a row. Markup
+  that can't sit at the place of a call is an error at that call.
 - A tag can call it too (`<price amount={total} />`), see [components in variables](#components-in-variables).
 - `::name` passes it to a component as a `@Markup` prop: `<Table row={::row} />`.
 - Between a component's tags it is local to that content, like in any block. [`@name { }`](#passing-children) is what fills a prop.

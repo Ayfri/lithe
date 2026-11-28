@@ -99,7 +99,8 @@ from. A [site build](development.md#compiler-errors) rewrites the places of its 
 - Rest props: one `*prop val` per component, without default, typed `Attributes<E>` with an HTML element type. `compile` receives the `componentIndex` of
   the build, and the attributes of a tag its component has no prop for go to its rest prop: each one has to be an attribute of the element, per the
   attribute index of the HTML specification, or an event. A spread of the rest prop sits on an element of its type.
-- `@fun`: one name per block, and a name that is no block of the markup.
+- `@fun`: one name per block, and a name that is no block of the markup. Its markup is read again as the content of the place of each call, so the
+  rules of the tree the browser parses back hold where it renders, and a call reports what only its place makes wrong.
 - Elements: duplicate attributes, and a `value` attribute on `<textarea>` or `<select>`.
 - A bound `value` sits on a text input or a `<textarea>`, a bound `checked` on a checkbox, without the event they own.
 - `@html` is the only child of an element.
@@ -110,7 +111,8 @@ from. A [site build](development.md#compiler-errors) rewrites the places of its 
 - The tree the browser parses back (see [Runtime](runtime.md#html-that-parses-back-to-the-same-tree)): nested `<a>`, `<button>` or `<form>`, a block
   element inside `<p>`, a `<li>`, `<dt>`, `<dd>`, `<option>` or heading the browser would close, `<tr>`, `<td>` and `<th>` outside their table parts, text or
   other elements directly in a table part, elements inside `<textarea>` or `<title>`, an HTML element like `<div>` inside `<svg>` or `<math>`, and dynamic
-  content inside `<noscript>` or `<template>`. Rows directly inside a `<table>` get a `<tbody>`, like the browser builds one.
+  content inside `<noscript>` or `<template>`. Rows directly inside a `<table>` get a `<tbody>`, like the browser builds one, the rows a `@fun` called
+  there renders included.
 
 ## Whitespace
 

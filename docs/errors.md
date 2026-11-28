@@ -145,7 +145,8 @@ These come from reading the Kotlin of the script and of the markup.
 ## HTML structure
 
 The browser parses the server page before the client hydrates it, so markup it would rearrange is an error. These messages end with
-`so the page would not match what was rendered`.
+`so the page would not match what was rendered`. When the markup sits in a `@fun` and only the place of a call makes it wrong, the message is at that
+call and starts with ``in `@name`,``.
 
 | Message | Cause |
 |---------|-------|
