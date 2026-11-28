@@ -89,4 +89,4 @@ among 10,000 (1.9 ms against 4.1 ms). [Benchmarks](docs/benchmarks.md) has the m
 
 ## License
 
-This project is licensed under the GNU 3.0 License, see the [LICENSE](LICENSE) file for details.
+This project is licensed under the Apache License 2.0, see the [LICENSE](LICENSE) file for details.
