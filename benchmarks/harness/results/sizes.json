@@ -7,9 +7,9 @@
 		{
 			"example": "await",
 			"js": {
-				"raw": 46607,
-				"gzip": 15963,
-				"brotli": 14128
+				"raw": 46635,
+				"gzip": 15964,
+				"brotli": 14116
 			},
 			"css": null,
 			"html": {
@@ -21,9 +21,9 @@
 		{
 			"example": "bindings",
 			"js": {
-				"raw": 40775,
-				"gzip": 14049,
-				"brotli": 12457
+				"raw": 40909,
+				"gzip": 14100,
+				"brotli": 12521
 			},
 			"css": null,
 			"html": {
@@ -35,9 +35,9 @@
 		{
 			"example": "blocks",
 			"js": {
-				"raw": 48865,
-				"gzip": 16787,
-				"brotli": 14862
+				"raw": 50160,
+				"gzip": 17229,
+				"brotli": 15246
 			},
 			"css": null,
 			"html": {
@@ -49,9 +49,9 @@
 		{
 			"example": "components",
 			"js": {
-				"raw": 49383,
-				"gzip": 16796,
-				"brotli": 14966
+				"raw": 49545,
+				"gzip": 16855,
+				"brotli": 15019
 			},
 			"css": {
 				"raw": 34,
@@ -68,8 +68,8 @@
 			"example": "compose",
 			"js": {
 				"raw": 516845,
-				"gzip": 162106,
-				"brotli": 129136
+				"gzip": 162107,
+				"brotli": 129124
 			},
 			"css": null,
 			"html": {
@@ -95,9 +95,9 @@
 		{
 			"example": "events",
 			"js": {
-				"raw": 21417,
-				"gzip": 7647,
-				"brotli": 6765
+				"raw": 21445,
+				"gzip": 7639,
+				"brotli": 6760
 			},
 			"css": null,
 			"html": {
@@ -109,23 +109,23 @@
 		{
 			"example": "flow",
 			"js": {
-				"raw": 53510,
-				"gzip": 18507,
-				"brotli": 16398
+				"raw": 54937,
+				"gzip": 18957,
+				"brotli": 16785
 			},
 			"css": null,
 			"html": {
-				"raw": 1240,
-				"gzip": 515,
-				"brotli": 368
+				"raw": 1324,
+				"gzip": 529,
+				"brotli": 377
 			}
 		},
 		{
 			"example": "head",
 			"js": {
-				"raw": 39376,
-				"gzip": 13667,
-				"brotli": 12079
+				"raw": 39404,
+				"gzip": 13668,
+				"brotli": 12069
 			},
 			"css": null,
 			"html": {
@@ -137,9 +137,9 @@
 		{
 			"example": "lists",
 			"js": {
-				"raw": 53502,
-				"gzip": 18640,
-				"brotli": 16557
+				"raw": 53636,
+				"gzip": 18689,
+				"brotli": 16562
 			},
 			"css": null,
 			"html": {
@@ -151,9 +151,9 @@
 		{
 			"example": "markup",
 			"js": {
-				"raw": 17263,
-				"gzip": 6497,
-				"brotli": 5810
+				"raw": 17291,
+				"gzip": 6494,
+				"brotli": 5817
 			},
 			"css": null,
 			"html": {
@@ -179,9 +179,9 @@
 		{
 			"example": "state",
 			"js": {
-				"raw": 20391,
-				"gzip": 7195,
-				"brotli": 6417
+				"raw": 20419,
+				"gzip": 7189,
+				"brotli": 6411
 			},
 			"css": null,
 			"html": {
@@ -207,9 +207,9 @@
 		{
 			"example": "styles",
 			"js": {
-				"raw": 35309,
-				"gzip": 12265,
-				"brotli": 10917
+				"raw": 35050,
+				"gzip": 12257,
+				"brotli": 10913
 			},
 			"css": {
 				"raw": 519,
@@ -217,17 +217,17 @@
 				"brotli": 237
 			},
 			"html": {
-				"raw": 1142,
-				"gzip": 456,
-				"brotli": 311
+				"raw": 912,
+				"gzip": 454,
+				"brotli": 316
 			}
 		},
 		{
 			"example": "svg",
 			"js": {
-				"raw": 39149,
-				"gzip": 13778,
-				"brotli": 12215
+				"raw": 39311,
+				"gzip": 13844,
+				"brotli": 12270
 			},
 			"css": null,
 			"html": {
@@ -257,9 +257,9 @@
 		{
 			"example": "templates",
 			"js": {
-				"raw": 46032,
-				"gzip": 15806,
-				"brotli": 14048
+				"raw": 46194,
+				"gzip": 15879,
+				"brotli": 14095
 			},
 			"css": null,
 			"html": {
@@ -271,9 +271,9 @@
 		{
 			"example": "todo",
 			"js": {
-				"raw": 56338,
-				"gzip": 19053,
-				"brotli": 16829
+				"raw": 55522,
+				"gzip": 19047,
+				"brotli": 16879
 			},
 			"css": {
 				"raw": 454,
@@ -281,17 +281,17 @@
 				"brotli": 212
 			},
 			"html": {
-				"raw": 2566,
-				"gzip": 1063,
-				"brotli": 766
+				"raw": 2236,
+				"gzip": 1039,
+				"brotli": 749
 			}
 		},
 		{
 			"example": "tasks",
 			"js": {
-				"raw": 107897,
-				"gzip": 35655,
-				"brotli": 30951
+				"raw": 108059,
+				"gzip": 35689,
+				"brotli": 30956
 			},
 			"css": {
 				"raw": 9516,

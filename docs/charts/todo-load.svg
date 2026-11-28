@@ -12,35 +12,35 @@
 <rect width="720" height="328" rx="8" fill="var(--surface)"/>
 <text class="title" x="16" y="16">Running the script and hydrating, CPU slowed 4 times</text>
 <text class="muted" x="202" y="41.5" text-anchor="end">Lithe</text>
-<path d="M210 30h116.54516301443078q4 0 4 4v6q0 4 -4 4h-116.54516301443078z" fill="var(--lithe)"/>
-<text class="value" x="338.5451630144308" y="41.5">54 ms</text>
+<path d="M210 30h105.37967914438504q4 0 4 4v6q0 4 -4 4h-105.37967914438504z" fill="var(--lithe)"/>
+<text class="value" x="327.379679144385" y="41.5">49 ms</text>
 <text class="muted" x="202" y="65.5" text-anchor="end">Svelte</text>
-<path d="M210 54h101.05611972207375q4 0 4 4v6q0 4 -4 4h-101.05611972207375z" fill="var(--svelte)"/>
-<text class="value" x="323.05611972207373" y="65.5">47 ms</text>
+<path d="M210 54h102.68449197860963q4 0 4 4v6q0 4 -4 4h-102.68449197860963z" fill="var(--svelte)"/>
+<text class="value" x="324.6844919786096" y="65.5">48 ms</text>
 <text class="muted" x="202" y="89.5" text-anchor="end">Compose</text>
 <path d="M210 78h416q4 0 4 4v6q0 4 -4 4h-416z" fill="var(--compose)"/>
 <text class="value" x="638" y="89.5">187 ms</text>
 <line x1="209.5" y1="26" x2="209.5" y2="96" stroke="var(--axis)"/>
 <text class="title" x="16" y="124">Navigation to hydrated page, slow 4G, CPU slowed 4 times</text>
 <text class="muted" x="202" y="149.5" text-anchor="end">Lithe</text>
-<path d="M210 138h193.42675159235668q4 0 4 4v6q0 4 -4 4h-193.42675159235668z" fill="var(--lithe)"/>
-<text class="value" x="415.4267515923567" y="149.5">554 ms</text>
+<path d="M210 138h189.7807757166948q4 0 4 4v6q0 4 -4 4h-189.7807757166948z" fill="var(--lithe)"/>
+<text class="value" x="411.7807757166948" y="149.5">547 ms</text>
 <text class="muted" x="202" y="173.5" text-anchor="end">Svelte</text>
-<path d="M210 162h190.32356687898087q4 0 4 4v6q0 4 -4 4h-190.32356687898087z" fill="var(--svelte)"/>
-<text class="value" x="412.32356687898084" y="173.5">545 ms</text>
+<path d="M210 162h191.05564924114668q4 0 4 4v6q0 4 -4 4h-191.05564924114668z" fill="var(--svelte)"/>
+<text class="value" x="413.0556492411467" y="173.5">551 ms</text>
 <text class="muted" x="202" y="197.5" text-anchor="end">Compose</text>
 <path d="M210 186h416q4 0 4 4v6q0 4 -4 4h-416z" fill="var(--compose)"/>
-<text class="value" x="638" y="197.5">1178 ms</text>
+<text class="value" x="638" y="197.5">1186 ms</text>
 <line x1="209.5" y1="134" x2="209.5" y2="204" stroke="var(--axis)"/>
 <text class="title" x="16" y="232">Click to updated page, CPU slowed 4 times</text>
 <text class="muted" x="202" y="257.5" text-anchor="end">Lithe</text>
-<path d="M210 246h75.82238010657194q4 0 4 4v6q0 4 -4 4h-75.82238010657194z" fill="var(--lithe)"/>
-<text class="value" x="297.8223801065719" y="257.5">11 ms</text>
+<path d="M210 246h65.39130434782608q4 0 4 4v6q0 4 -4 4h-65.39130434782608z" fill="var(--lithe)"/>
+<text class="value" x="287.39130434782606" y="257.5">9.5 ms</text>
 <text class="muted" x="202" y="281.5" text-anchor="end">Svelte</text>
-<path d="M210 270h79.55239786856127q4 0 4 4v6q0 4 -4 4h-79.55239786856127z" fill="var(--svelte)"/>
-<text class="value" x="301.5523978685613" y="281.5">11 ms</text>
+<path d="M210 270h82.1913043478261q4 0 4 4v6q0 4 -4 4h-82.1913043478261z" fill="var(--svelte)"/>
+<text class="value" x="304.1913043478261" y="281.5">12 ms</text>
 <text class="muted" x="202" y="305.5" text-anchor="end">Compose</text>
 <path d="M210 294h416q4 0 4 4v6q0 4 -4 4h-416z" fill="var(--compose)"/>
-<text class="value" x="638" y="305.5">56 ms</text>
+<text class="value" x="638" y="305.5">58 ms</text>
 <line x1="209.5" y1="242" x2="209.5" y2="312" stroke="var(--axis)"/>
 </svg>

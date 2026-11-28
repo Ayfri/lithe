@@ -23,7 +23,7 @@ The `todo` page of `examples/todo`, the same page written with Svelte and hydrat
 
 | `app.mjs` of `todo` | Raw     | gzip    | Brotli  |
 |---------------------|--------:|--------:|--------:|
-| Lithe               |  56,338 |  19,053 |  16,829 |
+| Lithe               |  55,522 |  19,045 |  16,885 |
 | Svelte              |  63,090 |  24,367 |  22,001 |
 | Compose             | 476,515 | 149,369 | 119,700 |
 
@@ -44,9 +44,9 @@ What the [minification](development.md#minification) of a site build gains, in b
 
 | `app.mjs`                         | `markup` raw | gzip   | Brotli | `todo` raw | gzip   | Brotli |
 |-----------------------------------|-------------:|-------:|-------:|-----------:|-------:|-------:|
-| As linked                         |       52,852 | 10,857 |  9,556 |    179,358 | 32,626 | 27,076 |
-| `esbuild --bundle --minify` alone |       18,026 |  6,781 |  6,060 |     58,377 | 19,739 | 17,466 |
-| As the site build writes it       |       17,263 |  6,497 |  5,810 |     56,338 | 19,053 | 16,829 |
+| As linked                         |       52,909 | 10,869 |  9,559 |    177,110 | 32,646 | 27,122 |
+| `esbuild --bundle --minify` alone |       18,054 |  6,782 |  6,062 |     57,558 | 19,738 | 17,503 |
+| As the site build writes it       |       17,291 |  6,494 |  5,817 |     55,522 | 19,045 | 16,885 |
 
 ## Page load
 
@@ -61,15 +61,15 @@ each build first passes the same behavior checks.
 
 | Build   | CPU | Hydrate  | Ready    | Click   | Ready on slow 4G |
 |---------|----:|---------:|---------:|--------:|-----------------:|
-| Lithe   |  1x |   9.1 ms |  59.5 ms |  1.7 ms |         459.1 ms |
-| Svelte  |  1x |   8.6 ms |  57.8 ms |  1.6 ms |         480.9 ms |
-| Compose |  1x |  38.8 ms |  92.7 ms | 10.8 ms |       1,003.5 ms |
-| Lithe   |  4x |  53.7 ms | 108.9 ms | 10.7 ms |         553.5 ms |
-| Svelte  |  4x |  46.8 ms |  98.7 ms | 11.2 ms |         544.8 ms |
-| Compose |  4x | 187.1 ms | 376.4 ms | 56.3 ms |       1,177.5 ms |
+| Lithe   |  1x |   8.6 ms |  58.9 ms |  1.4 ms |         458.4 ms |
+| Svelte  |  1x |   9.2 ms |  60.5 ms |  1.7 ms |         482.5 ms |
+| Compose |  1x |  39.1 ms |  94.0 ms | 11.3 ms |       1,001.6 ms |
+| Lithe   |  4x |  48.7 ms | 101.2 ms |  9.5 ms |         547.2 ms |
+| Svelte  |  4x |  47.5 ms |  99.3 ms | 11.8 ms |         550.8 ms |
+| Compose |  4x | 187.0 ms | 383.0 ms | 57.5 ms |       1,186.0 ms |
 
 40 loads on localhost, 20 on Chrome's slow 4G preset (150 ms round trip, 1.6 Mbit/s). Between Lithe and Svelte, the ranges of the hydration times overlap
-widely: 7.5 to 13.4 ms against 7.4 to 11.5 ms at 1x.
+widely: 7.1 to 12.4 ms against 7.1 to 13.2 ms at 1x.
 
 ## Table operations
 
@@ -82,25 +82,26 @@ seeded generator, so every run renders the same ones.
 
 | Operation                  |    Lithe |  Svelte |
 |----------------------------|---------:|--------:|
-| Hydrate 1k rows (40 loads) |  16.3 ms |  9.3 ms |
-| Create 1k rows             |  11.1 ms |  6.3 ms |
-| Replace 1k rows            |  14.3 ms | 11.6 ms |
-| Update every 10th row      |   0.7 ms |  0.8 ms |
-| Select a row               |   0.5 ms |  0.8 ms |
-| Swap two rows              |   0.6 ms |  0.6 ms |
-| Move the last row first    |   0.5 ms |  0.6 ms |
-| Reverse 1k rows            |   6.7 ms | 31.2 ms |
-| Remove a row               |   0.5 ms |  0.5 ms |
-| Append 1k rows             |   9.0 ms |  5.6 ms |
-| Clear 1k rows              |   5.6 ms |  5.3 ms |
-| Create 10k rows            |  92.9 ms | 61.8 ms |
-| Select a row of 10k        |   2.0 ms |  3.9 ms |
-| Clear 10k rows             |  52.0 ms | 51.4 ms |
-| Heap with 10k rows         |  11.4 MB | 12.1 MB |
+| Hydrate 1k rows (40 loads) |  16.3 ms |  9.8 ms |
+| Create 1k rows             |   9.8 ms |  6.4 ms |
+| Replace 1k rows            |  12.7 ms | 11.7 ms |
+| Update every 10th row      |   0.7 ms |  0.7 ms |
+| Select a row               |   0.5 ms |  0.6 ms |
+| Swap two rows              |   0.6 ms |  0.5 ms |
+| Move the last row first    |   0.6 ms |  0.4 ms |
+| Reverse 1k rows            |   2.5 ms | 31.7 ms |
+| Remove a row               |   0.4 ms |  0.5 ms |
+| Append 1k rows             |   6.9 ms |  5.5 ms |
+| Clear 1k rows              |   5.5 ms |  5.2 ms |
+| Create 10k rows            |  71.3 ms | 59.6 ms |
+| Select a row of 10k        |   1.9 ms |  4.1 ms |
+| Clear 10k rows             |  52.3 ms | 53.1 ms |
+| Heap with 10k rows         |  11.2 MB | 12.1 MB |
 
-Creating and hydrating rows is where Lithe is behind: it creates each element and its attributes one call at a time, where Svelte clones a parsed template
-per row. Selecting a row runs the bindings of two rows only, through the [selector](compiler.md#generated-code) the compiler writes for the loop. The heap
-of the Lithe page goes from 1.0 MB with no row to 11.4 MB with 10,000, and back to 1.2 MB once they are cleared.
+Creating and hydrating rows is where Lithe is behind: it creates one effect per binding, where Svelte groups the updates of a row. Selecting a row runs
+the bindings of two rows only, through the [selector](compiler.md#generated-code) the compiler writes for the loop. Reversing moves rows with
+`moveBefore`, which leaves more of the work to layout: these times leave it out, and with it a reversal takes about 40 ms on the Lithe page. The heap of
+the Lithe page goes from 1.1 MB with no row to 11.2 MB with 10,000, and back to 1.2 MB once they are cleared.
 
 ## Reactivity
 
@@ -108,16 +109,16 @@ The reactivity graphs of [Svelte's benchmarks](https://github.com/sveltejs/svelt
 
 | Graph     | Median  | Standard deviation |
 |-----------|--------:|-------------------:|
-| deep      | 2.45 ms |            0.33 ms |
-| broad     | 1.35 ms |            0.24 ms |
-| diamond   | 1.00 ms |            0.28 ms |
-| triangle  | 0.55 ms |            0.27 ms |
-| mux       | 1.85 ms |            0.29 ms |
-| repeated  | 0.80 ms |            0.20 ms |
-| unstable  | 1.05 ms |            0.22 ms |
-| avoidable | 1.30 ms |            0.24 ms |
-| fanout    | 5.50 ms |            0.60 ms |
-| wide      | 0.50 ms |            0.09 ms |
+| deep      | 2.35 ms |            0.25 ms |
+| broad     | 1.30 ms |            0.17 ms |
+| diamond   | 0.95 ms |            0.22 ms |
+| triangle  | 0.50 ms |            0.25 ms |
+| mux       | 1.60 ms |            0.26 ms |
+| repeated  | 0.90 ms |            0.43 ms |
+| unstable  | 1.10 ms |            0.34 ms |
+| avoidable | 1.30 ms |            0.32 ms |
+| fanout    | 4.70 ms |            0.38 ms |
+| wide      | 0.50 ms |            0.10 ms |
 
 ## Site builds
 

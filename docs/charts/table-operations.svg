@@ -14,76 +14,76 @@
 <rect x="106" y="7" width="10" height="10" rx="2" fill="var(--svelte)"/><text x="122" y="16">Svelte</text>
 <text class="title" x="16" y="42">Whole lists</text>
 <text class="muted" x="202" y="75.5" text-anchor="end">hydrate 1k</text>
-<path d="M210 56h69.50565428109856q4 0 4 4v6q0 4 -4 4h-69.50565428109856z" fill="var(--lithe)"/>
-<text class="value" x="291.50565428109854" y="67.5">16 ms</text>
-<path d="M210 72h37.95476575121164q4 0 4 4v6q0 4 -4 4h-37.95476575121164z" fill="var(--svelte)"/>
-<text class="value" x="259.95476575121165" y="83.5">9.3 ms</text>
+<path d="M210 56h92.130389064143q4 0 4 4v6q0 4 -4 4h-92.130389064143z" fill="var(--lithe)"/>
+<text class="value" x="314.130389064143" y="67.5">16 ms</text>
+<path d="M210 72h53.854889589905355q4 0 4 4v6q0 4 -4 4h-53.854889589905355z" fill="var(--svelte)"/>
+<text class="value" x="275.8548895899054" y="83.5">9.8 ms</text>
 <text class="muted" x="202" y="115.5" text-anchor="end">create 1k</text>
-<path d="M210 96h46.323101777059776q4 0 4 4v6q0 4 -4 4h-46.323101777059776z" fill="var(--lithe)"/>
-<text class="value" x="268.3231017770598" y="107.5">11 ms</text>
-<path d="M210 112h24.497576736672052q4 0 4 4v6q0 4 -4 4h-24.497576736672052z" fill="var(--svelte)"/>
-<text class="value" x="246.49757673667204" y="123.5">6.3 ms</text>
+<path d="M210 96h53.41324921135646q4 0 4 4v6q0 4 -4 4h-53.41324921135646z" fill="var(--lithe)"/>
+<text class="value" x="275.41324921135646" y="107.5">9.8 ms</text>
+<path d="M210 112h33.39221871713985q4 0 4 4v6q0 4 -4 4h-33.39221871713985z" fill="var(--svelte)"/>
+<text class="value" x="255.39221871713985" y="123.5">6.3 ms</text>
 <text class="muted" x="202" y="155.5" text-anchor="end">replace 1k</text>
-<path d="M210 136h60.45880452342489q4 0 4 4v6q0 4 -4 4h-60.45880452342489z" fill="var(--lithe)"/>
-<text class="value" x="282.4588045234249" y="147.5">14 ms</text>
-<path d="M210 152h48.245557350565434q4 0 4 4v6q0 4 -4 4h-48.245557350565434z" fill="var(--svelte)"/>
-<text class="value" x="270.24555735056543" y="163.5">12 ms</text>
+<path d="M210 136h70.49001051524709q4 0 4 4v6q0 4 -4 4h-70.49001051524709z" fill="var(--lithe)"/>
+<text class="value" x="292.4900105152471" y="147.5">13 ms</text>
+<path d="M210 152h65.04311251314407q4 0 4 4v6q0 4 -4 4h-65.04311251314407z" fill="var(--svelte)"/>
+<text class="value" x="287.0431125131441" y="163.5">12 ms</text>
 <text class="muted" x="202" y="195.5" text-anchor="end">reverse 1k</text>
-<path d="M210 176h26.306946688206786q4 0 4 4v6q0 4 -4 4h-26.306946688206786z" fill="var(--lithe)"/>
-<text class="value" x="248.30694668820678" y="187.5">6.7 ms</text>
-<path d="M210 192h137.01777059773826q4 0 4 4v6q0 4 -4 4h-137.01777059773826z" fill="var(--svelte)"/>
-<text class="value" x="359.01777059773826" y="203.5">31 ms</text>
+<path d="M210 176h10.426919032597265q4 0 4 4v6q0 4 -4 4h-10.426919032597265z" fill="var(--lithe)"/>
+<text class="value" x="232.42691903259725" y="187.5">2.5 ms</text>
+<path d="M210 192h182.66666666666666q4 0 4 4v6q0 4 -4 4h-182.66666666666666z" fill="var(--svelte)"/>
+<text class="value" x="404.66666666666663" y="203.5">32 ms</text>
 <text class="muted" x="202" y="235.5" text-anchor="end">append 1k to 1k</text>
-<path d="M210 216h36.710823909531506q4 0 4 4v6q0 4 -4 4h-36.710823909531506z" fill="var(--lithe)"/>
-<text class="value" x="258.71082390953154" y="227.5">9.0 ms</text>
-<path d="M210 232h21.10500807754443q4 0 4 4v6q0 4 -4 4h-21.10500807754443z" fill="var(--svelte)"/>
-<text class="value" x="243.10500807754443" y="243.5">5.5 ms</text>
+<path d="M210 216h36.77812828601472q4 0 4 4v6q0 4 -4 4h-36.77812828601472z" fill="var(--lithe)"/>
+<text class="value" x="258.77812828601475" y="227.5">6.9 ms</text>
+<path d="M210 232h28.239747634069396q4 0 4 4v6q0 4 -4 4h-28.239747634069396z" fill="var(--svelte)"/>
+<text class="value" x="250.2397476340694" y="243.5">5.5 ms</text>
 <text class="muted" x="202" y="275.5" text-anchor="end">clear 1k</text>
-<path d="M210 256h21.44426494345719q4 0 4 4v6q0 4 -4 4h-21.44426494345719z" fill="var(--lithe)"/>
-<text class="value" x="243.4442649434572" y="267.5">5.6 ms</text>
-<path d="M210 272h19.974151857835217q4 0 4 4v6q0 4 -4 4h-19.974151857835217z" fill="var(--svelte)"/>
-<text class="value" x="241.9741518578352" y="283.5">5.3 ms</text>
+<path d="M210 256h28.534174553101998q4 0 4 4v6q0 4 -4 4h-28.534174553101998z" fill="var(--lithe)"/>
+<text class="value" x="250.534174553102" y="267.5">5.5 ms</text>
+<path d="M210 272h26.620399579390117q4 0 4 4v6q0 4 -4 4h-26.620399579390117z" fill="var(--svelte)"/>
+<text class="value" x="248.62039957939012" y="283.5">5.2 ms</text>
 <text class="muted" x="202" y="315.5" text-anchor="end">create 10k</text>
 <path d="M210 296h416q4 0 4 4v6q0 4 -4 4h-416z" fill="var(--lithe)"/>
-<text class="value" x="638" y="307.5">93 ms</text>
-<path d="M210 312h275.43457189014543q4 0 4 4v6q0 4 -4 4h-275.43457189014543z" fill="var(--svelte)"/>
-<text class="value" x="497.43457189014543" y="323.5">62 ms</text>
+<text class="value" x="638" y="307.5">71 ms</text>
+<path d="M210 312h346.80967402733967q4 0 4 4v6q0 4 -4 4h-346.80967402733967z" fill="var(--svelte)"/>
+<text class="value" x="568.8096740273397" y="323.5">60 ms</text>
 <text class="muted" x="202" y="355.5" text-anchor="end">select a row of 10k</text>
-<path d="M210 336h4.820678513731826q4 0 4 4v6q0 4 -4 4h-4.820678513731826z" fill="var(--lithe)"/>
-<text class="value" x="226.82067851373182" y="347.5">1.9 ms</text>
-<path d="M210 352h13.415185783521807q4 0 4 4v6q0 4 -4 4h-13.415185783521807z" fill="var(--svelte)"/>
-<text class="value" x="235.4151857835218" y="363.5">3.8 ms</text>
+<path d="M210 336h7.041009463722398q4 0 4 4v6q0 4 -4 4h-7.041009463722398z" fill="var(--lithe)"/>
+<text class="value" x="229.0410094637224" y="347.5">1.9 ms</text>
+<path d="M210 352h20.143007360672975q4 0 4 4v6q0 4 -4 4h-20.143007360672975z" fill="var(--svelte)"/>
+<text class="value" x="242.14300736067298" y="363.5">4.1 ms</text>
 <text class="muted" x="202" y="395.5" text-anchor="end">clear 10k</text>
-<path d="M210 376h230.99192245557356q4 0 4 4v6q0 4 -4 4h-230.99192245557356z" fill="var(--lithe)"/>
-<text class="value" x="452.99192245557356" y="387.5">52 ms</text>
-<path d="M210 392h228.27786752827137q4 0 4 4v6q0 4 -4 4h-228.27786752827137z" fill="var(--svelte)"/>
-<text class="value" x="450.2778675282714" y="403.5">51 ms</text>
+<path d="M210 376h303.9705573080967q4 0 4 4v6q0 4 -4 4h-303.9705573080967z" fill="var(--lithe)"/>
+<text class="value" x="525.9705573080967" y="387.5">52 ms</text>
+<path d="M210 392h308.3869610935857q4 0 4 4v6q0 4 -4 4h-308.3869610935857z" fill="var(--svelte)"/>
+<text class="value" x="530.3869610935857" y="403.5">53 ms</text>
 <line x1="209.5" y1="52" x2="209.5" y2="410" stroke="var(--axis)"/>
 <text class="title" x="16" y="438">A few rows of 1,000</text>
 <text class="muted" x="202" y="471.5" text-anchor="end">update every 10th of 1k</text>
-<path d="M210 452h387.99999999999994q4 0 4 4v6q0 4 -4 4h-387.99999999999994z" fill="var(--lithe)"/>
-<text class="value" x="610" y="463.5">0.7 ms</text>
+<path d="M210 452h401.5172413793103q4 0 4 4v6q0 4 -4 4h-401.5172413793103z" fill="var(--lithe)"/>
+<text class="value" x="623.5172413793102" y="463.5">0.7 ms</text>
 <path d="M210 468h416q4 0 4 4v6q0 4 -4 4h-416z" fill="var(--svelte)"/>
-<text class="value" x="638" y="479.5">0.8 ms</text>
+<text class="value" x="638" y="479.5">0.7 ms</text>
 <text class="muted" x="202" y="511.5" text-anchor="end">select a row of 1k</text>
-<path d="M210 492h262.00000000000006q4 0 4 4v6q0 4 -4 4h-262.00000000000006z" fill="var(--lithe)"/>
-<text class="value" x="484.00000000000006" y="503.5">0.5 ms</text>
-<path d="M210 508h416q4 0 4 4v6q0 4 -4 4h-416z" fill="var(--svelte)"/>
-<text class="value" x="638" y="519.5">0.8 ms</text>
+<path d="M210 492h256.6896551724138q4 0 4 4v6q0 4 -4 4h-256.6896551724138z" fill="var(--lithe)"/>
+<text class="value" x="478.6896551724138" y="503.5">0.5 ms</text>
+<path d="M210 508h358.06896551724134q4 0 4 4v6q0 4 -4 4h-358.06896551724134z" fill="var(--svelte)"/>
+<text class="value" x="580.0689655172414" y="519.5">0.6 ms</text>
 <text class="muted" x="202" y="551.5" text-anchor="end">swap 2 rows of 1k</text>
-<path d="M210 532h304q4 0 4 4v6q0 4 -4 4h-304z" fill="var(--lithe)"/>
-<text class="value" x="526" y="543.5">0.6 ms</text>
-<path d="M210 548h304q4 0 4 4v6q0 4 -4 4h-304z" fill="var(--svelte)"/>
-<text class="value" x="526" y="559.5">0.6 ms</text>
+<path d="M210 532h343.5862068965517q4 0 4 4v6q0 4 -4 4h-343.5862068965517z" fill="var(--lithe)"/>
+<text class="value" x="565.5862068965516" y="543.5">0.6 ms</text>
+<path d="M210 548h300.13793103448273q4 0 4 4v6q0 4 -4 4h-300.13793103448273z" fill="var(--svelte)"/>
+<text class="value" x="522.1379310344828" y="559.5">0.5 ms</text>
 <text class="muted" x="202" y="591.5" text-anchor="end">last row first, 1k</text>
-<path d="M210 572h276q4 0 4 4v6q0 4 -4 4h-276z" fill="var(--lithe)"/>
-<text class="value" x="498" y="583.5">0.5 ms</text>
-<path d="M210 588h304q4 0 4 4v6q0 4 -4 4h-304z" fill="var(--svelte)"/>
-<text class="value" x="526" y="599.5">0.6 ms</text>
+<path d="M210 572h314.6206896551724q4 0 4 4v6q0 4 -4 4h-314.6206896551724z" fill="var(--lithe)"/>
+<text class="value" x="536.6206896551723" y="583.5">0.6 ms</text>
+<path d="M210 588h242.20689655172413q4 0 4 4v6q0 4 -4 4h-242.20689655172413z" fill="var(--svelte)"/>
+<text class="value" x="464.2068965517241" y="599.5">0.4 ms</text>
 <text class="muted" x="202" y="631.5" text-anchor="end">remove a row of 1k</text>
-<path d="M210 612h262q4 0 4 4v6q0 4 -4 4h-262z" fill="var(--lithe)"/>
-<text class="value" x="484" y="623.5">0.5 ms</text>
-<path d="M210 628h248q4 0 4 4v6q0 4 -4 4h-248z" fill="var(--svelte)"/>
-<text class="value" x="470" y="639.5">0.5 ms</text>
+<path d="M210 612h227.72413793103448q4 0 4 4v6q0 4 -4 4h-227.72413793103448z" fill="var(--lithe)"/>
+<text class="value" x="449.7241379310345" y="623.5">0.4 ms</text>
+<path d="M210 628h256.6896551724138q4 0 4 4v6q0 4 -4 4h-256.6896551724138z" fill="var(--svelte)"/>
+<text class="value" x="478.6896551724138" y="639.5">0.5 ms</text>
 <line x1="209.5" y1="448" x2="209.5" y2="646" stroke="var(--axis)"/>
 </svg>
