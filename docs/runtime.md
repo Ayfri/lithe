@@ -62,8 +62,9 @@ fun Counter() {
 ```
 
 - `Element(tag, attrs, content)` builds one element.
-- `tagName(name)` gives back the name of an element that comes from a value, and fails for one that could start more markup, `script` and `style`
-  included.
+- `tagName(name)` gives back the name of an element that comes from a value, and fails for one that could start more markup. That includes the
+  elements whose content the browser reads as text: `script`, `style`, `textarea`, `title`, `xmp`, `iframe`, `noembed`, `noframes`, `noscript` and
+  `plaintext`. A custom element name like `my-card` is one.
 - `RawElement(tag, attrs, html)` builds an element whose content is `html`, unescaped, for `@html` and for `<script>` and `<style>` with dynamic
   attributes.
 - `Text(value)` builds a text node that never changes, `Text { value }` one that follows the state it reads. `Comment(text)` builds a comment.

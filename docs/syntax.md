@@ -253,7 +253,8 @@ Any Kotlin expression works inside `{}`, `if`/`else` and `when` included.
 - It takes the attributes, events and content of an element, and its events are typed for an `HTMLElement`. Bindings and `@raw` aren't possible on it.
 - A new name builds the element again, with its content: components inside start over.
 - A type selector of the style block, like `h2 { }`, applies to it like to any element.
-- The name is letters, digits and `-` after a lowercase letter, and isn't `script` or `style`: anything else fails, because it could come from data.
+- The name is letters, digits and `-` after a lowercase letter, and isn't an element whose content the browser reads as text, like `script`, `style` or
+  `textarea` (see [`tagName`](runtime.md#node-api)): anything else fails, because it could come from data.
   Outside of `<svg>` and `<math>` it is written in lowercase, because the browser lowercases the names of HTML.
 - The compiler can't know the element, so keeping to HTML the browser parses back the same way is up to the component: no content in a void element like
   `br`, and no block element inside `<p>`.

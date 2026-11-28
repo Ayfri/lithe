@@ -271,7 +271,7 @@ Exceptions of the app while it runs, in the browser or during static rendering.
 | An effect keeps changing the state it reads. | An [effect](syntax.md#effects) writes what it follows, and never settles. |
 | `onDispose`, event listeners and page values only work in `mount`, `effect`, `@mount` or the body of a component. | One is called from an event handler or other code. |
 | Two items of a `@for` have the same key. | The `key` of a loop isn't unique. |
-| `name` isn't an element name. | A [dynamic tag](syntax.md#dynamic-tags) gets an invalid name, `script` or `style`. |
+| `name` isn't an element name. | A [dynamic tag](syntax.md#dynamic-tags) gets an invalid name, or an element read as text like `script` or `style`. |
 | `name` isn't an attribute name. | A spread holds an invalid name, found during static rendering. |
 | The content of `<tag>` can't contain its own end tag. | A `<script>` or `<style>` value holds `</script>` or `</style>`. |
 | `<head>` takes elements, not `StaticHtml`, which has no key. | Hand-written Kotlin calls it inside `Head`. |

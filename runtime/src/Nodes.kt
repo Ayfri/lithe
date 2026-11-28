@@ -44,11 +44,17 @@ fun Element(tag: String, attrs: ElementScope.() -> Unit = {}, content: () -> Uni
 
 /**
  * The name of a `<{expression}>` element, which can come from data: letters, digits and `-` after a lowercase letter, so it can't start more markup.
- * `script` and `style` aren't ones either, their content is not escaped.
+ * The elements whose content the browser reads as text aren't ones either: the markup inside one would be text, and its end tag written in an attribute
+ * value would close it and start markup.
  */
 fun tagName(name: String): String {
 	val valid = name.isNotEmpty() && name[0] in 'a'..'z' && name.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' }
-	require(valid && !name.equals("script", ignoreCase = true) && !name.equals("style", ignoreCase = true)) { "`$name` isn't an element name." }
+	/** The elements the HTML parser reads the content of as text, up to their end tag. A `when`, not a top-level list, so Kotlin/JS adds no file initializer. */
+	val text = when (name.lowercase()) {
+		"script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript", "plaintext" -> true
+		else -> false
+	}
+	require(valid && !text) { "`$name` isn't an element name." }
 	return name
 }
 
