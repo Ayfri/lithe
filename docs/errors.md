@@ -103,7 +103,7 @@ These come from reading the Kotlin of the script and of the markup.
 | Message | Cause |
 |---------|-------|
 | the file name `name` must be an uppercase identifier because it names the component | Like `my-card.lithe` or `card.lithe`. |
-| `name` is reserved by the runtime, rename the file | The name is one of `Text`, `Element`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Key`, `Await`, `Head`, `Ui`, `Markup`. |
+| `name` is reserved by the runtime, rename the file | The name is one of `Text`, `Element`, `ClonedElement`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Key`, `Await`, `Head`, `Ui`, `Markup`. |
 | duplicate prop `name` | Two props share a name. |
 | a children prop can't be called `name` because `@name` is a block, rename it | A `@Markup` prop is called `key`, `await`, `pending`, `catch`, `html` or `raw`. |
 | `onNameChange` is the change callback generated for `prop var name` | A prop has the name of a generated callback. |

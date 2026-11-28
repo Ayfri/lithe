@@ -206,19 +206,21 @@ internal class Emitter(
 
 	/** The names a `@val` of the list declares go out of scope with it. */
 	private fun nodes(written: List<Node>) = withLocals(emptyList()) {
-		val list = hoisted(written)
-		var index = 0
-		while (index < list.size) {
-			val node = list[index]
-			if (node is TextNode || node is ExprNode) {
-				val run = list.subList(index, list.size).takeWhile { it is TextNode || it is ExprNode }
-				writer.from(node.span.start) { text(run) }
-				index += run.size
-			} else {
-				writer.from(node.span.start) { node(node) }
-				index++
-			}
+		for (run in runs(hoisted(written))) {
+			val node = run.first()
+			writer.from(node.span.start) { if (node.isText()) text(run) else node(node) }
 		}
+	}
+
+	private fun Node.isText() = this is TextNode || this is ExprNode
+
+	/** Adjacent texts and expressions are one text node, so they come together, and every other node alone. */
+	private fun runs(nodes: List<Node>): List<List<Node>> {
+		val runs = ArrayList<MutableList<Node>>()
+		for (node in nodes) {
+			if (node.isText() && runs.lastOrNull()?.first()?.isText() == true) runs.last() += node else runs += mutableListOf(node)
+		}
+		return runs
 	}
 
 	/** Whether [name] is a constant of the script that no name of the markup shadows. */
@@ -230,6 +232,12 @@ internal class Emitter(
 			writer.line("${use("Text")}(${literal(run.joinToString("") { (it as TextNode).value })})")
 			return
 		}
+		val (value, constant) = textValue(run)
+		writer.line(if (constant) "${use("Text")}($value)" else "${use("Text")} { $value }")
+	}
+
+	/** The code of the value of a run of texts and expressions, and whether it is written once. */
+	private fun textValue(run: List<Node>): Pair<String, Boolean> {
 		val single = run.singleOrNull()
 		val value = binding {
 			if (single is ExprNode) textOf(single.expr)
@@ -244,7 +252,62 @@ internal class Emitter(
 				rows.fold(node.expr.code) { code, (key) -> if (key.path in code) key.occurrences.replace(code, ROW_KEY) else code },
 			) { it == ROW_KEY || isScriptConstant(it) }
 		}
-		writer.line(if (constant) "${use("Text")}($value)" else "${use("Text")} { $value }")
+		return value to constant
+	}
+
+	/**
+	 * Whether the browser builds the row [element] by cloning it, which saves the calls of the elements inside: a lone element gains nothing and would ship
+	 * the template code. A head only takes elements without elements inside, so none of its rows is cloned.
+	 */
+	private fun cloned(element: ElementNode) = !element.isStatic() && element.children.any { it is ElementNode } && templatable(element)
+
+	/** Plain HTML elements and texts: blocks and components keep their own nodes, and the parser reads raw text and foreign elements apart. */
+	private fun templatable(element: ElementNode): Boolean = element.dynamic == null && element.tag !in UNTEMPLATED && !element.rawText &&
+		element.attributes.none { it is SpreadAttr || it is RawAttr } &&
+		element.children.all { it.isText() || it is CommentNode || it is ElementNode && templatable(it) }
+
+	/** The attributes of [element] a template holds: the static ones no value is merged into, with the scope class. */
+	private fun templateAttributes(element: ElementNode): List<StaticAttr> {
+		val styled = element in roots || element.attributes.any { it is StyleAttr }
+		val attributes = element.attributes.filterIsInstance<StaticAttr>().filterNot { it.name == "style" && styled }
+		val scope = stylesheet?.takeIf { it.scopes(element) }?.scope ?: return attributes
+		if (element.attributes.any { it.name == "class" && it !is StaticAttr }) return attributes
+		val written = attributes.firstOrNull { it.name == "class" }?.value
+		val value = listOfNotNull(written?.takeIf { it.isNotEmpty() }, scope).joinToString(" ")
+		return attributes.filterNot { it.name == "class" } + StaticAttr("class", value, element.span)
+	}
+
+	/** [element] with what never changes in it: an expression leaves a line break, the text node the browser then writes into. */
+	private fun template(element: ElementNode): ElementNode = element.copy(
+		attributes = templateAttributes(element),
+		children = runs(element.children).map { run ->
+			val node = run.first()
+			when {
+				node is ElementNode -> template(node)
+				node is CommentNode -> node
+				else -> TextNode(if (run.all { it is TextNode }) run.joinToString("") { (it as TextNode).value } else "\n", node.span)
+			}
+		},
+	)
+
+	/** What the template of [element] doesn't hold, in the order its clone gets it. */
+	private fun wire(element: ElementNode) {
+		val baked = templateAttributes(element).mapTo(HashSet()) { it.name }
+		val attributes = binding { attributeLines(element, baked) }
+		val hooks = element.attributes.any { it is EventAttr || it is BindAttr || it is ThisAttr }
+		if (attributes.isNotEmpty() || hooks) writer.block("bindings {") {
+			attributes.forEach(writer::line)
+			if (hooks) listeners(element)
+		}
+		for ((index, run) in runs(element.children).withIndex()) {
+			val node = run.first()
+			if (node is ElementNode) {
+				if (!node.isStatic()) writer.from(node.span.start) { writer.block("childAt($index) {") { wire(node) } }
+			} else if (node.isText() && run.any { it is ExprNode }) writer.from(node.span.start) {
+				val (value, constant) = textValue(run)
+				writer.line(if (constant) "textAt($index, $value)" else "textAt($index) { $value }")
+			}
+		}
 	}
 
 	private inline fun <T> binding(body: () -> T): T {
@@ -426,7 +489,9 @@ internal class Emitter(
 					use("getValue")
 					writer.line("val $pattern$type by $parameter")
 				}
-				nodes(node.children)
+				val row = (node.children.singleOrNull() as? ElementNode)?.takeIf { platform == Platform.Js && cloned(it) }
+				if (row == null) nodes(node.children)
+				else writer.from(row.span.start) { writer.block("${use("ClonedElement")}(${literal(template(row).toHtml())}) {") { wire(row) } }
 			}
 			rows = outer
 			writer.line("}")
@@ -694,7 +759,7 @@ internal class Emitter(
 	}
 
 	/** The attribute calls of an element, in source order: a constant one is written once, a [dynamic] one follows the state it reads. */
-	private fun attributeLines(element: ElementNode): List<String> {
+	private fun attributeLines(element: ElementNode, baked: Set<String> = emptySet()): List<String> {
 		val scope = stylesheet?.takeIf { !inHead && it.scopes(element) }?.scope
 		val spread = element.attributes.any { it is SpreadAttr }
 		val declarations = styleDeclarations(element)
@@ -709,12 +774,13 @@ internal class Emitter(
 			}
 		}
 
-		var classWritten = scope == null
+		var classWritten = scope == null || "class" in baked
 		var styleWritten = declarations.isEmpty()
 		for (attribute in element.attributes) {
 			val name = attribute.name
 			val dynamic = !Constants.isConstant(attribute, ::isScriptConstant)
 			when {
+				attribute is StaticAttr && name in baked -> Unit
 				attribute is SpreadAttr -> lines += "putAll(${code(attribute.expr)})"
 				attribute is BindAttr -> if (platform == Platform.Jvm && element.tag != "textarea") {
 					write(attribute.property, code(attribute.target), dynamic = true, converts = true)
@@ -999,6 +1065,9 @@ internal class Emitter(
 		const val COMPOSE = "$RUNTIME.compose"
 		const val SUPPRESSED = "\"USELESS_CAST\", \"UNCHECKED_CAST\", \"UNCHECKED_CAST_TO_EXTERNAL_INTERFACE\", \"UNUSED_VARIABLE\", \"NAME_SHADOWING\", " +
 			"\"REDUNDANT_ELSE_IN_WHEN\""
+
+		/** Elements a template can't hold as the builder writes them: foreign and raw text content, and the ones whose first newline the parser drops. */
+		val UNTEMPLATED = RAW_TEXT_ELEMENTS + NEWLINE_DROPPING_ELEMENTS + setOf("svg", "math", "template", "noscript")
 
 		/** Elements that render nothing, so they never need the custom properties of the style block. */
 		val UNRENDERED = setOf("base", "link", "meta", "noscript", "script", "style", "template")

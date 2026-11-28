@@ -89,13 +89,53 @@ internal class DomUi(root: Element) : Ui() {
 				return
 			}
 		}
-		/** The parser only gives a chunk the namespace of SVG or MathML inside their root. */
-		val namespace = foreignNamespace()
-		val chunk = if (namespace == null) parsed(html) else {
-			val root = if (namespace == SVG) "svg" else "math"
-			parsed("<$root>$html</$root>").firstChild!!
+		insert(document.importNode(chunk(html), true))
+	}
+
+	/** The parsed node of [html] for the current parent: the parser only gives it the namespace of SVG or MathML inside their root. */
+	private fun chunk(html: String): Node {
+		val namespace = foreignNamespace() ?: return parsed(html)
+		val root = if (namespace == SVG) "svg" else "math"
+		return parsed("<$root>$html</$root>").firstChild!!
+	}
+
+	/** See [ClonedElement]: while hydrating, the server element is brought to the shape of the template, which [wire] then counts on. */
+	fun clone(html: String, wire: TemplateNode.() -> Unit) {
+		val model = chunk(html).unsafeCast<Element>()
+		val found = adopt(model.localName)
+		/** A server element that misses an element of the template leaves its place to a clone, which gets every attribute. */
+		val adopted = found?.takeIf { conform(it, model) }
+		if (adopted == null) found?.remove()
+		val element = adopted ?: document.importNode(model, true)
+		TemplateNode(element, created = adopted == null).wire()
+		if (adopted == null) insert(element)
+	}
+
+	/**
+	 * Gives [node] the texts and comments of [model] and removes what [model] doesn't have, like the rest of hydration. False when an element is missing.
+	 * A text that is a line break in [model] stands for a value, which [TemplateNode.textAt] writes, so what the server wrote stays.
+	 */
+	private fun conform(node: Node, model: Node): Boolean {
+		var expected = model.firstChild
+		var found = node.firstChild
+		while (expected != null) {
+			val element = expected as? Element
+			while (element != null && found != null && found !is Element) {
+				val following = found.nextSibling
+				found.unsafeCast<ChildNode>().remove()
+				found = following
+			}
+			if (found != null && found.nodeName == expected.nodeName) {
+				if (element != null) {
+					if (!conform(found, element)) return false
+				} else if (expected.nodeValue != "\n" && found.nodeValue != expected.nodeValue) found.nodeValue = expected.nodeValue
+				found = found.nextSibling
+			} else if (element != null) return false
+			else node.insertBefore(document.importNode(expected, true), found)
+			expected = expected.nextSibling
 		}
-		insert(document.importNode(chunk, true))
+		removeUntil(found, null)
+		return true
 	}
 
 	/** An element in the namespace of the place it goes to: the browser only draws SVG and MathML elements that are in theirs. */

@@ -105,7 +105,7 @@ from. A [site build](development.md#compiler-errors) rewrites the places of its 
 - `@html` is the only child of an element.
 - `<head>` at the top level of the markup, with its elements, attributes and constant keys (see [Head](syntax.md#head)).
 - `@await` outside `<textarea>`, `<title>` and `<head>`.
-- The file name: an uppercase identifier that is not one of `Text`, `Element`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Key`, `Await`,
+- The file name: an uppercase identifier that is not one of `Text`, `Element`, `ClonedElement`, `StaticHtml`, `Comment`, `RawElement`, `Choose`, `Each`, `Key`, `Await`,
   `Head`, `Ui` and `Markup`.
 - The tree the browser parses back (see [Runtime](runtime.md#html-that-parses-back-to-the-same-tree)): nested `<a>`, `<button>` or `<form>`, a block
   element inside `<p>`, a `<li>`, `<dt>`, `<dd>`, `<option>` or heading the browser would close, `<tr>`, `<td>` and `<th>` outside their table parts, text or
@@ -192,6 +192,10 @@ fun Counter(
   operators, is written once. In the JavaScript output, a comparison of the key with a delegated name (`selected == row.id`) in a text or an element
   attribute is a call of a `keySelector` declared before the `Each`: a change of `selected` then only runs the bindings of the old and the new row. The
   comparison stays as written in a lambda, in an event handler, which can run before the selector follows a write, and as part of a larger operand.
+- In the JavaScript output, a `@for` row that is one element with elements inside, and only elements, texts and comments, is a
+  [`ClonedElement`](runtime.md#node-api): its template holds the tags, the static texts, the static attributes and the scope classes, a line break stands
+  for each text that holds a value, and the lambda wires what is left. A lone element is built on its own, and so is a row that holds a component, a block,
+  a spread, a `<{...}>` element, an `<svg>`, a `<math>` or an element whose content the parser reads apart (`<textarea>`, `<pre>`, `<script>`).
 - `@for` is an `Each` over `loopItems(items)`, and each name of the pattern is a delegate of the item accessor. With an `@else`, the list goes in a
   local `__list0` that a `Choose` tests and the `Each` reads: derived in the browser, a plain `val` in the JVM output so the expression runs once.
 - `@key` is a `Key` over its value, and `@val` a `val name by derived { value }`.

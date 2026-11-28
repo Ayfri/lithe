@@ -15,8 +15,14 @@ class HydrationTest {
 	private val differences: Map<String, (String) -> String> = mapOf(
 		"an element before the list" to { it.insertBefore("<ul id=\"list\">", "<div>x</div>") },
 		"an element in an element" to { it.insertBefore("</h2>", "<em>x</em>") },
-		"a missing row" to { it.replaceExisting("<span>1;</span>", "") },
-		"an extra row" to { it.insertBefore("<span>1;</span>", "<span>9;</span>") },
+		"a missing row" to { it.replaceExisting(ROW, "") },
+		"an extra row" to { it.insertBefore(ROW, "<span><b title=\"value\">9</b>;</span>") },
+		/** These rows are cloned from a template, whose shape the server row is brought to. */
+		"an element after the others in a row" to { it.replaceExisting(ROW, "<span><b title=\"value\">1</b>;<b></b></span>") },
+		"an element before the others in a row" to { it.replaceExisting(ROW, "<span><em>x</em><b title=\"value\">1</b>;</span>") },
+		"a missing element in a row" to { it.replaceExisting(ROW, "<span>;</span>") },
+		"other texts in a row" to { it.replaceExisting(ROW, "<span><b title=\"value\">9</b>:</span>") },
+		"an empty row" to { it.replaceExisting(ROW, "<span></span>") },
 		"a missing static element" to { it.replaceExisting("<h2>odd</h2>", "") },
 		"another text" to { it.replaceExisting("item 3", "item 9") },
 		"a longer text" to { it.replaceExisting("item 3", "item 3 and more") },
@@ -88,6 +94,10 @@ class HydrationTest {
 				}
 			}
 		}
+	}
+
+	private companion object {
+		const val ROW = "<span><b title=\"value\">1</b>;</span>"
 	}
 
 	private fun String.replaceExisting(old: String, new: String): String {

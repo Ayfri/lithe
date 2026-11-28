@@ -867,6 +867,40 @@ class EmitterTest {
 	}
 
 	@Test
+	fun aRowOfElementsAndTextsIsClonedFromATemplate() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				var rows by state(listOf<Row>())
+			</script>
+
+			@for (row in rows, key = row.id) {
+				<li class="item" data-id={row.id} @click={rows = rows - row}><b title="b">{row.label} left</b> and <i class={"a", row.label}>x</i></li>
+			}
+			@for (row in rows) { <li><b><Item /></b></li> }
+			@for (row in rows) { <li><b>static</b></li> }
+			@for (row in rows) { <li>{row.label}</li> }
+
+			<head>
+				@for (row in rows) { <meta property="x" content={row.label}> }
+			</head>
+
+			<style>.item { color: red }</style>
+			""",
+		)
+		val scope = scopeClass("/src/ui/A.lithe")
+		assertContains(component.js, "ClonedElement(\"<li class=\\\"item $scope\\\"><b title=\\\"b\\\">\\n</b> and <i>x</i></li>\") {")
+		assertContains(
+			component.js,
+			"bindings {\n\t\t\t\tattr(\"data-id\") { textOrNull(row.id) }\n\t\t\t\ton(\"click\") {\n\t\t\t\t\trows = rows - row\n\t\t\t\t}\n\t\t\t}\n" +
+				"\t\t\tchildAt(0) {\n\t\t\t\ttextAt(0) { \"\${textOf(row.label)} left\" }\n\t\t\t}\n\t\t\tchildAt(2) {\n\t\t\t\tbindings {",
+		)
+		/** A component builds its own nodes, a static row is already one chunk of HTML, and a lone element, in a head too, gains nothing. */
+		assertEquals(1, Regex("ClonedElement\\(\"").findAll(component.js).count())
+		assertFalse("ClonedElement" in component.jvm)
+	}
+
+	@Test
 	fun componentsGetPropsCallbacksAndChildren() {
 		val component = compiled(
 			"""

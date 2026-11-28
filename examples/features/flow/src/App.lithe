@@ -3,6 +3,7 @@
 	var level by state(0)
 	var next by state(5)
 	var order by state("1 2 3 4")
+	val unit = "value"
 	val groups by derived { mapOf("odd" to items.filter { it % 2 != 0 }, "even" to items.filter { it % 2 == 0 }) }
 </script>
 
@@ -52,7 +53,7 @@ after</p>
 			<p>none</p>
 		} @else {
 			@for (value in values) {
-				<span>{value};</span>
+				<span><b title={unit}>{value}</b>;</span>
 			}
 		}
 	</section>
