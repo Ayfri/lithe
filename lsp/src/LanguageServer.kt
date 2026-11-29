@@ -17,12 +17,12 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -69,15 +69,17 @@ class LanguageServer(input: InputStream, output: OutputStream, private val docum
 			if (queue.isEmpty()) queue.addLast(rpc.read() ?: return 1)
 			while (rpc.pending) queue.addLast(rpc.read() ?: break)
 			val message = queue.removeFirst()
-			val method = message["method"]?.jsonPrimitive?.contentOrNull
+			val method = message.method
 			val id = message["id"]
 			val params = message["params"] ?: JsonObject(emptyMap())
 			if (method == "exit") return if (shutdown) 0 else 1
 			when {
-				/** An answer to a request of the server. */
-				method == null -> Unit
+				/** A message without a method is an answer to a request of the server, unless it asks for something. */
+				method == null -> if (id != null && "result" !in message && "error" !in message) {
+					rpc.writeError(id, RequestFailed.INVALID_REQUEST, "a request has no method")
+				}
 				id == null -> notified(method, params)
-				queue.any { cancels(it, id) } -> respondError(id, RequestFailed.CANCELLED, "$method was cancelled")
+				queue.any { cancels(it, id) } -> rpc.writeError(id, RequestFailed.CANCELLED, "$method was cancelled")
 				else -> requested(id, method, params)
 			}
 			/** While the user types, the changes arrive faster than they compile, so only the last text is checked. */
@@ -85,8 +87,11 @@ class LanguageServer(input: InputStream, output: OutputStream, private val docum
 		}
 	}
 
+	/** The method of a message, null for an answer and for a `method` that isn't a string. */
+	private val JsonObject.method get() = (this["method"] as? JsonPrimitive)?.contentOrNull
+
 	private fun cancels(message: JsonObject, id: JsonElement) =
-		message["method"]?.jsonPrimitive?.contentOrNull == "$/cancelRequest" && (message["params"] as? JsonObject)?.get("id") == id
+		message.method == "$/cancelRequest" && (message["params"] as? JsonObject)?.get("id") == id
 
 	private fun requested(id: JsonElement, method: String, params: JsonElement) {
 		try {
@@ -105,12 +110,13 @@ class LanguageServer(input: InputStream, output: OutputStream, private val docum
 				put("result", result)
 			})
 		} catch (failure: RequestFailed) {
-			respondError(id, failure.code, failure.message.orEmpty())
+			rpc.writeError(id, failure.code, failure.message.orEmpty())
 		} catch (failure: SerializationException) {
-			respondError(id, RequestFailed.INVALID_PARAMS, failure.message.orEmpty())
-		} catch (failure: Exception) {
+			rpc.writeError(id, RequestFailed.INVALID_PARAMS, failure.message.orEmpty())
+		} catch (failure: Throwable) {
+			if (!failure.recoverable()) throw failure
 			failure.printStackTrace()
-			respondError(id, RequestFailed.INTERNAL_ERROR, failure.toString())
+			rpc.writeError(id, RequestFailed.INTERNAL_ERROR, failure.toString())
 		}
 	}
 
@@ -118,7 +124,8 @@ class LanguageServer(input: InputStream, output: OutputStream, private val docum
 		if (!initialized || shutdown) return
 		try {
 			router.notifications[method]?.invoke(params)
-		} catch (failure: Exception) {
+		} catch (failure: Throwable) {
+			if (!failure.recoverable()) throw failure
 			failure.printStackTrace()
 			session.notify("window/logMessage", LogMessageParams(1, "$method failed: $failure"))
 		}
@@ -193,15 +200,6 @@ class LanguageServer(input: InputStream, output: OutputStream, private val docum
 					}
 				}
 			}
-		}
-	})
-
-	private fun respondError(id: JsonElement, code: Int, message: String) = rpc.write(buildJsonObject {
-		put("jsonrpc", "2.0")
-		put("id", id)
-		putJsonObject("error") {
-			put("code", code)
-			put("message", message)
 		}
 	})
 }

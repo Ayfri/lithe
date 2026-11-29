@@ -89,16 +89,32 @@ class LanguageServerTest {
 	}
 
 	/** Runs the server on [messages], the handshake around them, and returns what it sends. */
-	private fun session(vararg messages: JsonObject, initialize: JsonObjectBuilder.() -> Unit = {}): List<JsonObject> {
+	private fun session(
+		vararg messages: JsonObject,
+		initialize: JsonObjectBuilder.() -> Unit = {},
+		documentation: (Client) -> WebDocumentation = { WebDocumentation.None },
+	): List<JsonObject> {
 		val sent = listOf(request(0, "initialize", initialize)) + messages + listOf(request(99, "shutdown") {}, notification("exit") {})
 		val input = ByteArrayOutputStream()
 		val writer = JsonRpc(ByteArray(0).inputStream(), input)
 		sent.forEach(writer::write)
-		val output = ByteArrayOutputStream()
-		assertEquals(0, LanguageServer(input.toByteArray().inputStream(), output).serve())
-		val reader = JsonRpc(output.toByteArray().inputStream(), ByteArrayOutputStream())
-		return generateSequence(reader::read).toList()
+		val (code, received) = raw(input.toByteArray(), documentation)
+		assertEquals(0, code)
+		return received
 	}
+
+	/** Runs the server on [input] as it is, and returns the exit code and what it sends. */
+	private fun raw(input: ByteArray, documentation: (Client) -> WebDocumentation = { WebDocumentation.None }): Pair<Int, List<JsonObject>> {
+		val output = ByteArrayOutputStream()
+		val code = LanguageServer(input.inputStream(), output, documentation).serve()
+		val reader = JsonRpc(output.toByteArray().inputStream(), ByteArrayOutputStream())
+		return code to generateSequence(reader::read).toList()
+	}
+
+	/** A message with [body] as its body, whatever it holds. */
+	private fun frame(body: String) = "Content-Length: ${body.encodeToByteArray().size}\r\n\r\n$body"
+
+	private fun JsonObject.errorCode() = getValue("error").jsonObject.int("code")
 
 	private fun notification(method: String, params: JsonObjectBuilder.() -> Unit) = buildJsonObject {
 		put("jsonrpc", "2.0")
@@ -559,6 +575,35 @@ class LanguageServerTest {
 		val command = resolved.result(2).jsonObject.getValue("command").jsonObject
 		assertEquals("lithe.showReferences", command.getValue("command").jsonPrimitive.content)
 		assertEquals(1, command.getValue("arguments").jsonArray[2].jsonArray.size)
+	}
+
+	@Test
+	fun aMalformedMessageIsAnsweredAndTheServerGoesOn() {
+		val input = listOf("""{"jsonrpc":""", "[1]", """{"jsonrpc":"2.0","id":5,"method":{}}""", request(0, "initialize") {}.toString(), request(99, "shutdown") {}.toString(), notification("exit") {}.toString())
+		val (code, sent) = raw(input.joinToString("", transform = ::frame).encodeToByteArray())
+		assertEquals(0, code)
+		val answers = sent.filter { "id" in it }
+		assertEquals(listOf(-32700, -32600, -32600), answers.take(3).map { it.errorCode() })
+		assertEquals(listOf("null", "null", "5"), answers.take(3).map { it.getValue("id").toString() })
+		assertEquals(0, answers[3].getValue("id").jsonPrimitive.int)
+		assertTrue("result" in answers[3])
+	}
+
+	@Test
+	fun aHeaderWithoutLengthEndsTheServerCleanly() {
+		assertEquals(1, raw("Content-Type: x\r\n\r\n{}".encodeToByteArray()).first)
+		assertEquals(1, raw("Content-Length: x\r\n\r\n{}".encodeToByteArray()).first)
+	}
+
+	@Test
+	fun aStackOverflowInAHandlerIsAnInternalError() {
+		val text = "<script kotlin>\n\tval name: String = load()\n\tname.isBlank()\n</script>"
+		val overflowing = object : WebDocumentation {
+			override fun member(receiver: String?, name: String): String? = throw StackOverflowError()
+		}
+		val sent = session(open(app, text), at(1, "textDocument/hover", app, 2, 8), document(2, "textDocument/documentSymbol", app), documentation = { overflowing })
+		assertEquals(-32603, sent.single { it["id"]?.jsonPrimitive?.content == "1" }.errorCode())
+		sent.result(2)
 	}
 
 	@Test

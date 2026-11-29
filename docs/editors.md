@@ -76,6 +76,8 @@ renames its file, which needs an editor that supports file operations in edits.
 - Only files on disk are served. A file belongs to the nearest folder with a `module.yaml`, which gives it the components of that module and of the modules
   it depends on. A file outside any module is read on its own.
 - A change reads the modules that hold the changed file again, so answers get slower as those modules grow.
+- Reading on after a message without a valid `Content-Length` isn't possible, because the next message can't be found: the server stops and the editor starts
+  it again.
 
 The first request after a change reads the changed module again: the errors, or a completion that arrives before them.
 [Benchmarks](benchmarks.md#language-server) has the time an editor waits for each answer, and for the server to start.

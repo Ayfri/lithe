@@ -31,6 +31,9 @@ class RequestFailed(message: String, val code: Int = REQUEST_FAILED) : Exception
 	}
 }
 
+/** Whether the server goes on after this failure of a handler. A deep markup overflows the stack and leaves the JVM sound, the other VM errors don't. */
+internal fun Throwable.recoverable() = this !is VirtualMachineError || this is StackOverflowError
+
 /** What the editor said it can do, which decides what the server sends it. */
 class Client(private val capabilities: JsonElement?, val name: String, private val options: JsonElement?) {
 	private fun at(vararg path: String): JsonElement? =

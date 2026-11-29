@@ -13,6 +13,7 @@ import io.github.ayfri.lithe.lsp.Session
 import io.github.ayfri.lithe.lsp.WorkspaceDiagnosticParams
 import io.github.ayfri.lithe.lsp.WorkspaceDiagnosticReport
 import io.github.ayfri.lithe.lsp.WorkspaceDocumentDiagnosticReport
+import io.github.ayfri.lithe.lsp.recoverable
 import kotlinx.serialization.json.JsonPrimitive
 import java.nio.file.Path
 import kotlin.io.path.extension
@@ -53,7 +54,8 @@ fun publishDiagnostics(session: Session) {
 	for (document in session.documents.all.filter { it.path.extension == "lithe" }) {
 		try {
 			session.notify("textDocument/publishDiagnostics", PublishDiagnosticsParams(document.uri, session.diagnose(document.path), document.version))
-		} catch (failure: Exception) {
+		} catch (failure: Throwable) {
+			if (!failure.recoverable()) throw failure
 			/** The diagnostics of the last text that compiled stay until the next change. */
 			failure.printStackTrace()
 		}
