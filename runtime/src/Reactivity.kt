@@ -461,6 +461,17 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 		unsubscribe()
 	}
 
+	/** Leaves the queue without running, its derived sources brought up to date so that their next change queues it again. */
+	fun skip() {
+		queued = false
+		var link = firstSource
+		while (link != null) {
+			link.source.refresh()
+			link = link.nextSource
+		}
+		status = CLEAN
+	}
+
 	companion object {
 		/** Empties the queue, in creation order. */
 		fun takeQueued(): List<Effect> {
@@ -484,7 +495,8 @@ private fun requestFlush() {
 /**
  * Runs the queued effects, then the blocks waiting for them, until nothing changes. A failing one doesn't stop the others, which would never run again,
  * and neither does an effect that fails while one of them builds a part of the page: the first failure is thrown once everything ran. A pass inside
- * another one, like the one of a page hydrated by a block, leaves it to the outer one.
+ * another one, like the one of a page hydrated by a block, leaves it to the outer one. After [MAX_ROUNDS] rounds of effects the pass stops running them,
+ * the ones still waiting run again at their next change, and it fails.
  */
 internal fun flush() {
 	val context = reactive
@@ -495,9 +507,13 @@ internal fun flush() {
 	try {
 		var rounds = 0
 		while (context.queue.isNotEmpty() || context.after.isNotEmpty()) {
-			check(rounds++ < MAX_ROUNDS) { "An effect keeps changing the state it reads." }
 			if (context.queue.isNotEmpty()) {
-				for (effect in Effect.takeQueued()) context.attempt { effect.settle() }
+				val effects = Effect.takeQueued()
+				if (rounds++ < MAX_ROUNDS) for (effect in effects) context.attempt { effect.settle() }
+				else {
+					if (context.failure == null) context.failure = IllegalStateException("An effect keeps changing the state it reads.")
+					for (effect in effects) effect.skip()
+				}
 			} else {
 				val blocks = context.after
 				context.after = ArrayList()

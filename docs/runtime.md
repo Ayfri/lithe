@@ -37,7 +37,8 @@ State writes are applied in a microtask, so the writes of one handler update the
 created, so a block runs before what it contains: a branch that disappears is removed before its content reads state that no longer holds. `mount` and
 `effect` blocks run after the DOM updates of the same pass. A block that throws doesn't stop the others, the first failure is thrown at the end of the
 pass. That also holds for what a pass builds: a text, an attribute, a branch or a list that throws the first time it runs keeps its place in the page, what
-follows it is built, and it runs again when the state it read changes. An effect that keeps writing the state it reads fails after 1000 rounds.
+follows it is built, and it runs again when the state it read changes. An effect that keeps writing the state it reads fails after 1000 rounds: the pass stops running effects, those
+still waiting run again at their next change, and the failure is thrown at the end of the pass.
 
 State shared between components is a `state` or a `derived` declared in a Kotlin file, at the top level, in an `object` or in a class. The JVM renders
 pages on the same declarations, so a shared state written during static rendering is visible to the other renders of the process.

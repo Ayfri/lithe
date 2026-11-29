@@ -288,12 +288,21 @@ class ReactivityTest {
 	}
 
 	@Test
-	fun anEffectThatKeepsWritingWhatItReadsFails() {
+	fun anEffectThatKeepsWritingWhatItReadsFailsThenRunsAgainAtItsNextChange() {
 		var count by state(0)
-		effect { count++ }
-		assertFailsWith<IllegalStateException> { flush() }
-		scope.dispose()
+		val next by derived { count + 1 }
+		var runs = 0
+		effect { runs++; if (next < 5000) count = next }
+		var other by state("a")
+		effect { log += other }
+		assertEquals("An effect keeps changing the state it reads.", assertFailsWith<IllegalStateException> { flush() }.message)
+		other = "b"
 		flush()
+		assertEquals(listOf("a", "b"), log)
+		val before = runs
+		count = 4999
+		flush()
+		assertEquals(before + 1, runs)
 	}
 
 	@Test
