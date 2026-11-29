@@ -6,6 +6,8 @@
 	var plain by state("start")
 	var rating by state(1)
 	var size by state("s")
+	var more by state(false)
+	var tint by state("#336699")
 </script>
 
 <input id="name" aria-label="Name" value={::name}>
@@ -29,6 +31,13 @@
 	}
 </select>
 <button id="medium" type="button" @click={size = "m"}>Medium</button>
+
+<!-- Controls the browser creates show the state, not the default of their type -->
+<button id="more" type="button" @click={more = !more}>More</button>
+@if (more) {
+	<input id="late-volume" aria-label="Late volume" value={::volume} type="range" min="0" max="100" step="5">
+	<input id="tint" aria-label="Tint" value={::tint} type="color">
+}
 
 <Rating value={::rating} />
 <button id="max" type="button" @click={rating = 5}>Max</button>

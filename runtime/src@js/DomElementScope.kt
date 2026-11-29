@@ -4,7 +4,7 @@ import web.dom.Element
 import web.events.Event
 
 /** The attributes of a DOM element of the tag [tag], [created] is false for one adopted from the server HTML. */
-internal class DomElementScope(val element: Element, private val tag: String, private val created: Boolean) : ElementScope() {
+internal class DomElementScope(val element: Element, private val tag: String, val created: Boolean) : ElementScope() {
 	override fun attr(name: String, value: String?) {
 		if (created) write(name, value)
 	}

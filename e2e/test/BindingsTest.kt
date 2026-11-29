@@ -41,4 +41,11 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		click("#max")
 		assertEquals("5 stars", text("#star"))
 	}
+
+	@Test
+	fun aRangeOrColorInputTheBrowserCreatesShowsTheState() = page {
+		click("#more")
+		assertEquals("30|#336699", string("['#late-volume', '#tint'].map(s => document.querySelector(s).value).join('|')"))
+		assertEquals("Ada | First line | true | 30", text("#summary"))
+	}
 }
