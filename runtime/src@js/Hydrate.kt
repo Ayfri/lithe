@@ -4,10 +4,13 @@ import web.dom.Element
 
 /** A hydrated component tree. */
 class Hydration internal constructor(private val scope: Scope, private val root: Element) {
-	/** Stops every effect, runs the cleanups and removes the nodes. */
+	/** Stops every effect, runs the cleanups and removes the nodes, then throws the first failure of a cleanup. */
 	fun dispose() {
-		scope.dispose()
-		root.replaceChildren()
+		try {
+			scope.dispose()
+		} finally {
+			root.replaceChildren()
+		}
 	}
 }
 

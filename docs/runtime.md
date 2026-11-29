@@ -38,7 +38,8 @@ created, so a block runs before what it contains: a branch that disappears is re
 `effect` blocks run after the DOM updates of the same pass. A block that throws doesn't stop the others, the first failure is thrown at the end of the
 pass. That also holds for what a pass builds: a text, an attribute, a branch or a list that throws the first time it runs keeps its place in the page, what
 follows it is built, and it runs again when the state it read changes. An effect that keeps writing the state it reads fails after 1000 rounds: the pass stops running effects, those
-still waiting run again at their next change, and the failure is thrown at the end of the pass.
+still waiting run again at their next change, and the failure is thrown at the end of the pass. The same goes for cleanups: every cleanup of a scope that
+leaves runs, and the first failure is thrown once they all ran, at the end of the pass when one is running.
 
 State shared between components is a `state` or a `derived` declared in a Kotlin file, at the top level, in an `object` or in a class. The JVM renders
 pages on the same declarations, so a shared state written during static rendering is visible to the other renders of the process.
@@ -143,7 +144,7 @@ renders are independent.
 
 `hydrate(root, content)` (JS) runs `content` against the children of `root`. A root without children is rendered from scratch, so the same call serves both
 cases. It returns once the `mount` and `effect` blocks ran, with a `Hydration` handle, and can be called for several roots. `Hydration.dispose()` stops the
-effects, runs the cleanups and removes the nodes.
+effects, runs the cleanups and removes the nodes, then throws the first failure of a cleanup.
 
 A text, an attribute or a block that throws while the page is hydrated doesn't stop it: the text is empty, the attribute is the one the server wrote, the
 block holds what it built so far, each at its place, and the rest of the page is hydrated, listeners included. `hydrate` throws the first failure once the

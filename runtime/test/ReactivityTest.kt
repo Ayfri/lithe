@@ -321,6 +321,25 @@ class ReactivityTest {
 	}
 
 	@Test
+	fun everyCleanupRunsWhenOneFails() {
+		val source = state(0)
+		var count by source
+		effect {
+			log += "run $count"
+			onDispose { error("first") }
+			onDispose { log += "second" }
+			Effect { log += "inner $count" }
+		}
+		count = 1
+		assertEquals("first", assertFailsWith<IllegalStateException> { flush() }.message)
+		assertEquals(listOf("run 0", "inner 0", "second", "run 1", "inner 1"), log)
+		log.clear()
+		assertEquals("first", assertFailsWith<IllegalStateException> { scope.dispose() }.message)
+		assertEquals(listOf("second"), log)
+		assertEquals(0, source.observerCount())
+	}
+
+	@Test
 	fun anEffectThatFailsWhileAPageBuildsLetsTheRestBeBuilt() {
 		var broken by state(true)
 		building {

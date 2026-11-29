@@ -366,11 +366,11 @@ internal open class Scope {
 		else (owned ?: ArrayList<() -> Unit>().also { owned = it }).add(dispose)
 	}
 
-	/** Disposes what the scope owns, in the order it was adopted, the scope stays usable. */
+	/** Disposes what the scope owns, in the order it was adopted, the scope stays usable. A failing cleanup doesn't stop the others. */
 	fun reset() {
 		val disposing = owned ?: return
 		owned = null
-		untracked { for (dispose in disposing) dispose() }
+		pass { untracked { for (dispose in disposing) reactive.attempt(dispose) } }
 	}
 
 	open fun dispose() {
@@ -501,10 +501,7 @@ private fun requestFlush() {
 internal fun flush() {
 	val context = reactive
 	context.scheduled = true
-	val outer = context.building
-	context.building = true
-	var failure: Throwable? = null
-	try {
+	pass {
 		var rounds = 0
 		while (context.queue.isNotEmpty() || context.after.isNotEmpty()) {
 			if (context.queue.isNotEmpty()) {
@@ -520,15 +517,19 @@ internal fun flush() {
 				for (block in blocks) context.attempt(block)
 			}
 		}
-	} finally {
 		context.scheduled = false
-		context.building = outer
-		if (!outer) {
-			failure = context.failure
-			context.failure = null
-		}
 	}
-	failure?.let { throw it }
+}
+
+/** Runs [block] as a pass: what fails in it waits in [ReactiveContext.failure], and the outermost pass throws the first failure once it ran. */
+private inline fun pass(block: () -> Unit) {
+	val context = reactive
+	val outer = context.building
+	building(block)
+	if (outer) return
+	val failure = context.failure ?: return
+	context.failure = null
+	throw failure
 }
 
 /**
