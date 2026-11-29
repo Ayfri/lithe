@@ -27,6 +27,7 @@ import kotlin.io.path.readText
 import kotlin.io.path.relativeTo
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
+import kotlin.time.Duration
 
 /** What the browser loads as it is, and static rendering never reads. */
 private val ASSETS = setOf("avif", "css", "gif", "ico", "jpeg", "jpg", "otf", "png", "svg", "ttf", "webp", "woff", "woff2")
@@ -42,6 +43,8 @@ private val ASSETS = setOf("avif", "css", "gif", "ico", "jpeg", "jpg", "otf", "p
  * A [release] build links and minifies the client into one file. A development one links one file per module, and keeps both compilers loaded to compile
  * only what changed in the next build, so it runs many times and ends with [destroy]. Its Kotlin reads the texts and attribute values of the markup from
  * [DevLiterals] tables, written in the page and given to the render, so an edit of them alone compiles nothing.
+ *
+ * With a [renderTimeout], a static render that doesn't end within it fails the build and the log tells where the render is. Without one, the build waits.
  */
 class SiteBuild(
 	moduleDir: Path,
@@ -51,6 +54,7 @@ class SiteBuild(
 	private val comments: Boolean = true,
 	private val sourceMaps: Boolean = false,
 	private val release: Boolean = true,
+	renderTimeout: Duration? = null,
 ) : Build {
 	private val modules = loadModules(moduleDir)
 	private val app = modules.last()
@@ -64,7 +68,7 @@ class SiteBuild(
 
 	val dist: Path = work.resolve("dist")
 
-	private val server = KotlinJvmBuild(modules, toolchain, mavenCache)
+	private val server = KotlinJvmBuild(modules, toolchain, mavenCache, renderTimeout)
 	private val client = KotlinJsBuild(modules, work.resolve("js"), toolchain, mavenCache, release, outputName = "app")
 
 	/** The generated files of the components, by their path under [work]. */

@@ -15,6 +15,8 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** The development build of a site with the real toolchain, on a copy of the runtime and a module written here. */
 class SiteBuildTest {
@@ -32,7 +34,7 @@ class SiteBuildTest {
 
 	private fun write(path: String, text: String) = project.resolve(path).also { it.parent.createDirectories() }.writeText(text)
 
-	private fun start(): SiteBuild {
+	private fun start(renderTimeout: Duration? = null): SiteBuild {
 		val wrapper = repo.resolve(if (System.getProperty("os.name").startsWith("Windows")) "kotlin.bat" else "kotlin")
 		assumeTrue(Files.isRegularFile(wrapper) && Files.isDirectory(repo.resolve("runtime")), "No toolchain project at $repo")
 		for (name in listOf("kotlin", "kotlin.bat", "kotlin.module-template.yaml")) repo.resolve(name).toFile().copyTo(project.resolve(name).toFile())
@@ -49,7 +51,7 @@ class SiteBuildTest {
 		assertTrue(options.site)
 		val toolchain = Toolchain(options.wrapper, options.projectDir)
 		val cache = options.toolchainCache.resolve(".m2.cache")
-		return SiteBuild(options.moduleDir!!, options.projectDir, toolchain, cache, sourceMaps = true, release = false).also {
+		return SiteBuild(options.moduleDir!!, options.projectDir, toolchain, cache, sourceMaps = true, release = false, renderTimeout = renderTimeout).also {
 			build = it
 			assertTrue(options.roots == listOf(it.dist), "${options.roots}")
 		}
@@ -123,5 +125,15 @@ class SiteBuildTest {
 		val removed = build.run()
 		assertFalse(build.dist.resolve("extra.css").exists())
 		assertEquals(setOf(build.dist), removed.served, removed.log)
+	}
+
+	@Test
+	fun aRenderThatNeverEndsFailsTheBuildAfterTheTimeout() {
+		val build = start(renderTimeout = 2.seconds)
+		write("site/src/App.lithe", "<script kotlin>\n\timport kotlin.coroutines.suspendCoroutine\n</script>\n\n@await (val x = suspendCoroutine<String> { }) { <p>{x}</p> }\n")
+		val result = build.run()
+		assertFalse(result.ok, result.log)
+		assertContains(result.log, "didn't end within 2s")
+		assertContains(result.log, "\tat ")
 	}
 }

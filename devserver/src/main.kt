@@ -6,6 +6,7 @@ import io.github.ayfri.lithe.builder.Toolchain
 import io.github.ayfri.lithe.workspace.loadModules
 import java.nio.file.Path
 import kotlin.system.exitProcess
+import kotlin.time.Duration.Companion.seconds
 
 fun main(args: Array<String>) {
 	val options = try {
@@ -18,7 +19,7 @@ fun main(args: Array<String>) {
 		val build = options.moduleDir?.let {
 			val toolchain = Toolchain(options.wrapper, options.projectDir)
 			val mavenCache = options.toolchainCache.resolve(".m2.cache")
-			if (options.site) SiteBuild(it, options.projectDir, toolchain, mavenCache, sourceMaps = true, release = false)
+			if (options.site) SiteBuild(it, options.projectDir, toolchain, mavenCache, sourceMaps = true, release = false, renderTimeout = 30.seconds)
 			else KotlinJsBuild(loadModules(it), options.projectDir.resolve("build/lithe-dev/${it.fileName}"), toolchain, mavenCache)
 		}
 		val server = DevServer(options, build)

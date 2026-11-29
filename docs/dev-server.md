@@ -42,7 +42,8 @@ through the Kotlin Build Tools API, so the compiler stays loaded between builds:
 
 A site is built in `build/lithe-dev/<module>`: its `.lithe` files are compiled to Kotlin with [source maps](development.md#compiler-errors), so the errors
 of both compilers point at them, then the two steps above run for the client while the changed modules are compiled for the JVM and the page is rendered,
-in the server's JVM too. What a component prints during static rendering shows in the terminal of the server. Nothing is minified, and `dist` holds the
+in the server's JVM too. What a component prints during static rendering shows in the terminal of the server. A static render that doesn't end within 30
+seconds fails the build, and the [error panel](#error-panel) shows where the render is stuck. Nothing is minified, and `dist` holds the
 page, the resources, `app.css` and the linked modules, of which a build only writes the files that differ. A [static page](development.md#static-pages) has
 no client to build.
 
@@ -169,4 +170,6 @@ Linking the client is most of a build that changes it. A style edit of a compone
 - Seeing a change of the `dependencies:` or settings flags of a module isn't possible without restarting the server, which reads the module graph once.
 - Following symlinks out of a served root isn't possible, because every path is checked against the real path of its root.
 - Recovering from an `OutOfMemoryError` isn't possible, because the JVM can't be trusted after one: the server stops.
+- Stopping a static render stuck in a loop that never waits isn't possible, because the JDK has no `Thread.stop` anymore: the render is interrupted, which only
+  frees one that waits, so a loop keeps one thread busy until the server stops.
 - Old browsers aren't supported, because the client targets Baseline early 2025 (ES modules, `EventSource`, the Popover API) and has no fallback.

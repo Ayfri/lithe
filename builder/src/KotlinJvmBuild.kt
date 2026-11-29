@@ -12,9 +12,15 @@ import java.lang.reflect.InvocationTargetException
 import java.net.URLClassLoader
 import java.nio.file.Path
 import kotlin.concurrent.thread
+import kotlin.time.Duration
 
 /** Compiles [modules] and their [generated] sources to class folders in the shared cache, and runs them for static rendering. */
-class KotlinJvmBuild(modules: List<KotlinModule>, toolchain: Toolchain, mavenCache: Path) : KotlinCompile(modules, toolchain, mavenCache) {
+class KotlinJvmBuild(
+	modules: List<KotlinModule>,
+	toolchain: Toolchain,
+	mavenCache: Path,
+	private val renderTimeout: Duration? = null,
+) : KotlinCompile(modules, toolchain, mavenCache) {
 	private val jvm = toolchains.getToolchain(JvmPlatformToolchain::class.java)
 
 	/** The sources the build compiles with the ones of each module. */
@@ -51,7 +57,8 @@ class KotlinJvmBuild(modules: List<KotlinModule>, toolchain: Toolchain, mavenCac
 
 	/**
 	 * The classes of the app are loaded anew for each call and the thread ends with it: the runtime keeps a thread local, which would keep the classes of
-	 * every build alive on a thread that stays.
+	 * every build alive on a thread that stays. It is a daemon, so a render that never ends doesn't keep the process alive. Without a [renderTimeout], the
+	 * build waits for the render as long as it takes.
 	 */
 	private fun call(outputs: List<Path>, libraries: List<Path>, mainClass: String, arguments: Array<out String>) {
 		fun urls(paths: List<Path>) = paths.map { it.toUri().toURL() }.toTypedArray()
@@ -62,9 +69,16 @@ class KotlinJvmBuild(modules: List<KotlinModule>, toolchain: Toolchain, mavenCac
 			}
 		URLClassLoader(urls(outputs), parent).use { loader ->
 			var failure: Throwable? = null
-			thread(contextClassLoader = loader) {
+			val render = thread(isDaemon = true, contextClassLoader = loader) {
 				failure = runCatching { loader.loadClass(mainClass).getMethod("main", Array<String>::class.java).invoke(null, arguments) }.exceptionOrNull()
-			}.join()
+			}
+			if (renderTimeout == null) render.join() else render.join(renderTimeout.inWholeMilliseconds)
+			if (render.isAlive) {
+				val stack = render.stackTrace
+				/** The interrupt frees a render waiting on an `@await` or a sleep. A busy loop keeps its thread until the server stops: `Thread.stop` is gone. */
+				render.interrupt()
+				error("Static rendering didn't end within $renderTimeout, it is at:\n" + stack.joinToString("\n") { "\tat $it" })
+			}
 			failure?.let { error("Static rendering failed:\n${((it as? InvocationTargetException)?.cause ?: it).stackTraceToString()}") }
 		}
 	}
