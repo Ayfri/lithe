@@ -27,8 +27,8 @@ fun main(args: Array<String>) {
 		println("Serving ${options.roots.joinToString()} at http://${options.host}:${server.port}/")
 		server.initialBuild()
 		server.watch()
-	} catch (e: Exception) {
-		/** The HTTP server threads are not daemons: without the exit, a failure here would leave the process serving with nothing watching. */
+	} catch (e: Throwable) {
+		/** The HTTP server threads are not daemons: without the exit, a failure here, an `Error` too, would leave the process serving with nothing watching. */
 		System.err.println(e.message ?: e)
 		exitProcess(1)
 	}

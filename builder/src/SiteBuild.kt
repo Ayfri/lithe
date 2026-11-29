@@ -11,6 +11,7 @@ import io.github.ayfri.lithe.workspace.filesUnder
 import io.github.ayfri.lithe.workspace.loadModules
 import java.io.DataOutputStream
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import kotlin.concurrent.thread
@@ -80,8 +81,14 @@ class SiteBuild(
 		val assets = changed.all {
 			it.startsWith(resources) && it != resources.resolve("app.css") && it.extension.lowercase() in ASSETS && it.isRegularFile()
 		}
-		if (assets) for (file in changed) Files.copy(file, dist.resolve(file.relativeTo(resources)).createParentDirectories(), REPLACE_EXISTING)
-		return assets
+		if (!assets) return false
+		try {
+			for (file in changed) Files.copy(file, dist.resolve(file.relativeTo(resources)).createParentDirectories(), REPLACE_EXISTING)
+		} catch (_: NoSuchFileException) {
+			/** A file deleted after the check makes the batch build, which reports it. */
+			return false
+		}
+		return true
 	}
 
 	override fun destroy() {

@@ -84,7 +84,7 @@ its page resolve.
 | Only `.css` files changed   | `css`          | The matching `<link rel="stylesheet">` is swapped without navigation. |
 | A build changed no served file | `css`       | Nothing, the loading indicator leaves.                              |
 | Anything else               | `reload`       | The page reloads.                                                   |
-| The build failed            | `build-error`  | The [error panel](#error-panel) appears, the page is not reloaded.  |
+| The build failed, or threw, for instance on a file deleted while it runs | `build-error` | The [error panel](#error-panel) appears, with the stack trace in the log when the build threw. The page is not reloaded. |
 | The server restarted, or a build finished while the tab was disconnected | `hello` with another version | The page reloads. |
 | The first build ended         | `reload`       | The page reloads, including tabs opened while it ran.               |
 
@@ -168,4 +168,5 @@ Linking the client is most of a build that changes it. A style edit of a compone
 - Keeping the page state across edits of Kotlin, markup or script isn't possible, because the page reloads.
 - Seeing a change of the `dependencies:` or settings flags of a module isn't possible without restarting the server, which reads the module graph once.
 - Following symlinks out of a served root isn't possible, because every path is checked against the real path of its root.
+- Recovering from an `OutOfMemoryError` isn't possible, because the JVM can't be trusted after one: the server stops.
 - Old browsers aren't supported, because the client targets Baseline early 2025 (ES modules, `EventSource`, the Popover API) and has no fallback.

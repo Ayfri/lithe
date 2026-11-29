@@ -8,7 +8,11 @@ import kotlin.time.measureTimedValue
  */
 data class BuildResult(val ok: Boolean, val log: String, val millis: Long, val served: Set<Path>? = null)
 
-/** Runs [steps] with a fresh log and times them, an [IllegalStateException] fails the build with its message. */
+/**
+ * Runs [steps] with a fresh log and times them. An [IllegalStateException], which the checks of a build throw, fails the build with its message. Any
+ * other [Exception] and a [StackOverflowError] fail it with their whole stack trace, so a build that throws shows in the log instead of ending the
+ * watcher. The other errors, such as an [OutOfMemoryError], go on: the JVM can't be trusted after them.
+ */
 fun buildResult(steps: context(StringBuilder) () -> Boolean): BuildResult {
 	val log = StringBuilder()
 	val (ok, duration) = measureTimedValue {
@@ -16,6 +20,10 @@ fun buildResult(steps: context(StringBuilder) () -> Boolean): BuildResult {
 			steps(log)
 		} catch (e: IllegalStateException) {
 			log.appendLine(e.message)
+			false
+		} catch (e: Throwable) {
+			if (e !is Exception && e !is StackOverflowError) throw e
+			log.appendLine(e.stackTraceToString())
 			false
 		}
 	}

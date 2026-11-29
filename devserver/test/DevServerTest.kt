@@ -2,9 +2,11 @@ package io.github.ayfri.lithe.devserver
 
 import io.github.ayfri.lithe.builder.Build
 import io.github.ayfri.lithe.builder.BuildResult
+import io.github.ayfri.lithe.builder.buildResult
 import java.io.BufferedReader
 import java.net.Socket
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
@@ -242,6 +244,32 @@ class DevServerTest {
 		}
 		assertTrue("data: " in announced())
 		assertTrue("data: 1" in announced())
+	}
+
+	@Test
+	fun aBuildThatThrowsShowsTheErrorAndTheServerKeepsWatching() {
+		var failure: Throwable? = NoSuchFileException("src/App.lithe")
+		val server = serve(Build {
+			buildResult {
+				failure?.let { throw it }
+				true
+			}
+		})
+		val tab = stream(server)
+		tab.readUntil("event: hello")
+		server.onChange(setOf(root.resolve("main.kt")))
+		assertEquals("event: building", tab.nextEvent())
+		assertEquals("event: build-error", tab.nextEvent())
+		assertTrue(tab.readUntil("").any { "NoSuchFileException" in it })
+		failure = StackOverflowError()
+		server.onChange(setOf(root.resolve("main.kt")))
+		assertEquals("event: building", tab.nextEvent())
+		assertEquals("event: build-error", tab.nextEvent())
+		assertTrue(tab.readUntil("").any { "StackOverflowError" in it })
+		failure = null
+		server.onChange(setOf(root.resolve("main.kt")))
+		assertEquals("event: building", tab.nextEvent())
+		assertEquals("event: reload", tab.nextEvent())
 	}
 
 	@Test
