@@ -1,5 +1,6 @@
 <script kotlin>
 	prop val id: Int
+	require(id >= 0) { "Item $id can't be built." }
 </script>
 
 <li data-key={id}>{id}</li>

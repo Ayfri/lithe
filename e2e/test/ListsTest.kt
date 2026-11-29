@@ -89,6 +89,21 @@ class ListsTest : ExampleTest("examples/features/lists") {
 		assertEquals("243", string("document.querySelector('#components').textContent.replace(/\\s/g, '')"))
 	}
 
+	/** A new row that fails is left out, and the list keeps the other rows where they are, so the next change works on what the page holds. */
+	@Test
+	fun aNewRowThatFailsLeavesTheOthersInPlace() = loadedPage {
+		val components = "document.querySelector('#components').textContent.replace(/\\s/g, '')"
+		type("#order", "1 -1 2 3")
+		assertEquals("123", string(components))
+		assertEquals("1;-1;2;3;", text("#texts"))
+		assertEquals("true", string("String(__errors.length > 0 && __errors.every(error => error.includes('be built')))"))
+		eval("__errors.length = 0")
+		type("#order", "3 1 2 4")
+		assertEquals("3124", string(components))
+		type("#order", "4 3")
+		assertEquals("43", string(components))
+	}
+
 	/** The list keeps its place in the element being built, what follows it is built, and its rows come there once the keys are right. */
 	@Test
 	fun aListWhoseFirstRowsFailKeepsItsPlace() = loadedPage {

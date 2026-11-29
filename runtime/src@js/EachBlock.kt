@@ -34,9 +34,15 @@ internal class EachBlock<T>(
 		try {
 			val keys = keysOf(values)
 			checkUnique(keys)
-			for ((index, item) in values.withIndex()) rows.add(create(keys[index], item))
+			var failure: Throwable? = null
+			for ((index, item) in values.withIndex()) try {
+				rows.add(create(keys[index], item))
+			} catch (error: Throwable) {
+				failure = failure ?: error
+			}
+			failure?.let { throw it }
 		} finally {
-			/** Also when a key or a row fails, so the rows built so far are the list, which the next change updates where it is. */
+			/** Also when a key or a row fails, so the rows that were built are the list, which the next change updates where it is. */
 			this.end = ui.anchor()
 		}
 	}
@@ -110,20 +116,30 @@ internal class EachBlock<T>(
 		val staying = if (ordered) null else stayingItems(positions)
 		val between = ArrayList<Row<T>>(positions.size)
 		var following = if (tail > 0) old[oldEnd].first else end
+		var failure: Throwable? = null
 		for (offset in positions.indices.reversed()) {
 			val position = positions[offset]
-			val row = if (position < 0) ui.at(following) { create(keys[head + offset], values[head + offset]) }
-			else old[position].also { if (staying != null && staying[offset] == 0) move(it, following) }
+			val item = values[head + offset]
+			val row = if (position >= 0) old[position].also {
+				it.state.value = item
+				if (staying != null && staying[offset] == 0) move(it, following)
+			} else try {
+				ui.at(following) { create(keys[head + offset], item) }
+			} catch (error: Throwable) {
+				/** The list holds the other items, and builds this one again at its next change. */
+				failure = failure ?: error
+				continue
+			}
 			between.add(row)
 			following = row.first
 		}
 
-		val next = ArrayList<Row<T>>(keys.size)
-		for (index in 0..<head) next.add(old[index])
+		val next = ArrayList<Row<T>>(head + between.size + tail)
+		for (index in 0..<head) next.add(old[index].also { it.state.value = values[index] })
 		for (index in between.indices.reversed()) next.add(between[index])
-		for (index in oldEnd..<old.size) next.add(old[index])
-		for (index in next.indices) next[index].state.value = values[index]
+		for (index in oldEnd..<old.size) next.add(old[index].also { it.state.value = values[index - old.size + values.size] })
 		rows = next
+		failure?.let { throw it }
 	}
 
 	/** Removes every row, in one write when they are all their parent holds. */

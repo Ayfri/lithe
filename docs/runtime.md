@@ -80,7 +80,7 @@ fun Counter() {
 - `Each(items, key, content)` builds `content` once per item, which it reads through an accessor. With a `key`, reordering moves the nodes of as few items
   as possible (swapping two moves two), and a new value for the same key updates the item in place. Without a key an item is identified by its position. Two
   items with the same key are an error, which leaves the list as it was: a list that gets them as its first items is empty, at its place, until the keys
-  are unique. When an item fails while the list is first built, the list holds the items before it.
+  are unique. An item that fails is left out: the list holds the other items, and builds it again at its next change.
 - `loopItems(x)` gives the list `Each` takes from what a `for` loop accepts: an `Iterable`, a `Map`, an array, a `Sequence` or a `CharSequence`.
 - `Await(load, pending, catch, content)` builds `content` with the value the suspend lambda `load` returns, which it reads through an accessor, `pending`
   while it loads and `catch` when it throws, see [Await](#await). It can't be used inside `Head`.
