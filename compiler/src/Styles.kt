@@ -333,8 +333,9 @@ internal class StyleCompiler(
 		val ROOT = Regex("(?<!\\\\):root(?![\\w-])", RegexOption.IGNORE_CASE)
 		val ATTRIBUTE_SELECTOR = Regex("\\[[^\\]]*]")
 		val TAG = Regex("[A-Za-z][\\w-]*")
-		val CLASS = Regex("\\.([\\w-]+)")
-		val ID = Regex("#([\\w-]+)")
+		/** CSS identifiers hold any non-ASCII character, which `\w` doesn't match. */
+		val CLASS = Regex("\\.([\\w\\x{80}-\\x{10FFFF}-]+)")
+		val ID = Regex("#([\\w\\x{80}-\\x{10FFFF}-]+)")
 	}
 }
 

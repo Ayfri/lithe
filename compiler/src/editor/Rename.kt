@@ -18,7 +18,7 @@ class FileReplacements(val file: EditorFile, val replacements: List<Replacement>
 /** What a rename writes: the edits of each file, and the new name of the [renamed] file for a component. */
 class Renaming(val files: List<FileReplacements>, val renamed: Pair<EditorFile, String>?)
 
-private val CLASS_NAME = Regex("-?[A-Za-z_][\\w-]*")
+private val CLASS_NAME = Regex("-?[A-Za-z_\\x{80}-\\x{10FFFF}][\\w\\x{80}-\\x{10FFFF}-]*")
 
 /** The occurrence a rename at [offset] is about, with its declaration: the value of a shorthand comes before the attribute it also names. */
 private fun target(index: FileIndex, project: Project, offset: Int): Pair<Occurrence, Declaration> {
@@ -156,7 +156,7 @@ private fun checkClass(index: FileIndex, declaration: Declaration) {
 	val global = tree.styles.filter { it.global }.any { declaration.name.start in it.content.start..it.content.end }
 	if (global) throw RenameRefused("`.${declaration.text}` is a global class, which other files may use")
 	val known = index.occurrences.filter { it.symbol == declaration.id }.map { it.span }
-	val word = Regex("(?<![\\w-])${Regex.escape(declaration.text)}(?![\\w-])")
+	val word = Regex("(?<![\\w\\x{80}-\\x{10FFFF}-])${Regex.escape(declaration.text)}(?![\\w\\x{80}-\\x{10FFFF}-])")
 	val missed = index.tokens.filter { it.type == TokenType.Text }.any { string ->
 		word.findAll(content.substring(string.span.start, string.span.end)).any {
 			Span(string.span.start + it.range.first, string.span.start + it.range.last + 1) !in known

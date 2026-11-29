@@ -1,6 +1,7 @@
 package io.github.ayfri.lithe.compiler
 
 import io.github.ayfri.lithe.compiler.editor.Component
+import io.github.ayfri.lithe.compiler.editor.CursorContext
 import io.github.ayfri.lithe.compiler.editor.EditorFile
 import io.github.ayfri.lithe.compiler.editor.Entry
 import io.github.ayfri.lithe.compiler.editor.FileIndex
@@ -10,11 +11,13 @@ import io.github.ayfri.lithe.compiler.editor.FoldKind
 import io.github.ayfri.lithe.compiler.editor.Project
 import io.github.ayfri.lithe.compiler.editor.colorTexts
 import io.github.ayfri.lithe.compiler.editor.colors
+import io.github.ayfri.lithe.compiler.editor.cursorContext
 import io.github.ayfri.lithe.compiler.editor.entries
 import io.github.ayfri.lithe.compiler.editor.fixes
 import io.github.ayfri.lithe.compiler.editor.folds
 import io.github.ayfri.lithe.compiler.editor.formatCss
 import io.github.ayfri.lithe.compiler.editor.index
+import io.github.ayfri.lithe.compiler.editor.rename
 import io.github.ayfri.lithe.compiler.editor.selections
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -236,6 +239,28 @@ class EditorFeaturesTest {
 			"<script kotlin>\n\tprop val count: Int\n\tval twice: Int by derived { count * 2 } // doubled\n</script>\n<p>{twice}</p>",
 			fixed(text).single().second,
 		)
+	}
+
+	@Test
+	fun aClassNameWithNonAsciiCharactersIsCompletedWhole() {
+		val text = "<p class=\"carte-légende\">a</p>\n<style>\n\t.carte-lé\n</style>"
+		val offset = text.indexOf(".carte-lé") + ".carte-lé".length
+		val context = cursorContext(LitheSource("src/App.lithe", text), offset)
+		assertEquals(CursorContext.ClassName(Span(offset - "carte-lé".length, offset)), context)
+	}
+
+	@Test
+	fun aStyleClassCanBeRenamedToANameWithNonAsciiCharacters() {
+		val text = "<p class=\"carte-légende\">a</p>\n<style>\n\t.carte-légende { color: red }\n</style>"
+		val app = file("src/App.lithe", text)
+		val project = Project(listOf(Component(app)))
+		val index = index(app, project)
+		fun renamed(offset: Int, name: String): String {
+			val renaming = rename(index, offset, name, sequenceOf(index)) { sources -> { key -> index(EditorFile(key, sources.getValue(key)), project) } }
+			return renaming.files.single().replacements.sortedByDescending { it.span.start }
+				.fold(text) { content, edit -> content.replaceRange(edit.span.start, edit.span.end, edit.text) }
+		}
+		assertEquals(text.replace("carte-légende", "été"), renamed(text.indexOf(".carte-lé") + 2, "été"))
 	}
 
 	@Test

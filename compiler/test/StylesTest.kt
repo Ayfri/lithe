@@ -120,6 +120,17 @@ class StylesTest {
 	}
 
 	@Test
+	fun aClassOrIdWithNonAsciiCharactersIsScoped() {
+		val result = compiled("<p class=\"carte-légende\" id=\"été\">x</p>\n<style>.carte-légende { color: red } #été { color: blue }</style>")
+		assertEquals(emptyList(), result.diagnostics.map { it.toString() })
+		val jvm = result.component!!.jvm.replace(scope, "S")
+		assertContains(jvm, "StaticHtml(\"<p class=\\\"carte-légende S\\\" id=\\\"été\\\">x</p>\")")
+		assertContains(jvm, ".carte-légende.S{color:red}#été.S{color:blue}")
+		val unused = compiled("<p class=\"carte-l\">x</p>\n<style>.carte-légende { color: red }</style>").diagnostics
+		assertEquals(listOf(DiagnosticCode.UnusedSelector), unused.map { it.code })
+	}
+
+	@Test
 	fun aStaticClassListOverSeveralLinesIsScoped() {
 		val jvm = compiled("<span class=\"x\n\ta\">1</span>\n<style>.a { c: d }</style>").component!!.jvm.replace(scope, "S")
 		assertContains(jvm, "a S\\\"")

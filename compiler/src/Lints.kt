@@ -50,7 +50,7 @@ internal fun lintStyles(source: LitheSource, markup: List<Node>, stylesheet: Sty
 			.joinToString("\n") { source.content.substring(it.span.start, it.span.end) }
 	}
 	fun added(target: SelectorTarget) = target.classes.isNotEmpty() && CLASS_CHANGE.containsMatchIn(kotlin) ||
-		(target.classes + target.ids).any { Regex("(?<![\\w-])${Regex.escape(it)}(?![\\w-])").containsMatchIn(kotlin) }
+		(target.classes + target.ids).any { Regex("(?<![\\w\\x{80}-\\x{10FFFF}-])${Regex.escape(it)}(?![\\w\\x{80}-\\x{10FFFF}-])").containsMatchIn(kotlin) }
 
 	for (selector in stylesheet.selectors) {
 		if (selector.targets.all { target -> elements.any(target::matches) || added(target) }) continue

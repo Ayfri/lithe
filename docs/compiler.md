@@ -224,7 +224,7 @@ fun Counter(
 
 Every compound of a selector gets the scope class of the component, a hash of its module and path, except `:global(...)` parts and `&`. `@keyframes` and
 `<style global>` are not scoped. Only the elements a selector can match get the class: their tag, static classes and ids fit one compound, or they have
-dynamic or spread attributes.
+dynamic or spread attributes. Class and id names may hold any non-ASCII character. A compound with a CSS escape is taken to match every element.
 
 A value that reads only `const val` names (declared in a `.kt` file of the build) is inlined by the Kotlin compiler in the stylesheet constant. Any other
 value becomes a custom property holding its whole token (`${progress * 100}%`, or the whole `url(...)`), set on the outermost elements of the component that

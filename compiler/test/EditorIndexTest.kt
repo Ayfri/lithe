@@ -270,4 +270,18 @@ class EditorIndexTest {
 			found.uses(),
 		)
 	}
+
+	@Test
+	fun aStyleClassWithNonAsciiCharactersIsOneName() {
+		val found = indexOf(
+			"""
+			<p class="carte-légende">a</p>
+
+			<style>
+				.carte-légende { color: red }
+			</style>
+			""",
+		)
+		assertEquals(listOf("1 carte-légende -> 4"), found.uses())
+	}
 }
