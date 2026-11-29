@@ -87,8 +87,14 @@ internal class StyleCompiler(
 		return Stylesheet(segments, variables, scope, selectors)
 	}
 
-	/** [subjects] are the elements the declarations style, null when that isn't known. */
-	private data class Context(val global: Boolean, val nested: Boolean, val keyframes: Boolean, val subjects: List<SelectorTarget>? = null)
+	/** [subjects] are the elements the declarations style, null when that isn't known. [descriptors] is the at-rule whose declarations are descriptors. */
+	private data class Context(
+		val global: Boolean,
+		val nested: Boolean,
+		val keyframes: Boolean,
+		val subjects: List<SelectorTarget>? = null,
+		val descriptors: String? = null,
+	)
 
 	private fun items(items: List<CssItem>, context: Context) {
 		for ((index, item) in items.withIndex()) {
@@ -109,7 +115,10 @@ internal class StyleCompiler(
 			val name = head.substring(1).takeWhile { it.isLetter() || it == '-' }
 			constantsOnly(prelude, collapse(head))
 			literal("{")
-			items(rule.items, context.copy(nested = true, keyframes = name.endsWith("keyframes"), subjects = null))
+			items(
+				rule.items,
+				context.copy(nested = true, keyframes = name.endsWith("keyframes"), subjects = null, descriptors = name.takeIf { it in DESCRIPTOR_RULES }),
+			)
 		} else {
 			if (head.isEmpty()) diagnostics.error(rule.span, "a rule of the style block has no selector")
 			val list = collapse(head).replace(COMBINATOR_SPACES, "$1")
@@ -178,6 +187,10 @@ internal class StyleCompiler(
 			else if (context.global) diagnostics.error(
 				runtime.first().span,
 				"only a `const val` can go in `<style global>` because it styles the whole page"
+			)
+			else if (context.descriptors != null) diagnostics.error(
+				runtime.first().span,
+				"only a `const val` can go in `@${context.descriptors}` because its descriptors don't read custom properties"
 			)
 			/** `url()` doesn't read `var()`, so the custom property holds the whole function. */
 			if (css.substring(0, start).endsWith("url(") && css.getOrNull(end) == ')') {
@@ -324,6 +337,9 @@ internal class StyleCompiler(
 		/** The first character of a private use area, no stylesheet holds it. */
 		const val PLACEHOLDER = 0xE000.toChar()
 		const val TOKEN_DELIMITERS = " ,(){}"
+
+		/** At-rules whose declarations are descriptors, which never read the custom properties of an element. */
+		val DESCRIPTOR_RULES = setOf("font-face", "property", "counter-style", "font-palette-values")
 		val WHITESPACE = Regex("\\s+")
 		/** The spaces around a combinator or a comma, not around an escaped one, which is part of a name. */
 		val COMBINATOR_SPACES = Regex("(?:(?<!\\\\) )?(?<!\\\\)([>+~,]) ?")

@@ -112,6 +112,22 @@ class StylesTest {
 	}
 
 	@Test
+	fun aRuntimeValueInADescriptorIsAnError() {
+		fun message(rule: String) = "only a `const val` can go in `@$rule` because its descriptors don't read custom properties"
+		assertEquals(
+			listOf(message("font-face")),
+			errors("<p>x</p>\n<style>@font-face { font-family: x; src: url(\${file}) }</style>"),
+		)
+		assertEquals(
+			listOf(message("property")),
+			errors("<p>x</p>\n<style>@property --size { syntax: '<length>'; inherits: false; initial-value: \${size} }</style>"),
+		)
+		assertEquals(emptyList(), errors("<p>x</p>\n<style>@media (width > 1px) { p { color: \${c} } }</style>"))
+		assertEquals(emptyList(), errors("<p>x</p>\n<style>@keyframes a { from { width: \${value} } }</style>"))
+		assertEquals(emptyList(), compiled("<p>x</p>\n<style>@font-face { font-family: x; src: url(\${FILE}) }</style>", setOf("FILE")).diagnostics)
+	}
+
+	@Test
 	fun onlyElementsASelectorCanMatchGetTheScopeClass() {
 		val jvm = compiled("<div><span class=\"a\">1</span><b class={x}>2</b><i>3</i></div>\n<style>.a { c: d }</style>").component!!.jvm.replace(scope, "S")
 		assertContains(jvm, "StaticHtml(\"<span class=\\\"a S\\\">1</span>\")")

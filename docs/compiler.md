@@ -232,7 +232,8 @@ value becomes a custom property holding its whole token (`${progress * 100}%`, o
 render something and may hold what reads it: an element the last compound of a selector of the rule can match, by the test that gives elements the scope
 class. Every outermost element gets it when that isn't known: for a nested rule, a rule in an at-rule, a selector with `:global` or `&`, a selector with a
 class or id in a file whose Kotlin sets classes (`classList`, `className`) or ids, or one that can match an element of a `@fun`. A runtime value in a
-selector, an at-rule, a property name, a CSS string or `<style global>` is an error. The output is minified.
+selector, an at-rule, a property name, a CSS string, the descriptors of `@font-face`, `@property`, `@counter-style` and `@font-palette-values` (which don't
+read the custom properties of an element) or `<style global>` is an error. The output is minified.
 
 ## Static HTML
 

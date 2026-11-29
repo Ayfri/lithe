@@ -206,6 +206,7 @@ These ones don't have that ending:
 | only a `const val` can go in a selector, an at-rule or a property name because custom properties don't work there | A runtime value in those places. |
 | only a `const val` can go in a CSS string because `var()` isn't read there | A runtime value in quotes. |
 | only a `const val` can go in `<style global>` because it styles the whole page | A runtime value in a global block. |
+| only a `const val` can go in `@name` because its descriptors don't read custom properties | A runtime value in the descriptors of `@font-face`, `@property`, `@counter-style` or `@font-palette-values`. |
 
 ## Static rendering
 
