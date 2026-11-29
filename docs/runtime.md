@@ -16,7 +16,8 @@ A component function runs once. What can change is a lambda, which the browser r
 - `ref<T>()` holds an element reference.
 - `prop(accessor, default)` and `bindable(accessor, onChange)` are the locals of props. A prop is a `() -> T` accessor, so a component follows what its
   parent passes. A bound `prop var` writes through the callback and reads the parent's value back. Without a binding a write stays local until the value
-  the parent passes changes.
+  the parent passes changes. Static rendering passes the default as a `lazy`, `prop(accessor, lazy { default })`, because a derived value computes at each
+  read there.
 - `mount { }` (JS) runs a block once the component is in the page. `effect { }` (JS) runs it after the first render and again whenever something it read
   changes.
 - `keySelector { }` tells whether a key is the value its block gives, and a change only runs the readers of the old and the new key. The compiler writes

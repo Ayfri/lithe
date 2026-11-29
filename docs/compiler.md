@@ -167,7 +167,7 @@ fun Counter(
 }
 ```
 
-- A required prop is `name: () -> T`. A default value is computed once, unless it reads state.
+- A required prop is `name: () -> T`. A default value is computed once, unless it reads state: a `lazy` in the JVM output, where a derived value computes at each read.
 - A rest prop is `(() -> Attributes<E>)? = null`, empty when the parent gives nothing, and `E` is `Nothing` in the JVM output. A parent builds an
   `Attributes` with a lambda per attribute and, in the JavaScript output, a block that adds its listeners, which the element that spreads it runs.
 - A `@Markup` type of a prop, a `@fun` parameter, a `@val` or a script declaration is rewritten so each of its parameters is an accessor
@@ -206,7 +206,7 @@ fun Counter(
   a spread, a `<{...}>` element, an `<svg>`, a `<math>` or an element whose content the parser reads apart (`<textarea>`, `<pre>`, `<script>`).
 - `@for` is an `Each` over `loopItems(items)`, and each name of the pattern is a delegate of the item accessor. With an `@else`, the list goes in a
   local `__list0` that a `Choose` tests and the `Each` reads: derived in the browser, a plain `val` in the JVM output so the expression runs once.
-- `@key` is a `Key` over its value, and `@val` a `val name by derived { value }`.
+- `@key` is a `Key` over its value, and `@val` a `val name by derived { value }`, `by lazy` in the JVM output.
 - `@await` is an `Await` whose first lambda is the expression, followed by `pending`, `catch` and the content. The names of the value and of the error are
   delegates of the accessors the runtime gives. The expression of `@await` and the ones of `val` conditions and subjects are written once.
 - A variable tag calls the name with one accessor per attribute, in order: `<view {user} />` is `view({ user })`. A delegated name is wrapped in

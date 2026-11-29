@@ -133,7 +133,7 @@ internal class Emitter(
 			val name = identifier(prop.name)
 			val type = propType(prop)
 			val default = if (prop.rest) "${use("Attributes")}()" else prop.default?.let { defaultValue(prop, it) }
-			val accessor = default?.let { "${use("prop")}($name) { $it }" } ?: name
+			val accessor = default?.let { if (platform == Platform.Jvm) "${use("prop")}($name, lazy { $it })" else "${use("prop")}($name) { $it }" } ?: name
 			use("getValue")
 			if (prop.mutable) writer.line("var $name: $type by ${use("bindable")}($accessor, ${changeCallback(prop.name)})")
 			else writer.line("val $name: $type by $accessor")
@@ -570,8 +570,7 @@ internal class Emitter(
 	private fun declare(node: ValNode) {
 		val type = node.type?.let { ": ${platformType(code(it))}" }.orEmpty()
 		val value = if (platform == Platform.Jvm && node.type?.let { isComposableType(it.code) } == true) "null" else code(node.value)
-		use("getValue")
-		writer.line("val ${identifier(node.name)}$type by ${use("derived")} { $value }")
+		writer.line("val ${identifier(node.name)}$type by ${sharedDelegate()} { $value }")
 		shadow(listOf(node.name))
 		locals = locals + node.name
 		delegated = delegated + node.name

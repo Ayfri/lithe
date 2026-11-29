@@ -136,6 +136,17 @@ class ReactivityTest {
 	}
 
 	@Test
+	fun aLazyPropDefaultIsComputedOnceAndOnlyWhenTheParentGivesNothing() {
+		var runs = 0
+		val given = prop({ 5 }, lazy { ++runs })
+		assertEquals(5, given())
+		assertEquals(0, runs)
+		val fallback = prop(null, lazy { ++runs })
+		assertEquals(listOf(1, 1), listOf(fallback(), fallback()))
+		assertEquals(1, runs)
+	}
+
+	@Test
 	fun writingAnEqualValueDoesNothing() {
 		var items by state(listOf(1, 2))
 		effect { log += "$items" }

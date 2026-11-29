@@ -26,6 +26,9 @@ inline operator fun <T> (() -> T).getValue(thisRef: Any?, property: KProperty<*>
 /** The accessor of a prop with a default value, which is computed once unless it reads state. */
 fun <T> prop(value: (() -> T)?, default: () -> T): () -> T = value ?: Derived(default).let { fallback -> { fallback.value } }
 
+/** Static rendering passes the default as a `lazy`, because a derived value computes at each read there. */
+fun <T> prop(value: (() -> T)?, default: Lazy<T>): () -> T = value ?: { default.value }
+
 /**
  * The local variable of a `prop var`. A bound one reads the parent's value and writes through its callback. Without a binding a write stays local until
  * the value the parent passes changes.

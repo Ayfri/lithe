@@ -505,6 +505,15 @@ class EmitterTest {
 	}
 
 	@Test
+	fun aValAndAPropDefaultAreComputedOnceInStaticRendering() {
+		val component = compiled("<script kotlin>\nprop val id: String = newId()\n</script>\n@val code = newCode()\n<label for={id}>{code}</label>")
+		assertContains(component.jvm, "prop(id, lazy { newId() })")
+		assertContains(component.jvm, "val code by lazy { newCode() }")
+		assertContains(component.js, "prop(id) { newId() }")
+		assertContains(component.js, "val code by derived { newCode() }")
+	}
+
+	@Test
 	fun aFunParameterDefaultOverSeveralLinesIsKeptWhole() {
 		val component = compiled("<script kotlin>\nval done = 5\nval skipped = 2\n</script>\n@fun row(n: Int = done\n\t- skipped) { <p>{n}</p> }\n@row()")
 		assertContains(component.js, "n: () -> Int = { (done\n\t- skipped) },")
