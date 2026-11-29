@@ -488,10 +488,38 @@ class EmitterTest {
 	}
 
 	@Test
+	fun mountAndEffectInsideAStatementStayOutOfTheServerOutput() {
+		val script = "<script kotlin>\nvar n by state(0)\nval stop = effect { println(n) }\nfun watch() { effect { println(n) } }\nif (n > 0) mount { println(n) }\n</script>\n"
+		/** The plain `val` that reads state only warns. */
+		fun errorsOf(markup: String) = compile(LitheSource("src/A.lithe", script + markup)).diagnostics.filterNot { it.warning }
+		val component = compile(LitheSource("src/A.lithe", "$script<p>{n}</p>")).component!!
+		for (dropped in listOf("effect", "mount", "fun watch", "val stop")) assertFalse(dropped in component.jvm, dropped)
+		for (kept in listOf("val stop = effect { println(n) }", "fun watch() { effect { println(n) } }", "if (n > 0) mount { println(n) }")) {
+			assertContains(component.js, kept)
+		}
+		assertEquals(emptyList(), errorsOf("<p>{n}</p>"))
+		assertEquals(
+			listOf("src/A.lithe:7:5: this isn't possible during static rendering because it needs the browser API `effect`, use it in `mount`, `effect` or an event handler"),
+			errorsOf("<p>{stop}</p>").map { it.toString() },
+		)
+	}
+
+	@Test
 	fun aFunParameterDefaultOverSeveralLinesIsKeptWhole() {
 		val component = compiled("<script kotlin>\nval done = 5\nval skipped = 2\n</script>\n@fun row(n: Int = done\n\t- skipped) { <p>{n}</p> }\n@row()")
 		assertContains(component.js, "n: () -> Int = { (done\n\t- skipped) },")
 		assertContains(component.jvm, "n: () -> Int = { (done\n\t- skipped) },")
+	}
+
+	@Test
+	fun aNameThatIsNotTheRuntimeFunctionKeepsItsStatement() {
+		val component = compile(
+			LitheSource(
+				"src/A.lithe",
+				"<script kotlin>\nprop val mount: Boolean\nval effect = 1\nval m = config.mount\nval next = effect + 1\nval shown = mount\n</script>\n<p>{m}{next}{shown}</p>",
+			),
+		).component!!
+		for (kept in listOf("val effect = 1", "val m = config.mount", "val next = effect + 1", "val shown = mount")) assertContains(component.jvm, kept)
 	}
 
 	@Test

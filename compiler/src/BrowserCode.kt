@@ -11,6 +11,7 @@ internal class BrowserCode(
 	private val text: String,
 	private val scanner: KotlinScanner,
 	imports: List<Import>,
+	props: List<Prop>,
 	statements: List<Statement>,
 	diagnostics: Diagnostics,
 ) {
@@ -41,6 +42,9 @@ internal class BrowserCode(
 			} else unavailable[import.simpleName] = import.simpleName
 		}
 		for (global in GLOBALS) unavailable.putIfAbsent(global, global)
+		/** A prop or a declaration of the script with the name of one of them hides it. */
+		val declared = props.mapTo(HashSet()) { it.name } + statements.flatMap { it.declares }
+		for (function in BROWSER_FUNCTIONS - declared) unavailable.putIfAbsent(function, function)
 
 		val remaining = statements.filterTo(LinkedHashSet()) { statement ->
 			if (statement in standIns) return@filterTo true
@@ -80,8 +84,11 @@ internal class BrowserCode(
 			"org.jetbrains.compose.web.", "io.github.ayfri.lithe.compose.",
 		)
 
-		/** The blocks of the script that only mean something on a page. */
-		val BROWSER_BLOCKS = listOf("mount", "effect", "onDispose")
+		/** The runtime functions that only the browser output has. */
+		val BROWSER_FUNCTIONS = setOf("mount", "effect")
+
+		/** `onDispose` exists on the JVM but means nothing there, since nothing ever disposes during static rendering. */
+		val BROWSER_BLOCKS = listOf("onDispose")
 
 		/** Names Kotlin/JS gives without an import. */
 		val GLOBALS = setOf("console", "js", "jsTypeOf", "undefined", "Promise", "Date", "JSON")

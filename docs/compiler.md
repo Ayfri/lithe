@@ -125,7 +125,8 @@ the first newline after the start tag, which the HTML parser drops, and `<script
 
 The JVM output leaves out what only runs in the browser:
 
-- `mount`, `effect` and `onDispose` statements, element listeners, `@ref`, `@mount` and the listeners of bindings.
+- Statements that call `mount` or `effect` anywhere (`val stop = effect { }`, `fun watch() { effect { } }`, `if (ready) mount { }`), `onDispose` statements,
+  element listeners, `@ref`, `@mount` and the listeners of bindings. A prop or a declaration of the script named `mount` or `effect` hides the function.
 - Every statement of the script that uses a browser API, directly or through another statement left out: a name imported from `web.*`, `js.*`,
   `org.w3c.*`, `kotlinx.browser.*`, `kotlinx.dom.*`, `kotlin.js.*`, `seskar.*`, `org.jetbrains.compose.web.*` or `io.github.ayfri.lithe.compose.*`, a
   global of Kotlin/JS (`console`, `js`, `Date`, `Promise`, `JSON`, `jsTypeOf`, `undefined`) or a fully qualified `web.` name. Those imports are left out too. A star import of such a package is an error, because the names it brings

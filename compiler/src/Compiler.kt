@@ -50,7 +50,7 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	parsed.diagnostics.forEach(diagnostics::add)
 	val scanner = KotlinScanner(source.content, diagnostics)
 	val script = parsed.script
-	val browser = BrowserCode(source.content, scanner, file.imports, script, diagnostics)
+	val browser = BrowserCode(source.content, scanner, file.imports, file.props, script, diagnostics)
 	/** The JVM output replaces the type of a rest prop, and the type and default of a composable one, so they may use browser APIs. */
 	for (prop in file.props.filterNot { it.rest || isComposableType(it.type.code) }) {
 		val cause = browser.cause(prop.type.span) ?: prop.default?.let { browser.cause(it.span) } ?: continue
