@@ -423,10 +423,10 @@ internal class Emitter(
 	/** A value that the test of a block and its branches read, computed once: a `derived` on the JVM computes at each read, so it is `lazy` there. */
 	private fun shared(name: String, narrowed: List<Narrowing>, expr: Kotlin) {
 		val head = "val $name by ${sharedDelegate()} {"
-		if (narrowed.isEmpty()) writer.line("$head ${code(expr)} }")
+		if (narrowed.isEmpty()) writer.line("$head ${whole(code(expr))} }")
 		else writer.block(head) {
 			for (narrowing in narrowed) writer.line("val ${identifier(narrowing.name)} = ${narrowing.value}")
-			writer.line(code(expr))
+			writer.line(whole(code(expr)))
 		}
 	}
 
@@ -492,7 +492,7 @@ internal class Emitter(
 		fun rows(list: String) = withLocals(loopNames) {
 			val row = rowKey(node, loopNames)
 			val start = writer.position
-			val key = node.key?.let { ", { $pattern$type -> ${code(it)} }" }.orEmpty()
+			val key = node.key?.let { ", { $pattern$type -> ${whole(code(it))} }" }.orEmpty()
 			val destructured = pattern.startsWith('(')
 			val parameter = if (destructured) "__item" else "__${loopNames.firstOrNull() ?: "item"}"
 			writer.line("${use("Each")}({ $list }$key) { $parameter ->")
@@ -645,7 +645,7 @@ internal class Emitter(
 		writer.block("fun $name(", ") {") {
 			for (param in node.params) {
 				val composable = platform == Platform.Jvm && isComposableType(param.type.code)
-				val default = param.default?.let { " = { ${if (composable) "null" else code(it)} }" }.orEmpty()
+				val default = param.default?.let { " = { ${if (composable) "null" else whole(code(it))} }" }.orEmpty()
 				writer.line("${identifier(param.name)}: () -> ${platformType(code(param.type))}$default,")
 			}
 		}
@@ -713,7 +713,7 @@ internal class Emitter(
 				val copy = writer.copied(value, span.start + start + rest.length - rest.trimStart().length)
 				val name = named?.value?.trim()?.let { writer.copied(it, span.start + argument.length - argument.trimStart().length) + " " }.orEmpty()
 				/** A trailing line comment would swallow the closing brace. */
-				"$name{ $copy${if ("//" in value) "\n" else ""} }"
+				"$name{ ${whole("$copy${if ("//" in value) "\n" else ""}")} }"
 			}
 		}
 		writer.line("$call(${args.orEmpty()})")
@@ -810,7 +810,7 @@ internal class Emitter(
 					styleWritten = true
 					write(name, "${use("joinStyles")}(${(listOf(value(attribute)) + declarations).joinToString()})", dynamic = true)
 				}
-				attribute is ExprAttr && !(name.startsWith("aria-") || name.startsWith("data-")) -> write(name, code(attribute.expr), dynamic, converts = true)
+				attribute is ExprAttr && !(name.startsWith("aria-") || name.startsWith("data-")) -> write(name, whole(code(attribute.expr)), dynamic, converts = true)
 				else -> write(name, value(attribute), dynamic)
 			}
 		}
@@ -982,7 +982,7 @@ internal class Emitter(
 		fun prefix(name: String) = if (named) "${identifier(name)} = " else ""
 		when (attribute) {
 			is StaticAttr -> writer.line("${prefix(attribute.name)}{ ${attribute.value?.let(::markupText) ?: "true"} },")
-			is ExprAttr -> writer.line("${prefix(attribute.name)}{ ${code(attribute.expr)} },")
+			is ExprAttr -> writer.line("${prefix(attribute.name)}{ ${whole(code(attribute.expr))} },")
 			is InterpolatedAttr -> writer.line("${prefix(attribute.name)}{ ${interpolation(attribute.parts)} },")
 			is ListAttr -> writer.line("${prefix(attribute.name)}{ ${spaced(attribute.items)} },")
 			is EventAttr -> {

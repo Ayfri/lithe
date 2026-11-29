@@ -488,6 +488,13 @@ class EmitterTest {
 	}
 
 	@Test
+	fun aFunParameterDefaultOverSeveralLinesIsKeptWhole() {
+		val component = compiled("<script kotlin>\nval done = 5\nval skipped = 2\n</script>\n@fun row(n: Int = done\n\t- skipped) { <p>{n}</p> }\n@row()")
+		assertContains(component.js, "n: () -> Int = { (done\n\t- skipped) },")
+		assertContains(component.jvm, "n: () -> Int = { (done\n\t- skipped) },")
+	}
+
+	@Test
 	fun headRunsBeforeTheMarkupWithoutStyleScope() {
 		val component = compiled("<B />\n<head>\n\t<title>x</title>\n\t<meta name=\"a\" content=\"b\">\n</head>\n<p>y</p>\n<style>* { color: red }</style>")
 		val body = component.jvm.substringAfter("fun A() {")
@@ -550,6 +557,20 @@ class EmitterTest {
 			result.checked.map { it.toString() },
 		)
 		assertEquals(true, result.component != null)
+	}
+
+	@Test
+	fun anExpressionOfSeveralLinesStaysWhole() {
+		val component = compiled(
+			"<script kotlin>\n\tprop val done: Int\n\tprop val skipped: Int\n\tprop val items: List<Int>\n</script>\n@fun row(n: Int) { <i>{n}</i> }\n" +
+				"<progress value={done\n\t- skipped}></progress>\n<B total={done\n\t- skipped} />\n@row(done\n\t- skipped)\n" +
+				"@if (val left = done\n\t- skipped) { <p>{left}</p> }\n@for (n in items, key = n\n\t- 1) { <b>{n}</b> }",
+		)
+		for (expected in listOf(
+			"attrValue(\"value\") { (done\n\t- skipped) }", "total = { (done\n\t- skipped) },", "row({ (done\n\t- skipped) })",
+			"derived { (done\n\t- skipped) }", "{ n -> (n\n\t- 1) }",
+		)) assertContains(component.js, expected)
+		assertContains(component.jvm, "lazy { (done\n\t- skipped) }")
 	}
 
 	@Test

@@ -218,6 +218,7 @@ fun Counter(
 - Each `<head>` is a `Head` call before the markup, so the block of a component runs before the ones of the components it contains. Its elements are never
   `StaticHtml` and get no scope class.
 - Script statements are written as they are.
+- An expression of several lines that a lambda returns is wrapped in parentheses, so Kotlin reads it whole.
 
 ## Styles
 
