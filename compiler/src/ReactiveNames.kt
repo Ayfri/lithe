@@ -12,7 +12,7 @@ internal class ReactiveNames(
 ) {
 	/** Names declared with `by`, whose type Kotlin can't smart cast. */
 	val delegated: Set<String> = props.mapTo(HashSet()) { it.name }.also { names ->
-		for (statement in statements) if (DELEGATED.containsMatchIn(statement.code.code)) names += statement.declares
+		for (statement in statements) if (DELEGATED.containsMatchIn(statement.declaration)) names += statement.declares
 	}
 
 	fun warnings(diagnostics: Diagnostics) {
@@ -24,9 +24,10 @@ internal class ReactiveNames(
 		} while (found.isNotEmpty())
 
 		for (statement in statements) {
-			if (DELEGATED.containsMatchIn(statement.code.code)) continue
-			val declaration = PLAIN_VAL.find(statement.code.code) ?: continue
-			val start = statement.code.span.start + declaration.range.last + 1
+			if (DELEGATED.containsMatchIn(statement.declaration)) continue
+			val declaration = PLAIN_VAL.find(statement.declaration) ?: continue
+			/** The declaration is the end of the statement, which is where the comments and annotations above it stop. */
+			val start = statement.code.span.end - statement.declaration.length + declaration.range.last + 1
 			val value = scanner.trim(Span(start, statement.code.span.end))
 			/** A lambda reads when it is called, which is when the value is current. */
 			if (value.start >= value.end || text[value.start] == '{') continue
@@ -108,7 +109,7 @@ internal class ReactiveNames(
 
 	private fun reads(span: Span, names: Set<String>) = scanner.references(span).map(::name).firstOrNull { it in names }
 
-	private fun Statement.isFunction() = FUNCTION.containsMatchIn(code.code)
+	private fun Statement.isFunction() = FUNCTION.containsMatchIn(declaration)
 
 	private companion object {
 		val DELEGATED = Regex("^[^{=]*\\b(?:val|var)\\s+[^={]*?\\sby\\b")

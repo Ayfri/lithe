@@ -553,6 +553,42 @@ class EmitterTest {
 	}
 
 	@Test
+	fun aCommentOrAnnotationAboveAPlainValStillWarns() {
+		val result = compile(
+			LitheSource(
+				"src/A.lithe",
+				"""
+				<script kotlin>
+					prop val label: String
+					var count by state(0)
+					// twice
+					val doubled = count * 2
+					/** = label */
+					fun describe() = "${'$'}label"
+					val title = describe()
+				</script>
+				<p>{doubled} {title}</p>
+				""".trimIndent(),
+			),
+		)
+		assertEquals(
+			listOf(
+				"src/A.lithe:4:2: warning: `doubled` is computed once and doesn't follow `count`, write `val doubled by derived { ... }`",
+				"src/A.lithe:8:2: warning: `title` is computed once and doesn't follow `describe`, write `val title by derived { ... }`",
+			),
+			result.checked.map { it.toString() },
+		)
+	}
+
+	@Test
+	fun aCommentAboveADelegatedNameKeepsItsNarrowing() {
+		val component = compiled(
+			"<script kotlin>\n/** The picked {item}, null = none. */\nvar picked: String? by state(null)\n</script>\n@if (picked != null) { <p>{picked.length}</p> }",
+		)
+		assertContains(component.js, "val picked by derived { picked!! }")
+	}
+
+	@Test
 	fun anEffectThatOnlyReadsAValueInACallbackWarns() {
 		fun warnings(effect: String) = compile(
 			LitheSource("src/A.lithe", "<script kotlin>\nvar query by state(\"\")\nvar count by state(0)\neffect {\n$effect\n}\n</script>"),
