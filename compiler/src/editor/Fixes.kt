@@ -34,6 +34,8 @@ private fun fixes(
 	val content = index.file.content
 	val span = diagnostic.span
 	val written = content.substring(span.start, span.end)
+	/** Where the declaration starts in [written], after the comments and annotations above it. */
+	val keyword = written.length - stripPrefix(written).length
 	fun fix(title: String, replacements: List<Replacement>, preferred: Boolean = false) =
 		listOf(Fix(title, replacements, diagnostic, preferred))
 
@@ -55,7 +57,7 @@ private fun fixes(
 		}
 
 		DiagnosticCode.UnwrittenState -> {
-			val call = STATE_CALL.find(written)?.takeIf { declared() != null } ?: return emptyList()
+			val call = STATE_CALL.find(written, keyword)?.takeIf { declared() != null } ?: return emptyList()
 			val open = span.start + call.groups[1]!!.range.first
 			val close = KotlinScanner(content, Diagnostics(index.file.source)).closing(open)
 			/** What follows the call, or a named argument, has no place in a plain value. */
@@ -65,7 +67,7 @@ private fun fixes(
 				) != null || close == open + 1
 			) return emptyList()
 			val replacements = listOf(
-				Replacement(Span(span.start, span.start + "var".length), "val"),
+				Replacement(Span(span.start + keyword, span.start + keyword + "var".length), "val"),
 				Replacement(Span(span.start + call.range.first, open + 1), "= "),
 				Replacement(Span(close, close + 1), ""),
 			)
@@ -74,7 +76,7 @@ private fun fixes(
 
 		DiagnosticCode.ComputedOnce -> {
 			if (declared() == null) return emptyList()
-			val lexemes = lex(content, span).filter { it.kind != LexKind.Comment && it.kind != LexKind.Newline }
+			val lexemes = lex(content, Span(span.start + keyword, span.end)).filter { it.kind != LexKind.Comment && it.kind != LexKind.Newline }
 			val equals = lexemes.indexOfFirst { it.isSymbol("=") }
 			val value = lexemes.getOrNull(equals + 1)?.takeIf { equals >= 0 } ?: return emptyList()
 			/** `val x=a` would glue `by` to the name. */

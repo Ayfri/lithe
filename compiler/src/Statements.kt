@@ -47,7 +47,7 @@ private val NAME = Regex("`[^`]+`|[A-Za-z_]\\w*")
 private val TYPE_PARAMETERS = Regex("^<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>\\s*")
 
 /** The code without the comments and annotations in front of it. */
-private fun stripPrefix(code: String) = code.substring(PREFIX.matchAt(code, 0)?.value?.length ?: 0)
+internal fun stripPrefix(code: String) = code.substring(PREFIX.matchAt(code, 0)?.value?.length ?: 0)
 
 private fun declaredNames(code: String): List<String> {
 	val (keyword, rest) = DECLARATION.matchAt(stripPrefix(code), 0)?.destructured ?: return emptyList()

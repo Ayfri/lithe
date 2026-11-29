@@ -212,6 +212,24 @@ class EditorFeaturesTest {
 	}
 
 	@Test
+	fun aStateUnderItsCommentBecomesAValue() {
+		val text = "<script kotlin>\n\t/** The first {items}, never = changed. */\n\tvar a by state(listOf(1, 2))\n</script>\n<p>{a}</p>"
+		assertEquals(
+			"<script kotlin>\n\t/** The first {items}, never = changed. */\n\tval a = listOf(1, 2)\n</script>\n<p>{a}</p>",
+			fixed(text).single().second,
+		)
+	}
+
+	@Test
+	fun aValueUnderAnAnnotationCanFollowWhatItReads() {
+		val text = "<script kotlin>\n\tvar count by state(0)\n\t@Deprecated(message = \"x\")\n\tval twice = count * 2\n</script>\n<p @click={count++}>{twice}</p>"
+		assertEquals(
+			"<script kotlin>\n\tvar count by state(0)\n\t@Deprecated(message = \"x\")\n\tval twice by derived { count * 2 }\n</script>\n<p @click={count++}>{twice}</p>",
+			fixed(text).single().second,
+		)
+	}
+
+	@Test
 	fun aValueComputedOnceCanFollowWhatItReads() {
 		val text = "<script kotlin>\n\tprop val count: Int\n\tval twice: Int=count * 2 // doubled\n</script>\n<p>{twice}</p>"
 		assertEquals(
