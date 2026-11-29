@@ -74,6 +74,15 @@ class ListsTest : ExampleTest("examples/features/lists") {
 		}
 	}
 
+	/** Without `moveBefore`, as in Safari, rows move with `insertBefore`. */
+	@Test
+	fun rowsFollowReordersWithoutMoveBefore() = loadedPage {
+		beforeEveryLoad("delete Element.prototype.moveBefore")
+		navigate(string("location.href")!!)
+		assertEquals("false", string("String('moveBefore' in Element.prototype)"))
+		assertEquals("ok", reorder(200))
+	}
+
 	@Test
 	fun aDuplicateKeyIsReportedAndLeavesTheListAsItWas() = loadedPage {
 		type("#order", "3 1 2")
