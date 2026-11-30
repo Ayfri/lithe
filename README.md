@@ -34,8 +34,9 @@ Lithe is experimental. Nothing is published to a package repository, so an app i
   checkbox groups and `<details>`, `<head>` elements and scoped styles that take Kotlin values.
 - **Routing.** `var path by window.route()` follows the URL, `matchRoute("/blog/:slug", path)` picks the content, and links move without reloading through the
   Navigation API where the browser has it. A router package plugs in as a route source.
-- **Compose interop.** Components and Compose HTML composables mount each other, and only the sites that use Compose ship it. In a Kobweb site, a `.lithe`
-  file under `pages` is a page, with the route of its file name.
+- **Compose interop.** Components and Compose HTML composables mount each other, and only the sites that use Compose ship it. A Gradle plugin compiles
+  `.lithe` files in a Compose project. In a Kobweb site, a `.lithe` file under `pages` is a page, with the route of its file name and options in
+  `<page />`, a component is a composable that Markdown pages render, and `apiData` reads an API route of the site.
 - **Tooling.** A dev server that rebuilds on save, and reloads an edit of the markup texts without a Kotlin compile, plus a language server with a VS Code
   extension and a setup for IntelliJ IDEA.
 

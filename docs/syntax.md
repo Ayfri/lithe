@@ -868,6 +868,23 @@ content into the page's head, and values that read state update in the browser w
 - Every other element is added as it is. It can't hold Kotlin values, which isn't possible yet because the browser finds the server element by its
   content.
 
+## Page options
+
+`<page />` gives the options of a file that is a page of a Kobweb site, see [Kobweb](runtime.md#kobweb). It goes at the top level of the file, once, and
+holds no content. Kobweb reads the options while it builds, so they are written values.
+
+```html
+<page prerender={false} route="/me" layout=".components.layouts.PageLayout" />
+
+<h1>Your account</h1>
+```
+
+| Option              | Effect                                                                                                   |
+|---------------------|----------------------------------------------------------------------------------------------------------|
+| `prerender={false}` | `kobweb export` writes the page without its content, which the browser builds. `prerender` alone is true. |
+| `route="..."`       | The route of the page instead of the one of its file, as `@Page("...")` spells it.                       |
+| `layout="..."`      | The layout of the page, as `@Layout("...")` spells it.                                                   |
+
 ## Style
 
 The `<style>` block is CSS scoped to the component: its selectors only match elements written in this component's markup, not the ones of child
