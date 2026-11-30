@@ -23,8 +23,8 @@ internal sealed interface CursorContext {
 	/** After a `@` of the markup. */
 	data class BlockName(override val replace: Span) : CursorContext
 
-	/** A name in Kotlin code, [open] when the `{` of the expression isn't closed yet. */
-	data class Expression(override val replace: Span, val open: Boolean) : CursorContext
+	/** A name in Kotlin code, [open] when the `{` of the expression isn't closed yet, and [member] after a `.`, where it is read on a value. */
+	data class Expression(override val replace: Span, val open: Boolean, val member: Boolean = false) : CursorContext
 
 	/** The path of an `import` of the script. */
 	data class ImportPath(override val replace: Span) : CursorContext
@@ -128,12 +128,12 @@ private fun style(content: String, from: Int, offset: Int): CursorContext? {
 	return CLASS_PREFIX.find(segment)?.let { CursorContext.ClassName(replacing(it.groupValues[1])) }
 }
 
-/** A name of Kotlin code that ends at [offset], null after a `.`: members need types, which only the Kotlin compiler knows. */
-private fun expression(content: String, offset: Int, open: Boolean): CursorContext.Expression? {
+/** A name of Kotlin code that ends at [offset], a member after a `.` but not after the `..` of a range. */
+private fun expression(content: String, offset: Int, open: Boolean): CursorContext.Expression {
 	val word = WORD_PREFIX.find(content.substring(0, offset))?.value.orEmpty()
 	val start = offset - word.length
 	val member = content.getOrNull(start - 1) == '.' && content.getOrNull(start - 2) != '.'
-	return if (member) null else CursorContext.Expression(Span(start, offset), open)
+	return CursorContext.Expression(Span(start, offset), open, member)
 }
 
 /** Whether the `{` before [offset] starts an expression that isn't closed: markup braces end their line or start with a tag. */

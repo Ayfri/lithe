@@ -89,7 +89,7 @@ fun complete(
 				),
 				project,
 			)
-			names(readable, project, offset, context.replace)
+			if (context.member) members(readable, context.replace, web) else names(readable, project, offset, context.replace)
 		}
 	}
 }
@@ -112,6 +112,24 @@ private fun names(index: FileIndex, project: Project, offset: Int, replace: Span
 		}
 		Suggestion(name.text, kind, replace, detail = describe(target), documentation = { documentation(target) })
 	}
+
+/**
+ * What a value takes after its `.` at [replace], when the file tells its type, see [receiverType]: the members and extensions a library documents, and
+ * nothing otherwise, since a wrong list is worse than none.
+ */
+private fun members(index: FileIndex, replace: Span, web: WebDocumentation): List<Suggestion> {
+	val receiver = receiverType(index, replace.start) ?: return emptyList()
+	return web.members(receiver).distinctBy { it.name }.map { member ->
+		Suggestion(
+			member.name,
+			if (member.function) SuggestionKind.Function else SuggestionKind.Property,
+			replace,
+			if (member.function) "${member.name}(\$0)" else member.name,
+			member.signature,
+			documentation = { web.member(receiver, member.name) },
+		)
+	}
+}
 
 /** The names `@name()` renders at [offset]: the `@fun`s and the props with a markup type. */
 private fun renderable(index: FileIndex, project: Project, offset: Int): List<Declaration> =
