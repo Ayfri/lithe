@@ -30,6 +30,18 @@ class SourceMap internal constructor(private val source: LitheSource, private va
 		val copy = generated.copies.lastOrNull { index >= it.column && index <= it.column + it.length }
 		return source.position(if (copy == null) generated.origin else copy.offset + index - copy.column)
 	}
+
+	/**
+	 * The 1-based line and column of the generated file where the source at [offset] is copied, or null when no code copies it, like markup. A piece of the
+	 * source copied several times gives its first copy, the one an editor asks the Kotlin of a script or an expression about.
+	 */
+	fun generated(offset: Int): Position? {
+		for ((index, line) in lines.withIndex()) {
+			val copy = line.copies.firstOrNull { offset >= it.offset && offset <= it.offset + it.length } ?: continue
+			return Position(index + 1, copy.column + offset - copy.offset + 1)
+		}
+		return null
+	}
 }
 
 /** The Kotlin of [marked] without its marks, and where it comes from in [source]. */
