@@ -334,6 +334,10 @@ A [Kobweb](https://github.com/varabyte/kobweb) site is a Gradle project on Compo
 - The site takes `runtime`, `runtime-compose` and `compiler` from the local Maven repository, where a [publication](development.md#publishing) puts them.
 - Its `compileLithe` task compiles the `.lithe` files that sit next to the Kotlin sources to the Kotlin of the browser, which the site compiles with the
   rest, and their styles to one stylesheet that the pages link. A `.kt` file of the site therefore calls a component: `Lithe { Counter(start = { 3 }) }`.
+- A `.lithe` file in the package `<group>.pages`, or under it, is a page: the task writes the `@Page` function that Kobweb looks for, which mounts the
+  component with `Lithe { }`. Kobweb owns the routes, so the route is the one of the file name and its folders, like a Kotlin file with a `@Page` function:
+  `pages/Index.lithe` is `/`, `pages/Docs.lithe` is `/docs` and `pages/blog/Welcome.lithe` is `/blog/welcome`. The compiler gives the task the function that
+  writes the page, `kobwebPage(source, group)`.
 - The site compiles with the Kotlin version of Lithe, because an older compiler isn't guaranteed to read its libraries.
 - Leaving a page disposes its components, and coming back mounts new ones.
 
@@ -346,6 +350,8 @@ What isn't possible yet:
   composable doesn't recompose it, because each tracks only its own reads. From Lithe to Compose, `composeState` and composable tags are the bridge.
   `Lithe { }` keeps the content of its first composition, so values cross back through callbacks, `key(value) { Lithe { } }`, which mounts a new component,
   or a Lithe `state` that the composable writes.
+- A page written in Lithe that takes a route parameter, a layout or the page context of Kobweb: the generated function passes none of them to the component,
+  and a route with a parameter needs `@Page("{id}")`, which a file name can't spell. A page of that kind is a Kotlin file that mounts a component.
 - Calling a component from a `.kt` file of a module that the toolchain also builds, because only Lithe builds generate the Kotlin of a component. The
   example passes it as a lambda from the `.lithe` file.
 - Using `.lithe` files in a Gradle project without declaring the task that compiles them, because there is no Gradle plugin and no module is on a

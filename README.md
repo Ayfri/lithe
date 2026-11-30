@@ -26,12 +26,16 @@ Lithe is experimental. Nothing is published to a package repository, so an app i
 
 ## What it does
 
-- **HTML first.** Every page is complete before any JavaScript runs, and a page where nothing can change ships none.
+- **HTML first.** Every page is complete before any JavaScript runs. A page where nothing can change ships none, and a page where only some components can
+  hydrates those alone, as islands.
 - **Fine-grained updates.** A component runs once, and each dynamic part of the page follows the state it reads. There is no virtual DOM.
 - **Plain Kotlin.** Props, state and handlers are Kotlin, with the typed DOM of `kotlin-browser`, and a client only carries what its components use.
-- **A template language.** `@if`, `@for` with keys, `@when`, `@await`, `@key`, local `@fun` fragments, two-way bindings, `<head>` elements and scoped styles
-  that take Kotlin values.
-- **Compose interop.** Components and Compose HTML composables mount each other, and only the sites that use Compose ship it.
+- **A template language.** `@if`, `@for` with keys, `@when`, `@await`, `@key`, local `@fun` fragments, two-way bindings of inputs, selects, radio and
+  checkbox groups and `<details>`, `<head>` elements and scoped styles that take Kotlin values.
+- **Routing.** `var path by window.route()` follows the URL, `matchRoute("/blog/:slug", path)` picks the content, and links move without reloading through the
+  Navigation API where the browser has it. A router package plugs in as a route source.
+- **Compose interop.** Components and Compose HTML composables mount each other, and only the sites that use Compose ship it. In a Kobweb site, a `.lithe`
+  file under `pages` is a page, with the route of its file name.
 - **Tooling.** A dev server that rebuilds on save, and reloads an edit of the markup texts without a Kotlin compile, plus a language server with a VS Code
   extension and a setup for IntelliJ IDEA.
 
@@ -78,7 +82,7 @@ among 10,000 (1.9 ms against 4.1 ms). [Benchmarks](docs/benchmarks.md) has the m
 |------------------------------------------|--------------------------------------------------------|
 | [Syntax](docs/syntax.md)                 | How to write a component.                              |
 | [Architecture](docs/architecture.md)     | How a `.lithe` file becomes HTML and JavaScript.       |
-| [Runtime](docs/runtime.md)               | The node API, server rendering and hydration.          |
+| [Runtime](docs/runtime.md)               | The node API, server rendering, hydration, islands and routing. |
 | [Compiler](docs/compiler.md)             | How components are checked and compiled.               |
 | [Errors](docs/errors.md)                 | Every error and warning, with its cause.               |
 | [Dev server](docs/dev-server.md)         | Serving an app while editing it.                       |
