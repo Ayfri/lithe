@@ -1,6 +1,8 @@
 [versions]
 compose-html = "1.12.2"
 compose-runtime = "1.12.1"
+# The version the `builder` module of Lithe minifies with.
+esbuild = "0.28.2"
 kobweb = "0.25.1"
 # The Kotlin version Lithe is compiled with: an older compiler isn't guaranteed to read its libraries.
 kotlin = "2.4.21"

@@ -1,7 +1,11 @@
 import com.varabyte.kobweb.gradle.application.util.configAsKobwebApplication
+import kotlinx.html.LinkAs
 import kotlinx.html.link
 import kotlinx.html.script
 import kotlinx.html.unsafe
+import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrLink
+import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 plugins {
 	alias(libs.plugins.kotlin.multiplatform)
@@ -40,7 +44,11 @@ kobweb {
 		index {
 			description = "Lithe: single-file components for Kotlin, rendered to HTML at build time and hydrated by a fine-grained runtime."
 			faviconPath = "/favicon.svg"
+			/** The exported pages paint without the script, which runs once the page is parsed instead of blocking it. */
+			scriptAttributes.put("defer", "")
 			head.add {
+				/** The script sits at the end of the body, after the whole exported page: the preload starts its download with the head. */
+				link("/website.js", "preload", htmlAs = LinkAs.script)
 				link(rel = "stylesheet", href = "/site.css")
 				link(rel = "stylesheet", href = "/lithe.css")
 				/** Applies the theme a visitor picked before the first paint, which a component would only do once the page runs. */
@@ -50,6 +58,9 @@ kobweb {
 					}
 				}
 			}
+		}
+		export {
+			includeSourceMap = false
 		}
 	}
 	/** The documentation is `src/jsMain/resources/markdown/docs`, whose pages render the live components they name with `{{{ .components.docs.Name }}}`. */
@@ -72,6 +83,19 @@ kotlin {
 	/** The server holds the API routes: the compiler of the playground, the search and the figures of the performance page. */
 	configAsKobwebApplication("website", includeServer = true)
 
+	js {
+		compilerOptions {
+			target = "es2015"
+			useEsClasses = true
+			/**
+			 * Kotlin 2.4 inlines same-module calls while writing the klib, but an incremental compile doesn't recompile the callers of an inline function
+			 * whose body changed, so they keep the old one. Left to the link, like cross-module calls, inlining always sees the current body.
+			 */
+			freeCompilerArgs.add("-Xklib-ir-inliner=disabled")
+		}
+		useEsModules()
+	}
+
 	sourceSets {
 		commonMain.dependencies {
 			implementation(libs.kotlinx.serialization.json)
@@ -85,6 +109,8 @@ kotlin {
 				implementation(libs.kobwebx.markdown)
 				implementation(libs.lithe.kobweb)
 				implementation(libs.lithe.runtime.compose)
+				/** esbuild bundles the site script in place of webpack, at build time only. */
+				implementation(devNpm("esbuild", libs.versions.esbuild.get()))
 			}
 		}
 		jvmMain {
@@ -95,5 +121,54 @@ kotlin {
 				implementation(libs.lithe.compiler)
 			}
 		}
+	}
+}
+
+/**
+ * Packing a compiled output into a local cache entry costs more than its incremental compile, and a compile restored from the cache has lost its
+ * incremental state, so the edit after an undo would compile the whole module again. CI keeps caching them, its build cache is restored between runs.
+ */
+if (!providers.environmentVariable("CI").isPresent) {
+	tasks.withType<KotlinCompilationTask<*>>().configureEach {
+		outputs.cacheIf("CI only") { false }
+	}
+}
+
+/** esbuild bundles the modules the Kotlin compiler links in place of webpack, its source maps point at the Kotlin files. */
+mapOf(
+	"Development" to listOf("--sourcemap=linked"),
+	"Production" to listOf("--legal-comments=none", "--minify", "--target=es2020"),
+).forEach { (mode, options) ->
+	val bundle = tasks.register<Exec>("bundle${mode}Site") {
+		group = "website"
+		description = "Bundles the ${mode.lowercase()} site script with esbuild, where `.kobweb/conf.yaml` reads it."
+
+		val linked = tasks.named<KotlinJsIrLink>("compile${mode}ExecutableKotlinJs").flatMap { it.destinationDirectory }
+		val nodeModules = rootProject.layout.buildDirectory.dir("js/node_modules").get()
+		val script = layout.buildDirectory.file("site-bundle/${mode.lowercase()}/website.js")
+
+		dependsOn(rootProject.tasks.named("kotlinNpmInstall"))
+		inputs.dir(linked).withPropertyName("linked")
+		inputs.property("esbuildVersion", libs.versions.esbuild.get())
+		outputs.dir(script.map { it.asFile.parentFile }).withPropertyName("bundle")
+
+		executable(rootProject.extensions.getByType<NodeJsEnvSpec>().executable.get())
+		args(nodeModules.file("esbuild/bin/esbuild").asFile.path, "--bundle", "--format=iife", "--log-level=warning")
+		args(options)
+		argumentProviders += CommandLineArgumentProvider {
+			listOf(linked.get().file("website.mjs").asFile.path, "--outfile=${script.get().asFile.path}")
+		}
+	}
+
+	/**
+	 * Kobweb's start and export tasks depend on the webpack task by name: it stays as an empty shell that pulls the bundle in, and the copy of the linked
+	 * modules into the npm workspace, made for webpack alone, is skipped with it.
+	 */
+	tasks.named("js${mode}ExecutableCompileSync") {
+		enabled = false
+	}
+	tasks.named("jsBrowser${mode}Webpack") {
+		enabled = false
+		dependsOn(bundle)
 	}
 }
