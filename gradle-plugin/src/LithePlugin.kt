@@ -16,6 +16,7 @@ class LithePlugin : Plugin<Project> {
 			task.description = "Compiles the .lithe files of jsMain to Kotlin."
 			task.root.set(sources)
 			task.sources.from(project.fileTree(sources) { it.include("**/*.lithe") })
+			task.kotlinSources.from(listOf("jsMain", "commonMain").map { set -> project.fileTree("src/$set/kotlin") { it.include("**/*.kt") } })
 			task.siteGroup.set(project.provider { project.group.toString() })
 			task.kobweb.set(project.provider { project.pluginManager.hasPlugin("com.varabyte.kobweb.application") })
 			task.module.set(project.name)
