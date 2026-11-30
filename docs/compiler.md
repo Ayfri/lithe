@@ -248,8 +248,9 @@ through the runtime and compares the two outputs.
 - An `@await` expression that needs a browser API isn't possible because static rendering runs it, declare a loader once in `src@jvm` and once in
   `src@js`.
 - An element of `<head>` that has no key (see [Head](syntax.md#head)) can't hold Kotlin values yet.
-- An element binds `value` and `checked` only: other properties, radios and a bound `value` on `<select>` aren't possible yet because the runtime has no
-  binding for them. A bound `value` is a `String`.
+- An element binds the [properties of the table](syntax.md#two-way-binding) only: any other property, `indeterminate`, `files` or the state of a media
+  element, isn't possible yet because the runtime has no binding for it. A number is a `Double`, so an `Int` state isn't bound to `valueAsNumber`.
+- Binding a `<select>` to a state, the server can't tell which option to mark `selected`, so the first one shows until the page is hydrated.
 - Two `@fun` that render each other aren't possible because Kotlin local functions only see the ones above them.
 - `@html` next to other content isn't possible, it replaces the whole content of its element.
 - A component placed directly in a `<table>` must render its own `<tbody>`, `<thead>` or `<tfoot>`: the compiler reads one file at a time, so it can't

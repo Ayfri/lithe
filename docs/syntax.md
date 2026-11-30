@@ -449,8 +449,18 @@ declaring a variable, and `onDispose` inside it runs when the element leaves the
 
 ### Two-way binding
 
-A property reference as a value binds both ways: the element shows the variable, and user input writes back to it. On an element, `value={::name}` binds
-the `String` of a text input or `<textarea>` and `checked={::accepted}` the `Boolean` of a checkbox.
+A property reference as a value binds both ways: the element shows the variable, and user input writes back to it. These are bound on an element:
+
+| Attribute | On | Type | The element shows |
+|-----------|----|------|-------------------|
+| `value` | a text input, `<textarea>` | `String` | The text. |
+| `value` | `<select>` | `String` | The option whose value it is. |
+| `value` | `<select multiple>` | `List<String>` | The options whose value is in the list. |
+| `valueAsNumber` | an input of type `number` or `range` | `Double` | The number, `NaN` for an empty field. |
+| `checked` | a checkbox | `Boolean` | The box. |
+| `group` | a radio | `String` | Checked when the group is its `value`, and sets the group to it when it gets checked. |
+| `group` | a checkbox | `List<String>` | Checked when its `value` is in the list, and adds or removes it when it changes. |
+| `open` | `<details>` | `Boolean` | Open or closed. |
 
 ```html
 <script kotlin>
@@ -460,14 +470,29 @@ the `String` of a text input or `<textarea>` and `checked={::accepted}` the `Boo
 
 	var accepted by state(false)
 	var volume by state(30)
+	var plan by state("pro")
+	var tags by state(listOf("a"))
+	var city by state("lyon")
 	val form = Form()
 </script>
 
 <input value={form::name}>
 <input type="checkbox" checked={::accepted}>
+@for (option in listOf("free", "pro"), key = option) {
+	<label><input type="radio" name="plan" value={option} group={::plan}> {option}</label>
+}
+<input type="checkbox" value="a" group={::tags}>
+<select value={::city}>
+	<option value="paris">Paris</option>
+	<option value="lyon">Lyon</option>
+</select>
 <Slider value={::volume} />
 <p>Hello {form.name}</p>
 ```
+
+A radio or checkbox that binds a `group` needs a `value`, which is what the group holds for it. The server writes `checked` for the ones the state holds, and
+writes no `selected` for a `<select>`, whose options it can't match to the state: the browser picks the option of the state once the page is hydrated. A
+select whose options change later keeps the pick of the browser until the state changes.
 
 On a component, `prop={::variable}` binds one of its `prop var`.
 
@@ -478,7 +503,7 @@ Only what the markup can follow is bound:
 - `receiver::name` is such a `var` of a class or an `object`. The compiler has to see which one from the receiver: an `object`, or a prop, a loop
   variable, a `@val` or a script `val` declared with its type or built by calling the class (`val form = Form()`).
 
-An element that gets any other reference as `value` or `checked` is a compile error. A component receives it as the value it is, so `sortBy={User::name}`
+An element that gets any other reference as one of those attributes is a compile error. A component receives it as the value it is, so `sortBy={User::name}`
 passes the reference.
 
 ### Window, document and body
