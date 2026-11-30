@@ -4,6 +4,7 @@ import io.github.ayfri.lithe.builder.KotlinJsBuild
 import io.github.ayfri.lithe.builder.Toolchain
 import io.github.ayfri.lithe.workspace.loadModules
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Tag
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.readText
@@ -20,6 +21,7 @@ import kotlin.test.assertTrue
  * links every library) and dependent on the toolchain cache. It is skipped when the toolchain wrapper or the libraries of a previous toolchain build
  * are missing. Tests run from the module directory.
  */
+@Tag("toolchain")
 class KotlinJsBuildTest {
 	private val repo = Path.of("..").toAbsolutePath().normalize()
 	private val project = Files.createTempDirectory("lithe-build")

@@ -9,6 +9,7 @@ toolchain and a JDK into the user cache. `kotlin.module-template.yaml` sets the 
 | `./kotlin test`                           | Run the tests of every module, the [end to end tests](#end-to-end-tests) included. |
 | `./kotlin test -m runtime`                | Run the tests of one module.            |
 | `./kotlin test -m runtime -p jvm`         | Run the tests of one module on one platform. |
+| `./kotlin test -m devserver --exclude-tag=toolchain` | Leave out the classes that build a site with the real toolchain, which take most of the module's time (31 s against 2 minutes). |
 | `./kotlin run -m cli -- examples/todo`    | Build the static site of an app, see [Static sites](#static-sites). |
 | `./kotlin build -m hello -v release`      | Link the `hello` example, see [Browser target](runtime.md#browser-target). |
 | `./kotlin run -m devserver -- --module examples/todo` | Serve `todo` with live reload, see [Dev server](dev-server.md). |

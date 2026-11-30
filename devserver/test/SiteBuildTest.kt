@@ -3,6 +3,7 @@ package io.github.ayfri.lithe.devserver
 import io.github.ayfri.lithe.builder.SiteBuild
 import io.github.ayfri.lithe.builder.Toolchain
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Tag
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
@@ -19,6 +20,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** The development build of a site with the real toolchain, on a copy of the runtime and a module written here. */
+@Tag("toolchain")
 class SiteBuildTest {
 	/** The toolchain runs tests from the module directory. */
 	private val repo = Path.of("").toAbsolutePath().let { if (it.resolve("examples").toFile().isDirectory) it else it.parent }
