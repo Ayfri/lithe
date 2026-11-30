@@ -17,8 +17,16 @@ import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-private const val WARMUP = 5
-private const val SAMPLES = 20
+/** `LITHE_BENCH_WARMUP` and `LITHE_BENCH_SAMPLES` lower them for a page where one run takes seconds, like Compose. */
+private val WARMUP = System.getenv("LITHE_BENCH_WARMUP")?.toInt() ?: 5
+private val SAMPLES = System.getenv("LITHE_BENCH_SAMPLES")?.toInt() ?: 20
+
+/** The samples of the operations on 10,000 rows. */
+private val SAMPLES_OF_10K = maxOf(3, SAMPLES / 2)
+
+/** What the browser gets to answer a command, and the time a page runs the samples of an operation before the test asks again, within it. */
+private const val ANSWER_SECONDS = 120L
+private const val CHUNK_MILLIS = 60_000
 
 /** One operation on the table: [setup] brings the page to its start state, then [action] is timed. */
 private class Operation(val name: String, val setup: String, val action: String, val samples: Int = SAMPLES)
@@ -44,9 +52,9 @@ private val OPERATIONS = listOf(
 	Operation("remove a row of 1k", CREATE, REMOVE),
 	Operation("append 1k to 1k", "$CLEAR; $CREATE", click("append")),
 	Operation("clear 1k", CREATE, CLEAR),
-	Operation("create 10k", CLEAR, click("create10k"), samples = 10),
-	Operation("select a row of 10k", click("create10k"), SELECT, samples = 10),
-	Operation("clear 10k", click("create10k"), CLEAR, samples = 10),
+	Operation("create 10k", CLEAR, click("create10k"), SAMPLES_OF_10K),
+	Operation("select a row of 10k", click("create10k"), SELECT, SAMPLES_OF_10K),
+	Operation("clear 10k", click("create10k"), CLEAR, SAMPLES_OF_10K),
 )
 
 /** Operations whose [setup] only runs once, before the first sample. */
@@ -69,15 +77,24 @@ for (const name of ['insertBefore', 'moveBefore', 'appendChild','removeChild', '
 }
 """
 
+/** Ends a timed operation once the microtasks it queued ran, which is where the page applies its writes. */
+private const val MICROTASK = "null"
+
+/** Ends a timed operation once a task ran, after every chain of microtasks: a few tenths of a millisecond more than [MICROTASK] at most. */
+private const val TASK = "new Promise(done => { const channel = new MessageChannel(); channel.port1.onmessage = done; channel.port2.postMessage(null) })"
+
 /**
  * Times the table operations of js-framework-benchmark and the reactivity graphs of Svelte on `benchmarks/table`, and writes the medians to
  * `build/lithe/benchmarks.md`. It only runs with `LITHE_BENCH` set. `LITHE_BENCH_DIST` points to another build of the same page, like a Svelte one,
- * which is measured instead, without the graphs. `LITHE_BENCH_THROTTLE` slows the CPU down that many times.
+ * which is measured instead, with the graphs if its page has the `#graph` field. `LITHE_BENCH_THROTTLE` slows the CPU down that many times.
+ * `LITHE_BENCH_SETTLE=task` ends each operation after a task instead of the microtasks it queued, for a page that applies its writes later in a
+ * chain of them, like Compose, whose frame clock the page ticks in a microtask.
  */
 class BenchmarkTest {
 	private val other = System.getenv("LITHE_BENCH_DIST")?.let { Path.of(it) }
 	private val throttle = System.getenv("LITHE_BENCH_THROTTLE")?.toDouble() ?: 1.0
 	private val profiled = System.getenv("LITHE_BENCH_PROFILE")
+	private val settle = if (System.getenv("LITHE_BENCH_SETTLE") == "task") TASK else MICROTASK
 
 	/**
 	 * The functions where [profiled] spends its time over 40 runs: loading the page for `hydration`, or an operation, whose setup counts unless it is
@@ -86,14 +103,14 @@ class BenchmarkTest {
 	private fun profile(url: String, profiled: String) = open(url) {
 		val operation = if (profiled == "hydration") null else OPERATIONS.single { it.name == profiled }
 		val steady = operation != null && operation.name in STEADY
-		if (steady) eval("(async () => { ${operation.setup}; await null })()")
+		if (steady) eval("(async () => { ${operation.setup}; await $settle })()")
 		send("Profiler.enable")
 		send("Profiler.setSamplingInterval", buildJsonObject { put("interval", 50) })
 		send("Profiler.start")
 		if (operation == null) repeat(40) { navigate(url) }
 		else {
-			val setup = if (steady) "" else "${operation.setup}; await null;"
-			eval("(async () => { for (let run = 0; run < 40; run++) { $setup ${operation.action}; await null } })()")
+			val setup = if (steady) "" else "${operation.setup}; await $settle;"
+			eval("(async () => { for (let run = 0; run < 40; run++) { $setup ${operation.action}; await $settle } })()")
 		}
 		val nodes = send("Profiler.stop").getValue("profile").jsonObject.getValue("nodes") as JsonArray
 		val hits = HashMap<String, Int>()
@@ -119,7 +136,7 @@ class BenchmarkTest {
 				report.append("`app.mjs`: $js bytes, $gzip gzip.\n\n")
 				hydration(url, report)
 				table(url, report)
-				if (other == null) graphs(url, report)
+				if (open(url) { string("String(!!document.querySelector('#graph'))") } == "true") graphs(url, report)
 				val file = project.resolve("build/lithe/benchmarks.md")
 				file.parent.createDirectories()
 				file.writeText(report.toString())
@@ -129,6 +146,7 @@ class BenchmarkTest {
 	}
 
 	private fun <T> open(url: String, setup: Page.() -> Unit = {}, block: Page.() -> T) = Chrome.shared.page().use { page ->
+		page.answerSeconds = ANSWER_SECONDS
 		page.beforeEveryLoad("window.__errors = []; addEventListener('error', event => __errors.push(event.message))")
 		page.setup()
 		page.navigate(url)
@@ -155,13 +173,18 @@ class BenchmarkTest {
 		for (operation in OPERATIONS) {
 			val steady = operation.name in STEADY
 			val (script, total) = open(url) {
-				val runs = eval(
-					"""
+				/** Runs samples until the last one ends, or until another would not fit in [CHUNK_MILLIS], when it gives `null` and is asked again. */
+				val chunk = """
 					(async () => {
-						const script = [], total = [];
-						const run = async action => { action(); await null };
-						if ($steady) { await run(() => { ${operation.setup} }); document.body.offsetHeight }
-						for (let sample = 0; sample < ${WARMUP + operation.samples}; sample++) {
+						const state = window.__samples ??= { script: [], total: [], next: 0, started: false };
+						const run = async action => { action(); await $settle };
+						const begin = performance.now();
+						let longest = 0;
+						if ($steady && !state.started) { state.started = true; await run(() => { ${operation.setup} }); document.body.offsetHeight }
+						while (state.next < ${WARMUP + operation.samples}) {
+							if (performance.now() - begin + longest > $CHUNK_MILLIS) return null;
+							const sampleStart = performance.now();
+							const sample = state.next++;
 							if (!$steady) await run(() => { ${operation.setup} });
 							await new Promise(done => requestAnimationFrame(() => setTimeout(done)));
 							const start = performance.now();
@@ -169,21 +192,22 @@ class BenchmarkTest {
 							const written = performance.now();
 							document.body.offsetHeight;
 							const painted = performance.now();
-							if (sample >= $WARMUP) { script.push(written - start); total.push(painted - start) }
+							if (sample >= $WARMUP) { state.script.push(written - start); state.total.push(painted - start) }
+							longest = Math.max(longest, performance.now() - sampleStart);
 						}
-						return [script, total];
+						return [state.script, state.total];
 					})()
-					""",
-				) as JsonArray
+					"""
+				val runs = generateSequence { eval(chunk) }.first { it is JsonArray } as JsonArray
 				runs.map { samples -> (samples as JsonArray).map { it.jsonPrimitive.double } }
 			}
 			val writes = open(url, { beforeEveryLoad(COUNTERS) }) {
 				string(
 					"""
 					(async () => {
-						${operation.setup}; await null;
+						${operation.setup}; await $settle;
 						window.__counts = {};
-						${operation.action}; await null;
+						${operation.action}; await $settle;
 						return Object.entries(window.__counts).map(([name, count]) => name + ' ' + count).join(', ');
 					})()
 					""",

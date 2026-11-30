@@ -5,8 +5,8 @@
 import { join } from "node:path";
 import type { Summary } from "./stats.ts";
 
-/** A build keeps its color in every chart. The three pass the color blindness checks in this order, in light and dark. */
-const SERIES = { lithe: "Lithe", svelte: "Svelte", compose: "Compose" } as const;
+/** A build keeps its color in every chart. The four pass the color blindness checks in this order, in light and dark. */
+const SERIES = { lithe: "Lithe", svelte: "Svelte", solid: "Solid", compose: "Compose" } as const;
 type Series = keyof typeof SERIES;
 
 type Bar = { series: Series; value: number; text: string };
@@ -21,9 +21,9 @@ const GAP = 2;
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 const STYLE = `
-	svg { --surface: #ffffff; --text: #191919; --muted: #666666; --axis: #c2c2c2; --lithe: #257de0; --svelte: #f47230; --compose: #00b894; }
+	svg { --surface: #ffffff; --text: #191919; --muted: #666666; --axis: #c2c2c2; --lithe: #257de0; --svelte: #f47230; --solid: #a855d6; --compose: #00b894; }
 	@media (prefers-color-scheme: dark) {
-		svg { --surface: #191919; --text: #efefef; --muted: #9c9c9c; --axis: #474747; --lithe: #338ced; --svelte: #e76624; --compose: #00a888; }
+		svg { --surface: #191919; --text: #efefef; --muted: #9c9c9c; --axis: #474747; --lithe: #338ced; --svelte: #e76624; --solid: #b36be0; --compose: #00a888; }
 	}
 	text { font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text); }
 	.title { font-weight: 600; font-size: 14px; }
@@ -85,7 +85,7 @@ type Load = {
 	builds: { build: Series; brotli: number }[];
 	rows: { build: Series; throttle: number; script: Summary; ready: Summary; click: Summary }[];
 };
-type Table = { operations: { name: string; lithe: number[]; svelte: number[] }[] };
+type Table = { operations: ({ name: string } & Record<Series, number[]>)[] };
 type Sizes = { examples: { example: string; js: { brotli: number } | null }[] };
 
 const result = <T>(name: string) => Bun.file(join(import.meta.dirname, "results", `${name}.json`)).json() as Promise<T>;
@@ -126,10 +126,11 @@ await write(
 );
 
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
-const operations = table.operations.map(({ name, lithe, svelte }) => ({
-	label: name,
-	bars: (["lithe", "svelte"] as const).map((series) => {
-		const value = mean(series === "lithe" ? lithe : svelte);
+/** Compose takes 10 to 1,000 times longer on most rows, which flattens the bars of the others: it stays in the tables. */
+const operations = table.operations.map((operation) => ({
+	label: operation.name,
+	bars: (["lithe", "svelte", "solid"] as const).map((series) => {
+		const value = mean(operation[series]);
 		return { series, value, text: milliseconds(value) };
 	}),
 }));
@@ -138,7 +139,7 @@ const few = new Set(["update every 10th of 1k", "select a row of 1k", "swap 2 ro
 
 await write(
 	"table-operations",
-	chart("Table operations, Lithe and Svelte", [
+	chart("Table operations, Lithe, Svelte and Solid", [
 		{ title: "Whole lists", rows: operations.filter((row) => !few.has(row.label)) },
 		{ title: "A few rows of 1,000", rows: operations.filter((row) => few.has(row.label)) },
 	]),

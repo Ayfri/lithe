@@ -83,6 +83,9 @@ class Page internal constructor(http: HttpClient, uri: URI) : AutoCloseable {
 	private val events = ConcurrentHashMap<String, CompletableFuture<JsonObject>>()
 	private var nextId = 0
 
+	/** How long a command may take to answer, which a benchmark of a slow page raises. */
+	var answerSeconds = TIMEOUT_SECONDS
+
 	private val socket: WebSocket = http.newWebSocketBuilder().buildAsync(uri, object : WebSocket.Listener {
 		private val message = StringBuilder()
 
@@ -109,7 +112,7 @@ class Page internal constructor(http: HttpClient, uri: URI) : AutoCloseable {
 			put("params", params)
 		}
 		socket.sendText(message.toString(), true).get(TIMEOUT_SECONDS, SECONDS)
-		val json = answer.get(TIMEOUT_SECONDS, SECONDS)
+		val json = answer.get(answerSeconds, SECONDS)
 		check("error" !in json) { "$method failed: ${json["error"]}" }
 		return json.getValue("result").jsonObject
 	}

@@ -1,0 +1,11 @@
+.bar { height: .5rem; background: #ddd; }
+.bar span { display: block; height: 100%; width: var(--progress); background: #4f46e5; }
+#todos { padding: 0; }
+@media (width >= 640px) {
+	header { text-align: center; }
+}
+body { margin: 0 auto; max-width: 40rem; }
+.card { border: 1px solid #ccc; padding: 1rem; }
+h2 { margin-top: 0; }
+.done span { text-decoration: line-through; }
+.stepper { display: flex; }

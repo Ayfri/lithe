@@ -1,5 +1,6 @@
 <script>
-	import { buildRows, swapped } from './rows.js'
+	import { buildRows, swapped } from '../../rows.ts'
+	import { exposeGraph } from './graphs.svelte.js'
 
 	let rows = $state.raw(buildRows(1000))
 	let selected = $state(0)
@@ -13,6 +14,7 @@
 <button id="rotate" type="button" onclick={() => (rows = [...rows.slice(-1), ...rows.slice(0, -1)])}>Last row first</button>
 <button id="reverse" type="button" onclick={() => (rows = rows.toReversed())}>Reverse</button>
 <button id="clear" type="button" onclick={() => (rows = [])}>Clear</button>
+<input id="graph" aria-label="Graph" oninput={event => exposeGraph(event.currentTarget.value)}>
 
 <table>
 	<tbody id="rows">
