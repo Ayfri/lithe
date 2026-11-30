@@ -8,6 +8,7 @@ import io.github.ayfri.lithe.lsp.features.codeActions
 import io.github.ayfri.lithe.lsp.features.codeLenses
 import io.github.ayfri.lithe.lsp.features.diagnostics
 import io.github.ayfri.lithe.lsp.features.highlighting
+import io.github.ayfri.lithe.lsp.features.kotlin
 import io.github.ayfri.lithe.lsp.features.navigation
 import io.github.ayfri.lithe.lsp.features.publishDiagnostics
 import io.github.ayfri.lithe.lsp.features.renaming
@@ -35,7 +36,7 @@ import kotlin.io.path.name
 /** The version the server tells the editor, which its log shows. */
 const val VERSION = "0.1.0"
 
-private val WATCHED = listOf("**/*.lithe", "**/*.kt", "**/module.yaml")
+private val WATCHED = listOf("**/*.lithe", "**/*.kt", "**/module.yaml", "**/build.gradle.kts", "**/build.gradle")
 /** The `MessageType` of the protocol for information. */
 private const val INFO = 3
 
@@ -56,6 +57,7 @@ class LanguageServer(input: InputStream, output: OutputStream, private val docum
 		structure(session)
 		codeActions(session)
 		codeLenses(session)
+		kotlin(session)
 	}
 
 	/** Messages read ahead, where a cancellation of a request waiting its turn is found. */

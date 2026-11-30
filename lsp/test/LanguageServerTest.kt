@@ -30,6 +30,7 @@ import io.github.ayfri.lithe.compiler.editor.signature
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
@@ -673,6 +674,25 @@ class LanguageServerTest {
 				throw AssertionError("$file cut at $end fails: $failure", failure)
 			}
 		}
+	}
+
+	@Test
+	fun theKotlinOfAFileOfAGradleProjectIsWhereThePluginWritesIt() {
+		write("site/build.gradle.kts", "plugins { id(\"io.github.ayfri.lithe\") }\n")
+		write("site/src/jsMain/kotlin/demo/model/Labels.kt", "package demo.model\n\nconst val LABEL = \"Count\"\n")
+		val text = "<script kotlin>\n\timport demo.model.LABEL\n\n\tvar count by state(0)\n\tval parity by derived { count % 2 }\n</script>\n\n<p>{LABEL}: {parity}</p>\n"
+		val counter = write("site/src/jsMain/kotlin/demo/Counter.lithe", text)
+		val sent = session(open(counter), at(1, "lithe/kotlinPosition", counter, 4, 5), at(2, "lithe/kotlinPosition", counter, 7, 2))
+		val answer = sent.result(1).jsonObject
+		val generated = root.resolve("site/build/generated/lithe/kotlin/demo/Counter.lithe.kt")
+		assertEquals(generated.toUri().toString(), answer.getValue("uri").jsonPrimitive.content)
+		val position = answer.getValue("position").jsonObject
+		val line = generated.readText().lines()[position.int("line")]
+		assertEquals("parity by derived", line.substring(position.int("character")).take("parity by derived".length))
+		/** Markup has no Kotlin of its own at that place. */
+		assertEquals(JsonNull, sent.result(2))
+		/** A module of the toolchain has no file that a Kotlin server reads with its project. */
+		assertEquals(JsonNull, session(open(app), at(3, "lithe/kotlinPosition", app, 1, 2)).result(3))
 	}
 
 	@Test
