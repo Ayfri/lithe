@@ -50,12 +50,14 @@ Hovers and completion read the documentation a JetBrains IDE ships, from its ins
 - the MDN pages of HTML, SVG, CSS, DOM events and browser APIs (CC-BY-SA 2.5, Mozilla),
 - the sources of the Kotlin standard library, for its KDoc.
 
-The server finds the IDE that started it. Another editor gives the folder of an installation in the `ideHome` initialization option. Without an IDE, hovers
-describe the declarations of the build, and link HTML to MDN. The server logs where it reads from when it starts.
+The server finds the IDE that started it. Another editor gives the folder of an installation in the `ideHome` initialization option. Without an IDE, like in
+VS Code, the server reads the sources of the newest standard library a build downloaded: from the cache of the Kotlin toolchain on Windows, the local Maven
+repository or the cache of Gradle. HTML then links to MDN. The server logs where it reads from when it starts.
 
 A member such as `name.isBlank()` is looked up on the type of the value when the file tells it: a written type, a literal, a global of the page, or the `it`
-of a listener. Otherwise the hover shows the extensions of the most common types, and nothing for a name the build declares itself. Kotlin types are only known
-to the Kotlin compiler.
+of a listener. Otherwise the hover shows the extensions of the most common types, and nothing for a name the build declares itself. After the `.` of such a
+value, completion lists what the standard library gives its type, its supertypes and any value, without what is deprecated, and nothing when the file
+doesn't tell the type. Kotlin types are only known to the Kotlin compiler.
 
 ## Kotlin in a Gradle project
 
@@ -82,7 +84,8 @@ renames its file, which needs an editor that supports file operations in edits.
   [kotlin-lsp](https://github.com/Kotlin/kotlin-lsp) in a project of the Kotlin toolchain isn't possible because kotlin-lsp imports Gradle and Maven
   projects only, see [Kotlin in a Gradle project](#kotlin-in-a-gradle-project) for those. Its diagnostics and completion aren't brought into `.lithe` files
   yet: their ranges are the ones of the generated file.
-- Members of values are never completed, and navigation doesn't reach them, because that needs their types.
+- Members of values whose type the file doesn't tell aren't completed, and navigation doesn't reach members, because that needs the types of the Kotlin
+  compiler. The members of the declarations of the build aren't completed either, only the ones of the standard library.
 - Formatting, refactorings other than rename, workspace symbols and call hierarchies aren't supported.
 - `lab()`, `lch()`, `color()` and the colors computed from a variable or another color get no swatch of their own.
 - IntelliJ IDEA paints the swatches but opens no color picker, because its client never asks a server how to write a color.
