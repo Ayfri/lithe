@@ -461,17 +461,14 @@ class Analyzer(
 
 	private fun checkBindings(element: ElementNode) {
 		for (bind in element.attributes.filterIsInstance<BindAttr>()) {
-			val event = BIND_EVENTS[bind.property]
 			val type = (element.attributes.firstOrNull { it.name == "type" } as? StaticAttr)?.value?.lowercase()
-			val supported = when (bind.property) {
-				"value" -> element.tag == "textarea" || element.tag == "input" && type != "checkbox" && type != "radio" && type != "file"
-				"checked" -> element.tag == "input" && type == "checkbox"
-				else -> false
-			}
 			val written = "`${bind.property}={...}`"
-			if (event == null) diagnostics.error(bind.span, "binding $written isn't possible yet because only `value` and `checked` are bound")
-			else if (!supported) {
-				diagnostics.error(bind.span, "binding $written isn't possible here yet because only text inputs and `<textarea>` bind `value`, and checkboxes bind `checked`")
+			val event = bindEvent(bind.property, element.tag)
+			if (bind.property !in BOUND) diagnostics.error(bind.span, "binding $written isn't possible because only ${BOUND.joinToString { "`$it`" }} are bound")
+			else if (!bindable(bind.property, element.tag, type)) {
+				diagnostics.error(bind.span, "binding $written isn't possible on `<${element.tag}${type?.let { " type=\"$it\"" }.orEmpty()}>` because ${BOUND_ON.getValue(bind.property)}")
+			} else if (bind.property == "group" && element.attributes.none { it.name == "value" && it !is BindAttr && it !is SpreadAttr }) {
+				diagnostics.error(bind.span, "binding $written needs a `value` attribute, which is what the group holds when this one is checked")
 			} else if (element.attributes.any { it is EventAttr && it.event == event }) {
 				diagnostics.error(bind.span, "a bound `${bind.property}` and `@$event` can't be on the same element because the binding already owns the `$event` listener")
 			} else if (element.tag == "textarea" && element.children.any { !(it is TextNode && it.value.isBlank()) }) {
@@ -606,8 +603,15 @@ class Analyzer(
 		/** Where a tag is always an element, since no component renders there. */
 		val STATIC_ONLY = NOT_RENDERED + FOREIGN
 		val ROW_SECTIONS = setOf("thead", "tbody", "tfoot", "caption", "colgroup")
-		/** A radio only hears `change` when it gets checked, so binding it would never see it unchecked. */
-		val BIND_EVENTS = mapOf("value" to "input", "checked" to "change")
+		/** What an element can bind, and where. A radio only hears `change` when it gets checked, so its `checked` isn't bound: the group is. */
+		val BOUND_ON = mapOf(
+			"value" to "only text inputs, `<textarea>` and `<select>` bind `value`",
+			"valueAsNumber" to "only inputs of type number and range bind `valueAsNumber`",
+			"checked" to "only checkboxes bind `checked`",
+			"group" to "only radios and checkboxes bind `group`",
+			"open" to "only `<details>` binds `open`",
+		)
+		val BOUND = BOUND_ON.keys.toList()
 		val TEXT_ONLY = setOf("textarea", "title")
 		val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 
@@ -657,3 +661,21 @@ internal val LOOP_HEADER = Regex("^\\s*(\\([^)]*\\)|[A-Za-z_]\\w*)(\\s*:[^)]*?)?
 
 /** The callback a `prop var` generates next to its value, `value` gives `onValueChange`. */
 internal fun changeCallback(prop: String) = "on${prop.replaceFirstChar { it.uppercase() }}Change"
+
+/** The event that tells the browser a bound [property] of a `<tag>` changed. */
+internal fun bindEvent(property: String, tag: String) = when (property) {
+	"value" -> if (tag == "select") "change" else "input"
+	"valueAsNumber" -> "input"
+	"open" -> "toggle"
+	else -> "change"
+}
+
+/** Whether a `<tag>` of input [type], when it is an input with a static one, binds [property]. */
+internal fun bindable(property: String, tag: String, type: String?) = when (property) {
+	"value" -> tag == "textarea" || tag == "select" || tag == "input" && type != "checkbox" && type != "radio" && type != "file"
+	"valueAsNumber" -> tag == "input" && (type == "number" || type == "range")
+	"checked" -> tag == "input" && type == "checkbox"
+	"group" -> tag == "input" && (type == "radio" || type == "checkbox")
+	"open" -> tag == "details"
+	else -> false
+}

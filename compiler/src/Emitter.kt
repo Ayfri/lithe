@@ -805,8 +805,8 @@ internal class Emitter(
 			when {
 				attribute is StaticAttr && name in baked -> Unit
 				attribute is SpreadAttr -> lines += "putAll(${code(attribute.expr)})"
-				attribute is BindAttr -> if (platform == Platform.Jvm && element.tag != "textarea") {
-					write(attribute.property, code(attribute.target), dynamic = true, converts = true)
+				attribute is BindAttr -> if (platform == Platform.Jvm) serverBinding(element, attribute)?.let { (property, value) ->
+					write(property, value, dynamic = true, converts = true)
 				}
 				attribute !is StaticAttr && attribute !is ExprAttr && attribute !is InterpolatedAttr && attribute !is ListAttr -> Unit
 				name == "class" && !classWritten && !spread -> {
@@ -874,6 +874,45 @@ internal class Emitter(
 
 	private fun variableValue(value: CssPiece.Value) = if (value.items.size == 1) code(value.items.single()) else spaced(value.items)
 
+	private fun inputType(element: ElementNode) = (element.attributes.firstOrNull { it.name == "type" } as? StaticAttr)?.value?.lowercase()
+
+	/** The runtime function that binds [bind] on [element], which the analyzer checked. */
+	private fun bindFunction(element: ElementNode, bind: BindAttr) = when (bind.property) {
+		"value" -> when {
+			element.tag != "select" -> "bindValue"
+			element.attributes.any { it.name == "multiple" } -> "bindSelectMany"
+			else -> "bindSelect"
+		}
+		"valueAsNumber" -> "bindNumber"
+		"group" -> if (inputType(element) == "radio") "bindRadio" else "bindCheckboxes"
+		"open" -> "bindOpen"
+		else -> "bindChecked"
+	}
+
+	/**
+	 * The attribute the server writes for [bind], as its name and its Kotlin value, null for none. A `<textarea>` shows its value as its content, and a
+	 * `<select>` has no attribute for its value: the browser picks the option once the page is hydrated. A group writes `checked` for the radio or checkbox
+	 * whose own value it holds.
+	 */
+	private fun serverBinding(element: ElementNode, bind: BindAttr): Pair<String, String>? {
+		val target = code(bind.target)
+		return when (bind.property) {
+			"value" -> if (element.tag == "textarea" || element.tag == "select") null else "value" to target
+			"valueAsNumber" -> "value" to target
+			"group" -> {
+				val own = element.attributes.first { it.name == "value" && it !is BindAttr }
+				val text = when (own) {
+					is StaticAttr -> markupText(own.value.orEmpty())
+					is ExprAttr -> textOf(own.expr)
+					is InterpolatedAttr -> interpolation(own.parts)
+					else -> error("rejected by the analyzer: $own")
+				}
+				"checked" to if (inputType(element) == "radio") "$target == $text" else "$text in $target"
+			}
+			else -> bind.property to target
+		}
+	}
+
 	/** Listeners come before bindings and element hooks, all after the attributes, so a bound input has its `type`, `min` and `max` first. */
 	private fun listeners(element: ElementNode) {
 		val type = DomTypes.element(element.tag)
@@ -889,7 +928,7 @@ internal class Emitter(
 			writer.line("${spread.expr.code.trim()}.listen(this)")
 		}
 		for (attribute in element.attributes.filterIsInstance<BindAttr>()) {
-			val function = use(if (attribute.property == "value") "bindValue" else "bindChecked")
+			val function = use(bindFunction(element, attribute))
 			val target = code(attribute.target)
 			writer.line("$function({ $target }) { $target = it }")
 		}

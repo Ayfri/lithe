@@ -151,11 +151,19 @@ class AnalyzerTest {
 	@Test
 	fun bindingsOnlyWorkWhereTheRuntimeBindsThem() {
 		for (markup in listOf(
-			"<select value={::a}></select>", "<input checked={::a}>", "<input type=\"checkbox\" value={::a}>", "<div value={::a}></div>",
-			"<input value={::a} value=\"x\">", "<textarea value={::a}>x</textarea>",
+			"<input checked={::a}>", "<input type=\"checkbox\" value={::a}>", "<div value={::a}></div>", "<input value={::a} value=\"x\">",
+			"<textarea value={::a}>x</textarea>", "<div group={::a}></div>", "<input type=\"text\" group={::a} value=\"x\">",
+			"<input type=\"radio\" group={::a}>", "<input type=\"text\" valueAsNumber={::a}>", "<div open={::b}></div>", "<input selected={::b}>",
 		)) assertEquals(1, errors(STATES + markup).size, markup)
 		assertEquals(1, errors("$STATES<input type=\"radio\" checked={::b}>").size)
-		assertEquals(emptyList(), errors("$STATES<textarea value={::a}></textarea><input type=\"checkbox\" checked={::b}><input type=\"number\" value={::c}>"))
+		assertEquals(
+			emptyList(),
+			errors(
+				"$STATES<textarea value={::a}></textarea><input type=\"checkbox\" checked={::b}><input type=\"number\" value={::c}><select value={::a}></select>" +
+					"<select multiple value={::a}></select><input type=\"radio\" value=\"x\" group={::a}><input type=\"checkbox\" value=\"x\" group={::a}>" +
+					"<input type=\"range\" valueAsNumber={::c}><details open={::b}></details>",
+			),
+		)
 	}
 
 	@Test

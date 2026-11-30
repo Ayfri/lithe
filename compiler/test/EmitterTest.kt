@@ -490,6 +490,39 @@ class EmitterTest {
 	}
 
 	@Test
+	fun eachBindingHasItsRuntimeFunctionAndItsServerAttribute() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				var plan by state("pro")
+				var tags by state(listOf("a"))
+				var city by state("lyon")
+				var cities by state(listOf("lyon"))
+				var price by state(1.5)
+				var opened by state(false)
+			</script>
+
+			<input type="radio" value="pro" group={::plan}>
+			<input type="checkbox" value={"a" + "b"} group={::tags}>
+			<select value={::city}></select>
+			<select multiple value={::cities}></select>
+			<input type="number" valueAsNumber={::price}>
+			<details open={::opened}></details>
+			""",
+		)
+		for (function in listOf(
+			"bindRadio({ plan }) { plan = it }", "bindCheckboxes({ tags }) { tags = it }", "bindSelect({ city }) { city = it }",
+			"bindSelectMany({ cities }) { cities = it }", "bindNumber({ price }) { price = it }", "bindOpen({ opened }) { opened = it }",
+		)) assertContains(component.js, function)
+		for (attribute in listOf(
+			"attrValue(\"checked\") { plan == \"pro\" }", "attrValue(\"checked\") { \"\${textOf(\"a\" + \"b\")}\" in tags }".replace("\"\${textOf(\"a\" + \"b\")}\"", "textOf(\"a\" + \"b\")"),
+			"attrValue(\"value\") { price }", "attrValue(\"open\") { opened }",
+		)) assertContains(component.jvm, attribute)
+		/** The browser picks the option of a select once it is hydrated. */
+		assertFalse("city" in component.jvm.substringAfter("Element(\"select\""), "a select has no attribute for its value")
+	}
+
+	@Test
 	fun mountAndEffectInsideAStatementStayOutOfTheServerOutput() {
 		val script = "<script kotlin>\nvar n by state(0)\nval stop = effect { println(n) }\nfun watch() { effect { println(n) } }\nif (n > 0) mount { println(n) }\n</script>\n"
 		/** The plain `val` that reads state only warns. */
