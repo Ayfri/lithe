@@ -57,6 +57,19 @@ A member such as `name.isBlank()` is looked up on the type of the value when the
 of a listener. Otherwise the hover shows the extensions of the most common types, and nothing for a name the build declares itself. Kotlin types are only known
 to the Kotlin compiler.
 
+## Kotlin in a Gradle project
+
+In a Gradle project that compiles its `.lithe` files with the [Gradle plugin](runtime.md#kobweb), VS Code asks the Kotlin language server it has about
+the Kotlin of a `.lithe` file: the [Kotlin extension of JetBrains](https://github.com/Kotlin/kotlin-lsp), which imports the Gradle project. The request
+`lithe/kotlinPosition` of the Lithe server gives the place of a script or an expression in the Kotlin the file compiles to, in the file the plugin writes
+under `build/generated/lithe/kotlin`, which it writes again with the text of the editor when that differs. The extension then shows:
+
+- The hover of Kotlin after the one of Lithe, with the type of what is under the cursor.
+- The definition Kotlin finds, when Lithe finds none.
+- The type Kotlin infers for a `val ... by derived { }` or a `var ... by state(...)` that Lithe gives no hint for, as an inlay hint, read from the hover.
+
+A file of a module of the toolchain gets none of it, since the generated Kotlin of a toolchain build is in no source set a Kotlin server reads.
+
 ## Rename
 
 A rename is refused when the new name isn't an identifier, when it would change what another name stands for, and for what Lithe doesn't see whole: a
@@ -66,7 +79,9 @@ renames its file, which needs an editor that supports file operations in edits.
 ## Limits
 
 - Kotlin code isn't checked by the server: its errors come from a build, see [Compiler errors](development.md#compiler-errors). Handing it to
-  [kotlin-lsp](https://github.com/Kotlin/kotlin-lsp) isn't possible because kotlin-lsp imports Gradle and Maven projects, not Kotlin toolchain ones.
+  [kotlin-lsp](https://github.com/Kotlin/kotlin-lsp) in a project of the Kotlin toolchain isn't possible because kotlin-lsp imports Gradle and Maven
+  projects only, see [Kotlin in a Gradle project](#kotlin-in-a-gradle-project) for those. Its diagnostics and completion aren't brought into `.lithe` files
+  yet: their ranges are the ones of the generated file.
 - Members of values are never completed, and navigation doesn't reach them, because that needs their types.
 - Formatting, refactorings other than rename, workspace symbols and call hierarchies aren't supported.
 - `lab()`, `lch()`, `color()` and the colors computed from a variable or another color get no swatch of their own.
@@ -74,7 +89,8 @@ renames its file, which needs an editor that supports file operations in edits.
 - IntelliJ IDEA doesn't ask for lenses again when another file changes, so a count there can be old until its file changes. A click on a count opens the
   next use, one per click. VS Code lists them all.
 - Only files on disk are served. A file belongs to the nearest folder with a `module.yaml`, which gives it the components of that module and of the modules
-  it depends on. A file outside any module is read on its own.
+  it depends on, or with a `build.gradle.kts`, whose `src/jsMain/kotlin` holds the `.lithe` files, without the projects it depends on. A file outside any
+  module is read on its own.
 - A change reads the modules that hold the changed file again, so answers get slower as those modules grow.
 - Reading on after a message without a valid `Content-Length` isn't possible, because the next message can't be found: the server stops and the editor starts
   it again.
