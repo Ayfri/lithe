@@ -1,5 +1,5 @@
 /**
- * Draws the charts of `docs/benchmarks.md` from `results/`: `bun charts.ts`. They are static SVG files, so every bar carries its value, and they follow
+ * Draws the charts of the performance page of the website from `results/`: `bun charts.ts`. They are static SVG files, so every bar carries its value, and they follow
  * the color scheme of the system.
  */
 import { join } from "node:path";
@@ -89,7 +89,7 @@ type Table = { operations: { name: string; lithe: number[]; svelte: number[] }[]
 type Sizes = { examples: { example: string; js: { brotli: number } | null }[] };
 
 const result = <T>(name: string) => Bun.file(join(import.meta.dirname, "results", `${name}.json`)).json() as Promise<T>;
-const write = (name: string, svg: string) => Bun.write(join(import.meta.dirname, "..", "..", "docs", "charts", `${name}.svg`), svg);
+const write = (name: string, svg: string) => Bun.write(join(import.meta.dirname, "..", "..", "examples", "website", "site", "src", "jsMain", "resources", "public", "docs", "charts", `${name}.svg`), svg);
 const kilobytes = (bytes: number) => `${(bytes / 1000).toFixed(1)} KB`;
 const milliseconds = (value: number) => `${value < 10 ? value.toFixed(1) : Math.round(value)} ms`;
 

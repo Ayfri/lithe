@@ -75,22 +75,25 @@ The `todo` example against the same page written with Svelte, both pre-rendered 
 | Hydration, CPU slowed 4x   | 48.7 ms  | 47.5 ms  |
 
 On a table, Svelte is ahead for creating 1,000 rows (6.4 ms against 9.8 ms) and hydrating them (9.8 ms against 16.3 ms), and Lithe for selecting one row
-among 10,000 (1.9 ms against 4.1 ms). [Benchmarks](docs/benchmarks.md) has the method, the ranges and every other figure.
+among 10,000 (1.9 ms against 4.1 ms). [Performance](examples/website/site/src/jsMain/resources/markdown/docs/reference/performance.md) has the method, the
+ranges and every other figure.
 
 ## Documentation
 
-| Page                                     | Content                                                |
-|------------------------------------------|--------------------------------------------------------|
-| [Syntax](docs/syntax.md)                 | How to write a component.                              |
-| [Architecture](docs/architecture.md)     | How a `.lithe` file becomes HTML and JavaScript.       |
-| [Runtime](docs/runtime.md)               | The node API, server rendering, hydration, islands and routing. |
-| [Compiler](docs/compiler.md)             | How components are checked and compiled.               |
-| [Errors](docs/errors.md)                 | Every error and warning, with its cause.               |
-| [Dev server](docs/dev-server.md)         | Serving an app while editing it.                       |
-| [Editors](docs/editors.md)               | The language server, VS Code and IntelliJ IDEA.        |
-| [Development](docs/development.md)       | Site builds, tests and the build cache.                |
-| [Project layout](docs/project-layout.md) | The modules of this repository.                        |
-| [Benchmarks](docs/benchmarks.md)         | Sizes and times.                                       |
+The documentation is part of the Lithe website, `examples/website`, a Kobweb site written with Lithe. Its pages are the Markdown files of
+[`examples/website/site/src/jsMain/resources/markdown/docs`](examples/website/site/src/jsMain/resources/markdown/docs):
+
+| Page                                                                                                            | Content                                                |
+|-----------------------------------------------------------------------------------------------------------------|--------------------------------------------------------|
+| [Getting started](examples/website/site/src/jsMain/resources/markdown/docs/gettingStarted.md)                   | Running an example, then an app of your own.           |
+| [How it works](examples/website/site/src/jsMain/resources/markdown/docs/howItWorks.md)                          | How a `.lithe` file becomes HTML and JavaScript.       |
+| [Components](examples/website/site/src/jsMain/resources/markdown/docs/components/files.md)                      | How to write a component, in ten pages.                |
+| [Static sites](examples/website/site/src/jsMain/resources/markdown/docs/sites/staticSites.md)                   | Site builds, islands, hydration, routing, the dev server, Compose and Kobweb. |
+| [Editors](examples/website/site/src/jsMain/resources/markdown/docs/tooling/editors.md)                          | The language server, VS Code and IntelliJ IDEA.        |
+| [Errors and warnings](examples/website/site/src/jsMain/resources/markdown/docs/reference/errors.md)             | Every error and warning, with its cause.               |
+| [Generated code](examples/website/site/src/jsMain/resources/markdown/docs/reference/generatedCode.md)           | What the compiler writes.                              |
+| [Runtime API](examples/website/site/src/jsMain/resources/markdown/docs/reference/runtimeApi.md)                 | The functions of the runtime, for Kotlin written by hand. |
+| [Performance](examples/website/site/src/jsMain/resources/markdown/docs/reference/performance.md)                | Sizes and times.                                       |
 
 ## License
 

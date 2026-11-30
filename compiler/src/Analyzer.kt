@@ -1,8 +1,8 @@
 package io.github.ayfri.lithe.compiler
 
 /**
- * Checks what the parser leaves open: props, fills, attributes, markup the browser would parse into another tree than the one rendered (see
- * docs/runtime.md, "HTML that parses back to the same tree") and features the compiler does not emit yet. Rewrites the markup where the browser would.
+ * Checks what the parser leaves open: props, fills, attributes, markup the browser would parse into another tree than the one rendered (see the
+ * "HTML that parses back to the same tree" part of the hydration docs) and features the compiler does not emit yet. Rewrites the markup where the browser would.
  */
 class Analyzer(
 	private val source: LitheSource,

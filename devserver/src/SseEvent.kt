@@ -4,7 +4,7 @@ import java.nio.file.Path
 import kotlin.io.path.extension
 import kotlin.io.path.name
 
-/** One server-sent event, see docs/dev-server.md for the event names. */
+/** One server-sent event: `hello`, `building`, `build-error`, `css` or `reload`. */
 data class SseEvent(val name: String, val data: String) {
 	/** `lines()` also splits on a lone CR, which ends an SSE line too, so no raw CR can reach the stream. */
 	fun frame() = buildString {

@@ -1,17 +1,21 @@
-# Errors
+# Errors and warnings
 
 Every error and warning Lithe reports, by the step that reports it. In the messages below, words like `tag`, `name` or `path` stand for what the code holds.
 The errors of the Kotlin compiler are its own and aren't listed here.
 
+{{{ .components.docs.TableFilter }}}
+
 A diagnostic of the compiler names the file, line and column:
 
-```
+```text
 app/src/App.lithe:12:8: `@catch` takes the name of the error, write `@catch (e) { }`
 app/src/App.lithe:4:2: warning: `total` is never used
 ```
 
-An error stops the build, a warning doesn't. A [site build](development.md#static-sites) prints them in its log, and the
-[dev server](dev-server.md#error-panel) lists them in the browser. Columns count a tab as one character.
+An error stops the build, a warning doesn't. A [site build](/docs/sites/static-sites) prints them in its log, the [dev server](/docs/sites/dev-server#error-panel)
+lists them in the browser, and an [editor](/docs/tooling/editors) shows them as you type. Lines and columns start at 1, and a tab counts as one column. The
+compiler reports an error where it happens and goes on, so one run reports several, in source order. The only exception is a Kotlin fragment that never
+closes, `{` without its `}`: the compiler stops there, because nothing after it can be trusted.
 
 ## Syntax
 
@@ -31,7 +35,7 @@ An error stops the build, a warning doesn't. A [site build](development.md#stati
 | a component has one `*prop`, which receives every attribute no other prop takes | A second `*prop`. |
 | a `*prop` is a `val` because the parent builds what it holds | `*prop var`. |
 | a `*prop` takes no default because it is empty when the parent gives nothing | A `*prop` with `=`. |
-| a `*prop` is typed with the element that takes the attributes, such as `Attributes<HTMLButtonElement>` or `Attributes<HTMLElement>` | Any other type, an SVG element included. |
+| a `*prop` is typed with the element that takes the attributes, such as `Attributes<HTMLButtonElement>` or `Attributes<HTMLElement>` | Any other type. |
 | `{*name}` holds the attributes of `<tag>`, which `<other>` doesn't take | The rest prop is spread on an element of another type. |
 
 ### Brackets and strings
@@ -57,10 +61,10 @@ These come from reading the Kotlin of the script and of the markup.
 | the comment is never closed | `<!--` has no `-->`. |
 | unknown character reference `&name;` | The entity isn't one of HTML. |
 | the name of a `<{...}>` tag can't be empty | `<{}>` holds no expression. |
-| `@raw` isn't possible on `<{...}>` | A [dynamic tag](syntax.md#dynamic-tags) takes no raw content. |
+| `@raw` isn't possible on `<{...}>` | A [dynamic tag](/docs/components/markup#dynamic-tags) takes no raw content. |
 | only one `<style>` block is allowed | The file has a second `<style>`. |
 | only one `<style global>` block is allowed | The file has a second `<style global>`. |
-| `<page>` goes at the top level of the file | The [page options](syntax.md#page-options) are inside an element or a block. |
+| `<page>` goes at the top level of the file | The [page options](/docs/sites/kobweb#page-options) are inside an element or a block. |
 | only one `<page>` is allowed | The file has a second `<page />`. |
 | `<page>` holds nothing, write `<page ... />` | `<page>` has content or an end tag. |
 | `<page>` takes `prerender={false}`, `route="..."` and `layout="..."`, as written values | Another attribute, or a value computed by Kotlin. |
@@ -116,7 +120,7 @@ These come from reading the Kotlin of the script and of the markup.
 | duplicate prop `name` | Two props share a name. |
 | a children prop can't be called `name` because `@name` is a block, rename it | A `@Markup` prop is called `key`, `await`, `pending`, `catch`, `html` or `raw`. |
 | `onNameChange` is the change callback generated for `prop var name` | A prop has the name of a generated callback. |
-| `attribute={value}` can't bind: only a `prop var`, a `var` by `state` or `derived`, or such a property of a class or `object` the compiler can tell from the receiver, is bound | The target of a [binding](syntax.md#two-way-binding) can't be written. |
+| `attribute={value}` can't bind: only a `prop var`, a `var` by `state` or `derived`, or such a property of a class or `object` the compiler can tell from the receiver, is bound | The target of a [binding](/docs/components/bindings) can't be written. |
 
 ### Using components
 
@@ -129,7 +133,7 @@ These come from reading the Kotlin of the script and of the markup.
 | `name` is given both as an attribute and as a fill | The prop gets two values. |
 | the default children are given twice, by a `{ params -> }` lambda and by loose content | Both forms between the tags. |
 | duplicate attribute `name` | The same attribute twice on a tag. |
-| `<Name>` has no prop `attribute`, and `<tag>`, which takes its other attributes, has no attribute of that name | An unknown name given to a component with a [rest prop](syntax.md#rest-prop). |
+| `<Name>` has no prop `attribute`, and `<tag>`, which takes its other attributes, has no attribute of that name | An unknown name given to a component with a [rest prop](/docs/components/files#rest-prop). |
 | `rest` is given by name, so `<Name>` takes no other attribute for it | The rest prop is passed and loose attributes too. |
 | `attribute` can't be bound because `<Name>` has no prop of that name, and attributes of a `*prop` are only read | `{::name}` for an attribute that goes to the rest prop. |
 
@@ -153,8 +157,8 @@ These come from reading the Kotlin of the script and of the markup.
 ## HTML structure
 
 The browser parses the server page before the client hydrates it, so markup it would rearrange is an error. These messages end with
-`so the page would not match what was rendered`. When the markup sits in a `@fun` and only the place of a call makes it wrong, the message is at that
-call and starts with ``in `@name`,``.
+`so the page would not match what was rendered`. When the markup sits in a `@fun` and only the place of a call makes it wrong, the message is at that call
+and starts with ``in `@name`,``.
 
 | Message | Cause |
 |---------|-------|
@@ -235,10 +239,13 @@ The page is rendered on the JVM, which has no browser.
 | `name` is never used | A declaration of the script nothing reads. |
 | `name` is never assigned or bound, so it never changes and a `val` without `state` is enough | A `var` by `state` nothing writes. |
 | `name` is computed once and doesn't follow `other`, write `val name by derived { ... }` | A plain `val` reads a reactive value. |
-| `name` is only read in a callback that runs later, so the effect doesn't run again when it changes, read it in the effect: `val current = name` | An [effect](syntax.md#effects) doesn't follow what a callback reads. |
+| `name` is only read in a callback that runs later, so the effect doesn't run again when it changes, read it in the effect: `val current = name` | An [effect](/docs/components/state#effects) doesn't follow what a callback reads. |
 | `@name` only runs for a custom event, because browsers send none called `name` | Likely a typo. With `, write @other` when the name looks like `onclick`. |
 | `<img>` without `alt` says nothing to screen readers and search engines, `alt=""` marks a decorative image | The image has no `alt`. |
-| the selector `selector` matches no element of this component, `:global(...)` or a `<style global>` block reaches the elements it doesn't write | The selector of a [style block](syntax.md#style) never applies, `:root`, `html` and `body` included. |
+| the selector `selector` matches no element of this component, `:global(...)` or a `<style global>` block reaches the elements it doesn't write | The selector of a [style block](/docs/components/styles) never applies, `:root`, `html` and `body` included. |
+
+A warning that the name of a prop, a `val`, a `var` or a `fun` is never used reads the whole text of the file, so a name in a comment or a string counts, and
+a destructuring or an `operator fun` is never reported.
 
 ## Site build
 
@@ -251,9 +258,9 @@ The page is rendered on the JVM, which has no browser.
 | Static rendering failed: | The app threw while rendering, the stack trace follows. |
 | Cannot resolve the dependencies of `app`: | The toolchain failed, its output follows. |
 | No `extension` of `app` found in `cache`, pass --toolchain-cache | The toolchain cache is elsewhere. |
-| Compose compiler plugin not found: `jar`. Build `app` once with the toolchain so it downloads the plugin. | A module [uses Compose](runtime.md#compose) and was never built. |
+| Compose compiler plugin not found: `jar`. Build `app` once with the toolchain so it downloads the plugin. | A module [uses Compose](/docs/sites/compose) and was never built. |
 | Serialization compiler plugin not found: `jar`. Build `app` once with the toolchain so it downloads the plugin. | A module that enables `serialization` was never built. |
-| The prop `name` of `Component` holds a function or markup with parameters, which a server component can't give to the browser: the component that gives it has to run in the browser too (it needs a state or an event), or give plain data. | A component rendered at build time hands a function to an [island](development.md#static-pages-and-islands), through a variable that the compiler can't see is one. |
+| The prop `name` of `Component` holds a function or markup with parameters, which a server component can't give to the browser: the component that gives it has to run in the browser too (it needs a state or an event), or give plain data. | A component rendered at build time hands a function to an [island](/docs/sites/islands), through a variable that the compiler can't see is one. |
 | The page holds the island `name`, which the client doesn't know. | The page was written by another build than the client it loads. |
 | The props of an island can't be of a sealed or open class: `Class`. | A prop of an island has a type that needs a class discriminator to be read. |
 | Unresolved reference 'serializer' (in the `.lithe` file of the island, with source maps) | The class or enum of a prop of an island isn't `@Serializable`, or its module doesn't enable the serialization plugin. |
@@ -261,13 +268,13 @@ The page is rendered on the JVM, which has no browser.
 | `url` doesn't match the checksum of esbuild `version` | The download is corrupt or tampered with. |
 | No `file` in the archive | The esbuild package doesn't hold the binary. |
 | esbuild `version` isn't pinned for the architecture `name` | The machine has an unsupported processor. |
-| The linked module has polyfills the build doesn't know: `names` | See [minification](development.md#minification). |
+| The linked module has polyfills the build doesn't know: `names` | The link holds a polyfill the build doesn't know, and a needed one is never dropped silently. |
 
 ## Dev server
 
 | Message | Cause |
 |---------|-------|
-| Unknown option: `option` | See [the options](dev-server.md#running). |
+| Unknown option: `option` | See [the options](/docs/sites/dev-server#options). |
 | Missing value for `option` | The option is last, or followed by another option. |
 | `option` given more than once | Only `--root` and `--watch` repeat. |
 | `option` must be a number from 0 to `max`, got `value` | `--port` or `--debounce` is out of range. |
@@ -282,10 +289,10 @@ Exceptions of the app while it runs, in the browser or during static rendering.
 
 | Message | Cause |
 |---------|-------|
-| An effect keeps changing the state it reads. | An [effect](syntax.md#effects) writes what it follows, and never settles. |
+| An effect keeps changing the state it reads. | An [effect](/docs/components/state#effects) writes what it follows, and never settles. |
 | `onDispose`, event listeners and page values only work in `mount`, `effect`, `@mount` or the body of a component. | One is called from an event handler or other code. |
 | Two items of a `@for` have the same key. | The `key` of a loop isn't unique. |
-| `name` isn't an element name. | A [dynamic tag](syntax.md#dynamic-tags) gets an invalid name, or an element read as text like `script` or `style`. |
+| `name` isn't an element name. | A [dynamic tag](/docs/components/markup#dynamic-tags) gets an invalid name, or an element read as text like `script` or `style`. |
 | `name` isn't an attribute name. | A spread holds an invalid name, found during static rendering. |
 | The content of `<tag>` can't contain its own end tag. | A `<script>` or `<style>` value holds `</script>` or `</style>`. |
 | `<head>` takes elements, not `StaticHtml`, which has no key. | Hand-written Kotlin calls it inside `Head`. |

@@ -20,7 +20,7 @@ import java.nio.file.Path
  * Compiles [modules] to klibs and links the app to ES modules, the entry is `<outputName>.mjs` in [output].
  *
  * The dev build keeps its klibs in [work] and writes one file per Kotlin module with a persistent incremental cache, so each library is linked once and
- * left alone after: with the compiler kept loaded, a Kotlin edit on the `hello` example reaches the browser in about 1.2 s, see docs/benchmarks.md. The
+ * left alone after: with the compiler kept loaded, a Kotlin edit on the `hello` example reaches the browser in about 1.2 s. The
  * [release] build links the whole program to one file without the dead code, minifies it with [Esbuild], and reuses every step of the shared cache whose
  * inputs are unchanged.
  *

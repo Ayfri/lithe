@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 
 /**
  * Hydration of a page that isn't the one the client renders, as after a proxy rewrote it or when the build and the browser disagree: the DOM ends up like
- * the one of an untouched page, and keeps working. The differences stay within what `docs/runtime.md` promises to repair: an adopted element keeps the
+ * the one of an untouched page, and keeps working. The differences stay within what the hydration docs promise to repair: an adopted element keeps the
  * attributes only the server wrote, so none of them makes an element with attributes take the place of another.
  */
 class HydrationTest {
