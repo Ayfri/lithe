@@ -17,8 +17,11 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import io.github.ayfri.lithe.lsp.PROTOCOL
 
+/** The type of components for an editor that declares it, so that a theme can color them apart from the classes, as Vue and Svelte do. */
+private const val COMPONENT = "component"
+
 /** The token types in the order of the legend, which several [TokenType] share a name of. */
-val TOKEN_LEGEND = TokenType.entries.map { it.protocolName }.distinct()
+val TOKEN_LEGEND = TokenType.entries.map { it.protocolName }.distinct() + COMPONENT
 
 /**
  * The types IntelliJ IDEA gets in place of others, since it paints each type of the protocol in one of its generic colors, and a plugin's colors, such
@@ -27,8 +30,9 @@ val TOKEN_LEGEND = TokenType.entries.map { it.protocolName }.distinct()
  */
 private val IN_INTELLIJ = mapOf(TokenType.Component to TokenType.Function, TokenType.Annotation to TokenType.Keyword)
 
-private fun legendIndex(type: TokenType, client: Client) =
-	TOKEN_LEGEND.indexOf((IN_INTELLIJ[type]?.takeIf { client.isIntelliJ } ?: type).protocolName)
+private fun legendIndex(type: TokenType, client: Client) = TOKEN_LEGEND.indexOf(
+	if (type == TokenType.Component && client.hasComponentTokens) COMPONENT else (IN_INTELLIJ[type]?.takeIf { client.isIntelliJ } ?: type).protocolName,
+)
 
 /** Each token is five numbers: lines and characters from the previous one, length, type and modifiers. */
 private fun encode(file: Analyzed, client: Client, within: Span? = null): List<Int> {

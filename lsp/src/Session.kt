@@ -56,6 +56,9 @@ class Client(private val capabilities: JsonElement?, val name: String, private v
 		?.any { it.jsonPrimitive.contentOrNull == "rename" } == true
 	val showsProgress = supports("window", "workDoneProgress")
 
+	/** Whether the editor declares a `component` token type of its own, which the VS Code extension does. */
+	val hasComponentTokens = (options as? JsonObject)?.get("componentTokens")?.jsonPrimitive?.booleanOrNull == true
+
 	/** The command of the editor that lists places, which a code lens runs. */
 	val referencesCommand = (options as? JsonObject)?.get("referencesCommand")?.jsonPrimitive?.contentOrNull
 

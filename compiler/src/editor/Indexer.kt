@@ -225,6 +225,8 @@ private class Indexer(private val file: EditorFile, private val project: Project
 		kotlin(Span(code.span.start + binding.range.last + 1, code.span.end), scope)
 		val inside = builder.scope(span, scope)
 		builder.token(Span(code.span.start, code.span.start + "val".length), TokenType.Keyword)
+		val equals = code.span.start + binding.value.lastIndexOf('=')
+		builder.token(Span(equals, equals + 1), TokenType.Operator)
 		builder.declare(inside, Span(code.span.start + name.first, code.span.start + name.last + 1), SymbolKind.Value, from = span.start)
 		return inside
 	}
@@ -255,6 +257,13 @@ private class Indexer(private val file: EditorFile, private val project: Project
 						if (word.kind == LexKind.Identifier && word.text != "_") builder.declare(loop, word.span, SymbolKind.Value)
 					}
 					builder.token(Span(header.span.start + match.value.lastIndexOf("in"), header.span.start + match.value.lastIndexOf("in") + 2), TokenType.Keyword)
+				}
+				node.key?.let { key ->
+					/** The parser keeps only the value of `key = value`, which the name and the `=` before it complete as in a named argument. */
+					val equals = content.lastIndexOf('=', key.span.start - 1)
+					val name = content.lastIndexOf("key", equals)
+					builder.token(Span(name, name + "key".length), TokenType.Parameter)
+					builder.token(Span(equals, equals + 1), TokenType.Operator)
 				}
 				kotlin(node.key, loop)
 				nodes(node.children, builder.scope(node.span, loop))

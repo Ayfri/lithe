@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 
 /** The server jar is compiled for Java 17. An older JDK stops at its first class, with an error that doesn't say the version is the problem. */
@@ -17,8 +17,14 @@ export function parseJavaVersion(output: string): number | null {
 	return major === 1 ? Number(match[2]) : major;
 }
 
-/** The major version of the `java` at [command], null when it doesn't run. `java -version` writes to the error output. */
+/**
+ * The major version of the `java` at [command], null when it doesn't run. A JDK says its version in the `release` file of its home, which is read in
+ * under a millisecond where `java -version` starts a JVM for about 100 ms. `java -version` writes to the error output.
+ */
 async function javaVersion(command: string): Promise<number | null> {
+	const release = isAbsolute(command) ? await readFile(join(dirname(command), "..", "release"), "utf8").catch(() => undefined) : undefined;
+	const written = release && /^JAVA_VERSION="([^"]+)"/m.exec(release)?.[1];
+	if (written) return parseJavaVersion(`version "${written}"`);
 	try {
 		const { stderr, stdout } = await run(command, ["-version"], { timeout: 10_000 });
 		return parseJavaVersion(`${stderr}${stdout}`);

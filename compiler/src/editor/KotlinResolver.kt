@@ -12,6 +12,8 @@ private val ASSIGNMENTS = setOf("=", "+=", "-=", "*=", "/=", "%=", "++", "--")
 /** What ends a line of a statement that goes on, and what starts the next line of one. */
 private val OPEN_END = setOf("=", "+", "-", "*", "/", "%", "&&", "||", "?:", ".", "?.", ",", "->", ":", "+=", "-=")
 private val CONTINUES = setOf(".", "?.", "?:", "&&", "||")
+/** The symbols a type argument list holds besides the angles and the parentheses of a function type. */
+private val TYPE_SYMBOLS = setOf(",", ".", "?", "*", "->", ":", "&")
 
 /**
  * Resolves the names of Kotlin code the way Kotlin scopes them: blocks, lambda and function parameters, loops, `when` and `catch`, classes and their
@@ -168,6 +170,29 @@ internal class KotlinResolver(private val builder: IndexBuilder, span: Span) {
 		return index
 	}
 
+	/**
+	 * The index after the type arguments of a call that start at [from], or [from] when there are none: `apiData<Map<String, String>>("quote")` and
+	 * `remember<T> { }` have them, `a < b` and `a < b && c > (d)` don't. Only what a type is made of may sit between the angles, and a `(` or `{` follows.
+	 */
+	private fun skipTypeArguments(from: Int): Int {
+		if (lexemes.getOrNull(from)?.isSymbol("<") != true) return from
+		var angles = 0
+		var parens = 0
+		for (index in from until lexemes.size) {
+			val token = lexemes[index]
+			when {
+				token.isSymbol("<") -> angles++
+				token.isSymbol(">") -> if (--angles == 0) return if (lexemes.getOrNull(index + 1)?.let { it.isSymbol("(") || it.isSymbol("{") } == true) index + 1 else from
+				token.isSymbol("(") -> parens++
+				token.isSymbol(")") -> if (--parens < 0) return from
+				token.kind == LexKind.Identifier || token.kind == LexKind.Newline || token.kind == LexKind.Annotation || token.text == "in" -> Unit
+				token.kind == LexKind.Symbol && token.text in TYPE_SYMBOLS -> Unit
+				else -> return from
+			}
+		}
+		return from
+	}
+
 	private fun endOfPrevious() = previous(at)?.end ?: content.length
 
 	private fun step(scope: ScopeNames) {
@@ -222,8 +247,10 @@ internal class KotlinResolver(private val builder: IndexBuilder, span: Span) {
 			return
 		}
 		val previous = previous(index)
-		val called = adjacent?.isSymbol("(") == true
-		val block = adjacent?.isSymbol("{") == true
+		val typeArguments = skipTypeArguments(at)
+		val after = lexemes.getOrNull(typeArguments)
+		val called = after?.isSymbol("(") == true
+		val block = after?.isSymbol("{") == true
 		val member = previous?.isSymbol(".") == true || previous?.isSymbol("?.") == true
 		/** `x::name` is a member of `x`, `::name` a reference to a declaration: a receiver is glued to the `::`, unlike the `)` of an `if (x) ::name`. */
 		val memberReference = previous?.isSymbol("::") == true && lexemes.getOrNull(previousIndex(previousIndex(index)))?.let {
@@ -231,6 +258,7 @@ internal class KotlinResolver(private val builder: IndexBuilder, span: Span) {
 		} == true
 		if (member || memberReference) {
 			builder.token(token.span, if (called || block) TokenType.Method else TokenType.Property)
+			while (at < typeArguments) step(scope)
 			if (called) group(scope, Callee(null, token.span))
 			return
 		}
@@ -252,6 +280,7 @@ internal class KotlinResolver(private val builder: IndexBuilder, span: Span) {
 				else -> TokenType.Variable
 			},
 		)
+		while (at < typeArguments) step(scope)
 		if (called) group(scope, Callee(symbol, token.span))
 	}
 

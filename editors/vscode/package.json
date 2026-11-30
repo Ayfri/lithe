@@ -45,6 +45,24 @@
 				}
 			}
 		],
+		"semanticTokenTypes": [
+			{
+				"id": "component",
+				"superType": "class",
+				"description": "The name of a Lithe component in a tag."
+			}
+		],
+		"semanticTokenScopes": [
+			{
+				"language": "lithe",
+				"scopes": {
+					"component": [
+						"support.class.component.lithe",
+						"entity.name.type.class.lithe"
+					]
+				}
+			}
+		],
 		"colors": [
 			{
 				"id": "lithe.reactiveBackground",
