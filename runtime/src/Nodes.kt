@@ -17,6 +17,8 @@ abstract class Ui internal constructor() {
 	internal abstract fun <T> await(load: suspend () -> T, pending: (() -> Unit)?, catch: ((() -> Throwable) -> Unit)?, content: (() -> T) -> Unit)
 	internal abstract fun head(content: context(Ui) () -> Unit)
 
+	internal abstract fun tryBlock(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit)
+
 	/** Only a server render marks the content of an island, see [Island]: the browser builds what it is given. */
 	internal open fun island(name: String, props: Map<String, (() -> Any?)?>, content: () -> Unit) = content()
 }
@@ -101,6 +103,14 @@ fun Key(value: () -> Any?, content: () -> Unit) = ui.key(value, content)
  */
 context(ui: Ui)
 fun <T> Each(items: () -> List<T>, key: ((T) -> Any?)? = null, content: (() -> T) -> Unit) = ui.each(items, key, content)
+
+/**
+ * [content], and [catch] in its place when building or updating it throws: it gets the error as an accessor and a function that builds [content] again.
+ * An error that nothing in [content] handles is the only kind it takes, so an event handler that throws isn't one. Static rendering takes what
+ * [content] throws while it renders, and the function to try again does nothing there. The default [catch] shows nothing.
+ */
+context(ui: Ui)
+fun Try(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit = { _, _ -> }) = ui.tryBlock(content, catch)
 
 /**
  * [content] with the value [load] returns, which it reads through an accessor, [pending] while it loads and [catch] when it throws. The browser calls

@@ -360,6 +360,25 @@ internal open class Scope {
 	var disposed = false
 		private set
 
+	/** What owned this scope when it was created, which an error that nothing in the scope handles goes up to. */
+	private val parent: Scope? = reactive.owner
+
+	/** Set by a `@try` block: takes the error of an effect of its content that fails while the page updates. */
+	var onError: ((Throwable) -> Unit)? = null
+
+	/** Gives [error] to the closest handler this scope or what owns it has, false when there is none. */
+	fun route(error: Throwable): Boolean {
+		var scope: Scope? = this
+		while (scope != null) {
+			scope.onError?.let {
+				it(error)
+				return true
+			}
+			scope = scope.parent
+		}
+		return false
+	}
+
 	/** A disposed scope owns nothing anymore: what is created after that, by a block that disposed its own scope, goes at once. */
 	fun adopt(dispose: () -> Unit) {
 		if (disposed) untracked(dispose)
@@ -417,7 +436,7 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 		if (deferred) {
 			context.after.add { if (!disposed) update() }
 			requestFlush()
-		} else if (context.building) context.attempt { update() }
+		} else if (context.building) context.attempt(this) { update() }
 		else update()
 	}
 
@@ -506,7 +525,7 @@ internal fun flush() {
 		while (context.queue.isNotEmpty() || context.after.isNotEmpty()) {
 			if (context.queue.isNotEmpty()) {
 				val effects = Effect.takeQueued()
-				if (rounds++ < MAX_ROUNDS) for (effect in effects) context.attempt { effect.settle() }
+				if (rounds++ < MAX_ROUNDS) for (effect in effects) context.attempt(effect) { effect.settle() }
 				else {
 					if (context.failure == null) context.failure = IllegalStateException("An effect keeps changing the state it reads.")
 					for (effect in effects) effect.skip()
@@ -555,6 +574,16 @@ private inline fun ReactiveContext.attempt(block: () -> Unit) {
 	try {
 		block()
 	} catch (error: Throwable) {
+		if (failure == null) failure = error
+	}
+}
+
+/** Like the one above, unless a `@try` around [scope] takes the failure. */
+private inline fun ReactiveContext.attempt(scope: Scope, block: () -> Unit) {
+	try {
+		block()
+	} catch (error: Throwable) {
+		if (scope.route(error)) return
 		if (failure == null) failure = error
 	}
 }

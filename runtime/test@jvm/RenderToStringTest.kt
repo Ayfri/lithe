@@ -45,6 +45,35 @@ class RenderToStringTest {
 	}
 
 	@Test
+	fun aTryWritesItsContentOrTheFallbackInItsPlace() {
+		val fine = renderToString { Element("main") { Try({ Element("p") { Text("ok") } }) { _, _ -> Text("caught") } } }
+		assertEquals("<main><p>ok</p></main>", fine)
+		/** What the content wrote before it threw is taken back, and the page goes on after the fallback. */
+		val thrown = renderToString {
+			Element("main") {
+				Try({
+					Element("p") { Text("partial") }
+					error("boom")
+				}) { failure, retry ->
+					Element("b") { Text(failure().message.orEmpty()) }
+					retry()
+				}
+				Element("i") { Text("after") }
+			}
+		}
+		assertEquals("<main><b>boom</b><i>after</i></main>", thrown)
+		/** Without a fallback nothing takes the place of the content. */
+		val skipped = renderToString { Element("main") { Try({ Element("p") { Text("partial") }; error("boom") }); Element("i") { Text("after") } } }
+		assertEquals("<main><i>after</i></main>", skipped)
+		/** A fallback that throws goes up to the next `Try`. */
+		val nested = renderToString {
+			Try({ Try({ error("inner") }) { _, _ -> error("fallback") } }) { failure, _ -> Text(failure().message.orEmpty()) }
+		}
+		assertEquals("fallback", nested)
+		assertFailsWith<IllegalStateException> { renderToString { Try({ error("a") }) { _, _ -> error("b") } } }
+	}
+
+	@Test
 	fun escapesTextAndAttributesDifferently() {
 		val html = renderToString {
 			Element("p", { attr("title") { "x\"<&" } }) { Text("a < b & \"c\" > d") }

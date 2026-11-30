@@ -79,6 +79,19 @@ internal class HtmlUi(
 
 	override fun head(content: context(Ui) () -> Unit) = pageHead.block(content)
 
+	/** What the content wrote before it threw is taken back, so the page holds the fallback alone. */
+	override fun tryBlock(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit) {
+		val mark = out.length
+		val rawText = inRawText
+		try {
+			content()
+		} catch (error: Exception) {
+			out.setLength(mark)
+			inRawText = rawText
+			catch({ error }) {}
+		}
+	}
+
 	override fun island(name: String, props: Map<String, (() -> Any?)?>, content: () -> Unit) {
 		val write = islands[name]
 		if (write == null || inIsland) return content()

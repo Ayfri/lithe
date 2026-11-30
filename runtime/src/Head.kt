@@ -21,6 +21,9 @@ internal abstract class HeadUi : Ui() {
 		error("`<head>` takes no `Await`, put the `<head>` in a component inside it.")
 
 	override fun head(content: context(Ui) () -> Unit): Unit = error("`Head` can't be inside another one.")
+
+	override fun tryBlock(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit): Unit =
+		error("`<head>` takes no `Try`, put the `<head>` in a component inside it.")
 }
 
 private val META_KEYS = listOf("name", "property", "http-equiv")

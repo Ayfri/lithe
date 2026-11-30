@@ -206,6 +206,45 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 		}
 	}
 
+	/**
+	 * The content is built between two anchors like a branch, and again from scratch each time [version] changes: by an error of an effect of it while the
+	 * page updates, which gives its place to [catch], and by the function [catch] gets, which gives it back. An error while the content builds is taken at
+	 * once, in the same pass, so that while hydrating the fallback adopts what the server wrote for it. The handler is only there while the content shows,
+	 * so an error of [catch] goes up to the next `@try`, not round and round.
+	 */
+	override fun tryBlock(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit) {
+		val version = State(0)
+		var failure: Throwable? = null
+		fun again() {
+			failure = null
+			version.value++
+		}
+		rebuild({ version.value }) {
+			val owner = reactive.owner
+			failure?.let { error ->
+				owner?.onError = null
+				return@rebuild catch({ error }, ::again)
+			}
+			owner?.onError = {
+				failure = it
+				version.value++
+			}
+			val before = lastNode()
+			try {
+				content()
+			} catch (thrown: Throwable) {
+				/** What the content built or adopted before it threw goes, the fallback takes the place. */
+				removeUntil(if (before == null) parent.firstChild else before.nextSibling, next)
+				failure = thrown
+				owner?.onError = null
+				catch({ thrown }, ::again)
+			}
+		}
+	}
+
+	/** The node before the place where the next one goes, which what is built since stays after. */
+	private fun lastNode(): Node? = if (next == null) parent.lastChild else next!!.previousSibling
+
 	override fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit) {
 		val list = Derived(items)
 		val block = EachBlock(this, anchor(), key, content)
