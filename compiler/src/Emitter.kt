@@ -450,7 +450,7 @@ internal class Emitter(
 	private fun sharedDelegate() = if (platform == Platform.Jvm) "lazy" else use("derived").also { use("getValue") }
 
 	private fun branch(branch: Branch, narrowings: List<Narrowing>, bound: Bound?) = withLocals(listOfNotNull(bound?.name)) {
-		val used = used(branch.span)
+		val used = used(branch.children)
 		for (narrowing in narrowings.filter { it.name in used && it.name != bound?.name }.distinctBy { it.name }) {
 			writer.line("val ${identifier(narrowing.name)} by ${use("derived")} { ${narrowing.value} }")
 		}
@@ -459,6 +459,99 @@ internal class Emitter(
 	}
 
 	private fun used(span: Span) = scanner.references(span).mapTo(HashSet()) { source.content.at(it) }
+
+	/**
+	 * The names [nodes] read: the references of their Kotlin, and the names a variable tag, a render or a style shorthand reads. Their text stays out, since
+	 * scanned as Kotlin, the `'` of `didn't` starts a char literal and the `//` of a URL a comment.
+	 */
+	private fun used(nodes: List<Node>): Set<String> {
+		val names = HashSet<String>()
+		fun kotlin(code: Kotlin?) {
+			if (code != null) names += used(code.span)
+		}
+		fun attributes(list: List<Attribute>) = list.forEach {
+			when (it) {
+				is StaticAttr, is RawAttr -> Unit
+				is ExprAttr -> kotlin(it.expr)
+				is InterpolatedAttr -> it.parts.forEach { part -> if (part is ValuePart.Expr) kotlin(part.expr) }
+				is ListAttr -> it.items.forEach(::kotlin)
+				is SpreadAttr -> kotlin(it.expr)
+				is EventAttr -> kotlin(it.body)
+				is BindAttr -> kotlin(it.target)
+				is ThisAttr -> kotlin(it.body)
+				is StyleAttr -> it.entries.forEach { entry ->
+					when (entry) {
+						is StyleEntry.Expr -> kotlin(entry.expr)
+						is StyleEntry.Shorthand -> names += entry.ident
+					}
+				}
+			}
+		}
+		fun walk(list: List<Node>): Unit = list.forEach { node ->
+			when (node) {
+				is TextNode, is CommentNode -> Unit
+				is ExprNode -> kotlin(node.expr)
+				is HtmlNode -> kotlin(node.expr)
+				is RenderNode -> {
+					names += node.name
+					kotlin(node.args)
+				}
+				is ElementNode -> {
+					kotlin(node.dynamic)
+					attributes(node.attributes)
+					walk(node.children)
+				}
+				is ComponentNode -> {
+					attributes(node.attributes + node.rest?.attributes.orEmpty())
+					walk(node.children)
+					node.fills.forEach { walk(it.children) }
+				}
+				is VariableNode -> {
+					names += node.name
+					attributes(node.attributes)
+				}
+				is IfNode -> node.branches.forEach {
+					kotlin(it.condition)
+					walk(it.children)
+				}
+				is ForNode -> {
+					kotlin(node.header)
+					kotlin(node.key)
+					walk(node.children)
+					walk(node.empty)
+				}
+				is KeyNode -> {
+					kotlin(node.value)
+					walk(node.children)
+				}
+				is WhenNode -> {
+					kotlin(node.subject)
+					node.branches.forEach {
+						kotlin(it.condition)
+						walk(it.children)
+					}
+				}
+				is ValNode -> kotlin(node.value)
+				is FunNode -> {
+					node.params.forEach { kotlin(it.default) }
+					walk(node.children)
+				}
+				is AwaitNode -> {
+					kotlin(node.header)
+					walk(node.children)
+					walk(node.pending.orEmpty())
+					node.catch?.let { walk(it.children) }
+				}
+				is TryNode -> {
+					walk(node.children)
+					node.catch?.let { walk(it.children) }
+				}
+				is HeadNode -> walk(node.children)
+			}
+		}
+		walk(nodes)
+		return names
+	}
 
 	/** A `Choose` over the index of the branch a Kotlin `when` picks. A branch redeclares the subject it uses with the type its condition checks. */
 	private fun choose(node: WhenNode) {
@@ -486,7 +579,7 @@ internal class Emitter(
 					val type = IS_BRANCH.find(branch.condition.code)?.groupValues?.get(1)
 					val notNull = node.branches.take(index).any { it.condition.code == "null" } && branch.condition.code != "null"
 					withLocals(listOfNotNull(declared?.groupValues?.get(1))) {
-						if (name != null && name in used(branch.span) && (declared != null || type != null || notNull)) {
+						if (name != null && name in used(branch.children) && (declared != null || type != null || notNull)) {
 							val read = value ?: name
 							val narrowed = if (type != null) "$read as $type" else if (notNull) "$read!!" else read
 							val declaredType = if (type == null) declared?.groupValues?.get(2).orEmpty() else ""
@@ -562,7 +655,7 @@ internal class Emitter(
 			node.catch?.let { catch ->
 				writer.block("catch = { __error ->", "},") {
 					withLocals(listOf(catch.name)) {
-						if (catch.name in used(catch.span)) declare(catch.name, "", "__error")
+						if (catch.name in used(catch.children)) declare(catch.name, "", "__error")
 						nodes(catch.children)
 					}
 				}
@@ -620,7 +713,7 @@ internal class Emitter(
 			if (!placed.add(function.name)) return
 			val called = functions.filter { it !== function && calls(function, it.name) }
 			called.forEach(::place)
-			val read = used(function.span)
+			val read = used(listOf(function))
 			var index = result.indexOfLast { it in called || it is ValNode && it.span.start < function.span.start && it.name in read } + 1
 			/** Functions that don't call each other keep the order they are written in. */
 			while (index < result.size && result[index] is FunNode) index++
