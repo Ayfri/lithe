@@ -77,8 +77,9 @@ private val BRIDGE = """
  * demos use, in the light theme the white frame shows.
  */
 private val BASE = """
-	:root{--paper:#f4efe6;--paper-raised:#fbf8f2;--paper-sunk:#ebe4d6;--ink:#1d1a16;--ink-muted:#5f574c;--rule:#d9d0c0;--accent:#c63d16;
-	--accent-soft:#c63d161a;--on-accent:#fff8f2;--good:#2f7a3a;--bad:#b3261e;--radius:10px;--mono:ui-monospace,Consolas,monospace}
+	:root{--paper:#f7f7f6;--paper-raised:#fff;--paper-sunk:#eeefee;--ink:#121415;--ink-muted:#5a5f63;--rule:#e1e3e3;--rule-strong:#c3c7c9;
+	--accent:#08776f;--accent-soft:#08776f14;--on-accent:#fff;--grad:linear-gradient(120deg,#12c2a4,#2ba6de);--on-grad:#03191a;--good:#2f7a3a;
+	--bad:#b3261e;--radius:6px;--mono:ui-monospace,Consolas,monospace}
 	body{margin:0;padding:1rem;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:#fff}
 """.trimIndent().replace("\n", "")
 

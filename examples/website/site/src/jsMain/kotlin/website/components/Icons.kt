@@ -1,12 +1,12 @@
 package website.components
 
-/** A choice of [ThemeSwitch]: what `data-theme` gets, its name and the path of its icon. */
+/** A choice of [ThemeSwitch]: what `data-theme` gets, its name and the name of its icon in `Lucide.kt`. */
 class ThemeOption(val value: String, val label: String, val icon: String)
 
 val THEMES = listOf(
-	ThemeOption("light", "Light", "M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"),
-	ThemeOption("system", "Same as the system", "M3 5h18v11H3zM8 20h8M12 16v4"),
-	ThemeOption("dark", "Dark", "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"),
+	ThemeOption("light", "Light", "sun"),
+	ThemeOption("system", "Same as the system", "monitor"),
+	ThemeOption("dark", "Dark", "moon"),
 )
 
 /** The mark of GitHub, on a 16 by 16 box. */

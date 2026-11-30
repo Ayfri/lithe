@@ -1,6 +1,7 @@
 import com.varabyte.kobweb.gradle.application.util.configAsKobwebApplication
 import kotlinx.html.LinkAs
 import kotlinx.html.link
+import kotlinx.html.meta
 import kotlinx.html.script
 import kotlinx.html.unsafe
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
@@ -37,6 +38,34 @@ val demoSources = tasks.register("demoSources") {
 		output.get().file("website/demos/DemoSources.kt").asFile.apply { parentFile.mkdirs() }.writeText(
 			"package website.demos\n\n/** The `.lithe` file of each demo component, by name. */\nval demoSources: Map<String, String> = mapOf(\n$entries\n)\n",
 		)
+	}
+}
+
+/**
+ * Each page of the documentation as raw Markdown at `/docs/<route>.md`, which a page links to as its Markdown alternate and its "Copy as Markdown" button
+ * fetches. A file of `public/` and not an API route, so the static export serves it without a server. The files take the kebab case Kobweb gives the
+ * routes (`controlFlow.md` is `/docs/control-flow.md`). A line that is only a component embed is dropped, since `{{{ .demos.Name }}}` means nothing outside
+ * the site, except in a code block, where it is an example.
+ */
+val docsMarkdown = tasks.register("docsMarkdown") {
+	val docs = layout.projectDirectory.dir("src/jsMain/resources/markdown/docs")
+	val sources = docs.asFileTree.matching { include("**/*.md") }
+	val output = layout.buildDirectory.dir("generated/docsMarkdown/resources")
+	inputs.files(sources)
+	outputs.dir(output)
+	doLast {
+		val embed = Regex("""\s*\{\{\{ \.[\w.]+ \}\}\}\s*""")
+		val camelHumps = Regex("([a-z0-9])([A-Z])")
+		val target = output.get().asFile.resolve("public/docs").apply { deleteRecursively() }
+		for (file in sources.files) {
+			var fenced = false
+			val lines = file.readLines().filter { line ->
+				if (line.trimStart().startsWith("```")) fenced = !fenced
+				fenced || !embed.matches(line)
+			}
+			val route = file.relativeTo(docs.asFile).invariantSeparatorsPath.replace(camelHumps, "\$1-\$2").lowercase()
+			target.resolve(route).apply { parentFile.mkdirs() }.writeText(lines.joinToString("\n", postfix = "\n"))
+		}
 	}
 }
 
@@ -79,11 +108,42 @@ kobweb {
 			faviconPath = "/favicon.svg"
 			/** The exported pages paint without the script, which runs once the page is parsed instead of blocking it. */
 			scriptAttributes.put("defer", "")
+			/**
+			 * Where the site is published, for the absolute addresses that link previews need. A local value: the configuration cache stores the head
+			 * block, and a property of the build script would make it capture the whole script, which it can't store.
+			 */
+			val siteUrl = "https://lithe.ayfri.com"
 			head.add {
 				/** The script sits at the end of the body, after the whole exported page: the preload starts its download with the head. */
 				link("/website.js", "preload", htmlAs = LinkAs.script)
+				/** The text font loads with the stylesheet instead of after it, so the first paint already uses it. */
+				link("/fonts/geist.woff2", "preload", type = "font/woff2", htmlAs = LinkAs.font) { attributes["crossorigin"] = "" }
 				link(rel = "stylesheet", href = "/site.css")
 				link(rel = "stylesheet", href = "/lithe.css")
+				meta(name = "theme-color", content = "#0b0c0d")
+				/** What a shared link shows: crawlers need the absolute address of the image. */
+				meta { attributes["property"] = "og:site_name"; content = "Lithe" }
+				meta { attributes["property"] = "og:type"; content = "website" }
+				meta { attributes["property"] = "og:image"; content = "$siteUrl/og.png" }
+				meta { attributes["property"] = "og:image:width"; content = "1200" }
+				meta { attributes["property"] = "og:image:height"; content = "630" }
+				meta { attributes["property"] = "og:image:alt"; content = "Lithe: write the HTML, keep the Kotlin right next to it." }
+				meta(name = "twitter:card", content = "summary_large_image")
+				meta(name = "twitter:image", content = "$siteUrl/og.png")
+				meta(name = "twitter:image:alt", content = "Lithe: write the HTML, keep the Kotlin right next to it.")
+				/** The site and the library for search engines, the same on every page. */
+				script(type = "application/ld+json") {
+					unsafe {
+						raw(
+							"""{"@context":"https://schema.org","@graph":[""" +
+								"""{"@type":"WebSite","name":"Lithe","url":"$siteUrl"},""" +
+								"""{"@type":"SoftwareSourceCode","name":"Lithe","url":"$siteUrl","codeRepository":"https://github.com/Ayfri/lithe",""" +
+								""""description":"Single-file components for Kotlin, rendered to HTML at build time and hydrated by a fine-grained runtime.",""" +
+								""""programmingLanguage":"Kotlin","license":"https://www.apache.org/licenses/LICENSE-2.0",""" +
+								""""author":{"@type":"Person","name":"Ayfri","url":"https://ayfri.com"}}]}""",
+						)
+					}
+				}
 				/** Applies the theme a visitor picked before the first paint, which a component would only do once the page runs. */
 				script {
 					unsafe {
@@ -135,6 +195,7 @@ kotlin {
 		}
 		jsMain {
 			kotlin.srcDir(demoSources)
+			resources.srcDir(docsMarkdown)
 			dependencies {
 				implementation(libs.compose.runtime)
 				implementation(libs.compose.html.core)

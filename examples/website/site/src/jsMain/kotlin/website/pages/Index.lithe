@@ -1,8 +1,12 @@
 <script kotlin>
 	import io.github.ayfri.lithe.kobweb.apiData
-	import website.components.Bars
-	import website.components.Code
+	import website.components.Brand
+	import website.components.Icon
+	import website.components.Install
+	import website.components.Loader
+	import website.components.Readout
 	import website.components.clientSize
+	import website.components.docs.Compiled
 	import website.components.pageLoad
 	import website.demos.Counter
 	import website.demos.demoSources
@@ -10,153 +14,158 @@
 </script>
 
 <head>
-	<title>Lithe - single-file components for Kotlin</title>
-	<meta name="description" content="Lithe compiles .lithe files, Kotlin, HTML and scoped CSS in one component, to plain Kotlin on a small reactive runtime: HTML at build time, hydrated in the browser.">
+	<title>Lithe - HTML first, Kotlin right next to it</title>
+	<meta name="description" content="Write the HTML and keep the Kotlin right next to it: Lithe renders .lithe components to HTML at build time and only ships JavaScript for the parts that move.">
+	<meta property="og:title" content="Lithe: HTML first, Kotlin right next to it">
+	<meta property="og:description" content="Write the HTML and keep the Kotlin right next to it: Lithe renders .lithe components to HTML at build time and only ships JavaScript for the parts that move.">
 </head>
 
-<section class="hero">
-	<div class="pitch">
-		<p class="eyebrow">A web UI library for Kotlin</p>
-		<h1>Components that ship <em>HTML first</em>, and only the JavaScript they need.</h1>
-		<p class="lead">
-			A component is a <code>.lithe</code> file that mixes Kotlin, HTML and scoped CSS. It compiles to plain Kotlin on a small reactive runtime: the page
-			is rendered to HTML at build time, then hydrated in the browser by Kotlin/JS.
-		</p>
-		<div class="actions">
-			<a class="primary" href="/docs/getting-started">Get started</a>
-			<a class="secondary" href="/playground">Open the playground</a>
-			<a class="secondary" href="https://github.com/Ayfri/lithe">GitHub</a>
+<div class="grid-paper">
+	<section class="hero">
+		<div class="pitch">
+			<p class="eyebrow">Kotlin web components</p>
+			<h1>Write the <mark>HTML</mark>.<br>Keep the Kotlin right next to it.</h1>
+			<p class="lead">
+				A <code>.lithe</code> file is your markup, with the Kotlin that drives it and the CSS that styles it in the same place. Lithe renders it to
+				HTML at build time and only ships JavaScript for the parts that move.
+			</p>
+			<div class="actions">
+				<a class="button primary" href="/docs/getting-started">Get started <Icon name="arrow-right" /></a>
+				<a class="button" href="/playground"><Icon name="play" /> Try the playground</a>
+				<a class="button" href="https://github.com/Ayfri/lithe">GitHub</a>
+			</div>
+			<p class="note">Still experimental, and not on Maven Central yet: clone the repo to try it.</p>
 		</div>
-		<p class="note">Lithe is experimental. Nothing is published to a package repository yet.</p>
-	</div>
-	<div class="sample">
-		<Code code={demoSources.getValue("Counter")} language="html" label="Counter.lithe" />
-		<div class="result">
-			<span class="eyebrow">What it renders</span>
-			<Counter />
+		<div class="sample">
+			<Compiled source={demoSources.getValue("Counter")} name="Counter" />
+			<div class="result">
+				<span>Running in this page</span>
+				<Counter />
+			</div>
 		</div>
-	</div>
-</section>
+	</section>
 
-<section class="band">
-	<h2>What it does</h2>
-	<ul class="features">
-		@for (feature in FEATURES, key = feature.title) {
+	<section class="readouts" aria-labelledby="figures-title">
+		<h2 id="figures-title" class="visually-hidden">Figures</h2>
+		@await (val figures = apiData<Figures>("figures")) {
+			<Readout label="todo app · JavaScript, Brotli" bars={clientSize(figures, "Brotli")} />
+			<Readout label="todo app · hydration, CPU 4x slower" bars={pageLoad(figures, "Hydrate", "4x")} />
+			<Readout label="todo app · reverse the list, CPU 4x slower" bars={pageLoad(figures, "Click", "4x")} />
+		} @pending {
+			<Loader label="Loading the figures" />
+		} @catch (error) {
+			<p class="failed">The figures failed to load: {error.message}</p>
+		}
+		<a class="more" href="/performance">Every figure, and how it's measured →</a>
+	</section>
+</div>
+
+<section class="band spec">
+	<header>
+		<p class="eyebrow">What you get</p>
+		<h2>Small runtime, full toolbox</h2>
+	</header>
+	<ol>
+		@for ((index, feature) in FEATURES.withIndex(), key = feature.title) {
 			<li>
-				<h3>{feature.title}</h3>
+				<span class="index">{(index + 1).toString().padStart(2, '0')}</span>
+				<h3><Icon name={feature.icon} /> {feature.title}</h3>
 				<p>{feature.text}</p>
-				<a href={feature.href}>{feature.link}</a>
+				<a href={feature.href}>{feature.link} →</a>
 			</li>
 		}
-	</ul>
-</section>
-
-<section class="band figures">
-	<div class="intro">
-		<h2>Light where it counts</h2>
-		<p>
-			The <code>todo</code> example against the same page written with Svelte, and a build on a runtime made with Compose, all pre-rendered and hydrated.
-			On a table, Svelte is ahead for creating 1,000 rows and hydrating them, and Lithe for selecting one row among 10,000.
-		</p>
-		<a href="/performance">Every figure, with its method</a>
-	</div>
-	@await (val figures = apiData<Figures>("figures")) {
-		<div class="charts">
-			<Bars bars={clientSize(figures, "Brotli")} caption="JavaScript of the todo page, Brotli" />
-			<Bars bars={pageLoad(figures, "Hydrate", "4x")} caption="Hydration of the todo page, CPU slowed 4 times" />
-		</div>
-	} @catch (error) {
-		<p class="failed">The figures didn't load: {error.message}</p>
-	}
+	</ol>
 </section>
 
 <section class="band steps">
-	<h2>How a component reaches the page</h2>
+	<header>
+		<p class="eyebrow">Under the hood</p>
+		<h2>From a file to the page</h2>
+	</header>
 	<ol>
-		<li><b>Compile.</b> The compiler reads each <code>.lithe</code> file and writes plain Kotlin, one function per component, for the JVM and for the browser.</li>
-		<li><b>Render.</b> At build time, the components run on the JVM against an HTML writer, which writes the static page.</li>
-		<li><b>Hydrate.</b> In the browser, the same components run on Kotlin/JS and adopt the nodes of that page instead of building them again.</li>
+		<li><b><Icon name="cpu" /> Compile</b><p>Each <code>.lithe</code> file becomes plain Kotlin, one function per component, for the JVM and for the browser.</p></li>
+		<li><b><Icon name="server" /> Render</b><p>At build time, the components run on the JVM against an HTML writer and write the static page.</p></li>
+		<li><b><Icon name="droplets" /> Hydrate</b><p>In the browser, the same components run on Kotlin/JS and adopt the nodes already there instead of building them again.</p></li>
 	</ol>
-	<a href="/docs/how-it-works">How it works</a>
+	<a href="/docs/how-it-works">How it works, step by step →</a>
 </section>
 
-<section class="band start">
+<section class="band start" id="install">
 	<div>
-		<h2>Try it on your machine</h2>
-		<p>The wrappers of the Kotlin toolchain are in the repository and bring their own JDK, so a shell is all it takes.</p>
+		<p class="eyebrow">Get started</p>
+		<h2>Up and running in a few minutes</h2>
+		<ol class="setup">
+			<li><b>Add Lithe</b><p>The Gradle plugin compiles your <code>.lithe</code> files, the runtime does the rest.</p></li>
+			<li><b>Write a component</b><p>An <code>App.lithe</code> with a <code>&lt;script kotlin&gt;</code>, some markup and, if you like, a <code>&lt;style&gt;</code>.</p></li>
+			<li><b>Run the dev server</b><p>It rebuilds on save, and edits to the markup text show up without a Kotlin compile.</p></li>
+		</ol>
+		<p class="meta">Lithe {LITHE_VERSION} isn't on Maven Central yet: until it is, clone the repo and use the last tab.</p>
 	</div>
-	<Code code={QUICK_START} language="shell" />
+	<div class="setup-side">
+		<Install />
+		<p class="works">
+			<span>Works with</span>
+			<a href="/docs/tooling/editors"><Icon name="square-code" /> VS Code</a>
+			<a href="/docs/tooling/editors"><Brand name="intellij" /> IntelliJ IDEA</a>
+			<a href="/docs/sites/kobweb"><Brand name="kobweb" /> Kobweb</a>
+			<a href="/docs/sites/compose"><Brand name="compose" /> Compose HTML</a>
+		</p>
+	</div>
 </section>
 
-<section class="band meta">
-	<h2>This site is made with Lithe</h2>
+<section class="band meta-band">
 	<p>
-		It is a Kobweb site whose pages are <code>.lithe</code> files. The search, the playground and the figures above come from API routes of its
-		server, the playground running the same compiler that builds the pages.
-		<a href="https://github.com/Ayfri/lithe/tree/main/examples/website">Read its sources</a>.
+		This site is a Kobweb site whose pages are <code>.lithe</code> files, and its search, playground and figures are API routes of its server.
+		<a href="https://github.com/Ayfri/lithe/tree/main/examples/website">Read its sources →</a>
 	</p>
 </section>
 
 <style>
 	.hero {
 		display: grid;
-		grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-		gap: 3.5rem;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 4rem;
 		align-items: center;
 		max-width: var(--wide);
 		margin: 0 auto;
-		padding: 4.5rem 1.5rem 4rem;
+		padding: 5rem 1.5rem 4rem;
 	}
 
 	h1 {
-		margin: 0.8rem 0 1.2rem;
-		font-size: clamp(2.4rem, 5vw, 3.9rem);
+		margin: 1rem 0 1.3rem;
+		font-size: clamp(2.5rem, 5.2vw, 3.8rem);
+		font-weight: 500;
 		line-height: 1.04;
-		letter-spacing: -0.025em;
+		letter-spacing: -0.045em;
 	}
 
-	h1 em {
-		color: var(--accent);
+	mark {
+		padding: 0 0.12em;
+		background: var(--grad);
+		color: var(--on-grad);
 	}
 
 	.lead {
-		max-width: 34rem;
+		max-width: 33rem;
 		margin: 0;
-		font-size: 1.12rem;
+		font-size: 1.1rem;
 		color: var(--ink-muted);
+	}
+
+	.lead code {
+		color: var(--ink);
 	}
 
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.7rem;
-		margin: 2rem 0 1rem;
-	}
-
-	.actions a {
-		padding: 0.65rem 1.25rem;
-		border-radius: 999px;
-		font-weight: 600;
-		text-decoration: none;
-	}
-
-	.primary {
-		background: var(--accent);
-		color: var(--on-accent);
-	}
-
-	.primary:hover {
-		color: var(--on-accent);
-		filter: brightness(1.08);
-	}
-
-	.secondary {
-		border: 1px solid var(--rule-strong);
+		gap: 0.6rem;
+		margin: 2rem 0 1.2rem;
 	}
 
 	.note {
 		margin: 0;
-		font-size: 0.85rem;
+		font: 0.78rem var(--mono);
 		color: var(--ink-muted);
 	}
 
@@ -164,54 +173,35 @@
 		min-width: 0;
 	}
 
+	.sample :global(.compiled) {
+		margin: 0;
+	}
+
+	.sample :global(.code > .body) {
+		max-height: 22rem;
+	}
+
+	/* The live result hangs under the code, as its last panel. */
+	.sample :global(.code) {
+		margin-bottom: 0;
+		border-radius: var(--radius) var(--radius) 0 0;
+	}
+
 	.result {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
-		margin-top: -0.6rem;
-		padding: 1rem 1.2rem;
-		border: 1px dashed var(--rule-strong);
-		border-radius: var(--radius);
-	}
-
-	.band {
-		max-width: var(--wide);
-		margin: 0 auto;
-		padding: 3.5rem 1.5rem;
-		border-top: 1px solid var(--rule);
-	}
-
-	h2 {
-		margin: 0 0 1.8rem;
-		font-size: clamp(1.8rem, 3vw, 2.4rem);
-	}
-
-	.features {
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 1px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		background: var(--rule);
+		padding: 0.8rem 1rem;
 		border: 1px solid var(--rule);
-		border-radius: var(--radius);
-		overflow: hidden;
+		border-top: 0;
+		border-radius: 0 0 var(--radius) var(--radius);
+		background: var(--paper-raised);
 	}
 
-	.features li {
-		padding: 1.4rem 1.5rem 1.5rem;
-		background: var(--paper);
-	}
-
-	/* Seven features fill four columns, then two, when the last one takes two cells. */
-	.features li:last-child {
-		grid-column: span 2;
-	}
-
-	.sample :global(.code > div) {
-		max-height: 24rem;
+	.result > span {
+		font: 0.75rem var(--mono);
+		color: var(--ink-muted);
 	}
 
 	.result :global(.demo) {
@@ -220,109 +210,272 @@
 		background: none;
 	}
 
-	h3 {
-		margin: 0 0 0.5rem;
-		font-size: 1.2rem;
-	}
-
-	.features p {
-		margin: 0 0 0.8rem;
-		font-size: 0.95rem;
-		color: var(--ink-muted);
-	}
-
-	.features a {
-		font-size: 0.9rem;
-	}
-
-	.figures {
+	.readouts {
 		display: grid;
-		grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-		gap: 3rem;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		max-width: var(--wide);
+		margin: 0 auto;
+		border-block: 1px solid var(--rule);
+		background: color-mix(in srgb, var(--paper) 80%, transparent);
 	}
 
-	.intro p {
-		color: var(--ink-muted);
+	.readouts > :global(figure) {
+		padding: 1.8rem 1.5rem;
+		border-right: 1px solid var(--rule);
 	}
 
-	.charts {
-		display: grid;
-		gap: 2.2rem;
-		align-content: center;
+	.readouts > :global(figure:nth-of-type(3)) {
+		border-right: 0;
+	}
+
+	.readouts > :global(.loader),
+	.failed {
+		grid-column: 1 / -1;
+		padding: 1.8rem 1.5rem;
 	}
 
 	.failed {
+		margin: 0;
 		color: var(--bad);
+	}
+
+	.more {
+		grid-column: 1 / -1;
+		padding: 0.8rem 1.5rem;
+		border-top: 1px solid var(--rule);
+		font: 0.8rem var(--mono);
+		color: var(--accent);
+		text-decoration: none;
+	}
+
+	.band {
+		max-width: var(--wide);
+		margin: 0 auto;
+		padding: 5rem 1.5rem;
+	}
+
+	.band header {
+		margin-bottom: 2.5rem;
+	}
+
+	h2 {
+		margin: 0.7rem 0 0;
+		font-size: clamp(1.8rem, 3vw, 2.4rem);
+		font-weight: 500;
+		letter-spacing: -0.035em;
+	}
+
+	/* The features as a spec sheet: numbered rows on hairlines, two columns wide. */
+	.spec ol {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 3rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.spec li {
+		display: grid;
+		grid-template-columns: 2.5rem minmax(0, 1fr);
+		align-content: start;
+		padding: 1.5rem 0;
+		border-top: 1px solid var(--rule);
+	}
+
+	.spec li > :not(.index) {
+		grid-column: 2;
+	}
+
+	.index {
+		grid-row: span 3;
+		font: 0.75rem/1.9 var(--mono);
+		color: var(--accent);
+	}
+
+	h3 {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0 0 0.4rem;
+		font: 500 1rem var(--mono);
+		letter-spacing: 0;
+	}
+
+	h3 :global(.icon-host),
+	.steps b :global(.icon-host) {
+		color: var(--accent);
+	}
+
+	.spec p {
+		margin: 0 0 0.6rem;
+		color: var(--ink-muted);
+		font-size: 0.95rem;
+	}
+
+	.spec a,
+	.steps > a {
+		justify-self: start;
+		font: 0.8rem var(--mono);
+		color: var(--accent);
+		text-decoration: none;
 	}
 
 	.steps ol {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 1.5rem;
-		margin: 0 0 1.5rem;
+		margin: 0 0 2rem;
 		padding: 0;
 		list-style: none;
 		counter-reset: step;
 	}
 
+	/* Each step starts on a rule with a dot, the rule of the first one lit: the order reads left to right like a timeline. */
 	.steps li {
+		position: relative;
+		padding: 1.6rem 2rem 0 0;
+		border-top: 1px solid var(--rule-strong);
 		counter-increment: step;
-		color: var(--ink-muted);
 	}
 
 	.steps li::before {
-		content: "0" counter(step);
-		display: block;
-		margin-bottom: 0.6rem;
-		font: 600 2.2rem/1 var(--serif);
-		color: var(--accent);
+		content: "";
+		position: absolute;
+		top: -5px;
+		left: 0;
+		width: 9px;
+		height: 9px;
+		border-radius: 2px;
+		background: var(--grad);
 	}
 
 	.steps b {
-		color: var(--ink);
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		font: 500 1rem var(--mono);
+	}
+
+	.steps b::before {
+		content: "0" counter(step);
+		color: var(--accent);
+	}
+
+	.steps p {
+		margin: 0.5rem 0 0;
+		color: var(--ink-muted);
 	}
 
 	.start {
 		display: grid;
 		grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-		gap: 3rem;
-		align-items: center;
+		gap: 4rem;
+		align-items: start;
+		border-top: 1px solid var(--rule);
 	}
 
-	.start p,
-	.meta p {
-		max-width: 44rem;
+	.setup {
+		margin: 2rem 0 1.5rem;
+		padding: 0;
+		list-style: none;
+		counter-reset: setup;
+	}
+
+	.setup li {
+		padding: 1rem 0;
+		border-top: 1px solid var(--rule);
+		counter-increment: setup;
+	}
+
+	.setup b {
+		font: 500 0.95rem var(--mono);
+	}
+
+	.setup b::before {
+		content: "0" counter(setup) "  ";
+		color: var(--accent);
+		white-space: pre;
+	}
+
+	.setup p {
+		margin: 0.35rem 0 0;
 		color: var(--ink-muted);
+		font-size: 0.93rem;
+	}
+
+	.meta {
+		margin: 0;
+		font: 0.78rem var(--mono);
+		color: var(--ink-muted);
+	}
+
+	.works {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.4rem;
+		margin: 1.2rem 0 0;
+		font: 0.8rem var(--mono);
+	}
+
+	.works span {
+		color: var(--ink-muted);
+	}
+
+	.works a {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		text-decoration: none;
+	}
+
+	.works :global(.icon-host) {
+		color: var(--ink-muted);
+	}
+
+	.works a:hover :global(.icon-host) {
+		color: var(--ink);
+	}
+
+	.meta-band {
+		padding-block: 0 4rem;
+	}
+
+	.meta-band p {
+		max-width: 46rem;
+		margin: 0;
+		color: var(--ink-muted);
+		font-size: 0.92rem;
 	}
 
 	@media (width < 960px) {
 		.hero,
-		.figures,
 		.start {
 			grid-template-columns: minmax(0, 1fr);
-			gap: 2rem;
+			gap: 2.5rem;
 		}
 
 		.hero {
-			padding-top: 2.5rem;
+			padding-top: 3rem;
 		}
 
+		.readouts,
 		.steps ol {
 			grid-template-columns: minmax(0, 1fr);
 		}
 
-		.features {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+		.readouts > :global(figure) {
+			border-right: 0;
+			border-bottom: 1px solid var(--rule);
+		}
+
+		.steps ol {
+			gap: 2rem;
 		}
 	}
 
-	@media (width < 640px) {
-		.features {
+	@media (width < 720px) {
+		.spec ol {
 			grid-template-columns: minmax(0, 1fr);
-		}
-
-		.features li:last-child {
-			grid-column: auto;
 		}
 	}
 </style>

@@ -5,12 +5,45 @@ package website.highlight
  * `.lithe` files (HTML with Kotlin in `<script kotlin>`, braces, `@` blocks and Kotlin values in `<style>`), Kotlin, CSS, shell, YAML, JSON and TOML.
  * Anything else is only escaped. It reads tokens, not a grammar, so a construct it misreads keeps its text and only loses its colors.
  *
- * The classes: `k` keyword, `s` string, `e` escape, `c` comment, `n` number, `t` tag or selector, `a` attribute or key, `f` declared function or command,
- * `l` call, `y` type or component, `b` Lithe block, `p` braces of an expression, `o` operator or punctuation, `v` CSS property, `m` annotation, `r` variable,
- * `i` the `it` of a lambda, `g` named argument, `x` constant, and `u` an indent guide, see [indentGuides].
+ * The classes: `k` keyword, `s` string, `e` escape or CSS color, `c` comment, `n` number or CSS value, `t` tag, `h` CSS class, `a` attribute, key or CSS
+ * pseudo-class, `f` declared function or command, `l` call, `y` type, component or CSS custom property, `b` Lithe block, `p` braces of an expression,
+ * `o` operator or punctuation, `v` CSS property, `m` annotation or CSS id, `r` variable, `i` the `it` of a lambda, `g` named argument, `x` constant, and
+ * `u` an indent guide, see [indentGuides]. CSS takes the colors of the Material Darker scheme of IntelliJ IDEA.
+ *
+ * With [links], the blocks, keywords and calls of the Lithe API that [DOC_LINKS] names link to their page of the documentation. The playground turns them
+ * off, since its text has to line up with the editor under it.
  */
-fun highlight(code: String, language: String, guides: Boolean = true): String =
-	Highlighter(code.replace("\r\n", "\n")).render(language).let { if (guides) indentGuides(it) else it }
+fun highlight(code: String, language: String, guides: Boolean = true, links: Boolean = true): String =
+	Highlighter(code.replace("\r\n", "\n"), links).render(language).let { if (guides) indentGuides(it) else it }
+
+private const val CONTROL_FLOW = "/docs/components/control-flow"
+private const val STATE = "/docs/components/state"
+
+/** The Lithe names that link to the section of the documentation that explains them. */
+private val DOC_LINKS = mapOf(
+	"@if" to "$CONTROL_FLOW#if-and-else",
+	"@else" to "$CONTROL_FLOW#if-and-else",
+	"@for" to "$CONTROL_FLOW#lists",
+	"@when" to "$CONTROL_FLOW#when",
+	"@key" to "$CONTROL_FLOW#key",
+	"@val" to "$CONTROL_FLOW#local-values",
+	"@fun" to "$CONTROL_FLOW#local-markup",
+	"@await" to "/docs/components/async#loading-values",
+	"@pending" to "/docs/components/async#loading-values",
+	"@try" to "/docs/components/async#error-boundaries",
+	"@catch" to "/docs/components/async#error-boundaries",
+	"@html" to "/docs/components/markup#raw-html",
+	"state" to "$STATE#state",
+	"derived" to "$STATE#derived-values",
+	"mount" to "$STATE#effects",
+	"effect" to "$STATE#effects",
+	"untracked" to "$STATE#effects",
+	"onDispose" to "$STATE#effects",
+	"prop" to "/docs/components/files#props",
+)
+
+/** The kinds of token that [DOC_LINKS] looks up: a block, a call and a keyword. */
+private const val LINKED_KINDS = "blk"
 
 /**
  * Wraps each nested indent unit of [html] in `t-u`, which draws a guide like IntelliJ IDEA: the first level stays bare. A file indented by two spaces has a
@@ -28,7 +61,7 @@ private fun indentGuides(html: String): String {
 
 private val TWO_SPACE_LINE = Regex("^ {2}\\S", RegexOption.MULTILINE)
 
-private class Highlighter(val code: String) {
+private class Highlighter(val code: String, val links: Boolean) {
 	private val out = StringBuilder()
 	private var at = 0
 
@@ -48,6 +81,8 @@ private class Highlighter(val code: String) {
 
 	private fun span(kind: Char?, text: String) {
 		if (text.isEmpty()) return
+		val url = if (links && kind != null && kind in LINKED_KINDS) DOC_LINKS[text] else null
+		if (url != null) out.append("<a class=\"t-doc\" href=\"").append(url).append("\">")
 		if (kind != null) out.append("<span class=\"t-").append(kind).append("\">")
 		for (char in text) when (char) {
 			'&' -> out.append("&amp;")
@@ -56,6 +91,7 @@ private class Highlighter(val code: String) {
 			else -> out.append(char)
 		}
 		if (kind != null) out.append("</span>")
+		if (url != null) out.append("</a>")
 	}
 
 	/** Writes the code from [at] to [end] as [kind] and moves there. */
@@ -272,7 +308,8 @@ private class Highlighter(val code: String) {
 		while (at < end) {
 			val char = code[at]
 			when {
-				char.isWhitespace() || char == '{' || char == '}' || char == ';' -> take(null, at + 1)
+				char.isWhitespace() -> take(null, at + 1)
+				char == '{' || char == '}' || char == ';' -> take('o', at + 1)
 				code.startsWith("/*", at) -> take('c', (endOf(code.indexOf("*/", at), end - 2) + 2).coerceAtMost(end))
 				else -> {
 					val stop = statementEnd(end)
@@ -296,10 +333,11 @@ private class Highlighter(val code: String) {
 		return end
 	}
 
-	/** A selector, or the prelude of an at-rule, up to its `{`: selectors in `t`, what parentheses hold as values. */
+	/** A selector, or the prelude of an at-rule, up to its `{`. */
 	private fun prelude(stop: Int) {
-		val rule = code[at] == '@'
-		if (rule) take('k', at + match(WORD_AT)!!.length)
+		if (code[at] != '@') return selector(stop)
+		val rule = match(WORD_AT)!!
+		take('k', at + rule.length)
 		var depth = 0
 		while (at < stop) {
 			val char = code[at]
@@ -308,20 +346,71 @@ private class Highlighter(val code: String) {
 				char == '$' && match(TEMPLATE_NAME) != null -> take('r', at + match(TEMPLATE_NAME)!!.length)
 				char == '(' || char == ')' -> {
 					depth += if (char == '(') 1 else -1
-					take(null, at + 1)
+					take('o', at + 1)
 				}
-				(rule || depth > 0) && char.isDigit() -> take('n', at + match(CSS_NUMBER)!!.length)
-				else -> take(if (rule || depth > 0) null else 't', endOf(code.indexOfAny(charArrayOf('$', '(', ')'), at + 1), stop).coerceAtMost(stop))
+				char.isDigit() -> take('n', at + match(CSS_NUMBER)!!.length)
+				char.isLetter() || char == '-' && match(CSS_WORD) != null -> {
+					/** A media feature in parentheses reads like a property, the name of `@keyframes` like a type, the rest like keywords. */
+					val kind = if (depth > 0) 'v' else if (rule == "@keyframes") 'y' else 'k'
+					take(kind, at + match(CSS_WORD)!!.length)
+				}
+				char in "<>=:," -> take('o', at + 1)
+				else -> take(null, at + 1)
 			}
 		}
 	}
 
-	/** `property: value`, up to [stop]. */
+	/**
+	 * A selector, colored like the Material Darker scheme of IntelliJ IDEA: tags in `t`, classes in `h`, ids in `m`, pseudo-classes, pseudo-elements and
+	 * attribute names in `a`, combinators in `o`. What `:is()`, `:not()`, `:global()` and the like hold is a selector again, `:nth-child()` keeps its numbers.
+	 */
+	private fun selector(stop: Int) {
+		while (at < stop) {
+			val char = code[at]
+			val next = code.getOrNull(at + 1)
+			when {
+				code.startsWith("\${", at) -> embedded(1)
+				char == '$' && match(TEMPLATE_NAME) != null -> take('r', at + match(TEMPLATE_NAME)!!.length)
+				(char == '.' || char == '#') && next != null && (next.isLetter() || next == '-' || next == '_') ->
+					take(if (char == '.') 'h' else 'm', at + 1 + cssWord(at + 1))
+				char == ':' -> {
+					val colons = if (next == ':') 2 else 1
+					take('a', at + colons + cssWord(at + colons))
+					if (code.getOrNull(at) == '(') {
+						val close = closing(at, '(', ')').coerceAtMost(stop)
+						take('o', at + 1)
+						selector(close - 1)
+						take('o', close)
+					}
+				}
+				char == '[' -> {
+					val close = endOf(code.indexOf(']', at), stop - 1).coerceAtMost(stop - 1)
+					take('o', at + 1)
+					take('a', at + cssWord(at))
+					while (at < close) when (code[at]) {
+						'"', '\'' -> take('s', (endOf(code.indexOf(code[at], at + 1), close - 1) + 1).coerceAtMost(close))
+						'=', '~', '|', '^', '$', '*' -> take('o', at + 1)
+						else -> take('s', at + 1)
+					}
+					take('o', close + 1)
+				}
+				char.isDigit() -> take('n', at + match(CSS_NUMBER)!!.length)
+				char.isLetter() || char == '-' || char == '_' -> take('t', at + cssWord(at).coerceAtLeast(1))
+				char in ">+~,*&|" -> take('o', at + 1)
+				else -> take(null, at + 1)
+			}
+		}
+	}
+
+	/** The length of the CSS word at [from], 0 when there is none. */
+	private fun cssWord(from: Int): Int = CSS_WORD.matchAt(code, from)?.value?.length ?: 0
+
+	/** `property: value`, up to [stop]: keywords and numbers of the value in `n`, colors in `e`, custom properties in `y`, as Material Darker has them. */
 	private fun declaration(stop: Int) {
 		val colon = code.indexOf(':', at).takeIf { it in at..<stop }
 		if (colon != null) {
 			take('v', colon)
-			take(null, colon + 1)
+			take('o', colon + 1)
 		}
 		while (at < stop) {
 			val char = code[at]
@@ -329,13 +418,14 @@ private class Highlighter(val code: String) {
 				code.startsWith("\${", at) -> embedded(1)
 				char == '$' && match(TEMPLATE_NAME) != null -> take('r', at + match(TEMPLATE_NAME)!!.length)
 				char == '"' || char == '\'' -> take('s', (endOf(code.indexOf(char, at + 1), stop - 1) + 1).coerceAtMost(stop))
-				char == '#' && match(HEX) != null -> take('n', at + match(HEX)!!.length)
+				char == '#' && match(HEX) != null -> take('e', at + match(HEX)!!.length)
 				char.isDigit() || (char == '.' || char == '-') && code.getOrNull(at + 1)?.isDigit() == true -> take('n', at + match(CSS_NUMBER)!!.length)
-				char == '!' -> take('k', at + (match(IMPORTANT)?.length ?: 1))
+				char == '!' -> take('n', at + (match(IMPORTANT)?.length ?: 1))
 				char.isLetter() || char == '-' && match(CSS_WORD) != null -> {
 					val word = match(CSS_WORD)!!
-					take(if (code.getOrNull(at + word.length) == '(') 'f' else null, at + word.length)
+					take(if (code.getOrNull(at + word.length) == '(') 'f' else if (word.startsWith("--")) 'y' else 'n', at + word.length)
 				}
+				char in ",/()" -> take('o', at + 1)
 				else -> take(null, at + 1)
 			}
 		}

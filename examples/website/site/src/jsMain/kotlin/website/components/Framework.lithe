@@ -1,0 +1,31 @@
+<script kotlin>
+	/** The name of a build the figures compare, with its mark when it has one: the site's own for Lithe, the brand's for the others. */
+	prop val name: String
+</script>
+
+<span class="framework">
+	@if (name == "Lithe") {
+		<span class="mark"><Logo /></span>
+	} @else if (name in setOf("Svelte", "Solid", "Compose")) {
+		<span class="mark"><Brand name={name.lowercase()} /></span>
+	}
+	{name}
+</span>
+
+<style>
+	.framework {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45em;
+	}
+
+	.mark {
+		display: inline-flex;
+		color: var(--ink-muted);
+	}
+
+	.mark :global(.logo) {
+		width: 1em;
+		height: 1em;
+	}
+</style>

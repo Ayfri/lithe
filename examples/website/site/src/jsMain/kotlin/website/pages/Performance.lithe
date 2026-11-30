@@ -3,7 +3,6 @@
 	import website.components.Bars
 	import website.components.FigureTableView
 	import website.components.clientSize
-	import website.components.number
 	import website.components.pageLoad
 	import website.components.table
 	import website.model.Figures
@@ -16,6 +15,8 @@
 <head>
 	<title>Performance - Lithe</title>
 	<meta name="description" content="What a Lithe client weighs and how fast it hydrates, against Svelte, Solid and a Compose runtime, with the method behind each figure.">
+	<meta property="og:title" content="Lithe performance, measured">
+	<meta property="og:description" content="What a Lithe client weighs and how fast it hydrates, against Svelte, Solid and a Compose runtime, with the method behind each figure.">
 </head>
 
 <section class="page">
@@ -70,36 +71,11 @@
 				<div class="text">
 					<h2>Table operations</h2>
 					<p>
-						The operations of js-framework-benchmark on a table pre-rendered with 1,000 rows, against the same page written with Svelte, Solid and Compose. A
-						shorter bar is less time, or less memory for the heap, and the one ahead on each row is marked.
+						The operations of js-framework-benchmark on a table pre-rendered with 1,000 rows, against the same page written with Svelte, Solid and Compose. Less is
+						better on every row, time or memory for the heap, and the best value of each row has a dot.
 					</p>
 				</div>
-				<table class="duel">
-					<thead>
-						<tr>
-							@for (column in operations.columns, key = column) {
-								<th>{column}</th>
-							}
-						</tr>
-					</thead>
-					<tbody>
-						@for (row in operations.rows, key = row.first()) {
-							@val values = row.drop(1).map { number(it) }
-							@val longest = maxOf(values.max(), 0.001)
-							@val least = values.min()
-							@val unique = values.count { it == least } == 1
-							<tr>
-								<th scope="row">{row.first()}</th>
-								@for (cell in row.drop(1).withIndex(), key = cell.index) {
-									<td class={"ahead" on (unique && values[cell.index] == least)}>
-										<span class={"bar", "ours" on (cell.index == 0)} style={"width" to "${values[cell.index] / longest * 100}%"}></span>
-										<span class="figure">{cell.value}</span>
-									</td>
-								}
-							</tr>
-						}
-					</tbody>
-				</table>
+				<FigureTableView table={operations} titled={false} bars={false} />
 			</section>
 		}
 
@@ -182,53 +158,6 @@
 	.choice input {
 		position: absolute;
 		opacity: 0;
-	}
-
-	.duel {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 0.92rem;
-	}
-
-	.duel th,
-	.duel td {
-		padding: 0.45rem 0.6rem;
-		border-bottom: 1px solid var(--rule);
-		text-align: left;
-	}
-
-	.duel td {
-		width: 36%;
-		position: relative;
-	}
-
-	.bar {
-		display: block;
-		height: 0.7rem;
-		border-radius: 3px;
-		background: var(--rule-strong);
-	}
-
-	.bar.ours {
-		background: var(--accent);
-	}
-
-	.figure {
-		display: block;
-		margin-top: 0.2rem;
-		font: 0.8rem var(--mono);
-		color: var(--ink-muted);
-	}
-
-	.ahead .figure {
-		color: var(--ink);
-		font-weight: 600;
-	}
-
-	.ahead .figure::after {
-		content: " ahead";
-		font-weight: 400;
-		color: var(--good);
 	}
 
 	.tables {

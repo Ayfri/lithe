@@ -10,6 +10,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class DocPage(val path: String, val title: String, val group: String) {
 	val href get() = "/docs/$path"
+
+	/** The raw Markdown of the page, a file of the site that `docsMarkdown` of `build.gradle.kts` writes: `/docs/index.md` for the introduction. */
+	val markdown get() = "/docs/${path.ifEmpty { "index" }}.md"
 	val file get() = if (path.isEmpty()) "index.md" else path.split('-').reduce { name, word -> name + word.replaceFirstChar { it.uppercase() } } + ".md"
 }
 

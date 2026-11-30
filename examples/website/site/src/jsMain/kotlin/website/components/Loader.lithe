@@ -1,0 +1,28 @@
+<script kotlin>
+	prop val label: String
+</script>
+
+<p class="loader" role="status">
+	<Logo hopping={true} />
+	<span>{label}</span>
+</p>
+
+<style>
+	.loader {
+		display: flex;
+		align-items: center;
+		gap: 0.8rem;
+		margin: 0;
+		padding: 0.8rem 0;
+		color: var(--ink-muted);
+		font: 0.8rem var(--mono);
+	}
+
+	/* The cube jumps above the mark, so the mark keeps room over it. */
+	.loader :global(svg) {
+		width: 30px;
+		height: 30px;
+		margin-top: 12px;
+		flex: none;
+	}
+</style>

@@ -12,6 +12,8 @@
 	import website.buildSource
 	import website.compileSource
 	import website.components.Code
+	import website.components.Icon
+	import website.components.Loader
 	import website.highlight.highlight
 	import website.launch
 	import website.model.BuildResponse
@@ -58,7 +60,7 @@
 	var restored = false
 
 	/** The trailing line break keeps the last line of the `pre` as tall as the one of the text area. */
-	val highlighted by derived { highlight(source + "\n", "html", guides = false) }
+	val highlighted by derived { highlight(source + "\n", "html", guides = false, links = false) }
 	val lineCount by derived { source.count { it == '\n' } + 1 }
 	val line by derived { source.substring(0, caret.coerceAtMost(source.length)).count { it == '\n' } + 1 }
 	val column by derived { caret - source.lastIndexOf('\n', caret - 1) }
@@ -245,7 +247,7 @@
 	<meta name="description" content="Write a .lithe component, run it in the browser and read the Kotlin, the JavaScript, the HTML and the CSS the Lithe and Kotlin compilers write for it.">
 </head>
 
-<section class="playground">
+<section>
 	<div class={"ide", "focus" on focus, "dragging" on dragging} style={"--split" to "${split * 100}%"}>
 		<header class="titlebar">
 			<div class="group">
@@ -261,7 +263,7 @@
 				</select>
 				@if (edited && preset.isNotEmpty()) {
 					<span class="dot" title="Edited"></span>
-					<button type="button" class="tool" title="Go back to the example" @click={choose(preset)}>Reset</button>
+					<button type="button" class="tool" title="Go back to the example" @click={choose(preset)}><Icon name="rotate-ccw" /> Reset</button>
 				}
 			</div>
 			<div class="group">
@@ -276,10 +278,11 @@
 				<button type="button" class={"tool", "on" on live} role="switch" aria-checked={live} @click={live = !live}
 					title={if (live) "Live: the file builds once you stop typing" else "Manual: only Run builds"}>Live</button>
 				<span class="separator" aria-hidden="true"></span>
-				<button type="button" class="tool" title="Copy a link to this file" @click={share()}>{if (shared) "Link copied" else "Share"}</button>
-				<a class="tool" href={download} download="App.lithe" title="Download the file">Download</a>
+				<button type="button" class="tool" title="Copy a link to this file" @click={share()}><Icon name="share-2" /> {if (shared) "Link copied" else "Share"}</button>
+				<a class="tool" href={download} download="App.lithe" title="Download the file"><Icon name="download" /> Download</a>
 				<button type="button" class={"tool", "on" on focus} aria-pressed={focus} title={if (focus) "Leave focus mode (Escape)" else "Focus mode"}
-					@click={focus = !focus}>{if (focus) "Exit" else "Focus"}</button>
+					@click={focus = !focus}><Icon name={if (focus) "minimize-2" else "maximize-2"} /> {if (focus) "Exit" else "Focus"}</button>
+				<button type="button" class="tool" popovertarget="about" title="How the playground runs"><Icon name="info" /> About</button>
 			</div>
 		</header>
 
@@ -315,7 +318,7 @@
 							@if (page == null) {
 								<div class="empty">
 									@if (building) {
-										<p><span class="spinner" aria-hidden="true"></span> The server compiles the Kotlin and links it with the runtime.</p>
+										<Loader label="Compiling and linking on the server" />
 									} @else if (built?.second?.script == null && built != null) {
 										<p>The build failed, the problems are listed below.</p>
 									} @else {
@@ -404,34 +407,19 @@
 		</footer>
 	</div>
 
-	<div class="about">
-		<p>
-			The Lithe compiler of this site's server turns the file into the Kotlin of the browser, the Kotlin of static rendering and the scoped CSS as you
-			type, and lists what is wrong with the markup, the script and the style. <strong>Run</strong> also compiles that Kotlin with the Kotlin compiler,
-			whose type errors show in the problems, links it with the Lithe runtime into one JavaScript module, and runs it in a sandboxed frame: the preview,
-			its console, the HTML it builds and the JavaScript itself.
-		</p>
-		<p>
-			The file is the only one of its project: it can use the runtime and the browser, not other components or the API routes of this site. The page a
-			static build writes isn't shown, because rendering it runs the code of the file on the server, which isn't safe for code anyone can write: the
-			HTML tab is what the browser builds instead.
-		</p>
+	<div id="about" class="about" popover>
+		<p>The file compiles on this site's server as you type. <strong>Run</strong> also builds it with Kotlin/JS and runs it in a sandboxed frame.</p>
+		<p>It stands alone: the runtime and the browser are there, other components and this site's API aren't. The HTML tab is what the browser builds,
+			since a server render would run anyone's code there.</p>
 	</div>
 </section>
 
 <style>
-	.playground {
-		max-width: 1700px;
-		margin: 0 auto;
-		padding: 1.2rem 1rem 2.5rem;
-	}
-
+	/* The editor fills the window under the site header, edge to edge like an IDE. */
 	.ide {
 		display: grid;
 		grid-template-rows: auto minmax(0, 1fr) auto auto;
-		height: max(34rem, calc(100dvh - 7rem));
-		border: 1px solid var(--code-rule);
-		border-radius: var(--radius);
+		height: max(34rem, calc(100dvh - 3.6rem - 1px));
 		background: var(--code-paper);
 		color: var(--code-ink);
 		color-scheme: dark;
@@ -510,7 +498,7 @@
 	.run {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.35rem;
+		gap: 0.4rem;
 		padding: 0.28rem 0.65rem;
 		border: 1px solid var(--code-rule);
 		border-radius: 6px;
@@ -532,8 +520,8 @@
 
 	.run {
 		border-color: transparent;
-		background: var(--accent);
-		color: var(--on-accent);
+		background: var(--grad);
+		color: var(--on-grad);
 		font-weight: 600;
 	}
 
@@ -547,10 +535,14 @@
 		height: 0.85rem;
 	}
 
+	/* The key hint sits on the filled Run button, so it takes the button's color instead of the muted outline of the site's keys. */
 	kbd {
+		min-width: 0;
 		padding: 0 0.3rem;
+		border: 0;
 		border-radius: 4px;
 		background: rgb(0 0 0 / 0.18);
+		color: inherit;
 		font: 0.72rem var(--mono);
 	}
 
@@ -873,10 +865,18 @@
 		margin-left: auto;
 	}
 
+	/* A popover under the title bar, which the About button opens and any click outside closes. */
 	.about {
-		max-width: 60rem;
-		margin: 1.5rem auto 0;
-		color: var(--ink-muted);
+		inset: 4.2rem 1rem auto auto;
+		width: min(26rem, calc(100vw - 2rem));
+		margin: 0;
+		padding: 0.4rem 1rem;
+		border: 1px solid var(--code-rule);
+		border-radius: var(--radius);
+		background: var(--code-raised);
+		color: var(--code-ink);
+		font-size: 0.86rem;
+		box-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.5);
 	}
 
 	@media (width < 900px) {

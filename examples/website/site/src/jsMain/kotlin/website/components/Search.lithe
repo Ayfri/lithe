@@ -45,6 +45,7 @@
 </script>
 
 <div class="search" role="search">
+	<Icon name="search" />
 	<input type="search" placeholder="Search the docs" aria-label="Search the documentation" autocomplete="off" spellcheck="false"
 		value={::query} @ref={input} @focus={open = true} @blur={open = false} @keydown={::navigate}>
 	<kbd aria-hidden="true">Ctrl K</kbd>
@@ -71,9 +72,19 @@
 		position: relative;
 	}
 
+	.search :global(.icon-host) {
+		position: absolute;
+		top: 50%;
+		left: 0.75rem;
+		translate: 0 -50%;
+		color: var(--ink-muted);
+		font-size: 0.9rem;
+		pointer-events: none;
+	}
+
 	input {
 		width: 15rem;
-		padding: 0.42rem 4rem 0.42rem 0.8rem;
+		padding: 0.42rem 4rem 0.42rem 2.2rem;
 		border: 1px solid var(--rule);
 		border-radius: 999px;
 		background: var(--paper-raised);
