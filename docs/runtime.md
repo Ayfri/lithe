@@ -244,7 +244,8 @@ content. A site with a page per route, rendered at build time, is a [Kobweb](#ko
 - `matchRoute(pattern, path)` gives the values of the `:name` segments of a pattern, or null when the path isn't one of its URLs. A `*` as the last segment takes
   the rest as `*`. Trailing slashes count for nothing, and a captured value is decoded.
 - `navigate(to, replace, state)` moves to a path from a handler. `state` is kept with the entry of the history and copied by the browser with
-  `structuredClone`, so it holds what that holds (numbers, texts, lists, `Date`s, `Map`s) and no function or Kotlin object. `navigationState()` reads it back.
+  `structuredClone`: a `String`, a `Boolean`, an `Int` or a `Double` come back as they were, and a Kotlin class, list or function doesn't, since the copy keeps
+  the fields and not the type. `navigationState<Int>()` reads it back.
 - The links of the page need no code: the [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API) turns every same-origin link, back and
   forward into a move that keeps the page loaded. A link to a file (a name with an extension), a download, a form, a reload and a move to a hash are left to the
   browser. Where the browser lacks the API, a link loads its page as usual, which the host has to answer with the page of the app for every route. The dev

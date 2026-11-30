@@ -5,6 +5,23 @@ import io.github.ayfri.lithe.State
 import io.github.ayfri.lithe.afterRender
 import io.github.ayfri.lithe.onDispose
 import io.github.ayfri.lithe.state
+import js.objects.unsafeJso
+import web.events.Event
+import web.events.EventHandler
+import web.events.EventType
+import web.events.addEventHandler
+import web.location.Location
+import web.navigation.NavigateEvent
+import web.navigation.NavigationCurrentEntryChangeEvent
+import web.navigation.NavigationHistoryBehavior
+import web.navigation.NavigationNavigateOptions
+import web.navigation.NavigationType
+import web.navigation.CURRENT_ENTRY_CHANGE
+import web.navigation.NAVIGATE
+import web.navigation.navigation
+import web.navigation.push
+import web.navigation.reload
+import web.navigation.replace
 import web.window.Window
 import web.window.window
 
@@ -20,35 +37,35 @@ interface RouteSource {
 	fun go(to: String, replace: Boolean)
 }
 
+/** Whether the browser has the Navigation API. `typeof` doesn't throw for a global that doesn't exist. */
+private fun hasNavigation() = jsTypeOf(navigation) != "undefined"
+
 /**
  * The routes of the browser: the path of the URL, followed through the Navigation API, which turns the links of the page into moves that keep it loaded.
  * Where the browser lacks it, a link loads its page as usual, so the host has to answer every route with the page of the app. A link to a file (a name
  * with an extension), a download, a form, a reload and a move to a hash are left to the browser.
  */
 object BrowserRoute : RouteSource {
-	private val navigation: dynamic get() = window.asDynamic().navigation
-
-	override fun path(): String = window.asDynamic().location.pathname.unsafeCast<String>()
+	override fun path(): String = window.location.pathname
 
 	override fun listen(change: () -> Unit): () -> Unit {
-		val navigation = navigation
-		if (navigation == undefined) return {}
-		val intercept: (dynamic) -> Unit = { event ->
-			if (event.canIntercept == true && event.hashChange != true && event.downloadRequest == null && event.formData == null &&
-				event.navigationType != "reload" && !isFile(event.destination.url.unsafeCast<String>())
+		if (!hasNavigation()) return {}
+		val intercept = navigation.addEventHandler(NavigateEvent.NAVIGATE, handler<NavigateEvent> { event ->
+			if (event.canIntercept && !event.hashChange && event.downloadRequest == null && event.formData == null && event.navigationType != NavigationType.reload &&
+				!isFile(event.destination.url)
 			) event.intercept()
+		})
+		val moved = navigation.addEventHandler(NavigationCurrentEntryChangeEvent.CURRENT_ENTRY_CHANGE, handler<NavigationCurrentEntryChangeEvent> { change() })
+		return {
+			intercept()
+			moved()
 		}
-		val moved: (dynamic) -> Unit = { change() }
-		/** One `abort()` removes both listeners. */
-		val controller = js("new AbortController()")
-		val options = js("({})")
-		options.signal = controller.signal
-		navigation.addEventListener("navigate", intercept, options)
-		navigation.addEventListener("currententrychange", moved, options)
-		return { controller.abort() }
 	}
 
 	override fun go(to: String, replace: Boolean) = navigate(to, replace)
+
+	/** The wrapper types a handler by the targets of its event, which the Navigation API has no use for. */
+	private fun <E : Event> handler(listener: (E) -> Unit) = listener.unsafeCast<EventHandler<E, web.navigation.Navigation, web.navigation.Navigation>>()
 
 	/** Whether the last segment of the path of [url] has an extension. */
 	private fun isFile(url: String): Boolean {
@@ -77,21 +94,20 @@ fun Window.route(source: RouteSource = BrowserRoute): State<String> {
 
 /**
  * Moves to [to], keeping the page loaded where the browser has the Navigation API, and loading it otherwise. [state] is kept with the entry of the history,
- * the browser copies it with `structuredClone`, so it holds what that holds (numbers, texts, lists, `Date`s) and no function or Kotlin object. Read it back
- * with [navigationState].
+ * the browser copies it with `structuredClone`: a `String`, a `Boolean`, an `Int` or a `Double` come back as they were, and a Kotlin class, list or function
+ * doesn't, since the copy keeps the fields and not the type. Read it back with [navigationState].
  */
-fun navigate(to: String, replace: Boolean = false, state: dynamic = undefined) {
-	val navigation = window.asDynamic().navigation
-	if (navigation == undefined) {
-		val location = window.asDynamic().location
+fun navigate(to: String, replace: Boolean = false, state: Any? = null) {
+	if (!hasNavigation()) {
+		val location: Location = window.location
 		if (replace) location.replace(to) else location.assign(to)
 		return
 	}
-	val options = js("({})")
-	options.history = if (replace) "replace" else "push"
-	options.state = state
-	navigation.navigate(to, options)
+	navigation.navigate(to, unsafeJso<NavigationNavigateOptions> {
+		history = if (replace) NavigationHistoryBehavior.replace else NavigationHistoryBehavior.push
+		this.state = state.unsafeCast<JsAny?>()
+	})
 }
 
-/** The state the current entry of the history was given by [navigate], a copy of it, or null when it has none. */
-fun <T> navigationState(): T? = window.asDynamic().navigation?.currentEntry?.getState()?.unsafeCast<T>()
+/** The state the current entry of the history was given by [navigate], a copy of it, or null when it has none: `navigationState<Int>()`. */
+fun <T> navigationState(): T? = if (hasNavigation()) navigation.currentEntry?.getState().unsafeCast<T?>() else null

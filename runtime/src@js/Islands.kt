@@ -1,5 +1,11 @@
 package io.github.ayfri.lithe
 
+import js.json.parse
+import js.json.stringify
+import js.objects.Object
+import js.objects.PropertyKey
+import js.objects.ReadonlyRecord
+import js.objects.get
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import web.dom.document
@@ -20,12 +26,14 @@ class IslandRegistry internal constructor() {
  * The props the server wrote in the marker of an island, as the JSON it parsed. Each one is an accessor, or null when the parent gave none and the
  * default of the component applies.
  */
-class IslandData internal constructor(private val data: dynamic) {
+class IslandData internal constructor(private val data: ReadonlyRecord<JsString, JsAny?>) {
+	/** Whether the parent gave the prop [name], a prop that is `null` is there all the same. */
+	private fun has(name: String) = Object.hasOwn(data, name.toJsString().unsafeCast<PropertyKey>())
+
 	/** A prop of a type JSON holds as it is, a `String`, a number or a `Boolean`, which needs no serializer, so none of them reaches the client. */
 	fun <T> plain(name: String): (() -> T)? {
-		val value = data[name]
-		if (value === undefined) return null
-		val read = value.unsafeCast<T>()
+		if (!has(name)) return null
+		val read = data[name].unsafeCast<T>()
 		return { read }
 	}
 
@@ -33,18 +41,16 @@ class IslandData internal constructor(private val data: dynamic) {
 
 	/** A `List` of such a type, which JSON holds as an array. */
 	fun <T> plainList(name: String): (() -> List<T>)? {
-		val value = data[name]
-		if (value === undefined) return null
-		val read = value.unsafeCast<Array<T>>().asList()
+		if (!has(name)) return null
+		val read = data[name].unsafeCast<Array<T>>().asList()
 		return { read }
 	}
 
 	fun <T> plainListRequired(name: String): () -> List<T> = plainList<T>(name) ?: error("The island has no prop `$name`.")
 
 	fun <T> prop(name: String, serializer: KSerializer<T>): (() -> T)? {
-		val value = data[name]
-		if (value === undefined) return null
-		val read = Json.decodeFromString(serializer, JSON.stringify(value))
+		if (!has(name)) return null
+		val read = Json.decodeFromString(serializer, stringify(data[name]))
 		return { read }
 	}
 
@@ -95,7 +101,7 @@ private fun hydrateIsland(start: DomComment, registry: IslandRegistry) {
 	var end = start.nextSibling
 	while (end != null && !(end is DomComment && end.data == END)) end = end.nextSibling
 	check(end != null) { "The island `$name` has no end mark." }
-	val props = IslandData(JSON.parse<dynamic>(start.data.substring(separator + 1)))
+	val props = IslandData(parse(start.data.substring(separator + 1)))
 	val ui = DomUi(start, end)
 	building { Scope().run { content(ui, props) } }
 	ui.finishHydration()

@@ -9,7 +9,7 @@
 
 	/** The state a move was given comes back with its entry. */
 	effect {
-		if (path == "/state") restored = navigationState<dynamic>()?.count
+		if (path == "/state") restored = navigationState<Int>() ?: 0
 	}
 </script>
 
@@ -17,7 +17,7 @@
 	<a id="home" href="/">Home</a>
 	<a id="post" href="/blog/hello%20you">Post</a>
 	<button id="write" type="button" @click={path = "/blog/written"}>Write</button>
-	<button id="state" type="button" @click={navigate("/state", state = js("({count: 2})"))}>State</button>
+	<button id="state" type="button" @click={navigate("/state", state = 2)}>State</button>
 </nav>
 <p id="path">{path}</p>
 @if (val post = matchRoute("/blog/:slug", path)) {
