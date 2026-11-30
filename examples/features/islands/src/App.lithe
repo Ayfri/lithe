@@ -14,5 +14,5 @@
 </ul>
 <Counter id="first" label="Clicks" start={2} />
 <Counter id="second" />
-<Quote {reviews} featured={reviews.first()} />
+<Quote {reviews} featured={reviews.first()} counts={mapOf("a" to 1, "b" to 2)} />
 <footer>Static footer</footer>

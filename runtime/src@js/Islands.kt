@@ -1,13 +1,11 @@
 package io.github.ayfri.lithe
 
 import js.json.parse
-import js.json.stringify
 import js.objects.Object
 import js.objects.PropertyKey
 import js.objects.ReadonlyRecord
 import js.objects.get
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.json.Json
 import web.dom.document
 import web.dom.Comment as DomComment
 import web.dom.Node
@@ -50,7 +48,7 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 
 	fun <T> prop(name: String, serializer: KSerializer<T>): (() -> T)? {
 		if (!has(name)) return null
-		val read = Json.decodeFromString(serializer, stringify(data[name]))
+		val read = serializer.deserialize(IslandDecoder(data[name]))
 		return { read }
 	}
 

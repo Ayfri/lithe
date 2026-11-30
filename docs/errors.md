@@ -247,6 +247,7 @@ The page is rendered on the JVM, which has no browser.
 | Serialization compiler plugin not found: `jar`. Build `app` once with the toolchain so it downloads the plugin. | A module that enables `serialization` was never built. |
 | The prop `name` of `Component` holds a function or content, which a server component can't give to the browser: the component that gives it has to run in the browser too (it needs a state or an event), or give plain data. | A component rendered at build time hands a function to an [island](development.md#static-pages-and-islands), through a variable that the compiler can't see is one. |
 | The page holds the island `name`, which the client doesn't know. | The page was written by another build than the client it loads. |
+| The props of an island can't be of a sealed or open class: `Class`. | A prop of an island has a type that needs a class discriminator to be read. |
 | Downloading `url` failed with status `code` | esbuild can't be downloaded. |
 | `url` doesn't match the checksum of esbuild `version` | The download is corrupt or tampered with. |
 | No `file` in the archive | The esbuild package doesn't hold the binary. |

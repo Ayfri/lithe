@@ -22,8 +22,13 @@ class IslandsTest : ExampleTest("examples/features/islands") {
 		/** A list of classes, text that could end the comment that holds it included, and a nullable class. */
 		assertEquals("Ana gave 5", text(".review"))
 		assertEquals("Featured: Ana", text(".featured"))
+		/** An enum, a `Long` that a JavaScript number can't hold exactly, a list inside a class and a map. */
+		assertEquals("High 9000000001 fast+kind", text(".detail"))
+		assertEquals("a=1,b=2", text(".counts"))
 		click("#quote button")
 		assertEquals("Bo --> <b> gave 4", text(".review"))
+		/** What the server left out because it is the default comes back as the default. */
+		assertEquals("Low 0 ", text(".detail"))
 	}
 
 	@Test
