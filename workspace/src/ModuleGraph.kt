@@ -4,10 +4,18 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.extension
 
-/** A project module as the builds see it: its sources and the sibling modules it lists by relative path under `dependencies:`. */
+/**
+ * A project module as the builds see it: its sources and the sibling modules it lists by relative path under `dependencies:`. A Gradle project is one too,
+ * for the language server, with the `.lithe` files the Gradle plugin compiles: the builds of Lithe only take modules of the toolchain.
+ */
 class KotlinModule(val dir: Path, val dependencies: List<KotlinModule>) {
 	val name = dir.fileName.toString()
-	private val yaml = Files.readString(dir.resolve("module.yaml"))
+
+	val gradle = !Files.isRegularFile(dir.resolve("module.yaml"))
+	private val yaml = if (gradle) "" else Files.readString(dir.resolve("module.yaml"))
+
+	/** Where the `.lithe` files are, whose path below gives their package: `src`, or `src/jsMain/kotlin` in a Gradle project. */
+	val litheRoot: Path = dir.resolve(if (gradle) "src/jsMain/kotlin" else "src")
 
 	/** A `kmp/` product keeps its shared code in `src` and platform code in `src@js` or `src@jvm`, any other product compiles `src` and `src@js` as one. */
 	private val multiplatform = "kmp/" in yaml
@@ -17,10 +25,13 @@ class KotlinModule(val dir: Path, val dependencies: List<KotlinModule>) {
 	val serialization = SERIALIZATION.containsMatchIn(yaml)
 
 	/** The module file and the templates it applies. */
-	val settings: List<Path> = dir.resolve("module.yaml").let { file -> listOf(file) + relativeEntries(file, APPLY_KEY).map { dir.resolve(it).normalize() } }
+	val settings: List<Path> = if (gradle) emptyList()
+	else dir.resolve("module.yaml").let { file -> listOf(file) + relativeEntries(file, APPLY_KEY).map { dir.resolve(it).normalize() } }
 
 	/** Listed on every access: files are added and removed while the server runs. */
-	fun sources(platform: String) = kotlinFiles(dir.resolve("src")) + kotlinFiles(dir.resolve("src@$platform"))
+	fun sources(platform: String) =
+		if (gradle) kotlinFiles(dir.resolve("src/commonMain/kotlin")) + kotlinFiles(dir.resolve("src/${platform}Main/kotlin"))
+		else kotlinFiles(dir.resolve("src")) + kotlinFiles(dir.resolve("src@$platform"))
 
 	/** The compiler arguments that tell which sources are shared between the platforms. */
 	val multiplatformArguments
@@ -53,7 +64,14 @@ private val RELATIVE_ENTRY = Regex("""^\s+-\s+(\.\.?/[^\s:#]+)""")
  * The module in [moduleDir] and, recursively, the modules it lists by relative path (`- ../../runtime`), dependencies first and [moduleDir] last. It is a
  * line scan of `module.yaml`, not a YAML parser, which is enough for that list.
  */
-fun loadModules(moduleDir: Path): List<KotlinModule> = mutableListOf<KotlinModule>().also { load(moduleDir, mutableMapOf(), it) }
+fun loadModules(moduleDir: Path): List<KotlinModule> =
+	if (isGradleProject(moduleDir)) listOf(KotlinModule(moduleDir, emptyList())) else mutableListOf<KotlinModule>().also { load(moduleDir, mutableMapOf(), it) }
+
+/** Whether [dir] is a module: a module of the toolchain, or a Gradle project, whose dependencies on other projects aren't read. */
+fun isModule(dir: Path) = Files.isRegularFile(dir.resolve("module.yaml")) || isGradleProject(dir)
+
+private fun isGradleProject(dir: Path) =
+	!Files.isRegularFile(dir.resolve("module.yaml")) && (Files.isRegularFile(dir.resolve("build.gradle.kts")) || Files.isRegularFile(dir.resolve("build.gradle")))
 
 /** [seen] maps a directory to its module, or to null while it loads, which stops a dependency cycle. */
 private fun load(dir: Path, seen: MutableMap<Path, KotlinModule?>, order: MutableList<KotlinModule>): KotlinModule? {

@@ -24,7 +24,7 @@ class LitheModules(val modules: List<KotlinModule>, unsaved: Collection<Path> = 
 	val kotlin: Map<Path, String> = modules.flatMap { it.sources("jvm") + it.sources("js") }.distinct().associateWith(read)
 
 	val sources: List<ModuleSource> = modules.flatMap { module ->
-		val src = module.dir.resolve("src")
+		val src = module.litheRoot
 		val saved = filesUnder(src).filter { it.extension == "lithe" }
 		(saved + unsaved.filter { it.startsWith(src) && it !in saved }).sorted().map { file ->
 			ModuleSource(module, file, LitheSource("src/${file.relativeTo(src).invariantSeparatorsPathString}", read(file)))
