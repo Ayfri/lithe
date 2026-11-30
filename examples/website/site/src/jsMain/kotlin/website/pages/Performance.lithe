@@ -2,7 +2,6 @@
 	import io.github.ayfri.lithe.kobweb.apiData
 	import website.components.Bars
 	import website.components.FigureTableView
-	import website.components.cell
 	import website.components.clientSize
 	import website.components.number
 	import website.components.pageLoad
@@ -16,7 +15,7 @@
 
 <head>
 	<title>Performance - Lithe</title>
-	<meta name="description" content="What a Lithe client weighs and how fast it hydrates, against Svelte and a Compose runtime, with the method behind each figure.">
+	<meta name="description" content="What a Lithe client weighs and how fast it hydrates, against Svelte, Solid and a Compose runtime, with the method behind each figure.">
 </head>
 
 <section class="page">
@@ -35,7 +34,7 @@
 		<section class="block">
 			<div class="text">
 				<h2>Client size</h2>
-				<p>The JavaScript of the <code>todo</code> page: Lithe, the same page written with Svelte, and a reference build on a runtime made with Compose.</p>
+				<p>The JavaScript of the <code>todo</code> page: Lithe, the same page written with Svelte and with Solid, and a reference build on a runtime made with Compose.</p>
 				<div class="choice" role="radiogroup" aria-label="Compression">
 					@for (option in listOf("Raw", "gzip", "Brotli"), key = option) {
 						<label><input type="radio" name="compression" value={option} group={::compression}> {option}</label>
@@ -71,29 +70,32 @@
 				<div class="text">
 					<h2>Table operations</h2>
 					<p>
-						The operations of js-framework-benchmark on a pre-rendered table, against the same page written with Svelte. A shorter bar is less time, or
-						less memory for the heap, and the side ahead on each row is marked.
+						The operations of js-framework-benchmark on a table pre-rendered with 1,000 rows, against the same page written with Svelte, Solid and Compose. A
+						shorter bar is less time, or less memory for the heap, and the one ahead on each row is marked.
 					</p>
 				</div>
 				<table class="duel">
 					<thead>
-						<tr><th>Operation</th><th>Lithe</th><th>Svelte</th></tr>
+						<tr>
+							@for (column in operations.columns, key = column) {
+								<th>{column}</th>
+							}
+						</tr>
 					</thead>
 					<tbody>
 						@for (row in operations.rows, key = row.first()) {
-							@val lithe = number(operations.cell(row, "Lithe"))
-							@val svelte = number(operations.cell(row, "Svelte"))
-							@val longest = maxOf(lithe, svelte, 0.001)
+							@val values = row.drop(1).map { number(it) }
+							@val longest = maxOf(values.max(), 0.001)
+							@val least = values.min()
+							@val unique = values.count { it == least } == 1
 							<tr>
 								<th scope="row">{row.first()}</th>
-								<td class={"ahead" on (lithe < svelte)}>
-									<span class="bar ours" style={"width" to "${lithe / longest * 100}%"}></span>
-									<span class="figure">{operations.cell(row, "Lithe")}</span>
-								</td>
-								<td class={"ahead" on (svelte < lithe)}>
-									<span class="bar" style={"width" to "${svelte / longest * 100}%"}></span>
-									<span class="figure">{operations.cell(row, "Svelte")}</span>
-								</td>
+								@for (cell in row.drop(1).withIndex(), key = cell.index) {
+									<td class={"ahead" on (unique && values[cell.index] == least)}>
+										<span class={"bar", "ours" on (cell.index == 0)} style={"width" to "${values[cell.index] / longest * 100}%"}></span>
+										<span class="figure">{cell.value}</span>
+									</td>
+								}
 							</tr>
 						}
 					</tbody>
