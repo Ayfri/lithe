@@ -1,0 +1,3 @@
+.gradle/
+site/.kobweb/*
+!site/.kobweb/conf.yaml

@@ -1,0 +1,55 @@
+<script kotlin>
+	import web.window.window
+
+	val width by window.innerWidth()
+	val height by window.innerHeight()
+	var scroll by window.scrollY()
+	var lastKey by state("none yet")
+
+	window.onkeydown { lastKey = it.key }
+</script>
+
+<dl class="demo values">
+	<dt>Window</dt>
+	<dd>{width} × {height} px</dd>
+	<dt>Scrolled</dt>
+	<dd>{scroll.toInt()} px <button type="button" @click={scroll = 0.0}>Back to top</button></dd>
+	<dt>Last key</dt>
+	<dd><kbd>{lastKey}</kbd></dd>
+</dl>
+
+<style>
+	.values {
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		gap: 0.5rem 1.2rem;
+		align-items: center;
+	}
+
+	dt {
+		color: var(--ink-muted);
+		font-size: 0.88rem;
+	}
+
+	dd {
+		margin: 0;
+		font-family: var(--mono);
+		font-variant-numeric: tabular-nums;
+	}
+
+	button {
+		margin-left: 0.6rem;
+		padding: 0.2rem 0.6rem;
+		border: 1px solid var(--rule);
+		border-radius: 6px;
+		background: var(--paper-raised);
+		font: 0.8rem var(--sans);
+		cursor: pointer;
+	}
+
+	kbd {
+		padding: 0.1rem 0.4rem;
+		border: 1px solid var(--rule);
+		border-radius: 5px;
+	}
+</style>

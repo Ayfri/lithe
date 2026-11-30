@@ -1,0 +1,70 @@
+<script kotlin>
+	import kotlin.math.roundToInt
+
+	var celsius by state(21.0)
+	val fahrenheit by derived { (celsius * 18 + 320).roundToInt() / 10.0 }
+	val feel by derived {
+		when {
+			celsius < 10 -> "cold"
+			celsius < 25 -> "mild"
+			else -> "hot"
+		}
+	}
+
+	fun fromFahrenheit(value: Double) {
+		if (!value.isNaN()) celsius = ((value - 32) * 50 / 9).roundToInt() / 10.0
+	}
+</script>
+
+<div class="demo temperature">
+	<label>Celsius <input type="number" step="0.5" valueAsNumber={::celsius}></label>
+	<label>Fahrenheit <input type="number" step="0.5" value={fahrenheit} @input={fromFahrenheit(it.target.valueAsNumber)}></label>
+	<input class="slider" type="range" min="-20" max="45" step="0.5" aria-label="Celsius" valueAsNumber={::celsius}>
+	<p class={"feel", feel}>{celsius} °C feels {feel}.</p>
+</div>
+
+<style>
+	.temperature {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.8rem 1.2rem;
+	}
+
+	label {
+		display: grid;
+		gap: 0.3rem;
+		font-size: 0.85rem;
+		color: var(--ink-muted);
+	}
+
+	input[type="number"] {
+		padding: 0.45rem 0.6rem;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background: var(--paper);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.slider {
+		grid-column: 1 / -1;
+		accent-color: var(--accent);
+	}
+
+	.feel {
+		grid-column: 1 / -1;
+		margin: 0;
+		font-weight: 600;
+	}
+
+	.cold {
+		color: light-dark(#1c5aa3, #82b8ff);
+	}
+
+	.mild {
+		color: var(--good);
+	}
+
+	.hot {
+		color: var(--bad);
+	}
+</style>

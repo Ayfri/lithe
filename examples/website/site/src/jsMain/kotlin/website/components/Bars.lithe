@@ -1,0 +1,77 @@
+<script kotlin>
+	prop val bars: List<Bar>
+	/** What the bars measure, read by screen readers before each value. */
+	prop val caption: String
+
+	val longest by derived { bars.maxOfOrNull { it.value }?.takeIf { it > 0 } ?: 1.0 }
+</script>
+
+<figure class="bars">
+	<figcaption>{caption}</figcaption>
+	<ul>
+		@for (bar in bars, key = bar.label) {
+			<li class={"ours" on bar.ours}>
+				<span class="label">{bar.label}</span>
+				<span class="track"><span class="fill" style={"width" to "${bar.value / longest * 100}%"}></span></span>
+				<span class="value">{bar.text}</span>
+			</li>
+		}
+	</ul>
+</figure>
+
+<style>
+	.bars {
+		margin: 0;
+	}
+
+	figcaption {
+		margin-bottom: 0.7rem;
+		font-size: 0.85rem;
+		color: var(--ink-muted);
+	}
+
+	ul {
+		display: grid;
+		gap: 0.55rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		display: grid;
+		grid-template-columns: 5.5rem 1fr 5.5rem;
+		align-items: center;
+		gap: 0.8rem;
+		font-size: 0.92rem;
+	}
+
+	.track {
+		height: 0.95rem;
+		border-radius: 4px;
+		background: var(--paper-sunk);
+		overflow: hidden;
+	}
+
+	.fill {
+		display: block;
+		height: 100%;
+		border-radius: 4px;
+		background: var(--rule-strong);
+		transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.ours .fill {
+		background: var(--accent);
+	}
+
+	.ours .label {
+		font-weight: 600;
+	}
+
+	.value {
+		font: 0.85rem var(--mono);
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+	}
+</style>

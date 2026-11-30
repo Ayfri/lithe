@@ -1,0 +1,76 @@
+<script kotlin>
+	import web.dom.document
+	import web.storage.localStorage
+
+	/** `system` follows the operating system, the others hold whatever it says. The head of the page applies a saved one before the first paint. */
+	var theme by state("system")
+
+	mount {
+		theme = runCatching { localStorage.getItem("theme") }.getOrNull() ?: "system"
+	}
+
+	effect {
+		if (theme == "system") document.documentElement.removeAttribute("data-theme")
+		else document.documentElement.setAttribute("data-theme", theme)
+	}
+
+	fun save() {
+		runCatching { if (theme == "system") localStorage.removeItem("theme") else localStorage.setItem("theme", theme) }
+	}
+</script>
+
+<fieldset class="theme" @change={save()}>
+	<legend class="visually-hidden">Color theme</legend>
+	@for (option in THEMES, key = option.value) {
+		<label title={option.label}>
+			<input type="radio" name="theme" value={option.value} group={::theme}>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={option.icon} /></svg>
+			<span class="visually-hidden">{option.label}</span>
+		</label>
+	}
+</fieldset>
+
+<style>
+	.theme {
+		display: flex;
+		margin: 0;
+		padding: 2px;
+		border: 1px solid var(--rule);
+		border-radius: 999px;
+	}
+
+	label {
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 26px;
+		border-radius: 999px;
+		color: var(--ink-muted);
+		cursor: pointer;
+	}
+
+	label:has(input:checked) {
+		background: var(--paper-sunk);
+		color: var(--ink);
+	}
+
+	label:has(input:focus-visible) {
+		outline: 2px solid var(--accent);
+	}
+
+	input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	svg {
+		width: 15px;
+		height: 15px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+</style>

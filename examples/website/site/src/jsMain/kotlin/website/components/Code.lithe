@@ -1,0 +1,244 @@
+<script kotlin>
+	import web.html.HTMLElement
+	import web.navigator.navigator
+	import web.timers.setTimeout
+	import website.highlight.highlight
+	import kotlin.io.encoding.Base64
+	import kotlin.math.floor
+
+	/** The code as written, a trailing line break left out. */
+	prop val code: String
+	/** The info string of a Markdown fence: `html` is a `.lithe` file, as in the documentation of the repository. */
+	prop val language: String = "text"
+	prop val label: String? = null
+
+	var copied by state(false)
+	val HIDDEN = -1000.0
+	/** The top of the hovered line in the scrolled content of the `pre`, [HIDDEN] above it while no line is hovered. */
+	var band by state(HIDDEN)
+	var lines by ref<HTMLElement>()
+	val text by derived { code.trimEnd('\n') }
+	val html by derived { highlight(text, language) }
+	val name by derived { label ?: LANGUAGES[language] }
+	val count by derived { text.count { it == '\n' } + 1 }
+	/** What the icon of the bar shows: the Lithe, Kotlin and CSS marks, a terminal, braces for data, a file for the rest. */
+	val kind by derived {
+		when (language.lowercase()) {
+			"html", "lithe" -> "lithe"
+			"kotlin", "kt", "kts" -> "kotlin"
+			"css", "scss" -> "css"
+			"shell", "sh", "bash", "powershell", "ps1", "console" -> "shell"
+			"json", "yaml", "yml", "toml" -> "data"
+			else -> "file"
+		}
+	}
+	/** A `.lithe` snippet opens in the playground, which reads it back from the fragment of its URL. A page template is HTML, not a component. */
+	val playground by derived {
+		if (kind == "lithe" && !text.trimStart().startsWith("<!doctype", ignoreCase = true)) "/playground#" + Base64.UrlSafe.encode(text.encodeToByteArray())
+		else null
+	}
+
+	fun copy() {
+		navigator.clipboard.writeTextAsync(text)
+		copied = true
+		setTimeout({ copied = false }, 1600)
+	}
+
+	/** Lines never wrap, so the hovered one is a band of the background placed from the pointer, as on the Kore website. */
+	fun hover(y: Double) {
+		val code = lines ?: return
+		val box = code.getBoundingClientRect()
+		val height = box.height / count
+		val line = floor((y - box.top) / height)
+		band = if (line < 0 || line >= count) HIDDEN else code.offsetTop + line * height
+	}
+</script>
+
+<figure class="code" data-kind={kind}>
+	<figcaption>
+		<span class="name">{name}</span>
+		@if (val href = playground) {
+			<a class="action play" href={href}>Open in playground</a>
+		}
+		<button class={"action", "copy", "done" on copied} type="button" @click={copy()}>{if (copied) "Copied" else "Copy"}</button>
+	</figcaption>
+	<div class="body">
+		@if (count > 1) {
+			<span class="rows" aria-hidden="true">
+				@for (number in 1..count, key = number) {
+					<span>{number}</span>
+				}
+			</span>
+		}
+		<pre class={"numbered" on (count > 1)} @pointermove={hover(it.clientY)} @pointerleave={band = HIDDEN}><code @ref={lines}>@html(html)</code></pre>
+	</div>
+</figure>
+
+<style>
+	.code {
+		margin: 1.2rem 0 1.6rem;
+		border: 1px solid var(--code-rule);
+		border-radius: 0.6rem;
+		background: var(--code-paper);
+		color: var(--code-ink);
+		overflow: hidden;
+		color-scheme: dark;
+	}
+
+	figcaption {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0.3rem 0.5rem 0.3rem 0.9rem;
+		border-bottom: 1px solid var(--code-rule);
+		background: var(--code-bar);
+		font: 500 0.72rem/1 var(--mono);
+		color: var(--code-muted);
+	}
+
+	.name {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		margin-right: auto;
+		letter-spacing: 0.08rem;
+		text-transform: uppercase;
+		/* Capitals have no descenders, so their box centers them a pixel high: the text moves down and its icon back up. */
+		translate: 0 1px;
+	}
+
+	.name::before,
+	.action::before {
+		content: "";
+		width: 0.9rem;
+		height: 0.9rem;
+		background: currentColor;
+		mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M10 12.5 8 15l2 2.5'/><path d='m14 12.5 2 2.5-2 2.5'/><path d='M14 2v4a2 2 0 0 0 2 2h4'/><path d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'/></svg>") center / contain no-repeat;
+	}
+
+	.name::before {
+		translate: 0 -1px;
+	}
+
+	[data-kind="lithe"] .name::before {
+		background: url("/favicon.svg") center / contain no-repeat;
+		mask: none;
+	}
+
+	[data-kind="kotlin"] .name::before {
+		background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><defs><linearGradient id='k' x1='24' y1='0' x2='0' y2='24' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23E44857'/><stop offset='.47' stop-color='%23C711E1'/><stop offset='1' stop-color='%237F52FF'/></linearGradient></defs><path fill='url(%23k)' d='M24 24H0V0h24L12 12Z'/></svg>") center / contain no-repeat;
+		mask: none;
+	}
+
+	/* The CSS logo of the CSS working group: "CSS" on a square of rebeccapurple. */
+	[data-kind="css"] .name::before {
+		background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='3' fill='%23663399'/><text x='21' y='20.5' fill='white' font-family='Arial,sans-serif' font-size='9.5' font-weight='700' text-anchor='end'>CSS</text></svg>") center / contain no-repeat;
+		mask: none;
+	}
+
+	[data-kind="shell"] .name::before {
+		mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 19h8'/><path d='m4 17 6-6-6-6'/></svg>");
+	}
+
+	[data-kind="data"] .name::before {
+		background: #ffcb6b;
+		mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1'/><path d='M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1'/></svg>");
+	}
+
+	.action {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		padding: 0.2rem 0.55rem;
+		border: 0;
+		border-radius: 0.4rem;
+		background: transparent;
+		color: var(--code-muted);
+		font: inherit;
+		text-decoration: none;
+		cursor: pointer;
+		transition: background-color 0.15s, color 0.15s;
+	}
+
+	.action:hover,
+	.action:focus-visible {
+		background: var(--code-raised);
+		color: #fff;
+	}
+
+	.play::before {
+		mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 3 20 12 6 21z'/></svg>");
+	}
+
+	.copy::before {
+		mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect width='14' height='14' x='8' y='8' rx='2' ry='2'/><path d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/></svg>");
+	}
+
+	.done,
+	.done:hover {
+		color: #c3e88d;
+	}
+
+	.done::before {
+		mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M20 6 9 17l-5-5'/></svg>");
+	}
+
+	pre {
+		position: relative;
+		margin: 0;
+		padding: 0.7rem 0.9rem;
+		overflow: auto hidden;
+		font: inherit;
+		tab-size: 4;
+		font-variant-ligatures: none;
+		scrollbar-width: thin;
+	}
+
+	pre:hover {
+		background: linear-gradient(rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.045)) 0 ${band}px / 100% 1lh no-repeat local;
+	}
+
+	pre::selection,
+	pre ::selection {
+		background: rgb(130 170 255 / 0.25);
+		color: inherit;
+	}
+
+	/* The vertical scroller, which a page caps the height of, so the numbers scroll with the lines. The `pre` scrolls sideways. */
+	.body {
+		position: relative;
+		overflow: hidden auto;
+		font: 0.84rem/1.6 var(--mono);
+		scrollbar-width: thin;
+	}
+
+	.numbered {
+		padding-left: 3.2rem;
+	}
+
+	/* Outside the `pre`, so the numbers stay while the code scrolls sideways under them. */
+	.rows {
+		position: absolute;
+		z-index: 1;
+		top: 0;
+		left: 0;
+		width: 2.45rem;
+		min-height: 100%;
+		padding: 0.7rem 0.65rem 0.7rem 0;
+		border-right: 1px solid var(--code-rule);
+		background: var(--code-paper);
+		color: var(--code-line-number);
+		text-align: right;
+		user-select: none;
+		pointer-events: none;
+	}
+
+	.rows span {
+		display: block;
+	}
+
+	code {
+		display: block;
+		font-size: inherit;
+	}
+</style>

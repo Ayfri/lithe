@@ -1,0 +1,81 @@
+<script kotlin>
+	import website.demos.demoSources
+
+	prop val title: String
+	/** The file name of the demo in `website/demos`, whose source the card shows. */
+	prop val source: String
+	prop val about: String
+	/** The pages of the documentation the demo is about, as titles and links. */
+	prop val topics: List<Pair<String, String>>
+	prop val children: @Markup () -> Unit
+
+	var shown by state(false)
+</script>
+
+<article class="card" id={source.lowercase()}>
+	<header>
+		<h2>{title}</h2>
+		<p>{about}</p>
+		<ul class="topics">
+			@for ((label, href) in topics, key = label) {
+				<li><a {href}>{label}</a></li>
+			}
+		</ul>
+	</header>
+	@children()
+	<details open={::shown}>
+		<summary>{if (shown) "Hide" else "Show"} {source}.lithe</summary>
+		@if (shown) {
+			<Code code={demoSources.getValue(source)} language="html" label="{source}.lithe" />
+		}
+	</details>
+</article>
+
+<style>
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		min-width: 0;
+	}
+
+	h2 {
+		margin: 0 0 0.3rem;
+		font-size: 1.5rem;
+	}
+
+	header p {
+		margin: 0 0 0.6rem;
+		color: var(--ink-muted);
+	}
+
+	.topics {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.topics a {
+		display: block;
+		padding: 0.15rem 0.6rem;
+		border: 1px solid var(--rule);
+		border-radius: 999px;
+		font-size: 0.8rem;
+		text-decoration: none;
+		color: var(--ink-muted);
+	}
+
+	.topics a:hover {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	summary {
+		cursor: pointer;
+		font: 0.85rem var(--mono);
+		color: var(--ink-muted);
+	}
+</style>

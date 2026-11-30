@@ -1,0 +1,214 @@
+/* The rules of the whole site: theme, typography, the layout Kobweb renders and the Markdown of the documentation. Components keep their own styles. */
+
+:root {
+	color-scheme: light dark;
+	--paper: light-dark(#f4efe6, #121110);
+	--paper-raised: light-dark(#fbf8f2, #1a1816);
+	--paper-sunk: light-dark(#ebe4d6, #0d0c0b);
+	--ink: light-dark(#1d1a16, #ece6da);
+	--ink-muted: light-dark(#5f574c, #a59c8e);
+	--rule: light-dark(#d9d0c0, #2e2a25);
+	--rule-strong: light-dark(#b9ae9b, #4a443c);
+	--accent: light-dark(#c63d16, #ff7a4d);
+	--accent-soft: light-dark(#c63d161a, #ff7a4d24);
+	--on-accent: light-dark(#fff8f2, #160a05);
+	--good: light-dark(#2f7a3a, #8fd19e);
+	--bad: light-dark(#b3261e, #ff8a80);
+	--serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+	--sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+	--mono: ui-monospace, "Cascadia Code", "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+	--radius: 10px;
+	--wide: 1240px;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+	background: var(--paper);
+	color: var(--ink);
+	font: 17px/1.6 var(--sans);
+	-webkit-text-size-adjust: none;
+	text-size-adjust: none;
+	scroll-padding-top: 5.5rem;
+}
+
+body { margin: 0; min-height: 100vh; }
+
+#root { display: flex; flex-direction: column; min-height: 100vh; }
+
+::selection { background: var(--accent); color: var(--on-accent); }
+
+a { color: inherit; text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+h1, h2, h3, h4 { font-family: var(--serif); font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; }
+
+code, kbd, pre { font-family: var(--mono); font-size: 0.86em; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+.visually-hidden {
+	position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* Header and footer of SiteLayout. */
+
+.site-header {
+	position: sticky; top: 0; z-index: 20;
+	background: color-mix(in srgb, var(--paper) 82%, transparent);
+	backdrop-filter: blur(12px) saturate(1.4);
+	border-bottom: 1px solid var(--rule);
+}
+
+.site-header .bar {
+	max-width: var(--wide); margin: 0 auto; padding: 0.7rem 1.5rem;
+	display: flex; align-items: center; gap: 1.5rem;
+}
+
+.brand { display: flex; align-items: center; gap: 0.55rem; text-decoration: none; font: 600 1.45rem/1 var(--serif); letter-spacing: -0.02em; }
+.brand img { width: 28px; height: 28px; }
+.brand:hover { color: inherit; }
+
+.site-nav { display: flex; gap: 0.25rem; }
+.site-nav a {
+	text-decoration: none; padding: 0.35rem 0.7rem; border-radius: 999px; color: var(--ink-muted); font-size: 0.95rem;
+}
+.site-nav a:hover { color: var(--ink); background: var(--accent-soft); }
+.site-nav a[aria-current="page"] { color: var(--ink); background: var(--paper-sunk); }
+
+.site-header .tools { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
+
+.site-main { flex: 1; width: 100%; }
+
+.site-footer {
+	border-top: 1px solid var(--rule); color: var(--ink-muted); font-size: 0.9rem;
+}
+.site-footer .bar {
+	max-width: var(--wide); margin: 0 auto; padding: 2rem 1.5rem 3rem;
+	display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: space-between;
+}
+.site-footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
+
+@media (width < 860px) {
+	.site-header .bar { flex-wrap: wrap; gap: 0.5rem 1rem; padding: 0.6rem 1rem; }
+	.site-nav { order: 3; width: 100%; overflow-x: auto; margin: 0 -0.4rem; }
+	.site-header .tools { gap: 0.4rem; }
+}
+
+/* Pages that aren't the documentation: a centered column with room for wide parts. */
+
+.page { max-width: var(--wide); margin: 0 auto; padding: 3rem 1.5rem 5rem; }
+.page > header h1 { font-size: clamp(2.3rem, 5vw, 3.4rem); margin: 0 0 0.6rem; }
+.page > header p { color: var(--ink-muted); font-size: 1.15rem; max-width: 46rem; margin: 0; }
+.page > header .eyebrow { color: var(--accent); font-size: 0.75rem; margin-bottom: 0.6rem; }
+
+.eyebrow {
+	font: 600 0.75rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent);
+}
+
+/* The documentation: DocsLayout and the HTML Kobweb writes for the Markdown. */
+
+.docs {
+	max-width: 1440px; margin: 0 auto; padding: 0 1.5rem;
+	display: grid; grid-template-columns: 15rem minmax(0, 1fr) 13rem; gap: 3rem;
+}
+
+.docs-sidebar {
+	position: sticky; top: 4.5rem; align-self: start; max-height: calc(100vh - 5rem); overflow-y: auto; padding: 2.2rem 0.5rem 3rem 0;
+	scrollbar-width: thin; scrollbar-color: var(--rule) transparent;
+}
+.docs-menu { display: none; }
+.docs-sidebar h2 { font: 600 0.72rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted); margin: 1.6rem 0 0.6rem; }
+.docs-sidebar h2:first-of-type { margin-top: 0; }
+.docs-sidebar ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--rule); }
+.docs-sidebar a { display: block; padding: 0.28rem 0 0.28rem 0.9rem; margin-left: -1px; border-left: 2px solid transparent; text-decoration: none; color: var(--ink-muted); font-size: 0.93rem; }
+.docs-sidebar a:hover { color: var(--ink); }
+.docs-sidebar a[aria-current="page"] { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+
+.docs-toc { position: sticky; top: 4.5rem; align-self: start; padding: 2.2rem 0; font-size: 0.86rem; }
+
+.docs-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 4rem; }
+.docs-pager a { display: block; padding: 1rem 1.2rem; border: 1px solid var(--rule); border-radius: var(--radius); text-decoration: none; }
+.docs-pager a:hover { border-color: var(--accent); color: inherit; }
+.docs-pager span { display: block; font-size: 0.8rem; color: var(--ink-muted); }
+.docs-pager b { font-family: var(--serif); font-size: 1.1rem; }
+.docs-pager .next { text-align: right; grid-column: 2; }
+
+.docs-edit { margin-top: 2rem; font-size: 0.88rem; color: var(--ink-muted); }
+
+@media (width < 1180px) {
+	.docs { grid-template-columns: 14rem minmax(0, 1fr); }
+	.docs-toc { display: none; }
+}
+
+@media (width < 860px) {
+	.docs { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 1rem; }
+	.docs-sidebar { position: static; max-height: none; padding: 1rem 0 0; }
+	.docs-menu {
+		display: flex; width: 100%; justify-content: space-between; cursor: pointer; padding: 0.6rem 0.9rem; border: 1px solid var(--rule);
+		border-radius: var(--radius); background: var(--paper-raised); font-weight: 600;
+	}
+	.docs-menu span { color: var(--ink-muted); font-weight: 400; }
+	.docs-sidebar nav:not(.open) { display: none; }
+	.docs-sidebar nav { padding: 1rem 0.2rem; }
+}
+
+.prose { padding: 2.2rem 0 5rem; min-width: 0; }
+.prose > h1:first-child { font-size: clamp(2.2rem, 4.5vw, 3rem); margin: 0 0 1rem; }
+.prose h2 { font-size: 1.75rem; margin: 3rem 0 0.8rem; padding-top: 1.4rem; border-top: 1px solid var(--rule); }
+.prose h3 { font-size: 1.3rem; margin: 2.2rem 0 0.6rem; }
+.prose h4 { font-size: 1.08rem; margin: 1.6rem 0 0.4rem; }
+.prose h2 a, .prose h3 a { text-decoration: none; }
+.prose p, .prose li { max-width: 46rem; }
+.prose li + li { margin-top: 0.35rem; }
+.prose :not(pre) > code {
+	background: var(--paper-sunk); border: 1px solid var(--rule); border-radius: 5px; padding: 0.05em 0.35em; white-space: break-spaces;
+}
+.prose img { max-width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--rule); }
+.prose blockquote { margin: 1.5rem 0; padding: 0.8rem 1.2rem; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 var(--radius) var(--radius) 0; }
+.prose blockquote p { margin: 0.3rem 0; }
+.prose hr { border: 0; border-top: 1px solid var(--rule); margin: 3rem 0; }
+
+.prose table { border-collapse: collapse; margin: 1.4rem 0; font-size: 0.92rem; display: block; overflow-x: auto; max-width: 100%; }
+.prose th, .prose td { padding: 0.5rem 0.8rem; border-bottom: 1px solid var(--rule); vertical-align: top; text-align: left; }
+.prose th { font-weight: 600; border-bottom: 2px solid var(--rule-strong); white-space: nowrap; }
+.prose tbody tr:hover { background: var(--accent-soft); }
+
+/* The frame of a live component, on the examples page and inside the documentation. */
+.demo { padding: 1.2rem 1.3rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper-raised); }
+.demo p:last-child { margin-bottom: 0; }
+.prose .demo { margin: 1.4rem 0 2rem; max-width: 40rem; }
+
+/* The tokens of Highlighter.kt, in Material Darker like the code of the Kore website: code stays dark in both themes, as in an editor. */
+
+:root {
+	--code-paper: #181a1f;
+	--code-bar: rgb(255 255 255 / 0.025);
+	--code-rule: rgb(255 255 255 / 0.07);
+	--code-ink: #dde3ea;
+	--code-muted: #a7b5bd;
+	--code-raised: #343a45;
+	--code-line-number: #4b5263;
+}
+
+.t-k, .t-b { color: #c792ea; font-style: italic; }
+.t-m { color: #c792ea; }
+.t-a { color: #c792ea; font-style: italic; }
+.t-s { color: #c3e88d; }
+.t-e, .t-o, .t-p { color: #89ddff; }
+.t-c { color: #6b737f; font-style: italic; }
+.t-n, .t-g { color: #f78c6c; }
+.t-i { color: #f78c6c; font-weight: 700; }
+.t-t, .t-r { color: #f07178; }
+.t-f { color: #82aaff; }
+.t-l { color: #82aaff; font-style: italic; }
+.t-y { color: #ffcb6b; }
+.t-v { color: #b2ccd6; }
+.t-x { color: var(--code-ink); font-style: italic; }
+/* An inline block spans the whole line box, so the guides of consecutive lines join into one rule. */
+.t-u { display: inline-block; box-shadow: inset 1px 0 rgb(255 255 255 / 0.09); }

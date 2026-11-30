@@ -1,0 +1,34 @@
+<script kotlin>
+	prop val value: Int
+
+	/** Throws for a value out of range, while the gauge builds or once the page updates it. */
+	val percent by derived {
+		check(value in 0..100) { "a gauge reads 0 to 100, not $value" }
+		value
+	}
+</script>
+
+<div class="gauge" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent}>
+	<span style={"width" to "$percent%"}></span>
+</div>
+<p class="reading">{percent} %</p>
+
+<style>
+	.gauge {
+		height: 0.8rem;
+		border-radius: 999px;
+		background: var(--paper-sunk);
+		overflow: hidden;
+	}
+
+	span {
+		display: block;
+		height: 100%;
+		background: var(--accent);
+	}
+
+	.reading {
+		margin: 0.4rem 0 0;
+		font: 0.9rem var(--mono);
+	}
+</style>

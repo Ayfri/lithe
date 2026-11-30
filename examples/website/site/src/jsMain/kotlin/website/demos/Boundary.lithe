@@ -1,0 +1,41 @@
+<script kotlin>
+	var level by state(60.0)
+</script>
+
+<div class="demo">
+	<label>Level <input type="range" min="0" max="150" valueAsNumber={::level}> {level}</label>
+	@try {
+		<Gauge value={level.toInt()} />
+	} @catch { error, retry ->
+		<p class="failed">The gauge failed: {error.message}</p>
+		<button type="button" @click={level = 100.0; retry()}>Set it to 100 and retry</button>
+	}
+</div>
+
+<style>
+	label {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		margin-bottom: 0.9rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	input {
+		flex: 1;
+		accent-color: var(--accent);
+	}
+
+	.failed {
+		margin: 0 0 0.6rem;
+		color: var(--bad);
+	}
+
+	button {
+		padding: 0.45rem 1rem;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background: var(--paper-raised);
+		cursor: pointer;
+	}
+</style>

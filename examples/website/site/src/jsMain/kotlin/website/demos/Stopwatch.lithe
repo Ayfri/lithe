@@ -1,0 +1,85 @@
+<script kotlin>
+	import web.timers.clearInterval
+	import web.timers.setInterval
+	import kotlin.time.TimeSource
+
+	var running by state(false)
+	var elapsed by state(0)
+	var laps by state(emptyList<Lap>())
+
+	/** Runs again when `running` changes: the interval of the last run stops before the next one starts, and when the component leaves. */
+	effect {
+		if (!running) return@effect
+		val base = untracked { elapsed }
+		val start = TimeSource.Monotonic.markNow()
+		val timer = setInterval({ elapsed = base + start.elapsedNow().inWholeMilliseconds.toInt() }, 31)
+		onDispose { clearInterval(timer) }
+	}
+
+	fun reset() {
+		running = false
+		elapsed = 0
+		laps = emptyList()
+	}
+</script>
+
+<div class="demo stopwatch">
+	<output>{clock(elapsed)}</output>
+	<div class="buttons">
+		<button type="button" @click={running = !running}>{if (running) "Stop" else "Start"}</button>
+		<button type="button" disabled={!running} @click={laps = listOf(Lap(laps.size + 1, elapsed)) + laps}>Lap</button>
+		<button type="button" disabled={running || elapsed == 0} @click={reset()}>Reset</button>
+	</div>
+	<ol>
+		@for (lap in laps, key = lap.number) {
+			<li><span>Lap {lap.number}</span> {clock(lap.millis)}</li>
+		}
+	</ol>
+</div>
+
+<style>
+	output {
+		display: block;
+		font: 600 2.4rem/1 var(--mono);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.buttons {
+		display: flex;
+		gap: 0.5rem;
+		margin: 0.9rem 0;
+	}
+
+	button {
+		padding: 0.45rem 1rem;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background: var(--paper-raised);
+		cursor: pointer;
+	}
+
+	button:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+
+	ol {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		max-height: 8.5rem;
+		overflow-y: auto;
+		font: 0.9rem var(--mono);
+	}
+
+	li {
+		display: flex;
+		justify-content: space-between;
+		padding: 0.2rem 0;
+		border-bottom: 1px solid var(--rule);
+	}
+
+	li span {
+		color: var(--ink-muted);
+	}
+</style>

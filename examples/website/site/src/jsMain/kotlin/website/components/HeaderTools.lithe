@@ -1,0 +1,27 @@
+<Search />
+<ThemeSwitch />
+<a class="github" href="https://github.com/Ayfri/lithe" aria-label="Lithe on GitHub">
+	<svg viewBox="0 0 16 16" aria-hidden="true"><path d={GITHUB_ICON} /></svg>
+</a>
+
+<style>
+	.github {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border-radius: 50%;
+		color: var(--ink-muted);
+	}
+
+	.github:hover {
+		background: var(--accent-soft);
+		color: var(--ink);
+	}
+
+	svg {
+		width: 20px;
+		height: 20px;
+		fill: currentColor;
+	}
+</style>

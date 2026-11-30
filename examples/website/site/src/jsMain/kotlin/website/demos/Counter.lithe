@@ -1,0 +1,30 @@
+<script kotlin>
+	prop val step: Int = 1
+
+	var count by state(0)
+	val doubled by derived { count * 2 }
+</script>
+
+<div class="demo">
+	<button class="counter" type="button" @click={count += step}>{count} × 2 = {doubled}</button>
+	@if (count > 10) {
+		<p>That's a lot of clicks.</p>
+	}
+</div>
+
+<style>
+	.counter {
+		padding: 0.6rem 1.2rem;
+		border: 0;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--on-accent);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		cursor: pointer;
+	}
+
+	.counter:active {
+		scale: 0.97;
+	}
+</style>

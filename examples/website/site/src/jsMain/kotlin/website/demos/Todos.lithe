@@ -1,0 +1,124 @@
+<script kotlin>
+	/** `done` is a state of its own, so the checkbox binds it and only its row follows it. */
+	class Todo(val id: Int, val text: String, done: Boolean = false) {
+		var done by state(done)
+	}
+
+	var todos by state(listOf(Todo(1, "Read the syntax"), Todo(2, "Write a component", done = true), Todo(3, "Open the playground")))
+	var draft by state("")
+	var filter by state("all")
+	var nextId = 4
+
+	val shown by derived {
+		when (filter) {
+			"active" -> todos.filter { !it.done }
+			"done" -> todos.filter { it.done }
+			else -> todos
+		}
+	}
+	val left by derived { todos.count { !it.done } }
+
+	fun add() {
+		val text = draft.trim()
+		if (text.isEmpty()) return
+		todos = todos + Todo(nextId++, text)
+		draft = ""
+	}
+</script>
+
+<form class="demo todos" @submit={it.preventDefault(); add()}>
+	<div class="add">
+		<input placeholder="Something to do" aria-label="New task" value={::draft}>
+		<button type="submit">Add</button>
+	</div>
+	<ul>
+		@for (todo: Todo in shown, key = todo.id) {
+			<li class={"done" on todo.done}>
+				<label><input type="checkbox" checked={todo::done}> {todo.text}</label>
+				<button class="remove" type="button" aria-label="Remove {todo.text}" @click={todos = todos - todo}>×</button>
+			</li>
+		} @else {
+			<li class="empty">Nothing here.</li>
+		}
+	</ul>
+	<div class="bottom">
+		<span>{left} left</span>
+		@for (option in listOf("all", "active", "done"), key = option) {
+			<label class="filter"><input type="radio" name="todo-filter" value={option} group={::filter}> {option}</label>
+		}
+	</div>
+</form>
+
+<style>
+	.add {
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	.add input {
+		flex: 1;
+		padding: 0.5rem 0.7rem;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background: var(--paper);
+	}
+
+	button {
+		padding: 0.45rem 0.9rem;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background: var(--paper-raised);
+		cursor: pointer;
+	}
+
+	ul {
+		margin: 0.8rem 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0.35rem 0;
+		border-bottom: 1px solid var(--rule);
+	}
+
+	.done label {
+		color: var(--ink-muted);
+		text-decoration: line-through;
+	}
+
+	.remove {
+		padding: 0 0.5rem;
+		border: 0;
+		background: none;
+		color: var(--ink-muted);
+		font-size: 1.2rem;
+	}
+
+	.empty {
+		color: var(--ink-muted);
+	}
+
+	.bottom {
+		display: flex;
+		gap: 1rem;
+		font-size: 0.88rem;
+		color: var(--ink-muted);
+	}
+
+	.bottom span {
+		margin-right: auto;
+	}
+
+	.filter {
+		cursor: pointer;
+	}
+
+	input[type="checkbox"],
+	input[type="radio"] {
+		accent-color: var(--accent);
+	}
+</style>

@@ -1,0 +1,51 @@
+<script kotlin>
+	import io.github.ayfri.lithe.kobweb.apiData
+	import website.model.Tip
+
+	var round by state(0)
+</script>
+
+<div class="demo tips">
+	@await (val tip = apiData<Tip>("tip?n=$round")) {
+		<blockquote>
+			<p>{tip.text}</p>
+			<a href={tip.href}>{tip.page}: {tip.section}</a>
+		</blockquote>
+	} @pending {
+		<p class="waiting">Asking the server for a section…</p>
+	} @catch (error) {
+		<p class="failed">No tip this time: {error.message}</p>
+	}
+	<button type="button" @click={round++}>Another one</button>
+</div>
+
+<style>
+	blockquote {
+		margin: 0 0 0.9rem;
+		padding: 0 0 0 1rem;
+		border-left: 3px solid var(--accent);
+	}
+
+	blockquote p {
+		margin: 0 0 0.4rem;
+	}
+
+	blockquote a {
+		font-size: 0.85rem;
+		color: var(--ink-muted);
+	}
+
+	.waiting,
+	.failed {
+		margin: 0 0 0.9rem;
+		color: var(--ink-muted);
+	}
+
+	button {
+		padding: 0.45rem 1rem;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background: var(--paper-raised);
+		cursor: pointer;
+	}
+</style>

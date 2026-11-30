@@ -1,0 +1,5 @@
+<script kotlin>
+	import website.demos.demoSources
+</script>
+
+<Compiled source={demoSources.getValue("Counter")} name="Counter" />

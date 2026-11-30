@@ -1,0 +1,55 @@
+<script kotlin>
+	import web.timers.clearInterval
+	import web.timers.setInterval
+
+	var names by state(listOf("Ada", "Grace", "Barbara", "Margaret", "Radia"))
+	var shuffling by state(false)
+
+	effect {
+		if (!shuffling) return@effect
+		val timer = setInterval({ names = names.shuffled() }, 1200)
+		onDispose { clearInterval(timer) }
+	}
+</script>
+
+<div class="demo shuffle">
+	<label><input type="checkbox" checked={::shuffling}> Shuffle every second</label>
+	<ol>
+		@for (name in names, key = name) {
+			<li><span>{name}</span> <input placeholder="Type while it moves" aria-label="Note about {name}"></li>
+		}
+	</ol>
+</div>
+
+<style>
+	label {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+		cursor: pointer;
+	}
+
+	ol {
+		margin: 0.8rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		display: grid;
+		grid-template-columns: 6rem 1fr;
+		align-items: center;
+		padding: 0.25rem 0;
+	}
+
+	li input {
+		padding: 0.35rem 0.6rem;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background: var(--paper);
+	}
+
+	input[type="checkbox"] {
+		accent-color: var(--accent);
+	}
+</style>

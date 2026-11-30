@@ -1,0 +1,73 @@
+<script kotlin>
+	import website.model.FigureTable
+
+	prop val table: FigureTable
+</script>
+
+<figure>
+	<figcaption>{table.section}</figcaption>
+	<table>
+		<thead>
+			<tr>
+				@for (column in table.columns.withIndex(), key = column.index) {
+					<th>{column.value}</th>
+				}
+			</tr>
+		</thead>
+		<tbody>
+			@for (row in table.rows.withIndex(), key = row.index) {
+				<tr>
+					@for (cell in row.value.withIndex(), key = cell.index) {
+						<td class={"label" on (cell.index == 0)}>{cell.value}</td>
+					}
+				</tr>
+			}
+		</tbody>
+	</table>
+</figure>
+
+<style>
+	figure {
+		margin: 0;
+		min-width: 0;
+		overflow-x: auto;
+	}
+
+	figcaption {
+		margin-bottom: 0.5rem;
+		font: 600 1.15rem var(--serif);
+	}
+
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.86rem;
+	}
+
+	th,
+	td {
+		padding: 0.4rem 0.6rem;
+		border-bottom: 1px solid var(--rule);
+		text-align: right;
+		white-space: nowrap;
+	}
+
+	th {
+		border-bottom-width: 2px;
+		font-weight: 600;
+	}
+
+	th:first-child,
+	.label {
+		text-align: left;
+		white-space: normal;
+	}
+
+	td {
+		font-family: var(--mono);
+	}
+
+	.label {
+		font-family: var(--sans);
+	}
+</style>
