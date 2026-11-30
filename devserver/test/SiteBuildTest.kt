@@ -58,6 +58,40 @@ class SiteBuildTest {
 	}
 
 	@Test
+	fun aPageWhoseAppNeedsNoBrowserHydratesItsIslandsAndTakesTheirTextsFromTables() {
+		val build = start()
+		write("site/src/App.lithe", "<h1>Static text</h1>\n<Counter start={2} />\n")
+		write(
+			"site/src/Counter.lithe",
+			"<script kotlin>\n\tprop val start: Int = 0\n\tvar count by state(start)\n</script>\n\n<button @click={count++}>Count {count}</button>\n",
+		)
+		val counter = project.resolve("site/src/Counter.lithe")
+		val page = build.dist.resolve("index.html")
+
+		val first = build.run()
+		assertTrue(first.ok, first.log)
+		assertContains(first.log, "The page hydrates 1 islands: Counter.")
+		assertContains(page.readText(), "<!--lithe:Counter {\"start\":2}--><button>Count 2</button><!--/lithe-->")
+		assertContains(page.readText(), "src=\"app.mjs\"")
+		assertTrue(build.dist.resolve("app.mjs").exists())
+
+		/** An island reads its texts from the tables like any component, so changing one compiles nothing. */
+		counter.writeText(counter.readText().replace("Count", "Total"))
+		val retexted = build.run()
+		assertTrue(retexted.ok, retexted.log)
+		assertFalse("compile js" in retexted.log || "link js" in retexted.log, retexted.log)
+		assertContains(page.readText(), "<!--lithe:Counter {\"start\":2}--><button>Total 2</button><!--/lithe-->")
+
+		/** Without anything that needs the browser left, the page is static. */
+		write("site/src/App.lithe", "<h1>Static text</h1>\n<Counter />\n")
+		counter.writeText("<button>Plain</button>\n")
+		val static = build.run()
+		assertTrue(static.ok, static.log)
+		assertContains(static.log, "The page is static")
+		assertFalse("app.mjs" in page.readText())
+	}
+
+	@Test
 	fun buildsAPageAndRebuildsOnlyWhatChanged() {
 		val build = start()
 		val app = project.resolve("site/src/App.lithe")
