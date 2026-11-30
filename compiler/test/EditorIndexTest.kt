@@ -5,6 +5,7 @@ import io.github.ayfri.lithe.compiler.editor.EditorFile
 import io.github.ayfri.lithe.compiler.editor.FileIndex
 import io.github.ayfri.lithe.compiler.editor.Form
 import io.github.ayfri.lithe.compiler.editor.Project
+import io.github.ayfri.lithe.compiler.editor.TokenType
 import io.github.ayfri.lithe.compiler.editor.index
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -116,6 +117,84 @@ class EditorIndexTest {
 			),
 			found.uses().filterNot { it.contains(" Box ") },
 		)
+	}
+
+	@Test
+	fun aCallWithTypeArgumentsIsACallLikeAnyOther() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				fun load(key: String, retries: Int = 1) = key
+				val first = load<Map<String, List<Int>>>("a", retries = 2)
+				val second = listOf(1).map<Int, String> { it.toString() }
+				val third = "x".let<String, Int>(String::length)
+			</script>
+
+			@await (val quote = load<Map<String, String>>("quote", retries = 3)) {
+				{quote}
+			}
+			@if (first < second && third > (1)) {
+				<p>{fetch<Int>(retries = 4)}</p>
+			}
+			""",
+		)
+		val functions = found.tokens.filter { it.type == TokenType.Function || it.type == TokenType.Method }
+			.map { found.file.content.substring(it.span.start, it.span.end) }
+		assertEquals(listOf("load", "load", "listOf", "map", "toString", "let", "load", "fetch"), functions)
+		assertEquals(
+			listOf("load", "listOf", "toString", "let", "load", "fetch"),
+			found.calls.map { found.file.content.substring(it.name.start, it.name.end) },
+		)
+		assertEquals(
+			listOf("3 load -> 2", "3 retries -> 2", "8 load -> 2", "8 retries -> 2", "9 quote -> 8"),
+			found.uses().filter { it.substringAfter(' ').substringBefore(' ') in setOf("load", "retries", "quote") },
+		)
+	}
+
+	@Test
+	fun theKeyOfALoopIsColoredLikeANamedArgument() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				val items = listOf(1)
+			</script>
+
+			@for (item in items, key = item) {
+				{item}
+			}
+			@if (val first = items.firstOrNull()) { {first} }
+			""",
+		)
+		val equalsOfValue = found.tokens.filter { found.file.content.substring(it.span.start, it.span.end) == "=" }
+			.count { found.file.source.position(it.span.start).line == found.file.content.lines().indexOfFirst { it.startsWith("@if") } + 1 }
+		assertEquals(1, equalsOfValue)
+		val line = found.file.content.lines().indexOfFirst { it.startsWith("@for") } + 1
+		val colored = found.tokens.filter { found.file.source.position(it.span.start).line == line }.sortedBy { it.span.start }
+			.map { found.file.content.substring(it.span.start, it.span.end) to it.type }
+		assertEquals(
+			listOf(
+				"@for" to TokenType.Keyword, "item" to TokenType.Variable, "in" to TokenType.Keyword, "items" to TokenType.Variable, "key" to TokenType.Parameter,
+				"=" to TokenType.Operator, "item" to TokenType.Variable, "{" to TokenType.Operator,
+			),
+			colored,
+		)
+	}
+
+	@Test
+	fun aComparisonIsNoListOfTypeArguments() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				val a = 1
+				val b = 2
+				val c = 3
+				val inside = if (a < b) c else if (c > (a)) b else 0
+				val wide = a < b && c > (a)
+			</script>
+			""",
+		)
+		assertEquals(emptyList(), found.tokens.filter { it.type == TokenType.Function || it.type == TokenType.Method })
+		assertEquals(emptyList(), found.calls)
 	}
 
 	@Test
