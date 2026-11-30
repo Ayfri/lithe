@@ -659,6 +659,29 @@ reported in the console.
 
 `@await` isn't possible inside `<textarea>`, `<title>` and `<head>`.
 
+### Error boundaries
+
+`@try { }` shows its content, and the `@catch { }` after it shows in its place when building or updating the content throws. Without a `@catch`, nothing
+shows in its place: `@try { <Chart {data} /> }` skips the content that fails. The head of the `@catch` names the error and the function that builds the
+content again, both optional:
+
+```html
+@try {
+	<Chart {data} />
+} @catch { error, retry ->
+	<p>The chart failed: {error.message}</p>
+	<button @click={retry()}>Try again</button>
+}
+```
+
+- It takes what throws while the content builds, and what an effect of the content throws while the page updates, a text or an attribute that reads
+  a value that throws included. What the rest of the page does stays: only the content leaves, and a sibling is never touched.
+- It doesn't take what an event handler throws, nor what a `mount` block or a `@mount` throws once the page is up.
+- `retry()` builds the content again from scratch. If that throws again, the fallback shows again. Static rendering has no use for it: it does nothing there.
+- When the content throws while the page is rendered at build time, the page holds the fallback (nothing without a `@catch`), and the browser builds the
+  content again: if that works, the content takes the place of the fallback. An error in the fallback itself goes up to the next `@try`.
+- `error` is a `Throwable` read through an accessor, like the error of an `@await`. `@try` isn't possible in `<head>`.
+
 ### Local values
 
 `@val name = value` names a value inside the markup, for what follows it in the same block, nested blocks included. It follows what it reads, like
@@ -929,6 +952,6 @@ applies to the whole page, and it goes to the same static stylesheet.
 
 - Inside a tag: `@ref={...}` is an element reference, `@mount={...}` runs with the element once it is in the page, `@raw` marks literal content, and any
   other `@event={...}` is an event.
-- In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@pending`, `@catch`, `@html` and `@raw` are blocks, `@val` declares a local value,
+- In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@pending`, `@try`, `@catch`, `@html` and `@raw` are blocks, `@val` declares a local value,
   `@fun` local markup, `@name(...)` renders the children prop or the `@fun` called `name`, and `@name { ... }` between a component's tags fills a children
   prop. Any other `@name` is text. A children prop can't be called `key`.

@@ -84,6 +84,10 @@ fun Counter() {
   items with the same key are an error, which leaves the list as it was: a list that gets them as its first items is empty, at its place, until the keys
   are unique. An item that fails is left out: the list holds the other items, and builds it again at its next change.
 - `loopItems(x)` gives the list `Each` takes from what a `for` loop accepts: an `Iterable`, a `Map`, an array, a `Sequence` or a `CharSequence`.
+- `Try(content, catch)` builds `content`, and `catch(error, retry)` in its place when building it or one of its effects throws, see
+  [error boundaries](syntax.md#error-boundaries). In the browser it is built between two anchors like a branch, and an effect of the content that fails
+  gives its error to the closest `Try` above it through the scope that owns it, which is how a text that throws on an update reaches it. Static rendering
+  takes back what the content wrote before it threw. It can't be used inside `Head`.
 - `Await(load, pending, catch, content)` builds `content` with the value the suspend lambda `load` returns, which it reads through an accessor, `pending`
   while it loads and `catch` when it throws, see [Await](#await). It can't be used inside `Head`.
 - `Head(content)` builds elements of the document `<head>`, see [Head](#head).

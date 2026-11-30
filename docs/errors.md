@@ -86,7 +86,9 @@ These come from reading the Kotlin of the script and of the markup.
 | only `key = ...` can follow the loop header | `@for (x in y, ...)` holds something else than a key. |
 | `@else` has no `@if` before it, and a `@for` only takes `@else { }` | A stray `@else`. |
 | `@pending` has no `@await` before it | A stray `@pending`. |
-| `@catch` has no `@await` before it | A stray `@catch`. |
+| `@catch` has no `@await` or `@try` before it | A stray `@catch`. |
+| `@catch` of a `@try` names the error and the function that tries again, write `@catch { error, retry -> }` | The head names more than two things, or something that isn't a name. |
+| `@try` isn't possible in `<head>`, put the `<head>` in a component inside the `@try` | A `@try` inside `<head>`. |
 | duplicate `@pending` | An `@await` has two. |
 | duplicate `@catch` | An `@await` has two. |
 | `@catch` takes the name of the error, write `@catch (e) { }` | The parentheses don't hold a name. |
