@@ -90,7 +90,8 @@ The documentation is part of the Lithe website, `examples/website`, a Kobweb sit
 | [Components](examples/website/site/src/jsMain/resources/markdown/docs/components/files.md)                      | How to write a component, in ten pages.                |
 | [Static sites](examples/website/site/src/jsMain/resources/markdown/docs/sites/staticSites.md)                   | Site builds, islands, hydration, routing, the dev server, Compose and Kobweb. |
 | [Editors](examples/website/site/src/jsMain/resources/markdown/docs/tooling/editors.md)                          | The language server, VS Code and IntelliJ IDEA.        |
-| [Errors and warnings](examples/website/site/src/jsMain/resources/markdown/docs/reference/errors.md)             | Every error and warning, with its cause.               |
+| [Compile errors and warnings](examples/website/site/src/jsMain/resources/markdown/docs/reference/errors.md)     | Every error and warning of the compiler, with its cause. |
+| [Build, dev server and runtime errors](examples/website/site/src/jsMain/resources/markdown/docs/reference/buildErrors.md) | The messages of a site build, the dev server and a running app. |
 | [Generated code](examples/website/site/src/jsMain/resources/markdown/docs/reference/generatedCode.md)           | What the compiler writes.                              |
 | [Runtime API](examples/website/site/src/jsMain/resources/markdown/docs/reference/runtimeApi.md)                 | The functions of the runtime, for Kotlin written by hand. |
 | [Performance](examples/website/site/src/jsMain/resources/markdown/docs/reference/performance.md)                | Sizes and times.                                       |

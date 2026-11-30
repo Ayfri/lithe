@@ -1,21 +1,23 @@
-# Errors and warnings
+# Compile errors and warnings
 
-Every error and warning Lithe reports, by the step that reports it. In the messages below, words like `tag`, `name` or `path` stand for what the code holds.
-The errors of the Kotlin compiler are its own and aren't listed here.
+Every error and warning of the Lithe compiler, by the step that reports it. In the messages below, words like `tag`, `name` or `path` stand for what the code holds.
+The errors of the Kotlin compiler are its own and aren't listed here. The messages of the site build, the dev server and the running app are in
+[Build, dev server and runtime errors](/docs/reference/build-errors).
 
 {{{ .components.docs.TableFilter }}}
 
-A diagnostic of the compiler names the file, line and column:
+A diagnostic of the compiler names the file, line and column. Lines and columns start at 1, and a tab counts as one column:
 
 ```text
 app/src/App.lithe:12:8: `@catch` takes the name of the error, write `@catch (e) { }`
 app/src/App.lithe:4:2: warning: `total` is never used
 ```
 
-An error stops the build, a warning doesn't. A [site build](/docs/sites/static-sites) prints them in its log, the [dev server](/docs/sites/dev-server#error-panel)
-lists them in the browser, and an [editor](/docs/tooling/editors) shows them as you type. Lines and columns start at 1, and a tab counts as one column. The
-compiler reports an error where it happens and goes on, so one run reports several, in source order. The only exception is a Kotlin fragment that never
-closes, `{` without its `}`: the compiler stops there, because nothing after it can be trusted.
+- A [site build](/docs/sites/static-sites) prints them in its log, the [dev server](/docs/sites/dev-server#error-panel) lists them in the browser, and an
+  [editor](/docs/tooling/editors) shows them as you type.
+- An error stops the build, a warning doesn't.
+- The compiler reports an error where it happens and goes on, so one run reports several, in source order. The only exception is a Kotlin fragment that
+  never closes, `{` without its `}`: the compiler stops there, because nothing after it can be trusted.
 
 ## Syntax
 
@@ -169,7 +171,9 @@ and starts with ``in `@name`,``.
 | `<tag>` can't sit inside `<svg>` because the browser moves it out | An HTML element inside `<svg>` or `<math>`. |
 | `<tag>` must sit in `<parent>` because the browser drops or moves it elsewhere | Like `<td>` outside a table row. |
 
-These ones don't have that ending:
+### Other messages
+
+These don't have that ending:
 
 | Message | Cause |
 |---------|-------|
@@ -246,56 +250,3 @@ The page is rendered on the JVM, which has no browser.
 
 A warning that the name of a prop, a `val`, a `var` or a `fun` is never used reads the whole text of the file, so a name in a comment or a string counts, and
 a destructuring or an `operator fun` is never reported.
-
-## Site build
-
-| Message | Cause |
-|---------|-------|
-| `dir` has no module.yaml | The module directory is wrong. |
-| `path` is missing, it is the page the app is rendered into | There is no `resources/index.html`. |
-| `path` needs a `{{lithe.app}}` placeholder and a `</head>` tag | The template misses one. |
-| `path` is missing, it is the root component of the page | There is no `src/App.lithe`. |
-| Static rendering failed: | The app threw while rendering, the stack trace follows. |
-| Cannot resolve the dependencies of `app`: | The toolchain failed, its output follows. |
-| No `extension` of `app` found in `cache`, pass --toolchain-cache | The toolchain cache is elsewhere. |
-| Compose compiler plugin not found: `jar`. Build `app` once with the toolchain so it downloads the plugin. | A module [uses Compose](/docs/sites/compose) and was never built. |
-| Serialization compiler plugin not found: `jar`. Build `app` once with the toolchain so it downloads the plugin. | A module that enables `serialization` was never built. |
-| The prop `name` of `Component` holds a function or markup with parameters, which a server component can't give to the browser: the component that gives it has to run in the browser too (it needs a state or an event), or give plain data. | A component rendered at build time hands a function to an [island](/docs/sites/islands), through a variable that the compiler can't see is one. |
-| The page holds the island `name`, which the client doesn't know. | The page was written by another build than the client it loads. |
-| The props of an island can't be of a sealed or open class: `Class`. | A prop of an island has a type that needs a class discriminator to be read. |
-| Unresolved reference 'serializer' (in the `.lithe` file of the island, with source maps) | The class or enum of a prop of an island isn't `@Serializable`, or its module doesn't enable the serialization plugin. |
-| Downloading `url` failed with status `code` | esbuild can't be downloaded. |
-| `url` doesn't match the checksum of esbuild `version` | The download is corrupt or tampered with. |
-| No `file` in the archive | The esbuild package doesn't hold the binary. |
-| esbuild `version` isn't pinned for the architecture `name` | The machine has an unsupported processor. |
-| The linked module has polyfills the build doesn't know: `names` | The link holds a polyfill the build doesn't know, and a needed one is never dropped silently. |
-
-## Dev server
-
-| Message | Cause |
-|---------|-------|
-| Unknown option: `option` | See [the options](/docs/sites/dev-server#options). |
-| Missing value for `option` | The option is last, or followed by another option. |
-| `option` given more than once | Only `--root` and `--watch` repeat. |
-| `option` must be a number from 0 to `max`, got `value` | `--port` or `--debounce` is out of range. |
-| No kotlin wrapper in `dir`, pass --project | The command runs outside a project. |
-| Pass --module or --root | There is nothing to serve. |
-| Cannot watch `dir`, not a directory | A watched path doesn't exist. |
-| Build succeeded but `dir` does not exist, pass --root | The served directory isn't the one the build writes. |
-
-## Runtime
-
-Exceptions of the app while it runs, in the browser or during static rendering.
-
-| Message | Cause |
-|---------|-------|
-| An effect keeps changing the state it reads. | An [effect](/docs/components/state#effects) writes what it follows, and never settles. |
-| `onDispose`, event listeners and page values only work in `mount`, `effect`, `@mount` or the body of a component. | One is called from an event handler or other code. |
-| Two items of a `@for` have the same key. | The `key` of a loop isn't unique. |
-| `name` isn't an element name. | A [dynamic tag](/docs/components/markup#dynamic-tags) gets an invalid name, or an element read as text like `script` or `style`. |
-| `name` isn't an attribute name. | A spread holds an invalid name, found during static rendering. |
-| The content of `<tag>` can't contain its own end tag. | A `<script>` or `<style>` value holds `</script>` or `</style>`. |
-| `<head>` takes elements, not `StaticHtml`, which has no key. | Hand-written Kotlin calls it inside `Head`. |
-| `<head>` takes no `Key`, its elements follow the state on their own. | Hand-written Kotlin calls it inside `Head`. |
-| `<head>` takes no `Await`, put the `<head>` in a component inside it. | Hand-written Kotlin calls it inside `Head`. |
-| `Head` can't be inside another one. | A component with a `<head>` renders inside another `<head>`. |

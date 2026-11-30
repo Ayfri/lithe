@@ -53,7 +53,7 @@ Hydration relies on the browser parsing the server HTML into the tree that was r
 - The children of `<noscript>` and `<template>` aren't part of the DOM tree, so they hold no dynamic content.
 - The parser moves HTML elements like `<div>` or `<p>` out of `<svg>` and `<math>`, except in the elements that hold HTML.
 
-[Errors and warnings](/docs/reference/errors#html-structure) lists what the compiler rejects.
+[Compile errors and warnings](/docs/reference/errors#html-structure) lists what the compiler rejects.
 
 ## Lists
 

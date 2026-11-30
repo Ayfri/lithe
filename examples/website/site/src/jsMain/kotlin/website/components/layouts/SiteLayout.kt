@@ -90,7 +90,7 @@ fun SiteLayout(ctx: PageContext, content: @Composable () -> Unit) {
 
 private val footerLinks = listOf(
 	"Learn" to listOf("Getting started" to "/docs/getting-started", "How it works" to "/docs/how-it-works", "Examples" to "/examples"),
-	"Reference" to listOf("Errors and warnings" to "/docs/reference/errors", "Runtime API" to "/docs/reference/runtime-api", "Performance" to "/performance"),
+	"Reference" to listOf("Compile errors and warnings" to "/docs/reference/errors", "Runtime API" to "/docs/reference/runtime-api", "Performance" to "/performance"),
 	"Project" to listOf(
 		"GitHub" to "https://github.com/Ayfri/lithe",
 		"This site's sources" to "https://github.com/Ayfri/lithe/tree/main/examples/website",

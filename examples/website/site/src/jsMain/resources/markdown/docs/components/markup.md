@@ -165,4 +165,4 @@ documentation, like the one of [State and effects](/docs/components/state), are 
 
 The browser parses the page before the client hydrates it, so the compiler rejects markup it would rearrange: a `<div>` inside a `<p>`, a `<a>` inside a
 `<a>`, a `<td>` outside a row, text directly in a `<table>`, an HTML element inside `<svg>`. Rows written directly inside a `<table>` get a `<tbody>`, as the
-browser builds one. [Errors and warnings](/docs/reference/errors#html-structure) lists each case.
+browser builds one. [Compile errors and warnings](/docs/reference/errors#html-structure) lists each case.
