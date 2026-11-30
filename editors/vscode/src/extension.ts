@@ -1,3 +1,4 @@
+import { rename } from "node:fs/promises";
 import {
 	commands,
 	type ExtensionContext,
@@ -62,11 +63,10 @@ async function start(context: ExtensionContext): Promise<void> {
 		if (choice === open) await commands.executeCommand("workbench.action.openSettings", "lithe.javaHome");
 		return;
 	}
-	const server: ServerOptions = {
-		command: java.command,
-		args: ["-jar", settings.get<string>("server.jar") || context.asAbsolutePath("server/lithe-lsp.jar")],
-		transport: TransportKind.stdio,
-	};
+	const jar = settings.get<string>("server.jar") || context.asAbsolutePath("server/lithe-lsp.jar");
+	/** A jar built while the server ran waits next to it as `.new`, since Windows keeps a jar in use in place. Nothing holds it open here, a restart included. */
+	await rename(`${jar}.new`, jar).catch(() => undefined);
+	const server: ServerOptions = { command: java.command, args: ["-jar", jar], transport: TransportKind.stdio };
 	client = new LanguageClient("lithe", "Lithe", server, {
 		documentSelector: [{ scheme: "file", language: "lithe" }],
 		initializationOptions: { referencesCommand: SHOW_REFERENCES },

@@ -19,6 +19,6 @@ await copyFile(join(repository, "build", "tasks", "_lsp_executableJarJvm", "lsp-
  * A running server loads classes from its jar as it needs them, so writing over that file crashes it. Renaming the new jar onto it leaves the old file to
  * the running server, and fails on Windows, which keeps an open jar in place.
  */
-await rename(next, installed).catch((cause) => {
-	throw new Error("The jar is in use: stop the Lithe server in the editor, then run this again.", { cause });
+await rename(next, installed).catch(() => {
+	console.log("The jar is in use, so the new one waits as lithe-lsp.jar.new: `Lithe: Restart Language Server` in the editor installs it.");
 });
