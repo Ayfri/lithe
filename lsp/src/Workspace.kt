@@ -12,7 +12,9 @@ import io.github.ayfri.lithe.compiler.editor.Project
 import io.github.ayfri.lithe.compiler.editor.SymbolId
 import io.github.ayfri.lithe.compiler.editor.index
 import io.github.ayfri.lithe.compiler.editor.scriptDeclarations
+import io.github.ayfri.lithe.workspace.KotlinModule
 import io.github.ayfri.lithe.workspace.LitheModules
+import io.github.ayfri.lithe.workspace.isModule
 import io.github.ayfri.lithe.workspace.loadModules
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
@@ -20,7 +22,6 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
-import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.name
 import kotlin.io.path.nameWithoutExtension
@@ -31,8 +32,11 @@ import kotlin.io.path.readText
 private val SKIPPED = setOf("build", "out", "node_modules", ".git", ".idea", ".kotlin", ".gradle")
 private const val SEARCH_DEPTH = 24
 
-/** A file the editor sees, with the text the editor holds: the [options] it compiles with and what the [project] around it declares. */
-class Analyzed(val file: EditorFile, val options: CompileOptions, val project: Project) {
+/**
+ * A file the editor sees, with the text the editor holds: the [options] it compiles with, what the [project] around it declares, and its [module], null
+ * outside one.
+ */
+class Analyzed(val file: EditorFile, val options: CompileOptions, val project: Project, val module: KotlinModule? = null) {
 	val source get() = file.source
 	val positions by lazy { Positions(source) }
 	val index by lazy { index(file, project) }
@@ -86,7 +90,7 @@ class Workspace(private val documents: Documents) {
 		analyzed.keys.removeAll { it == path || moduleOf(it) in affected }
 	}
 
-	private fun moduleOf(file: Path) = generateSequence(file.parent) { it.parent }.firstOrNull { it.resolve("module.yaml").exists() }
+	private fun moduleOf(file: Path) = generateSequence(file.parent) { it.parent }.firstOrNull(::isModule)
 
 	private fun load(module: Path) = modules.getOrPut(module) {
 		LitheModules(loadModules(module), documents.paths.filter { it.name.endsWith(".lithe") }, ::read)
@@ -116,7 +120,7 @@ class Workspace(private val documents: Documents) {
 		} else {
 			val project = project(modules)
 			/** The module spells its files its own way: Windows paths match whatever their case, the keys of the project are texts. */
-			Analyzed(project.componentOf(entry.file.pathString)!!.file, modules.options(entry.module), project)
+			Analyzed(project.componentOf(entry.file.pathString)!!.file, modules.options(entry.module), project, entry.module)
 		}
 	}
 
@@ -143,8 +147,8 @@ class Workspace(private val documents: Documents) {
 				return FileVisitResult.CONTINUE
 			}
 		})
-		/** The sources of a module are the files of its `src` folder. */
-		return files.filter { file -> moduleOf(file)?.let { file.startsWith(it.resolve("src")) } == true }
+		/** The sources of a module are the files of its `src` folder, or of `src/jsMain/kotlin` in a Gradle project. */
+		return files.filter { file -> moduleOf(file)?.let { file.startsWith(KotlinModule(it, emptyList()).litheRoot) } == true }
 	}
 
 	/** Every `.lithe` file of the modules under the roots, and of the open documents. */

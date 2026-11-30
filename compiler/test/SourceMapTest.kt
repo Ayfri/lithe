@@ -65,6 +65,21 @@ class SourceMapTest {
 	}
 
 	@Test
+	fun aPlaceOfTheSourceGoesToTheKotlinThatCopiesIt() {
+		val component = compile(source, mapping).component!!
+		val (output, map) = component.js to component.jsMap!!
+		val lines = output.lines()
+		for (name in listOf("total", "offset", "tone", "nme", "factor")) {
+			val place = map.generated(source.content.indexOf(name))!!
+			assertEquals(name, lines[place.line - 1].substring(place.column - 1).take(name.length), name)
+			/** And back. */
+			assertEquals(expected(name), map.position(place.line, place.column))
+		}
+		/** Markup isn't copied anywhere. */
+		assertNull(map.generated(source.content.indexOf("<p class")))
+	}
+
+	@Test
 	fun whatTheCompilerWritesAroundTheCodeMapsToWhatItComesFrom() {
 		val component = compile(source, mapping).component!!
 		val (output, map) = component.js to component.jsMap!!

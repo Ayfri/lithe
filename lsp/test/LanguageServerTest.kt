@@ -30,6 +30,7 @@ import io.github.ayfri.lithe.compiler.editor.signature
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
@@ -50,7 +51,9 @@ import kotlin.io.path.extension
 import kotlin.io.path.name
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -430,6 +433,53 @@ class LanguageServerTest {
 		assertEquals(listOf("String.isBlank", "List.first", "Document.title", "null.size", "PointerEvent.clientX"), found)
 	}
 
+	/** Without a JetBrains IDE, the standard library a build downloaded documents and completes the members of a value whose type the file tells. */
+	@Test
+	fun theMembersOfAValueOfAKnownTypeAreDescribedAndCompletedWithoutAnIde() {
+		val jar = StandardLibrary.downloaded()
+		assumeTrue(jar != null, "no build downloaded the sources of the standard library")
+		val web = LibraryDocumentation(jar!!)
+		val source = "<script kotlin>\n\tprop val unString: String\n</script>\n\n<p>{unString.lowercase()}</p>\n<p>{unString.}</p>\n"
+		val file = EditorFile("App", LitheSource("src/App.lithe", source))
+		val project = Project(listOf(Component(file)))
+		val index = index(file, project)
+		assertContains(hover(index, project, source.indexOf("lowercase") + 2, web)!!.markdown, "fun String.lowercase(): String")
+		val completed = complete(index, project, source.indexOf("unString.}") + "unString.".length, web).map { it.label }
+		for (name in listOf("lowercase", "length", "isBlank", "let")) assertTrue(name in completed, "$name in $completed")
+		assertTrue("toLowerCase" !in completed, "deprecated")
+		/** A value whose type the file doesn't tell gets no list, rather than a wrong one. */
+		val unknown = "<script kotlin>\n\tval value = load()\n</script>\n\n<p>{value.}</p>\n"
+		val other = EditorFile("Other", LitheSource("src/Other.lithe", unknown))
+		val otherProject = Project(listOf(Component(other)))
+		assertEquals(emptyList(), complete(index(other, otherProject), otherProject, unknown.indexOf("value.}") + "value.".length, web))
+	}
+
+	@Test
+	fun theBlocksLitheReadsAreDescribedAndCompleted() {
+		val source = "<page prerender={false} route=\"/me\" />\n\n<script kotlin>\n\tvar count by state(0)\n</script>\n\n<p>{count}</p>\n<div><style>p {}</style></div>\n\n" +
+			"<style global>\n\tbody { margin: 0; }\n</style>\n\n<"
+		val file = EditorFile("App", LitheSource("src/demo/pages/App.lithe", source))
+		val project = Project(listOf(Component(file)))
+		val index = index(file, project)
+		fun at(word: String, from: String = word) = hover(index, project, source.indexOf(from) + from.indexOf(word) + 1)?.markdown.orEmpty()
+		assertContains(at("page"), "The options of a file of the package `pages`")
+		assertContains(at("prerender"), "`kobweb export` writes the page without its content")
+		assertContains(at("route"), "`@Page(\"/me\")`")
+		assertContains(at("script", "<script kotlin"), "The Kotlin of the component")
+		assertContains(at("script", "</script"), "The Kotlin of the component")
+		assertContains(at("kotlin", "script kotlin"), "the block holds the Kotlin of the component")
+		assertContains(at("style", "<style global"), "The CSS of the component")
+		assertContains(at("global"), "applies to the whole page")
+		/** A `<style>` inside an element is the HTML one. */
+		assertTrue("The CSS of the component" !in at("style", "<div><style"))
+		val tags = complete(index, project, source.length).map { it.label }
+		for (block in listOf("script kotlin", "style", "style global", "page")) assertTrue(block in tags, block)
+		val options = "<page  />"
+		val page = EditorFile("Page", LitheSource("src/demo/pages/Page.lithe", options))
+		val pageProject = Project(listOf(Component(page)))
+		assertEquals(listOf("prerender", "route", "layout"), complete(index(page, pageProject), pageProject, "<page ".length).map { it.label })
+	}
+
 	/** The functions of the runtime document themselves, whatever the IDE has: a name the build declares is its own, and an import tells the others. */
 	@Test
 	fun theFunctionsOfTheRuntimeAreDescribedOnHover() {
@@ -673,6 +723,25 @@ class LanguageServerTest {
 				throw AssertionError("$file cut at $end fails: $failure", failure)
 			}
 		}
+	}
+
+	@Test
+	fun theKotlinOfAFileOfAGradleProjectIsWhereThePluginWritesIt() {
+		write("site/build.gradle.kts", "plugins { id(\"io.github.ayfri.lithe\") }\n")
+		write("site/src/jsMain/kotlin/demo/model/Labels.kt", "package demo.model\n\nconst val LABEL = \"Count\"\n")
+		val text = "<script kotlin>\n\timport demo.model.LABEL\n\n\tvar count by state(0)\n\tval parity by derived { count % 2 }\n</script>\n\n<p>{LABEL}: {parity}</p>\n"
+		val counter = write("site/src/jsMain/kotlin/demo/Counter.lithe", text)
+		val sent = session(open(counter), at(1, "lithe/kotlinPosition", counter, 4, 5), at(2, "lithe/kotlinPosition", counter, 7, 2))
+		val answer = sent.result(1).jsonObject
+		val generated = root.resolve("site/build/generated/lithe/kotlin/demo/Counter.lithe.kt")
+		assertEquals(generated.toUri().toString(), answer.getValue("uri").jsonPrimitive.content)
+		val position = answer.getValue("position").jsonObject
+		val line = generated.readText().lines()[position.int("line")]
+		assertEquals("parity by derived", line.substring(position.int("character")).take("parity by derived".length))
+		/** Markup has no Kotlin of its own at that place. */
+		assertEquals(JsonNull, sent.result(2))
+		/** A module of the toolchain has no file that a Kotlin server reads with its project. */
+		assertEquals(JsonNull, session(open(app), at(3, "lithe/kotlinPosition", app, 1, 2)).result(3))
 	}
 
 	@Test

@@ -40,8 +40,14 @@ interface WebDocumentation {
 	/** The Markdown about the member [name] read on a value of the type [receiver], null when the file doesn't tell that type. */
 	fun member(receiver: String?, name: String): String? = null
 
+	/** The members and extensions a value of the type [receiver] takes, the ones of the type itself first. */
+	fun members(receiver: String): List<LibraryMember> = emptyList()
+
 	data object None : WebDocumentation
 }
+
+/** A member or an extension of a library: its [name], its [signature] without its body, and whether it is a [function]. */
+class LibraryMember(val name: String, val signature: String, val function: Boolean)
 
 /** The documentation under [title], with what a site has to know before using the feature. */
 fun WebDoc.markdown(title: String): String = listOfNotNull(

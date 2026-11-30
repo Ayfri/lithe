@@ -42,6 +42,40 @@ internal val BOUND_INPUT_ATTRIBUTES = mapOf(
 	"valueAsNumber" to "Binds a number or range input to a `Double`, `NaN` when the field is empty: `valueAsNumber={::price}`.",
 )
 
+/** What `<script kotlin>` is, and its `kotlin` attribute. */
+internal const val SCRIPT_DOCUMENTATION = "```html\n<script kotlin>\n\tprop val start: Int = 0\n\tvar count by state(start)\n</script>\n```\n" +
+	"The Kotlin of the component, at the top level of the file, once. It runs once per instance of the component: `prop val` declares a prop, " +
+	"`by state()` a value the page follows, `by derived { }` one computed from others, and the imports serve the whole file. A `<script>` without " +
+	"`kotlin` is the HTML element, whose JavaScript the page runs as it is."
+
+/** What a top-level `<style>` is, and the `global` attribute. */
+internal const val STYLE_DOCUMENTATION = "```html\n<style>\n\tp { color: crimson; }\n</style>\n```\n" +
+	"The CSS of the component, at the top level of the file: its selectors only match the elements of this file, which the build scopes with a class, " +
+	"and `\${NAME}` writes a constant of Kotlin. `<style global>` holds CSS that applies to the whole page, `:root`, `html` and `body` included. " +
+	"Each goes once per file, and a `<style>` inside an element is the HTML element."
+
+/** The attributes of `<script>` and `<style>` that Lithe reads at the top level of a file. */
+internal val BLOCK_ATTRIBUTES = mapOf(
+	"script kotlin" to "`kotlin`: the block holds the Kotlin of the component, which the build compiles, not JavaScript.",
+	"style global" to "`global`: the CSS applies to the whole page, without the scoping of the component.",
+)
+
+/** What `<page />` is, the options of a page of a Kobweb site. */
+internal const val PAGE_DOCUMENTATION = "```html\n<page prerender={false} route=\"/me\" layout=\".components.layouts.PageLayout\" />\n```\n" +
+	"The options of a file of the package `pages` of a Kobweb site, which is a page. It goes at the top level of the file, once, holds nothing, and takes " +
+	"written values, since Kobweb reads them while it builds."
+
+/** The options `<page />` takes: the snippet that writes each, and what it does. */
+internal enum class PageOption(val word: String, val snippet: String, val description: String) {
+	Prerender(
+		"prerender", "prerender={\${0:false}}",
+		"`prerender={false}`: `kobweb export` writes the page without its content, which the browser builds, for content that differs per visitor. " +
+			"`prerender` alone is true. Without it, the page takes the default of `ctx.lithe { prerender = ... }`, true unless changed.",
+	),
+	Route("route", "route=\"\$0\"", "`route=\"/me\"`: the route of the page instead of the one of its file, as `@Page(\"/me\")` writes it."),
+	Layout("layout", "layout=\"\$0\"", "`layout=\".components.layouts.PageLayout\"`: the layout of the page, as `@Layout(...)` writes it."),
+}
+
 /** The values an HTML attribute takes when they are a fixed list, by `element attribute` or `* attribute`. */
 internal val ATTRIBUTE_VALUES: Map<String, List<String>> = listOf(
 	"button type:button reset submit",

@@ -9,8 +9,8 @@ run the same server.
 | Feature | What it covers |
 |---------|----------------|
 | Errors and warnings | The ones of the Lithe compiler that a build prints, as you type. An editor that asks for the diagnostics of the workspace, such as VS Code, gets those of every `.lithe` file, the others those of the open files. |
-| Completion | Components (adding their import), HTML elements, local markup and end tags after `<`. Props, rest attributes, attributes, events and directives in a tag. Blocks after `@`. The names in scope in Kotlin, including the `${...}` of a style block. Class names, properties, at-rules and pseudo-classes in a style block. Import paths. |
-| Hover | Components, props and declarations with their documentation comment and how often they are used. HTML, CSS and events, with their [Baseline](https://web.dev/baseline) status, flagging what is newer than Lithe's browser target. The Kotlin standard library and browser APIs, see [Documentation](#documentation). |
+| Completion | Components (adding their import), HTML elements, local markup, end tags, and the blocks `<script kotlin>`, `<style>`, `<style global>` and `<page />` after `<`. Props, rest attributes, attributes, events, directives and the options of `<page />` in a tag. Blocks after `@`. The names in scope in Kotlin, including the `${...}` of a style block, and the members of a value whose type the file tells. Class names, properties, at-rules and pseudo-classes in a style block. Import paths. |
+| Hover | Components, props and declarations with their documentation comment and how often they are used. HTML, CSS and events, with their [Baseline](https://web.dev/baseline) status, flagging what is newer than Lithe's browser target. What `<script kotlin>`, a top-level `<style>`, `<style global>`, `<page />` and its options are for Lithe. The Kotlin standard library and browser APIs, see [Documentation](#documentation). |
 | Inlay hints | The type of `state(...)` literals and of page values such as `window.innerWidth()`. The type of the `it` or parameter of a listener, `@mount` or `window.onkeydown { }`. What a multi-line `derived` or `effect` block follows. The parameter names of literal arguments. What a long element or block closes. |
 | Signature help | The parameters of `@fun`s and script functions while a call is written. |
 | Rename | Components (with their file), props, script and markup declarations and the classes of a style block, in every file that names them. See [Rename](#rename). |
@@ -50,12 +50,27 @@ Hovers and completion read the documentation a JetBrains IDE ships, from its ins
 - the MDN pages of HTML, SVG, CSS, DOM events and browser APIs (CC-BY-SA 2.5, Mozilla),
 - the sources of the Kotlin standard library, for its KDoc.
 
-The server finds the IDE that started it. Another editor gives the folder of an installation in the `ideHome` initialization option. Without an IDE, hovers
-describe the declarations of the build, and link HTML to MDN. The server logs where it reads from when it starts.
+The server finds the IDE that started it. Another editor gives the folder of an installation in the `ideHome` initialization option. Without an IDE, like in
+VS Code, the server reads the sources of the newest standard library a build downloaded: from the cache of the Kotlin toolchain on Windows, the local Maven
+repository or the cache of Gradle. HTML then links to MDN. The server logs where it reads from when it starts.
 
 A member such as `name.isBlank()` is looked up on the type of the value when the file tells it: a written type, a literal, a global of the page, or the `it`
-of a listener. Otherwise the hover shows the extensions of the most common types, and nothing for a name the build declares itself. Kotlin types are only known
-to the Kotlin compiler.
+of a listener. Otherwise the hover shows the extensions of the most common types, and nothing for a name the build declares itself. After the `.` of such a
+value, completion lists what the standard library gives its type, its supertypes and any value, without what is deprecated, and nothing when the file
+doesn't tell the type. Kotlin types are only known to the Kotlin compiler.
+
+## Kotlin in a Gradle project
+
+In a Gradle project that compiles its `.lithe` files with the [Gradle plugin](runtime.md#kobweb), VS Code asks the Kotlin language server it has about
+the Kotlin of a `.lithe` file: the [Kotlin extension of JetBrains](https://github.com/Kotlin/kotlin-lsp), which imports the Gradle project. The request
+`lithe/kotlinPosition` of the Lithe server gives the place of a script or an expression in the Kotlin the file compiles to, in the file the plugin writes
+under `build/generated/lithe/kotlin`, which it writes again with the text of the editor when that differs. The extension then shows:
+
+- The hover of Kotlin after the one of Lithe, with the type of what is under the cursor.
+- The definition Kotlin finds, when Lithe finds none.
+- The type Kotlin infers for a `val ... by derived { }` or a `var ... by state(...)` that Lithe gives no hint for, as an inlay hint, read from the hover.
+
+A file of a module of the toolchain gets none of it, since the generated Kotlin of a toolchain build is in no source set a Kotlin server reads.
 
 ## Rename
 
@@ -66,15 +81,19 @@ renames its file, which needs an editor that supports file operations in edits.
 ## Limits
 
 - Kotlin code isn't checked by the server: its errors come from a build, see [Compiler errors](development.md#compiler-errors). Handing it to
-  [kotlin-lsp](https://github.com/Kotlin/kotlin-lsp) isn't possible because kotlin-lsp imports Gradle and Maven projects, not Kotlin toolchain ones.
-- Members of values are never completed, and navigation doesn't reach them, because that needs their types.
+  [kotlin-lsp](https://github.com/Kotlin/kotlin-lsp) in a project of the Kotlin toolchain isn't possible because kotlin-lsp imports Gradle and Maven
+  projects only, see [Kotlin in a Gradle project](#kotlin-in-a-gradle-project) for those. Its diagnostics and completion aren't brought into `.lithe` files
+  yet: their ranges are the ones of the generated file.
+- Members of values whose type the file doesn't tell aren't completed, and navigation doesn't reach members, because that needs the types of the Kotlin
+  compiler. The members of the declarations of the build aren't completed either, only the ones of the standard library.
 - Formatting, refactorings other than rename, workspace symbols and call hierarchies aren't supported.
 - `lab()`, `lch()`, `color()` and the colors computed from a variable or another color get no swatch of their own.
 - IntelliJ IDEA paints the swatches but opens no color picker, because its client never asks a server how to write a color.
 - IntelliJ IDEA doesn't ask for lenses again when another file changes, so a count there can be old until its file changes. A click on a count opens the
   next use, one per click. VS Code lists them all.
 - Only files on disk are served. A file belongs to the nearest folder with a `module.yaml`, which gives it the components of that module and of the modules
-  it depends on. A file outside any module is read on its own.
+  it depends on, or with a `build.gradle.kts`, whose `src/jsMain/kotlin` holds the `.lithe` files, without the projects it depends on. A file outside any
+  module is read on its own.
 - A change reads the modules that hold the changed file again, so answers get slower as those modules grow.
 - Reading on after a message without a valid `Content-Length` isn't possible, because the next message can't be found: the server stops and the editor starts
   it again.

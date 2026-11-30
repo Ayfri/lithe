@@ -79,6 +79,8 @@ class IdeDocumentation private constructor(private val jar: Path, private val li
 		return library?.member(receiver, name)
 	}
 
+	override fun members(receiver: String) = library?.members(receiver).orEmpty()
+
 	/** The documentation of a browser interface, or of `Interface.member`. The files split the names by their first letter. */
 	private fun browser(name: String): WebDoc? {
 		val key = name.lowercase()
