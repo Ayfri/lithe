@@ -454,6 +454,32 @@ class LanguageServerTest {
 		assertEquals(emptyList(), complete(index(other, otherProject), otherProject, unknown.indexOf("value.}") + "value.".length, web))
 	}
 
+	@Test
+	fun theBlocksLitheReadsAreDescribedAndCompleted() {
+		val source = "<page prerender={false} route=\"/me\" />\n\n<script kotlin>\n\tvar count by state(0)\n</script>\n\n<p>{count}</p>\n<div><style>p {}</style></div>\n\n" +
+			"<style global>\n\tbody { margin: 0; }\n</style>\n\n<"
+		val file = EditorFile("App", LitheSource("src/demo/pages/App.lithe", source))
+		val project = Project(listOf(Component(file)))
+		val index = index(file, project)
+		fun at(word: String, from: String = word) = hover(index, project, source.indexOf(from) + from.indexOf(word) + 1)?.markdown.orEmpty()
+		assertContains(at("page"), "The options of a file of the package `pages`")
+		assertContains(at("prerender"), "`kobweb export` writes the page without its content")
+		assertContains(at("route"), "`@Page(\"/me\")`")
+		assertContains(at("script", "<script kotlin"), "The Kotlin of the component")
+		assertContains(at("script", "</script"), "The Kotlin of the component")
+		assertContains(at("kotlin", "script kotlin"), "the block holds the Kotlin of the component")
+		assertContains(at("style", "<style global"), "The CSS of the component")
+		assertContains(at("global"), "applies to the whole page")
+		/** A `<style>` inside an element is the HTML one. */
+		assertTrue("The CSS of the component" !in at("style", "<div><style"))
+		val tags = complete(index, project, source.length).map { it.label }
+		for (block in listOf("script kotlin", "style", "style global", "page")) assertTrue(block in tags, block)
+		val options = "<page  />"
+		val page = EditorFile("Page", LitheSource("src/demo/pages/Page.lithe", options))
+		val pageProject = Project(listOf(Component(page)))
+		assertEquals(listOf("prerender", "route", "layout"), complete(index(page, pageProject), pageProject, "<page ".length).map { it.label })
+	}
+
 	/** The functions of the runtime document themselves, whatever the IDE has: a name the build declares is its own, and an import tells the others. */
 	@Test
 	fun theFunctionsOfTheRuntimeAreDescribedOnHover() {

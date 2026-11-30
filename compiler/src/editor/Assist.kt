@@ -175,7 +175,14 @@ private fun tags(
 	}
 	val local = renderable(index, project, context.replace.start).filter { it.text !in HTML_ELEMENTS }
 		.map { Suggestion(it.text, SuggestionKind.Markup, context.replace, detail = describe(it)) }
-	return components + elements + local
+	/** The blocks Lithe reads at the top level of a file, next to the HTML elements of the same names. */
+	val blocks = listOf(
+		Suggestion("script kotlin", SuggestionKind.Block, context.replace, "script kotlin>\n\t\$0\n</script>", "Kotlin of the component") { SCRIPT_DOCUMENTATION },
+		Suggestion("style", SuggestionKind.Block, context.replace, "style>\n\t\$0\n</style>", "CSS of the component") { STYLE_DOCUMENTATION },
+		Suggestion("style global", SuggestionKind.Block, context.replace, "style global>\n\t\$0\n</style>", "CSS of the page") { STYLE_DOCUMENTATION },
+		Suggestion("page", SuggestionKind.Block, context.replace, "page \$0/>", "options of a Kobweb page") { PAGE_DOCUMENTATION },
+	)
+	return components + elements + local + blocks
 }
 
 /** The text that imports [line] and where it goes: after the last import, at the start of the script, or in a new script block. */
@@ -235,7 +242,8 @@ private fun attributes(
 
 	return buildList {
 		val component = componentOf(index.file.source, context.tag, project)
-		if (component != null) {
+		if (context.tag == "page") for (option in PageOption.entries) suggest(option.word, SuggestionKind.Attribute, option.snippet, "page option") { option.description }
+		else if (component != null) {
 			for (prop in component.propDeclarations) {
 				val declared = component.prop(prop.text) ?: continue
 				if (declared.rest) continue
@@ -265,6 +273,10 @@ private fun attributes(
 			}
 			events(rest.element)
 		} else if (context.tag.first().isLowerCase()) {
+			for ((key, description) in BLOCK_ATTRIBUTES) {
+				val (tag, name) = key.split(' ')
+				if (tag == context.tag) suggest(name, SuggestionKind.Attribute, detail = "Lithe") { description }
+			}
 			for (name in ATTRIBUTES[context.tag].orEmpty()) {
 				suggest(name, SuggestionKind.Attribute, detail = "<${context.tag}>") {
 					attribute(
@@ -407,8 +419,26 @@ internal fun documentation(declaration: Declaration): String {
 	return if (comment == null) body else "$body\n\n$comment"
 }
 
+/**
+ * What the tag [name] at [word] is when Lithe reads it: the `<script kotlin>` of the component, or one of its top-level `<style>` blocks, whose end tag
+ * counts too. Null for the HTML elements of the same names.
+ */
+private fun lithesBlock(source: LitheSource, name: String, word: Span): String? = when (name) {
+	"script" -> SCRIPT_DOCUMENTATION.takeIf { SCRIPT_START.findAll(source.content).any { word.start in it.range || word.start in scriptEnd(source, it) } }
+	"style" -> STYLE_DOCUMENTATION.takeIf { source.tree.styles.any { word.start >= it.span.start && word.start < it.span.end } }
+	else -> null
+}
+
+private val SCRIPT_START = Regex("<script\\s+kotlin\\s*>")
+
+/** The range of the end tag of the `<script kotlin>` that [start] opens. */
+private fun scriptEnd(source: LitheSource, start: MatchResult): IntRange {
+	val end = source.content.indexOf("</script", start.range.last)
+	return if (end < 0) IntRange.EMPTY else end until end + "</script".length
+}
+
 private fun element(tag: String, web: WebDocumentation) =
-	web.element(tag)?.markdown("HTML element `<$tag>`") ?: elementDocumentation(tag)
+	if (tag == "page") PAGE_DOCUMENTATION else web.element(tag)?.markdown("HTML element `<$tag>`") ?: elementDocumentation(tag)
 
 private fun attribute(name: String, tag: String?, web: WebDocumentation): String {
 	val global = name in GLOBAL_ATTRIBUTES
@@ -491,6 +521,7 @@ fun hover(
 			?.let { return Hover(span, "`${it.word}`: ${it.description}") }
 	}
 	if (previous == '<' || previous == '/' && content.getOrNull(word.start - 2) == '<') {
+		lithesBlock(source, name, word)?.let { return Hover(word, it) }
 		return element(name, web)?.let { Hover(word, it) }
 	}
 	val open = openTag(content, word.start)?.takeUnless { it.inValue } ?: return null
@@ -502,6 +533,8 @@ fun hover(
 	}
 	if (component != null) return rest?.takeIf { it.takes(name) }
 		?.let { Hover(word, restDocumentation(it, name, component, web)) }
+	if (open.name == "page") return PageOption.entries.firstOrNull { it.word == name }?.let { Hover(word, it.description) }
+	BLOCK_ATTRIBUTES["${open.name} $name"]?.let { return Hover(word, it) }
 	if (open.name == "input") BOUND_INPUT_ATTRIBUTES[name]?.let { return Hover(word, it) }
 	if (name !in GLOBAL_ATTRIBUTES && name !in ATTRIBUTES[open.name].orEmpty()) return null
 	return Hover(word, attribute(name, open.name, web))
