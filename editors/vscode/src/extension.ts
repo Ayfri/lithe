@@ -1,6 +1,7 @@
 import {
 	commands,
 	type ExtensionContext,
+	ProgressLocation,
 	Range,
 	type SemanticTokens,
 	type SemanticTokensLegend,
@@ -18,8 +19,38 @@ let client: LanguageClient | undefined;
 /** The command a code lens of the server runs to list the places that use a name. */
 const SHOW_REFERENCES = "lithe.showReferences";
 
-/** Starts the language server of `.lithe` files, a jar run by a JDK, which does all the work. */
+/** The command that stops the server and starts it again. */
+const RESTART = "lithe.restartServer";
+
 export async function activate(context: ExtensionContext): Promise<void> {
+	context.subscriptions.push(
+		/** The list of references of VS Code takes its own types, which the server can't send. */
+		commands.registerCommand(SHOW_REFERENCES, async (uri: string, position: Position, locations: Location[]) => {
+			const converter = client!.protocol2CodeConverter;
+			await commands.executeCommand(
+				"editor.action.showReferences",
+				converter.asUri(uri),
+				converter.asPosition(position),
+				await Promise.all(locations.map((location) => converter.asLocation(location))),
+			);
+		}),
+		commands.registerCommand(RESTART, () =>
+			window.withProgress({ location: ProgressLocation.Notification, title: "Restarting the Lithe language server" }, () => restart(context)),
+		),
+	);
+	await start(context);
+	highlightReactiveUses(context);
+}
+
+export async function deactivate(): Promise<void> {
+	await client?.stop();
+}
+
+/**
+ * Starts the language server of `.lithe` files, a jar run by a JDK, which does all the work. The settings are read here, so a restart takes the ones that
+ * changed. Without a JDK of the minimum version it says so and starts nothing.
+ */
+async function start(context: ExtensionContext): Promise<void> {
 	const settings = workspace.getConfiguration("lithe");
 	const java = await findJava(settings.get<string>("javaHome"), workspace.getConfiguration("java").get<string>("jdt.ls.java.home"));
 	if (!java.command) {
@@ -40,24 +71,15 @@ export async function activate(context: ExtensionContext): Promise<void> {
 		documentSelector: [{ scheme: "file", language: "lithe" }],
 		initializationOptions: { referencesCommand: SHOW_REFERENCES },
 	});
-	/** The list of references of VS Code takes its own types, which the server can't send. */
-	context.subscriptions.push(
-		commands.registerCommand(SHOW_REFERENCES, async (uri: string, position: Position, locations: Location[]) => {
-			const converter = client!.protocol2CodeConverter;
-			await commands.executeCommand(
-				"editor.action.showReferences",
-				converter.asUri(uri),
-				converter.asPosition(position),
-				await Promise.all(locations.map((location) => converter.asLocation(location))),
-			);
-		}),
-	);
 	await client.start();
-	highlightReactiveUses(context);
 }
 
-export async function deactivate(): Promise<void> {
-	await client?.stop();
+/** Disposes the client, which stops a server that runs and also one that failed to start, then starts a new one. */
+async function restart(context: ExtensionContext): Promise<void> {
+	const old = client;
+	client = undefined;
+	await old?.dispose().catch(() => undefined);
+	await start(context);
 }
 
 /** Paints a background behind the uses of what the page follows, which a color theme can't do from the semantic tokens alone. */

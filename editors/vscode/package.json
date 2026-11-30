@@ -13,6 +13,13 @@
 	],
 	"main": "./dist/extension.js",
 	"contributes": {
+		"commands": [
+			{
+				"command": "lithe.restartServer",
+				"title": "Restart Language Server",
+				"category": "Lithe"
+			}
+		],
 		"languages": [
 			{
 				"id": "lithe",

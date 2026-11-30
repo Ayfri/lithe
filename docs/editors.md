@@ -110,6 +110,9 @@ Then run `Developer: Install Extension from Location...` from the command palett
 | `lithe.javaHome`   | The JDK 17 or newer that runs the server. Empty uses the first of `JAVA_HOME`, `java` of the `PATH`, the JDK of the Java extension and the JDKs installed on the machine that is 17 or newer. |
 | `lithe.server.jar` | Another server jar than the one in the extension.                                        |
 
+The command `Lithe: Restart Language Server` stops the server and starts it again, reading these settings again, so a changed `lithe.javaHome` or a new server
+jar applies without reloading the window. It also starts the server when none could start, for example once a JDK is installed.
+
 The jar is compiled for Java 17, which an older JDK can't load: it stops with `UnsupportedClassVersionError` before the server starts. So the extension checks
 the version of each `java` it considers with `java -version`, skips the ones older than 17, and when none is left it says so and doesn't start the server.
 
