@@ -13,7 +13,7 @@
 		} />
 	}
 	@if (points.size > 2) {
-		<Mark />
+		<Mark fill="crimson" @click={hits++} />
 		<g class="group"><text x="0" y="28">{points.size}</text></g>
 	}
 	<foreignObject x="60" y="15" width="60" height="15">

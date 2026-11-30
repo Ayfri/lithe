@@ -25,6 +25,11 @@ class SvgTest : ExampleTest("examples/features/svg") {
 		eval("document.querySelectorAll('circle')[2].dispatchEvent(new MouseEvent('click', { bubbles: true }))")
 		frame()
 		assertEquals("Radius: 5", text("#dot"))
+		/** The rest prop of a component takes the attributes and the events of an SVG element. */
+		assertEquals("crimson", string("document.querySelector('.mark').getAttribute('fill')"))
+		eval("document.querySelector('.mark').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+		frame()
+		assertEquals("2", text("foreignObject p"))
 		assertEquals("html,html", drawn("foreignObject p, foreignObject span"))
 	}
 }

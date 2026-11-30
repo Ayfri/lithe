@@ -5,14 +5,15 @@ package io.github.ayfri.lithe.compiler
  * qualified, and the [tags] of that type, empty for `HTMLElement`, which only takes the attributes every element has.
  */
 class RestProp(val name: String, val element: String, val tags: Set<String>) {
-	/** Whether the elements of the type take an attribute called [name]. */
+	/** Whether the elements of the type take an attribute called [name]. SVG has hundreds, which no table here lists, so any name is taken. */
 	fun takes(name: String): Boolean {
+		if (element.startsWith("web.svg.")) return true
 		val lower = name.lowercase()
 		return lower in GLOBAL_ATTRIBUTES || lower.startsWith("data-") || lower.startsWith("aria-") || tags.any { lower in ATTRIBUTES[it].orEmpty() }
 	}
 
 	/** The elements as an error names them. */
-	val described get() = if (tags.isEmpty()) "an HTML element" else tags.joinToString(" or ") { "`<$it>`" }
+	val described get() = if (tags.isEmpty()) if (element.startsWith("web.svg.")) "an SVG element" else "an HTML element" else tags.joinToString(" or ") { "`<$it>`" }
 }
 
 /** What the parents of a component with a [rest] prop need to know about it: an attribute named like none of its [names] goes to the rest. */
@@ -39,12 +40,13 @@ internal fun resolveComponent(name: String, imports: List<Import>, packageName: 
 	return imports.filter { it.simpleName == "*" }.map { it.path.removeSuffix("*") + name }.firstOrNull(known::contains)
 }
 
-private val REST_TYPE = Regex("Attributes\\s*<\\s*(?:web\\.\\w+\\.)?(HTML\\w*Element)\\s*>")
+private val REST_TYPE = Regex("Attributes\\s*<\\s*(?:web\\.\\w+\\.)?((?:HTML|SVG)\\w*Element)\\s*>")
 
-/** The rest prop [prop] declares, or null when its type isn't `Attributes` of an HTML element. */
+/** The rest prop [prop] declares, or null when its type isn't `Attributes` of an HTML or SVG element. */
 internal fun restProp(prop: Prop): RestProp? {
 	val type = REST_TYPE.matchEntire(prop.type.code.trim())?.groupValues?.get(1) ?: return null
 	if (type == "HTMLElement") return RestProp(prop.name, "web.html.HTMLElement", emptySet())
+	if (type == "SVGElement") return RestProp(prop.name, "web.svg.SVGElement", emptySet())
 	val tags = DomTypes.tags(type)
 	return if (tags.isEmpty()) null else RestProp(prop.name, DomTypes.element(tags.first()), tags)
 }

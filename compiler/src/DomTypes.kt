@@ -92,8 +92,8 @@ internal object DomTypes {
 	/** Every event browsers send to elements. */
 	val events: Set<String> get() = LISTENABLE + PROPERTYLESS
 
-	/** The HTML elements whose type is [type], `HTMLTableCellElement` for `td` and `th`. */
-	fun tags(type: String): Set<String> = ELEMENTS.filterValues { it.substringAfter('.') == type }.keys
+	/** The elements whose type is [type], `HTMLTableCellElement` for `td` and `th`. */
+	fun tags(type: String): Set<String> = (ELEMENTS + SVG_ELEMENTS).filterValues { it.substringAfter('.') == type }.keys
 
 	private fun table(entries: String) = entries.split(' ').associate { it.substringBefore(':') to it.substringAfter(':') }
 }

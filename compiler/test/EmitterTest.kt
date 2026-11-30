@@ -736,6 +736,27 @@ class EmitterTest {
 	}
 
 	@Test
+	fun aRestPropCanBeTheAttributesOfAnSvgElement() {
+		val mark = LitheSource(
+			"src/ui/Mark.lithe", "<script kotlin>\n*prop val attributes: Attributes<SVGRectElement>\n</script>\n<svg><rect {*attributes} class=\"mark\" /></svg>",
+		)
+		val options = CompileOptions(components = componentIndex(listOf(mark)))
+		val child = compiled(mark.content, options)
+		assertContains(child.js, "attributes: (() -> Attributes<web.svg.SVGRectElement>)? = null,")
+		val parent = compile(
+			LitheSource("src/App.lithe", "<script kotlin>\nimport ui.Mark\n</script>\n<svg><Mark fill=\"red\" stroke-width={2} @click={hit()} /></svg>"), options,
+		).component!!
+		for (expected in listOf("\"fill\" to { \"red\" },", "\"stroke-width\" to { attributeValue(2) },", "addListener<web.pointer.PointerEvent>(\"click\") {")) {
+			assertContains(parent.js, expected)
+		}
+		/** Any SVG element, and any attribute of it. */
+		val any = LitheSource("src/ui/Any.lithe", "<script kotlin>\n*prop val attributes: Attributes<SVGElement>\n</script>\n<g {*attributes} />")
+		assertContains(compiled(any.content, CompileOptions(components = componentIndex(listOf(any)))).js, "Attributes<web.svg.SVGElement>")
+		assertEquals(emptyList(), errors("<script kotlin>\n*prop val attributes: Attributes<SVGRectElement>\n</script>\n<rect {*attributes} />"))
+		assertEquals(1, errors("<script kotlin>\n*prop val attributes: Attributes<SVGRectElement>\n</script>\n<circle {*attributes} />").size)
+	}
+
+	@Test
 	fun attributesWithoutAPropGoToTheRestPropOfTheComponent() {
 		val button = LitheSource(
 			"src/ui/Button.lithe",

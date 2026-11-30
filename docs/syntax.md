@@ -115,7 +115,8 @@ A `*prop` receives the attributes and events a parent gives that no other prop t
 - `attributes` reads as a `Map<String, String?>`: `attributes["title"]` follows the parent's value.
 - `Attributes<HTMLElement>` takes the attributes every element has, and spreads on any element. A type shared by several tags takes theirs, such as
   `HTMLTableCellElement` for `<td>` and `<th>`.
-- A component has one `*prop`, a `val` without default. SVG element types aren't possible yet.
+- A component has one `*prop`, a `val` without default. Its type is `Attributes` of an HTML element (`HTMLButtonElement`) or of an SVG one
+  (`SVGRectElement`, `SVGElement` for any). The attribute names of an SVG element aren't checked, since no table of them is kept.
 - Another component receives the whole of it by name, `<Button label="x" {attributes} />`, when its `*prop` has the same name. Spreading it on a component
   or binding one of its attributes isn't possible.
 
