@@ -2,17 +2,26 @@ import { rename } from "node:fs/promises";
 import {
 	commands,
 	type ExtensionContext,
+	Hover,
+	InlayHint,
+	InlayHintKind,
+	Location as VsLocation,
+	type LocationLink,
+	Position as VsPosition,
 	ProgressLocation,
 	Range,
 	type SemanticTokens,
 	type SemanticTokensLegend,
+	type TextDocument,
 	type TextEditor,
 	ThemeColor,
+	Uri,
 	window,
 	workspace,
 } from "vscode";
 import { LanguageClient, type Location, type Position, type ServerOptions, TransportKind } from "vscode-languageclient/node";
 import { findJava, MINIMUM_JAVA } from "./java";
+import { declaredType, INFERRED } from "./kotlin";
 import { reactiveUses } from "./reactive";
 
 let client: LanguageClient | undefined;
@@ -70,8 +79,65 @@ async function start(context: ExtensionContext): Promise<void> {
 	client = new LanguageClient("lithe", "Lithe", server, {
 		documentSelector: [{ scheme: "file", language: "lithe" }],
 		initializationOptions: { referencesCommand: SHOW_REFERENCES },
+		/** What the Lithe server can't tell about Kotlin, the Kotlin language server of the editor tells, on the Kotlin the file compiles to. */
+		middleware: {
+			/** Both tell something: Lithe what the name is for the page, Kotlin its type. The ranges Kotlin gives are the ones of its file. */
+			async provideHover(document, position, token, next) {
+				const [own, kotlin] = await Promise.all([next(document, position, token), askKotlin<Hover[]>("vscode.executeHoverProvider", document, position)]);
+				if (!kotlin?.length) return own;
+				return new Hover([...(own?.contents ?? []), ...kotlin.flatMap((hover) => hover.contents)], own?.range);
+			},
+			async provideDefinition(document, position, token, next) {
+				const own = await next(document, position, token);
+				if (own && (!Array.isArray(own) || own.length > 0)) return own;
+				const kotlin = await askKotlin<(VsLocation | LocationLink)[]>("vscode.executeDefinitionProvider", document, position);
+				return kotlin?.map((place) => ("targetUri" in place ? new VsLocation(place.targetUri, place.targetSelectionRange ?? place.targetRange) : place)) ?? own;
+			},
+			async provideInlayHints(document, range, token, next) {
+				const own = (await next(document, range, token)) ?? [];
+				return [...own, ...(await inferredTypes(document, range, own))];
+			},
+		},
 	});
 	await client.start();
+}
+
+/** What the provider [command] of the editor gives at the place of the Kotlin of [document] at [position], undefined where the file holds no such Kotlin. */
+async function askKotlin<T>(command: string, document: TextDocument, position: VsPosition): Promise<T | undefined> {
+	const current = client;
+	if (!current) return undefined;
+	const target = await current.sendRequest<KotlinPosition | null>("lithe/kotlinPosition", {
+		textDocument: { uri: document.uri.toString() },
+		position: current.code2ProtocolConverter.asPosition(position),
+	});
+	if (!target) return undefined;
+	return commands.executeCommand<T>(command, Uri.parse(target.uri), new VsPosition(target.position.line, target.position.character));
+}
+
+/** Where the Kotlin of a place of a `.lithe` file is, see `lithe/kotlinPosition` of the server. */
+interface KotlinPosition {
+	uri: string;
+	position: { line: number; character: number };
+}
+
+/**
+ * The types of the `derived` and `state` declarations of [range] that the Lithe server gave no hint for, from the hover of the Kotlin language server: it
+ * infers them, which Lithe doesn't.
+ */
+async function inferredTypes(document: TextDocument, range: Range, own: InlayHint[]): Promise<InlayHint[]> {
+	const start = document.offsetAt(range.start);
+	const text = document.getText(range);
+	const hinted = new Set(own.map((hint) => document.offsetAt(hint.position)));
+	const hints = await Promise.all([...text.matchAll(INFERRED)].map(async (match) => {
+		const name = match[1]!;
+		const end = start + match.index + match[0].indexOf(name, 3) + name.length;
+		if (hinted.has(end)) return undefined;
+		const hovers = await askKotlin<Hover[]>("vscode.executeHoverProvider", document, document.positionAt(end - 1));
+		const markdown = hovers?.flatMap((hover) => hover.contents).map((content) => (typeof content === "string" ? content : content.value)).join("\n");
+		const type = markdown && declaredType(markdown, name);
+		return type ? new InlayHint(document.positionAt(end), `: ${type}`, InlayHintKind.Type) : undefined;
+	}));
+	return hints.filter((hint): hint is InlayHint => hint !== undefined);
 }
 
 /** Disposes the client, which stops a server that runs and also one that failed to start, then starts a new one. */
