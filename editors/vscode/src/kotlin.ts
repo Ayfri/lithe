@@ -1,5 +1,11 @@
-/** A declaration of the script whose type Kotlin infers, which an inlay hint shows: `val doubled by derived { }`, `var items by state(load())`. */
-export const INFERRED = /\b(?:val|var)\s+([A-Za-z_]\w*)\s+by\s+(?:derived|state)\b/g;
+/**
+ * A declaration of the script whose type Kotlin infers, which an inlay hint shows: `val doubled by derived { }`, `var items by state(load())`. The `d` flag
+ * gives where the name ends.
+ */
+export const INFERRED = /\b(?:val|var)\s+([A-Za-z_]\w*)\s+by\s+(?:derived|state)\b/dg;
+
+/** The value a block declares without writing its type: `@if (val user = currentUser())`, also `@else if`, `@when` and `@await`. */
+export const BLOCK_VALUE = /@(?:if|when|await|else\s+if)\s*\(\s*val\s+([A-Za-z_]\w*)\s*=(?!=)/dg;
 
 /**
  * The type of [name] in the text of a hover of a Kotlin language server, which writes the declaration in a code block: `val doubled: Int`. Undefined when

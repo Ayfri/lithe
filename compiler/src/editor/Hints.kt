@@ -1,10 +1,17 @@
 package io.github.ayfri.lithe.compiler.editor
 
+import io.github.ayfri.lithe.compiler.AwaitNode
 import io.github.ayfri.lithe.compiler.BrowserValues
 import io.github.ayfri.lithe.compiler.Diagnostics
+import io.github.ayfri.lithe.compiler.IfNode
+import io.github.ayfri.lithe.compiler.Kotlin
 import io.github.ayfri.lithe.compiler.KotlinScanner
 import io.github.ayfri.lithe.compiler.LitheSource
+import io.github.ayfri.lithe.compiler.Node
 import io.github.ayfri.lithe.compiler.Span
+import io.github.ayfri.lithe.compiler.VAL_BINDING
+import io.github.ayfri.lithe.compiler.WhenNode
+import io.github.ayfri.lithe.compiler.withChildren
 
 enum class HintKind { Type, Parameter, Label }
 
@@ -73,6 +80,35 @@ private fun followed(index: FileIndex, project: Project): List<Hint> {
 	}
 }
 
+/**
+ * The `val name = value` of `@if`, `@else if`, `@when` and `@await`: a hint with the type of a value Lithe reads from how it is written. The VS Code
+ * extension asks the Kotlin language server for the others. A type written after the name needs no hint.
+ */
+private fun blockValues(index: FileIndex): List<Hint> {
+	val found = ArrayList<Hint>()
+
+	fun read(code: Kotlin?) {
+		val binding = code?.let { VAL_BINDING.find(it.code) }?.takeIf { it.groups[2] == null } ?: return
+		val type = literalType(code.code.substring(binding.range.last + 1).trim()) ?: return
+		found += Hint(code.span.start + binding.groups[1]!!.range.last + 1, ": $type", HintKind.Type)
+	}
+
+	fun walk(nodes: List<Node>) {
+		for (node in nodes) {
+			when (node) {
+				is IfNode -> node.branches.forEach { read(it.condition) }
+				is WhenNode -> read(node.subject)
+				is AwaitNode -> read(node.header)
+				else -> Unit
+			}
+			node.withChildren { it.also(::walk) }
+		}
+	}
+
+	walk(index.file.source.tree.markup)
+	return found
+}
+
 /** The hints of the part of the file [within] covers. */
 fun hints(index: FileIndex, project: Project, within: Span): List<Hint> {
 	val content = index.file.content
@@ -112,6 +148,7 @@ fun hints(index: FileIndex, project: Project, within: Span): List<Hint> {
 		}
 	}
 
+	found += blockValues(index)
 	found += followed(index, project)
 
 	for (part in outline(index.file.source).walk()) {

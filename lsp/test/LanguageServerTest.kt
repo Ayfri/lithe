@@ -418,6 +418,16 @@ class LanguageServerTest {
 		assertEquals(listOf(": Int", ": Int", ": Int", ": Int", "follows count", "it: KeyboardEvent ->"), found)
 	}
 
+	@Test
+	fun blocksThatDeclareAValueHintItsTypeUnlessItIsWritten() {
+		val source = "@if (val n = 5) {\n\t{n}\n} @else if (val s = \"a\") {\n\t{s}\n} @else if (val t: Number = 6) {\n\t{t}\n}\n" +
+			"@await (val q = true) {\n\t{q}\n}\n@when (val w = 2L) {\n\t1L -> { {w} }\n\telse -> { a }\n}\n@if (val u = load()) { {u} }\n@if (n == 5) { b }"
+		val file = EditorFile("App", LitheSource("src/App.lithe", source))
+		val project = Project(listOf(Component(file)))
+		val found = hints(index(file, project), project, Span(0, source.length)).map { source.substring(source.lastIndexOf('(', it.offset) + 1, it.offset) + it.label }
+		assertEquals(listOf("val n: Int", "val s: String", "val q: Boolean", "val w: Long"), found)
+	}
+
 	/** Without an IDE, a documentation that answers with what it is asked tells which type each member is looked up on. */
 	@Test
 	fun membersAreLookedUpOnTheTypeTheFileTells() {

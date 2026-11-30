@@ -21,7 +21,7 @@ import {
 } from "vscode";
 import { LanguageClient, type Location, type Position, type ServerOptions, TransportKind } from "vscode-languageclient/node";
 import { findJava, MINIMUM_JAVA } from "./java";
-import { declaredType, INFERRED } from "./kotlin";
+import { BLOCK_VALUE, declaredType, INFERRED } from "./kotlin";
 import { reactiveUses } from "./reactive";
 
 let client: LanguageClient | undefined;
@@ -121,16 +121,16 @@ interface KotlinPosition {
 }
 
 /**
- * The types of the `derived` and `state` declarations of [range] that the Lithe server gave no hint for, from the hover of the Kotlin language server: it
- * infers them, which Lithe doesn't.
+ * The types of the `derived` and `state` declarations and of the values `@if`, `@when` and `@await` declare in [range] that the Lithe server gave no hint
+ * for, from the hover of the Kotlin language server: it infers them, which Lithe doesn't.
  */
 async function inferredTypes(document: TextDocument, range: Range, own: InlayHint[]): Promise<InlayHint[]> {
 	const start = document.offsetAt(range.start);
 	const text = document.getText(range);
 	const hinted = new Set(own.map((hint) => document.offsetAt(hint.position)));
-	const hints = await Promise.all([...text.matchAll(INFERRED)].map(async (match) => {
+	const hints = await Promise.all([...text.matchAll(INFERRED), ...text.matchAll(BLOCK_VALUE)].map(async (match) => {
 		const name = match[1]!;
-		const end = start + match.index + match[0].indexOf(name, 3) + name.length;
+		const end = start + match.indices![1]![1];
 		if (hinted.has(end)) return undefined;
 		const hovers = await askKotlin<Hover[]>("vscode.executeHoverProvider", document, document.positionAt(end - 1));
 		const markdown = hovers?.flatMap((hover) => hover.contents).map((content) => (typeof content === "string" ? content : content.value)).join("\n");
