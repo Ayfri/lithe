@@ -85,12 +85,14 @@ An island is the outermost component of its tree that needs the browser. The pag
 prop of an island crosses from the build to the browser as JSON:
 
 - A `String`, a number, a `Boolean` and a `List` of those are read as they are, which costs nothing in the client.
-- Any other type goes through [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization): a `@Serializable` class, an enum, a nullable list, a
-  map. The module that declares the class enables the plugin with `settings: kotlin: serialization: enabled` and the dependency `$kotlin.serialization.json`
-  in its `module.yaml`. The server writes the JSON with the library, and the client reads the parsed value with the serializers of the plugin and a decoder of
-  Lithe, without the JSON of the library. It still adds about 118 KB to the client of a page (153 KB measured on `examples/features/islands`, 35 KB with
-  plain props only), so plain props are the cheap way. The decoder reads classes, enums, lists, sets, maps with text keys, nullables and the primitives. A
-  sealed or open class isn't read, and a `Long` above 2^53 loses its low digits, since the page parses the JSON into JavaScript numbers.
+- Any other type goes through [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization): a class or an enum marked `@Serializable`, and lists,
+  sets, maps and nullables of those and of the primitives. The module that declares the class enables the plugin with
+  `settings: kotlin: serialization: enabled` and the dependency `$kotlin.serialization.json` in its `module.yaml`. The server writes the JSON with the
+  library, and the client reads the parsed value with the serializers of the plugin, written out as `Item.serializer()` and `ListSerializer(...)`, and a
+  decoder of Lithe, without the JSON of the library. That adds about 43 KB to the client of a page (78 KB measured on `examples/features/islands`, 35 KB with
+  plain props only), so plain props are the cheap way. A generic class goes through `serializer<T>()`, which looks the serializer up when the page runs and
+  adds about 75 KB more, since that brings the built-in serializers of `Instant`, `Uuid`, `Duration` and the unsigned numbers. A sealed or open class isn't
+  read, and a `Long` above 2^53 loses its low digits, since the page parses the JSON into JavaScript numbers.
 - A function, content (`@Markup`) or a rest prop can't cross. A component that gives one to an island needs the browser itself, and the island is that
   component then. When one reaches the build anyway (a function in a variable, not a lambda), the render fails and names the prop.
 

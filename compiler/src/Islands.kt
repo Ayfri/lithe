@@ -16,6 +16,50 @@ private val PLAIN_TYPE = Regex("(?:String|Int|Double|Float|Short|Byte|Boolean)\\
 /** A list of those, JSON holds it as an array. A nullable list is left to the serializer, since an array can't tell `null` from a missing prop. */
 private val PLAIN_LIST = Regex("List\\s*<\\s*((?:String|Int|Double|Float|Short|Byte|Boolean)\\??)\\s*>")
 
+private val COLLECTION = Regex("^(?:kotlin\\.collections\\.)?(List|MutableList|Collection|Iterable|Set|MutableSet|Map|MutableMap)\\s*<(.*)>$")
+private val PRIMITIVES = setOf("String", "Int", "Long", "Double", "Float", "Boolean", "Short", "Byte", "Char")
+private val CLASS_NAME = Regex("^(?:[a-z]\\w*\\.)*[A-Z]\\w*(?:\\.[A-Z]\\w*)*$")
+
+/** The type arguments of [text] split at the commas that sit outside every `<>`. */
+private fun typeArguments(text: String): List<String> {
+	val arguments = ArrayList<String>()
+	var depth = 0
+	var start = 0
+	for ((index, char) in text.withIndex()) when (char) {
+		'<' -> depth++
+		'>' -> depth--
+		',' -> if (depth == 0) {
+			arguments += text.substring(start, index).trim()
+			start = index + 1
+		}
+	}
+	return arguments + text.substring(start).trim()
+}
+
+/**
+ * The code of the serializer of [type] for the browser, written out: the collections, the nullables, the primitives and the companion of a class. The call
+ * `serializer<T>()` finds a serializer when the page runs on JavaScript, which brings every serializer of the library into the client, the ones of `Instant`,
+ * `Uuid`, `Duration` and the unsigned numbers included, about 75 KB. A type that is none of these, a generic class, is left to it.
+ */
+internal fun serializerCode(type: String): String {
+	val text = type.trim()
+	if (text.endsWith("?")) return "${serializerCode(text.dropLast(1))}.nullable"
+	if (text in PRIMITIVES) return "$text.serializer()"
+	if (CLASS_NAME.matches(text)) return "$text.serializer()"
+	val collection = COLLECTION.matchEntire(text)
+	if (collection != null) {
+		val (kind, inside) = collection.destructured
+		val arguments = typeArguments(inside).map(::serializerCode)
+		val code = when (kind) {
+			"Map", "MutableMap" -> if (arguments.size == 2) "MapSerializer(${arguments[0]}, ${arguments[1]})" else null
+			"Set", "MutableSet" -> if (arguments.size == 1) "SetSerializer(${arguments[0]})" else null
+			else -> if (arguments.size == 1) "ListSerializer(${arguments[0]})" else null
+		}
+		if (code != null) return code
+	}
+	return "serializer<$text>()"
+}
+
 /**
  * The generated files of an island. A prop is written with the serializer of its type, which a `@Serializable` class of the app needs the serialization
  * plugin for. A function, content or the rest prop can't be written, a parent that gives one is an error.
@@ -39,8 +83,11 @@ internal fun islandCode(source: LitheSource, file: LitheFile, browser: BrowserCo
 		append("}\n")
 	}
 
-	val clientImports = listOf("io.github.ayfri.lithe.IslandData", "io.github.ayfri.lithe.Ui", "kotlinx.serialization.serializer").map { "import $it" } +
-		file.imports.map { it.code.code }
+	val clientImports = listOf(
+		"io.github.ayfri.lithe.IslandData", "io.github.ayfri.lithe.Ui", "kotlinx.serialization.builtins.ListSerializer", "kotlinx.serialization.builtins.MapSerializer",
+		"kotlinx.serialization.builtins.SetSerializer", "kotlinx.serialization.builtins.nullable", "kotlinx.serialization.builtins.serializer",
+		"kotlinx.serialization.serializer",
+	).map { "import $it" } + file.imports.map { it.code.code }
 	val js = buildString {
 		append("@file:Suppress(\"UNUSED_IMPORT\")\n\n").append(header)
 		for (line in clientImports) append(line).append('\n')
@@ -53,7 +100,7 @@ internal fun islandCode(source: LitheSource, file: LitheFile, browser: BrowserCo
 			val read = when {
 				PLAIN_TYPE.matches(type) -> "props.plain$required<$type>(${literal(prop.name)})"
 				item != null -> "props.plainList$required<$item>(${literal(prop.name)})"
-				else -> "props.${if (required.isEmpty()) "prop" else "required"}(${literal(prop.name)}, serializer<$type>())"
+				else -> "props.${if (required.isEmpty()) "prop" else "required"}(${literal(prop.name)}, ${serializerCode(type)})"
 			}
 			"${identifier(prop.name)} = $read"
 		}

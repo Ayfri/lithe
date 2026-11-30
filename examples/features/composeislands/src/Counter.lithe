@@ -1,0 +1,13 @@
+<script kotlin>
+	import androidx.compose.runtime.Composable
+	import io.github.ayfri.lithe.compose.composeInto
+
+	prop val start: Int = 0
+
+	var count by state(start)
+	val shown: @Composable (Int) -> Unit = { value -> widgets.Shown(value) }
+</script>
+
+<button id="lithe" type="button" @click={count++}>Lithe {count}</button>
+<div id="host" @mount={ composeInto(it) { widgets.Clicks() } }></div>
+<shown {count} />

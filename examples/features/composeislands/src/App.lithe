@@ -1,0 +1,3 @@
+<h1>Compose in an island</h1>
+<p id="static">Written once at build time.</p>
+<Counter start={4} />

@@ -114,13 +114,19 @@ class ClientTest {
 		assertContains(island.jvm, "props.prop(\"count\", serializer<Int>())")
 		assertContains(island.jvm, "props.unsupported(\"onSave\")")
 		assertContains(island.jvm, "props.unsupported(\"attributes\")")
-		assertContains(island.js, "item = props.required(\"item\", serializer<Item>())")
+		assertContains(island.js, "item = props.required(\"item\", Item.serializer())")
 		/** A type JSON holds as it is is read without a serializer. */
 		assertContains(island.js, "count = props.plain<Int>(\"count\")")
 		assertFalse("serializer<Int>" in island.js)
 		val lists = compiled("<script kotlin>\nprop val tags: List<String>\nprop val maybe: List<Int>? = null\n</script>\n<button @click={ }>x</button>").island!!
 		assertContains(lists.js, "tags = props.plainListRequired<String>(\"tags\")")
-		assertContains(lists.js, "maybe = props.prop(\"maybe\", serializer<List<Int>?>())")
+		assertContains(lists.js, "maybe = props.prop(\"maybe\", ListSerializer(Int.serializer()).nullable)")
+		/** The browser gets the serializers written out, since `serializer<T>()` looks one up when the page runs, which brings the whole library in. */
+		for ((type, code) in listOf(
+			"Item" to "Item.serializer()", "model.Item" to "model.Item.serializer()", "List<Item>" to "ListSerializer(Item.serializer())",
+			"Map<String, List<Int>>" to "MapSerializer(String.serializer(), ListSerializer(Int.serializer()))", "Set<Item?>" to "SetSerializer(Item.serializer().nullable)",
+			"Double?" to "Double.serializer().nullable", "Pair<Int, Int>" to "serializer<Pair<Int, Int>>()", "Page<Item>" to "serializer<Page<Item>>()",
+		)) assertEquals(code, serializerCode(type), type)
 		assertFalse("onSave" in island.js)
 		assertContains(island.js, "import model.Item")
 		assertFalse("web.html" in island.jvm)
