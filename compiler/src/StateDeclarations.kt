@@ -2,19 +2,36 @@ package io.github.ayfri.lithe.compiler
 
 /**
  * The variables Kotlin code declares with `by state()`, `by derived { }` or `by window.scrollY()`, which a binding needs since Kotlin types don't show a delegate. [classes] maps
- * the simple name of a class or `object` to such properties, [objects] names the objects and [topLevel] the variables outside every class.
+ * the simple name of a class or `object` to such properties, [objects] names the objects and [topLevel] the variables outside every class. [functions]
+ * maps each top-level function to the names its code uses, which tells the [readers] of a state.
  */
 class StateDeclarations(
 	val classes: Map<String, Set<String>> = emptyMap(),
 	val objects: Set<String> = emptySet(),
 	val topLevel: Set<String> = emptySet(),
+	val functions: Map<String, Set<String>> = emptyMap(),
 ) {
 	/** Classes of the same simple name are one here, so a binding to either is accepted. */
 	operator fun plus(other: StateDeclarations) = StateDeclarations(
 		(classes.keys + other.classes.keys).associateWith { classes[it].orEmpty() + other.classes[it].orEmpty() },
 		objects + other.objects,
 		topLevel + other.topLevel,
+		(functions.keys + other.functions.keys).associateWith { functions[it].orEmpty() + other.functions[it].orEmpty() },
 	)
+
+	/**
+	 * The top-level functions that read a state of a top level or of an `object`, or call one that does, wherever each is declared. A component that calls
+	 * one follows that state. A function of the same name as another is one with it, so a name that is both is taken for a reader.
+	 */
+	val readers: Set<String> by lazy {
+		val states = topLevel + objects.filter { classes[it].orEmpty().isNotEmpty() }
+		val found = HashSet<String>()
+		do {
+			val more = functions.filter { (name, used) -> name !in found && used.any { it in states || it in found } }.keys
+			found += more
+		} while (more.isNotEmpty())
+		found
+	}
 }
 
 /** Reads the declarations of [code], the content of a `.kt` file. What doesn't parse is left to the Kotlin compiler. */
@@ -28,11 +45,15 @@ internal fun stateDeclarations(text: String, scanner: KotlinScanner, statements:
 	val classes = HashMap<String, MutableSet<String>>()
 	val objects = HashSet<String>()
 	val topLevel = HashSet<String>()
+	val functions = HashMap<String, MutableSet<String>>()
 	val splitter = Statements(text, scanner)
 
 	fun read(statements: List<Statement>, owner: String?) {
 		for (statement in statements) {
 			val declaration = statement.declaration
+			if (owner == null) FUNCTION.find(declaration)?.let { function ->
+				functions.getOrPut(function.groupValues[1], ::HashSet) += NAME.findAll(statement.code.code).map { it.value }
+			}
 			STATE_VARIABLE.matchAt(declaration, 0)?.let { match ->
 				val name = match.groupValues[1]
 				if (owner == null) topLevel += name else classes.getOrPut(owner, ::HashSet) += name
@@ -48,8 +69,11 @@ internal fun stateDeclarations(text: String, scanner: KotlinScanner, statements:
 	}
 
 	read(statements, null)
-	return StateDeclarations(classes, objects, topLevel)
+	return StateDeclarations(classes, objects, topLevel, functions)
 }
+
+private val FUNCTION = Regex("^(?:(?:public|private|internal|inline|suspend|operator|infix|tailrec|external)\\s+)*fun\\s+(?:<[^>]*>\\s*)?(?:[\\w.<>?*, ]+\\.)?([A-Za-z_]\\w*)\\s*\\(")
+private val NAME = Regex("[A-Za-z_]\\w*")
 
 private val STATE_VARIABLE =
 	Regex("(?:(?:public|private|internal|protected|override|open|final|lateinit)\\s+)*var\\s+([A-Za-z_]\\w*)[^={]*?\\sby\\s+(?:state\\s*[(<]|derived\\s*[({<]|window\\s*\\.\\s*scroll[XY]\\s*\\()")

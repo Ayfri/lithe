@@ -59,9 +59,12 @@ private fun givesFunction(attribute: Attribute) = attribute is ExprAttr && FUNCT
 
 private val FUNCTION = Regex("^\\{|::")
 
-/** The names of the state the `.kt` files declare at the top level or in an object: a component that reads one follows it in the browser. */
+/**
+ * The names of the state the `.kt` files declare at the top level or in an object, and of the functions that read one: a component that names one follows
+ * that state in the browser.
+ */
 private fun readsSharedState(text: String, states: StateDeclarations): Boolean {
-	val names = states.topLevel + states.objects.filter { states.classes[it].orEmpty().isNotEmpty() }
+	val names = states.topLevel + states.objects.filter { states.classes[it].orEmpty().isNotEmpty() } + states.readers
 	if (names.isEmpty()) return false
 	return Regex("\\b(?:${names.joinToString("|") { Regex.escape(it) }})\\b").containsMatchIn(text)
 }

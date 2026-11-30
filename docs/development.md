@@ -68,7 +68,7 @@ The build decides what the browser runs, from what each component asks of it. A 
 
 - listens to an event, binds a value, takes a reference with `@ref` or `@mount`, or calls `mount` or `effect`;
 - waits for a value with `@await`, or keeps a statement that uses a browser API, a [page value](syntax.md#window-document-and-body) included;
-- reads a state that a `.kt` file declares at its top level or in an `object`;
+- reads a state that a `.kt` file declares at its top level or in an `object`, or calls a top-level function of a `.kt` file that does, directly or through others;
 - renders a name that isn't a `.lithe` component of the build, a Kotlin function that can hold any state;
 - gives content, a function or attributes for a rest prop to a component that needs the browser, since those can't be written in the page as data.
 

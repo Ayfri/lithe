@@ -257,7 +257,8 @@ through the runtime and compares the two outputs.
   check the rows a component renders.
 - The stack trace of an exception thrown during static rendering names the generated files, since only the build log of the Kotlin compiler is mapped back
   to the `.lithe` files.
-- Telling that a component follows a state through a Kotlin function isn't possible because the compiler reads one file at a time: a component reads a state
-  of a `.kt` file by naming it, a function that reads it for the component isn't seen, so that component stays rendered at build time.
+- Telling that a component follows a state through a method isn't possible because the compiler doesn't know the type of a value: a component reads a state
+  of a `.kt` file by naming it or by calling a top-level function that reads it, directly or through others. A method of a class that reads one isn't seen, so
+  a component that only calls it stays rendered at build time.
 - Giving an island a function or content from a component rendered at build time isn't possible because they can't be written in the page, see
   [islands](development.md#static-pages-and-islands). The component that gives them needs the browser itself.

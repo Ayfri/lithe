@@ -60,6 +60,17 @@ class ClientTest {
 	}
 
 	@Test
+	fun aFunctionThatReadsASharedStateMakesItsCallerFollowIt() {
+		/** The state is in one file, the function that reads it in another, and a third function calls that one. */
+		val states = stateDeclarations("var theme by state(\"light\")") + stateDeclarations("fun label() = theme.uppercase()\nfun pure(x: Int) = x + 1") +
+			stateDeclarations("fun title() = label() + \"!\"\nobject Cart { var count by state(0) }\nprivate fun total() = Cart.count")
+		assertEquals(setOf("label", "title", "total"), states.readers)
+		val options = CompileOptions(components = index, states = states)
+		for (call in listOf("label()", "title()", "total()")) assertTrue(compiled("<p>{$call}</p>", options).client.own, call)
+		assertFalse(compiled("<p>{pure(1)}</p>", options).client.own)
+	}
+
+	@Test
 	fun aNameThatIsNoComponentOfTheBuildMayHoldAnyState() {
 		assertTrue(compiled("<Header />").client.unknown)
 		assertTrue(compiled("<Card />", CompileOptions()).client.unknown)
