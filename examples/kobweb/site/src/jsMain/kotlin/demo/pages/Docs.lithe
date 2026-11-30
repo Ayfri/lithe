@@ -1,0 +1,11 @@
+<script kotlin>
+	var open by state(false)
+</script>
+
+<h1>A page written in Lithe</h1>
+<p>This file is <code>pages/Docs.lithe</code>: Kobweb serves it at <code>/docs</code>, like a Kotlin file with a <code>@Page</code> function.</p>
+<button id="toggle" type="button" @click={open = !open}>{if (open) "Hide" else "Show"} the details</button>
+@if (open) {
+	<p id="details">The routes come from the files, and Kobweb owns them.</p>
+}
+<a href="/">Home</a>

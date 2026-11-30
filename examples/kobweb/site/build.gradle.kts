@@ -3,6 +3,7 @@ import io.github.ayfri.lithe.compiler.CompileOptions
 import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.componentIndex
+import io.github.ayfri.lithe.compiler.kobwebPage
 import kotlinx.html.link
 
 buildscript {
@@ -30,11 +31,16 @@ version = "1.0-SNAPSHOT"
 /**
  * Compiles the `.lithe` files of [sources] to the Kotlin the browser runs, in [kotlin], and their scoped styles to `public/lithe.css` in [resources].
  * A file under [root] takes its package from its folders. Kobweb renders pages in a browser, so the Kotlin Lithe writes for static rendering is left out.
+ * A file of the package `<group>.pages` is a page too: it gets the `@Page` function Kobweb finds, so its route is the one of its file name.
  */
 abstract class CompileLithe : DefaultTask() {
 	@get:InputFiles
 	@get:PathSensitive(PathSensitivity.RELATIVE)
 	abstract val sources: ConfigurableFileCollection
+
+	/** Not `group`, which every task has. */
+	@get:Input
+	abstract val siteGroup: Property<String>
 
 	@get:Internal
 	abstract val root: DirectoryProperty
@@ -60,6 +66,7 @@ abstract class CompileLithe : DefaultTask() {
 			val component = result.component!!
 			val folder = kotlin.resolve(source.packageName.replace('.', '/')).also { it.mkdirs() }
 			folder.resolve("${source.componentName}.lithe.kt").writeText(component.js)
+			kobwebPage(source, siteGroup.get())?.let { folder.resolve(it.fileName).writeText(it.code) }
 			component.css?.let(styles::append)
 		}
 		resources.get().asFile.resolve("public").also { it.mkdirs() }.resolve("lithe.css").writeText("$styles")
@@ -69,6 +76,7 @@ abstract class CompileLithe : DefaultTask() {
 val compileLithe = tasks.register<CompileLithe>("compileLithe") {
 	val folder = layout.projectDirectory.dir("src/jsMain/kotlin")
 	root = folder
+	siteGroup = project.group.toString()
 	sources.from(folder.asFileTree.matching { include("**/*.lithe") })
 	kotlin = layout.buildDirectory.dir("generated/lithe/kotlin")
 	resources = layout.buildDirectory.dir("generated/lithe/resources")

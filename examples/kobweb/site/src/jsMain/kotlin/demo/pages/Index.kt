@@ -22,6 +22,7 @@ fun HomePage() {
 		Counter(start = { 3 }, badge = { { count -> Badge(count) } })
 	}
 	Anchor("/about") { Text("About") }
+	Anchor("/docs") { Text("Docs, a page written in Lithe") }
 }
 
 @Composable
