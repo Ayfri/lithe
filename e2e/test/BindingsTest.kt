@@ -42,6 +42,39 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		assertEquals("5 stars", text("#star"))
 	}
 
+	private fun Page.groups() = text("#groups")
+
+	@Test
+	fun groupsSelectsNumbersAndDetailsFollowTheirState() = page {
+		/** The server wrote the first option of a select, the browser picks the one of the state once the page is up. */
+		assertEquals("pro | a | lyon | lyon | 12.5 | false", groups())
+		assertEquals("lyon|lyon", string("[document.querySelector('#city').value, [...document.querySelector('#cities').selectedOptions].map(o => o.value).join()].join('|')"))
+		assertEquals("true|false", string("[document.querySelector('#plan-pro').checked, document.querySelector('#plan-free').checked].join('|')"))
+		assertEquals("12.5", string("document.querySelector('#price').value"))
+
+		click("#plan-team")
+		click("#tag-b")
+		click("#tag-c")
+		click("#tag-a")
+		assertEquals("team | b,c | lyon | lyon | 12.5 | false", groups())
+		/** The radio that lost the group follows the state. */
+		assertEquals("false", string("String(document.querySelector('#plan-pro').checked)"))
+
+		eval("(() => { const s = document.querySelector('#city'); s.value = 'nice'; s.dispatchEvent(new Event('change', {bubbles: true})) })()")
+		eval(
+			"(() => { const s = document.querySelector('#cities'); for (const o of s.options) o.selected = o.value !== 'lyon'; " +
+				"s.dispatchEvent(new Event('change', {bubbles: true})) })()",
+		)
+		frame()
+		assertEquals("team | b,c | nice | paris,nice | 12.5 | false", groups())
+
+		type("#price", "20")
+		click("#box summary")
+		/** A `Double` is a JavaScript number, which prints without its `.0`. */
+		assertEquals("team | b,c | nice | paris,nice | 20 | true", groups())
+		assertEquals("20", string("document.querySelector('#price').value"))
+	}
+
 	@Test
 	fun aRangeOrColorInputTheBrowserCreatesShowsTheState() = page {
 		click("#more")

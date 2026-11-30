@@ -8,6 +8,12 @@
 	var size by state("s")
 	var more by state(false)
 	var tint by state("#336699")
+	var plan by state("pro")
+	var tags by state(listOf("a"))
+	var city by state("lyon")
+	var cities by state(listOf("lyon"))
+	var price by state(12.5)
+	var opened by state(false)
 </script>
 
 <input id="name" aria-label="Name" value={::name}>
@@ -42,3 +48,32 @@
 <Rating value={::rating} />
 <button id="max" type="button" @click={rating = 5}>Max</button>
 <p id="rating">Rating {rating}</p>
+
+<!-- Radios and checkboxes bind to a group: a value, or the list of the checked ones -->
+<fieldset>
+	@for (option in listOf("free", "pro", "team"), key = option) {
+		<label><input id="plan-{option}" type="radio" name="plan" value={option} group={::plan}> {option}</label>
+	}
+</fieldset>
+<fieldset>
+	@for (tag in listOf("a", "b", "c"), key = tag) {
+		<label><input id="tag-{tag}" type="checkbox" value={tag} group={::tags}> {tag}</label>
+	}
+</fieldset>
+
+<!-- A select binds the value of its picked option, a multiple one the values of the picked ones -->
+<select id="city" aria-label="City" value={::city}>
+	@for (option in listOf("paris", "lyon", "nice"), key = option) {
+		<option value={option}>{option}</option>
+	}
+</select>
+<select id="cities" aria-label="Cities" multiple value={::cities}>
+	@for (option in listOf("paris", "lyon", "nice"), key = option) {
+		<option value={option}>{option}</option>
+	}
+</select>
+
+<!-- A number input binds its number, a details its open state -->
+<input id="price" type="number" step="0.5" aria-label="Price" valueAsNumber={::price}>
+<details id="box" open={::opened}><summary>Box</summary>Content</details>
+<p id="groups">{plan} | {tags.joinToString(",")} | {city} | {cities.joinToString(",")} | {price} | {opened}</p>
