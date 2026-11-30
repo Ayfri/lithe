@@ -55,9 +55,10 @@ class DevServerTest {
 	private class Response(val status: Int, val headers: Map<String, String>, val body: String)
 
 	/** Sends a raw request to be able to send paths and headers an HTTP client would normalize. */
-	private fun request(server: DevServer, line: String, host: String = "127.0.0.1"): Response = Socket("127.0.0.1", server.port).use { socket ->
+	private fun request(server: DevServer, line: String, host: String = "127.0.0.1", accept: String? = null): Response = Socket("127.0.0.1", server.port).use { socket ->
 		socket.soTimeout = 5000
-		socket.getOutputStream().write("$line HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray())
+		val acceptHeader = accept?.let { "Accept: $it\r\n" }.orEmpty()
+		socket.getOutputStream().write("$line HTTP/1.1\r\nHost: $host\r\n${acceptHeader}Connection: close\r\n\r\n".toByteArray())
 		val (head, body) = socket.getInputStream().readAllBytes().decodeToString().split("\r\n\r\n", limit = 2)
 		val lines = head.lines()
 		Response(
@@ -128,6 +129,20 @@ class DevServerTest {
 		val response = request(serve(), "GET /%2e%2e/secret.txt")
 		assertEquals(404, response.status)
 		assertFalse("top-secret" in response.body)
+	}
+
+	@Test
+	fun aRouteOfTheAppIsAnsweredWithItsPage() {
+		val server = serve()
+		for (route in listOf("/blog/a", "/about")) {
+			val page = request(server, "GET $route", accept = "text/html,application/xhtml+xml")
+			assertEquals(200, page.status, route)
+			assertContains(page.body, "hi")
+		}
+		/** Neither a file that isn't there nor a request that doesn't ask for a page is a route. */
+		assertEquals(404, request(server, "GET /missing.css", accept = "text/html").status)
+		assertEquals(404, request(server, "GET /blog/a", accept = "application/json").status)
+		assertEquals(404, request(server, "GET /blog/a").status)
 	}
 
 	@Test

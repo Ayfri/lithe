@@ -115,9 +115,13 @@ class DevServer(private val options: DevServerOptions, private val build: Build?
 	}
 
 	private fun serveFile(exchange: HttpExchange, urlPath: String) {
-		val file = files.resolve(urlPath) ?: return reply(exchange, 404, contentType("x.html"), injectClient(NOT_FOUND, hub.version).toByteArray())
+		val found = files.resolve(urlPath)
+		/** A path without extension that a browser loads as a page is a route of the app, which answers it, so a route loaded on its own or reloaded shows. */
+		val route = '.' !in urlPath.substringAfterLast('/') && "text/html" in exchange.requestHeaders.getFirst("Accept").orEmpty()
+		val file = found ?: files.takeIf { route }?.resolve("/")
+			?: return reply(exchange, 404, contentType("x.html"), injectClient(NOT_FOUND, hub.version).toByteArray())
 		/** A directory URL without its trailing slash redirects, so the relative links of its page resolve against the directory. */
-		if (!urlPath.endsWith("/") && !urlPath.endsWith(file.name, ignoreCase = true)) {
+		if (found != null && !urlPath.endsWith("/") && !urlPath.endsWith(file.name, ignoreCase = true)) {
 			val uri = exchange.requestURI
 			exchange.responseHeaders.set("Location", uri.rawPath + "/" + uri.rawQuery?.let { "?$it" }.orEmpty())
 			return reply(exchange, 301, "text/plain; charset=utf-8", ByteArray(0))
