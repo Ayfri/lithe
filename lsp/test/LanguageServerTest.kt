@@ -430,6 +430,23 @@ class LanguageServerTest {
 		assertEquals(listOf("String.isBlank", "List.first", "Document.title", "null.size", "PointerEvent.clientX"), found)
 	}
 
+	/** The functions of the runtime document themselves, whatever the IDE has: a name the build declares is its own, and an import tells the others. */
+	@Test
+	fun theFunctionsOfTheRuntimeAreDescribedOnHover() {
+		val source = "<script kotlin>\n\timport io.github.ayfri.lithe.matchRoute\n\timport web.window.window\n\n\tvar count by state(0)\n\tval doubled by derived { count * 2 }\n" +
+			"\tvar path by window.route()\n\tval hit = matchRoute(\"/a/:b\", path)\n\tfun effect() {}\n\teffect()\n</script>\n"
+		val file = EditorFile("App", LitheSource("src/App.lithe", source))
+		val project = Project(listOf(Component(file)))
+		val index = index(file, project)
+		fun at(word: String, from: String = word) = hover(index, project, source.indexOf(from) + from.indexOf(word) + word.length / 2)?.markdown.orEmpty()
+		for ((expected, word, from) in listOf(
+			Triple("fun <T> derived(compute: () -> T): Derived<T>", "derived", "by derived"), Triple("fun <T> state(initial: T)", "state", "by state"),
+			Triple("matchRoute(pattern: String, path: String)", "matchRoute", "matchRoute(\""), Triple("`var path by window.route()`", "route", "route()"),
+		)) assertTrue(expected in at(word, from), "$word: ${at(word, from)}")
+		/** The file declares its own `effect`, so the runtime's isn't what is called. */
+		assertTrue("fun effect(block" !in at("effect", "effect()\n"))
+	}
+
 	@Test
 	fun theMarksOfAStringTemplateAreColoredLikeOperators() {
 		val source = "<script kotlin>\n\tval name = \"a\"\n\tval greeting = \"Hi \$name and \${name}\${name}!\"\n</script>"

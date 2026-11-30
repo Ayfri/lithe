@@ -446,7 +446,9 @@ fun hover(
 	if (occurrence != null) {
 		val declaration = index.declaration(occurrence.symbol, project) ?: return null
 		val target = declaration.target?.let { index.declaration(it, project) } ?: declaration
-		val library = if (target.kind == SymbolKind.Import) imported(source, target.text)?.let(web::library) else null
+		val library = if (target.kind != SymbolKind.Import) null else imported(source, target.text)?.let { path ->
+			RuntimeDocs.markdown(target.text, listOf(path)) ?: web.library(path)
+		}
 		return Hover(
 			occurrence.span,
 			listOfNotNull(library ?: documentation(target), usages(target)).joinToString("\n\n")
@@ -498,7 +500,10 @@ private fun libraryHover(index: FileIndex, offset: Int, web: WebDocumentation): 
 	val name = content.substring(code.span.start, code.span.end)
 	val before = content.substring(0, code.span.start).trimEnd()
 	val member = before.endsWith('.') && !before.endsWith("..")
-	val found = if (!member) web.library(name) else {
+	val found = if (!member) {
+		/** A name the build declares is its own, and the runtime documents the others it exports. */
+		(if (declaredByProject(index, name)) null else RuntimeDocs.markdown(name, index.file.source.tree.imports.map { it.path })) ?: web.library(name)
+	} else if (name == "route") RuntimeDocs.markdown(name, emptyList()) else {
 		val receiver = receiverType(index, code.span.start)
 		/** Without the type of the value, a name the build declares is likely its own. */
 		if (receiver == null && declaredByProject(index, name)) null else web.member(receiver, name)
