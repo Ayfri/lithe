@@ -808,6 +808,21 @@ class EmitterTest {
 	}
 
 	@Test
+	fun theRouteOfThePageHasAStandInWhateverItsSource() {
+		for (call in listOf("window.route()", "window.route(MySource)")) {
+			val component = compiled("<script kotlin>\nimport web.window.window\nvar path by $call\n</script>\n<p>{path}</p>")
+			assertContains(component.jvm, "var path by state(\"/\")")
+			assertContains(component.js, "var path by $call")
+			assertTrue(component.client.own)
+		}
+		/** Another value of the page takes no argument. */
+		assertFalse("state(0)" in compiled("<script kotlin>\nimport web.window.window\nval width by window.innerWidth(1)\n</script>").jvm)
+		val imported = compiled("<script kotlin>\nimport io.github.ayfri.lithe.dom.navigate\nimport io.github.ayfri.lithe.matchRoute\nmount { navigate(\"/\") }\n</script>")
+		assertFalse("lithe.dom" in imported.jvm)
+		assertContains(imported.jvm, "import io.github.ayfri.lithe.matchRoute")
+	}
+
+	@Test
 	fun staticRenderingHoldsAStandInForThePageValues() {
 		val component = compiled(
 			"""

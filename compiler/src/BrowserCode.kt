@@ -81,7 +81,7 @@ internal class BrowserCode(
 		/** Compose HTML only exists in the browser, so a component that mounts a composable keeps it out of static rendering. */
 		val BROWSER_PACKAGES = listOf(
 			"web.", "js.", "org.w3c.", "kotlinx.browser.", "kotlinx.dom.", "kotlin.js.", "seskar.",
-			"org.jetbrains.compose.web.", "io.github.ayfri.lithe.compose.",
+			"org.jetbrains.compose.web.", "io.github.ayfri.lithe.compose.", "io.github.ayfri.lithe.dom.",
 		)
 
 		/** The runtime functions that only the browser output has. */
