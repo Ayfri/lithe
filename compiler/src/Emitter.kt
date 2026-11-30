@@ -22,6 +22,8 @@ internal class Emitter(
 	sourceMaps: Boolean,
 	/** The name of the table the texts of the markup are read from, null to write them in the code. */
 	private val literalTable: String?,
+	/** The qualified name the server render marks the component with when it can be an island, see [ClientUse.candidate], null for any other. */
+	private val island: String?,
 ) {
 	/** The texts of the markup the code reads from its table, in the order it numbers them. */
 	val literals = ArrayList<String>()
@@ -94,14 +96,21 @@ internal class Emitter(
 	private fun component() {
 		writer.line("context(_: Ui)")
 		val name = source.componentName
-		if (file.props.isEmpty()) writer.block("fun $name() {") { body() }
+		if (file.props.isEmpty()) writer.block("fun $name() {") { framed() }
 		else {
 			writer.block("fun $name(", ") {") {
 				for (prop in file.props) writer.from(prop.span.start) { parameters(prop) }
 			}
-			writer.indented { body() }
+			writer.indented { framed() }
 			writer.line("}")
 		}
+	}
+
+	/** A component that can be an island marks its content for a server render, with the accessors its function takes: only a page with islands reads them. */
+	private fun framed() {
+		if (platform != Platform.Jvm || island == null) return body()
+		val props = file.props.joinToString { "${literal(it.name)} to ${identifier(it.name)}" }
+		writer.block("${use("Island")}(${literal(island)}, mapOf($props)) {", "}") { body() }
 	}
 
 	/** Every prop is an accessor, so a parent passes `{ value }` and the component follows it. */

@@ -329,10 +329,12 @@ class EmitterTest {
 			@await (save()) { <b></b> }
 			""",
 		)
-		for (code in listOf(component.js, component.jvm)) {
-			assertContains(code, "Await(\n\t\t{ load(id) },\n\t\tpending = {\n\t\t\tStaticHtml(\"<p>loading</p>\")\n\t\t},\n\t\tcatch = { __error ->\n\t\t\tval e by __error\n")
-			assertContains(code, "\t) { __value ->\n\t\tval user: User by __value\n")
-			assertContains(code, "Await(\n\t\t{ save() },\n\t) { __value ->\n\t\tStaticHtml(\"<b></b>\")")
+		/** The JVM code of a component that needs the browser sits in the frame of an island, one level deeper. */
+		for ((code, tab) in listOf(component.js to "", component.jvm to "\t")) {
+			fun expected(text: String) = text.replace("\n", "\n$tab")
+			assertContains(code, expected("Await(\n\t\t{ load(id) },\n\t\tpending = {\n\t\t\tStaticHtml(\"<p>loading</p>\")\n\t\t},\n\t\tcatch = { __error ->\n\t\t\tval e by __error\n"))
+			assertContains(code, expected("\t) { __value ->\n\t\tval user: User by __value\n"))
+			assertContains(code, expected("Await(\n\t\t{ save() },\n\t) { __value ->\n\t\tStaticHtml(\"<b></b>\")"))
 			assertContains(code, "import io.github.ayfri.lithe.Await\n")
 		}
 		val browser = errors("<script kotlin>\nimport web.window.window\n</script>\n@await (window.fetch(\"a\")) { x }")
@@ -686,7 +688,7 @@ class EmitterTest {
 		val div = "it as web.events.HasTargets<web.html.HTMLDivElement, web.events.EventTarget>"
 		assertContains(component.js, "addListener<web.events.CustomEvent<*>>(\"sl-change\") { it ->\n\t\t\t$div\n\t\t\tform.reset(it)")
 		assertContains(component.js, "select = { {\n\t\t\tpick(it)\n\t\t} },")
-		assertContains(component.jvm, "select = { {\n\t\t\tpick(it)\n\t\t} },")
+		assertContains(component.jvm, "select = { {\n\t\t\t\tpick(it)\n\t\t\t} },")
 		assertFalse("::" in component.js)
 	}
 
@@ -713,8 +715,8 @@ class EmitterTest {
 		)) assertContains(child.js, expected)
 		assertContains(child.jvm, "attributes: (() -> Attributes<Nothing>)? = null,")
 		assertFalse("listen" in child.jvm)
-		/** What a parent gives is constant when the parent is inert, so the component needs no browser of its own. */
-		assertEquals(emptySet(), child.inert)
+		/** What a parent gives is only data to the component, which needs no browser of its own. */
+		assertFalse(child.client.own)
 
 		fun parent(markup: String) = compile(LitheSource("src/App.lithe", "<script kotlin>\nimport ui.Button\n</script>\n$markup"), options)
 		val given = parent("<Button label=\"a\" disabled class={\"b\", \"c\"} data-x={1} style={\"color\" to \"red\"} @click={log(it.clientX)} />").component!!
@@ -724,8 +726,11 @@ class EmitterTest {
 			"it as web.events.HasTargets<web.html.HTMLButtonElement, web.events.EventTarget>",
 		)) assertContains(given.js, expected)
 		assertFalse("addListener" in given.jvm)
-		assertEquals(null, given.inert)
-		assertEquals(setOf("Button"), parent("<Button label=\"a\" title=\"t\" />").component!!.inert)
+		assertTrue(given.client.own)
+		val plain = parent("<Button label=\"a\" title=\"t\" />").component!!.client
+		assertEquals(setOf("ui.Button"), plain.uses)
+		assertEquals(setOf("ui.Button"), plain.rich)
+		assertFalse(plain.own)
 		assertEquals("Button(\n", parent("<Button label=\"a\" />").component!!.js.substringAfter("fun App() {\n\t").substringBefore('\t'))
 		assertFalse("Attributes(" in parent("<Button label=\"a\" />").component!!.js)
 
@@ -771,7 +776,7 @@ class EmitterTest {
 			assertContains(component.jvm, expected)
 		}
 		for (dropped in listOf("composeInto", "widgets", "composeState")) assertFalse(dropped in component.jvm, dropped)
-		assertEquals(null, component.inert)
+		assertTrue(component.client.own)
 
 		for (invalid in listOf("<p><badge /></p>", "<table><tbody><badge /></tbody></table>")) assertEquals(
 			1,
@@ -799,7 +804,7 @@ class EmitterTest {
 		assertContains(component.js, "import io.github.ayfri.lithe.dom.*")
 		for (kept in listOf("window.onkeydown", "document.onvisibilitychange", "document.body.onmouseenter")) assertContains(component.js, kept)
 		for (dropped in listOf("onkeydown", "onvisibilitychange", "onmouseenter", "lithe.dom")) assertFalse(dropped in component.jvm, dropped)
-		assertEquals(null, component.inert)
+		assertTrue(component.client.own)
 	}
 
 	@Test
@@ -826,7 +831,7 @@ class EmitterTest {
 		)) assertContains(component.jvm, expected)
 		for (dropped in listOf("window", "document")) assertFalse(dropped in component.jvm, dropped)
 		assertContains(component.js, "val width by window.innerWidth()")
-		assertEquals(null, component.inert)
+		assertTrue(component.client.own)
 	}
 
 	@Test
@@ -890,7 +895,7 @@ class EmitterTest {
 		assertContains(component.jvm, "val __tag0 by lazy { tagName(\"h\$level\") }")
 		assertContains(component.jvm, "val __tag1 by lazy { tagName(kind) }")
 		assertTrue("l-" in component.jvm.substringAfter("Element(__tag0"), "a type selector can match any name")
-		assertEquals(null, component.inert)
+		assertTrue(component.client.own)
 	}
 
 	@Test

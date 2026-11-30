@@ -3,7 +3,6 @@ package io.github.ayfri.lithe.compiler
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class ConstantsTest {
 	private fun compiled(text: String) = compile(LitheSource("src/A.lithe", text.trimIndent())).let { result ->
@@ -58,64 +57,5 @@ class ConstantsTest {
 		/** The loop variable hides the constant. */
 		assertContains(js, "attrValue(\"title\") { name }")
 		assertContains(js, "Text { textOf(name) }")
-		assertNull(component.inert)
-	}
-
-	@Test
-	fun anInertComponentNamesWhatItRenders() {
-		val component = compiled(
-			"""
-			<script kotlin>
-				prop val title: String = "none"
-				prop val children: @Markup () -> Unit
-				/** Only constants. */
-				val year = 2026
-				val next = year + 1
-			</script>
-			<!-- comment -->
-			<head><title>{title}</title></head>
-			@if (next > year) { <Card title="x" year={next}><Badge /></Card> }
-			@val label = title + "!"
-			<p class={"a", label} style={"color" to "red"}>@children()</p>
-			""",
-		)
-		/** The `to` of the style entry is an infix call. */
-		assertNull(component.inert)
-		val inert = compiled(
-			"""
-			<script kotlin>
-				prop val title: String = "none"
-				prop val children: @Markup () -> Unit
-				val year = 2026
-				val next = year + 1
-			</script>
-			<head><title>{title}</title></head>
-			@if (next > year) { <Card title="x" year={next}><Badge /></Card> }
-			@val label = title + "!"
-			<p class={"a", label}>@children()</p>
-			""",
-		)
-		assertEquals(setOf("Card", "Badge"), inert.inert)
-	}
-
-	@Test
-	fun anythingThatCanChangeOrRunNeedsTheBrowser() {
-		val interactive = listOf(
-			"<script kotlin>\nvar count by state(0)\n</script>",
-			"<script kotlin>\nval now = clock()\n</script>",
-			"<script kotlin>\nmount { }\n</script>",
-			"<script kotlin>\nfun f() {}\n</script>",
-			"<script kotlin>\nvar plain = 1\n</script>",
-			"<script kotlin>\nprop var value: Int\n</script>",
-			"<script kotlin>\nprop val value: Int = random()\n</script>",
-			"<button @click={ }>x</button>",
-			"<p @mount={ }>x</p>",
-			"<p>{Shared.count}</p>",
-			"@for (x in listOf(1)) { <p>x</p> }",
-			"@key (1) { <p>x</p> }",
-			"@await (load()) { <p>x</p> }",
-			"<p>a</p>\n<style>\n\tp { color: \$colour; }\n</style>",
-		)
-		for (text in interactive) assertNull(compiled(text).inert, text)
 	}
 }

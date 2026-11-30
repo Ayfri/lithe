@@ -1,0 +1,129 @@
+package io.github.ayfri.lithe.compiler
+
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ClientTest {
+	private val index = componentIndex(listOf("Card", "Badge", "ui/Row").map { LitheSource("src/$it.lithe", "") })
+
+	private fun compiled(text: String, options: CompileOptions = CompileOptions(components = index)): CompiledComponent {
+		val result = compile(LitheSource("src/A.lithe", text.trimIndent()), options)
+		return checkNotNull(result.component) { result.diagnostics.joinToString("\n") }
+	}
+
+	@Test
+	fun aComponentThatOnlyComputesItsMarkupNeedsNoBrowser() {
+		val server = listOf(
+			"<script kotlin>\nprop val title: String = \"none\"\nval upper = title.uppercase()\n</script>\n<h1>{upper}</h1>",
+			"<script kotlin>\nprop val items: List<String>\n</script>\n@for (item in items) { <li>{item}</li> }",
+			"<script kotlin>\nprop val flag: Boolean\n</script>\n@if (flag) { <p>on</p> } @else { <p>off</p> }",
+			"<script kotlin>\nval count by state(0)\n</script>\n<p>{count}</p>",
+			"<script kotlin>\nprop val title: String\n</script>\n<head><title>{title}</title></head>\n<Card title={title} />",
+			"<p>a</p>\n<style>\n\tp { color: red; }\n</style>",
+		)
+		for (text in server) {
+			val client = compiled(text).client
+			assertFalse(client.own, text)
+			assertFalse(client.unknown, text)
+			assertFalse(client.candidate, text)
+		}
+	}
+
+	@Test
+	fun whatReactsToTheBrowserIsClientCode() {
+		val interactive = listOf(
+			"<button @click={ }>x</button>",
+			"<script kotlin>\nvar text by state(\"\")\n</script>\n<input value={::text}>",
+			"<script kotlin>\nvar box: HTMLDivElement? = null\n</script>\n<div @ref={box}></div>",
+			"<p @mount={ }>x</p>",
+			"<script kotlin>\nmount { }\n</script>",
+			"<script kotlin>\neffect { }\n</script>",
+			"<script kotlin>\nimport web.window.window\nval width by window.innerWidth()\n</script>",
+			"<script kotlin>\nimport web.dom.document\nval title = document.title\n</script>",
+			"@await (load()) { <p>x</p> }",
+			"<Card @save={ } />",
+		)
+		for (text in interactive) assertTrue(compiled(text).client.own, text)
+	}
+
+	@Test
+	fun aStateOfAKotlinFileIsFollowedInTheBrowser() {
+		val states = CompileOptions(components = index, states = stateDeclarations("var theme by state(\"light\")\nobject Cart { var count by state(0) }"))
+		assertTrue(compiled("<p>{theme}</p>", states).client.own)
+		assertTrue(compiled("<p>{Cart.count}</p>", states).client.own)
+		assertFalse(compiled("<p>{themes}</p>", states).client.own)
+	}
+
+	@Test
+	fun aNameThatIsNoComponentOfTheBuildMayHoldAnyState() {
+		assertTrue(compiled("<Header />").client.unknown)
+		assertTrue(compiled("<Card />", CompileOptions()).client.unknown)
+		val known = compiled("<Card /><Badge />").client
+		assertFalse(known.unknown)
+		assertEquals(setOf("Card", "Badge"), known.uses)
+		assertFalse(known.candidate)
+	}
+
+	@Test
+	fun contentFunctionsAndRestAttributesCantBeWrittenInThePage() {
+		assertEquals(emptySet(), compiled("<Card title=\"a\" count={1 + 1} />").client.rich)
+		for (text in listOf("<Card>text</Card>", "<Card>@main { <p>a</p> }</Card>", "<Card onSave={ { } } />", "<Card onSave={::save} />")) {
+			val client = compiled(text).client
+			assertEquals(setOf("Card"), client.rich, text)
+			assertTrue(client.candidate, text)
+		}
+		/** The attributes that no prop names go to the rest prop of the component. */
+		val withRest = compiled("<Card class=\"x\" />", CompileOptions(components = index + ("Card" to componentProps()))).client
+		assertEquals(setOf("Card"), withRest.rich)
+	}
+
+	@Test
+	fun aComponentThatCanBeAnIslandMarksItsContentOnTheServer() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				import model.Item
+				prop val item: Item
+				prop var count: Int = 0
+				prop val onSave: () -> Unit
+				*prop val attributes: Attributes<HTMLButtonElement>
+			</script>
+			<button {*attributes} @click={ count++ }>{item.name}</button>
+			""",
+		)
+		assertContains(component.jvm, "Island(\"A\", mapOf(\"item\" to item, \"count\" to count, \"onSave\" to onSave, \"attributes\" to attributes)) {")
+		assertFalse("Island(" in component.js)
+		val island = assertNotNull(component.island)
+		assertContains(island.jvm, "props.prop(\"item\", serializer<Item>())")
+		assertContains(island.jvm, "props.prop(\"count\", serializer<Int>())")
+		assertContains(island.jvm, "props.unsupported(\"onSave\")")
+		assertContains(island.jvm, "props.unsupported(\"attributes\")")
+		assertContains(island.js, "item = props.required(\"item\", serializer<Item>())")
+		/** A type JSON holds as it is is read without a serializer. */
+		assertContains(island.js, "count = props.plain<Int>(\"count\")")
+		assertFalse("serializer<Int>" in island.js)
+		val lists = compiled("<script kotlin>\nprop val tags: List<String>\nprop val maybe: List<Int>? = null\n</script>\n<button @click={ }>x</button>").island!!
+		assertContains(lists.js, "tags = props.plainListRequired<String>(\"tags\")")
+		assertContains(lists.js, "maybe = props.prop(\"maybe\", serializer<List<Int>?>())")
+		assertFalse("onSave" in island.js)
+		assertContains(island.js, "import model.Item")
+		assertFalse("web.html" in island.jvm)
+	}
+
+	@Test
+	fun aServerComponentHasNoIslandCode() {
+		val component = compiled("<script kotlin>\nprop val title: String\n</script>\n<h1>{title}</h1>")
+		assertNull(component.island)
+		assertFalse("Island(" in component.jvm)
+	}
+
+	/** A component with a rest prop, so that attributes of a call that no prop names go to it. */
+	private fun componentProps() = componentIndex(
+		listOf(LitheSource("src/Card.lithe", "<script kotlin>\n*prop val attributes: Attributes<HTMLDivElement>\n</script>\n<div {*attributes}></div>")),
+	).getValue("Card")
+}

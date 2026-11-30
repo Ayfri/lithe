@@ -22,16 +22,17 @@ class DevLiterals(val component: String, val js: List<String>, val jvm: List<Str
 
 /**
  * The Kotlin of a component: [js] runs in the browser and [jvm] renders it at build time. [stylesheet] names the constant of [jvm] that holds the CSS,
- * and [css] is that CSS with each constant the Kotlin compiler inlines written `${NAME}`, both null without a style block. [inert] is null for a component
- * that needs the browser, and otherwise names the components it renders, see [inertUses]. [jsMap] and [jvmMap] tell where the lines of [js] and [jvm]
- * come from, null without source maps. [literals] is null unless the options ask for them.
+ * and [css] is that CSS with each constant the Kotlin compiler inlines written `${NAME}`, both null without a style block. [client] tells what it asks of
+ * the browser, and [island] holds the code that gives it its props from a server render when it can be hydrated alone, see [ClientUse.candidate]. [jsMap]
+ * and [jvmMap] tell where the lines of [js] and [jvm] come from, null without source maps. [literals] is null unless the options ask for them.
  */
 class CompiledComponent(
 	val js: String,
 	val jvm: String,
 	val stylesheet: String?,
 	val css: String?,
-	val inert: Set<String>?,
+	val client: ClientUse,
+	val island: IslandCode?,
 	val jsMap: SourceMap?,
 	val jvmMap: SourceMap?,
 	val literals: DevLiterals?,
@@ -65,16 +66,18 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	if (stylesheet != null) lintStyles(source, file.markup, stylesheet, diagnostics)
 
 	val component = "${options.module}/${source.id}".takeIf { options.devLiterals }
+	val client = clientUse(source, file, script, browser, options)
+	val island = qualified(source.packageName, source.componentName).takeIf { client.candidate }
 	val (js, jvm) = listOf(Platform.Js, Platform.Jvm).map {
-		val emitter = Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics, options.sourceMaps, component)
+		val emitter = Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics, options.sourceMaps, component, island)
 		val code = emitter.emit()
 		(if (options.sourceMaps) mapped(code, source) else code to null) to emitter.literals
 	}
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)
-	val inert = inertUses(file, script, stylesheet)
 	val styles = stylesheet?.let { stylesName(source) }
 	val (jsCode, jsMap) = js.first
 	val (jvmCode, jvmMap) = jvm.first
 	val literals = component?.let { DevLiterals(it, js.second, jvm.second) }
-	return CompileResult(diagnostics.list, CompiledComponent(jsCode, jvmCode, styles, stylesheet?.css, inert, jsMap, jvmMap, literals))
+	val islandCode = island?.let { islandCode(source, file, browser) }
+	return CompileResult(diagnostics.list, CompiledComponent(jsCode, jvmCode, styles, stylesheet?.css, client, islandCode, jsMap, jvmMap, literals))
 }
