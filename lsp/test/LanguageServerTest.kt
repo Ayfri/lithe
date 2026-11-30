@@ -261,6 +261,24 @@ class LanguageServerTest {
 	}
 
 	@Test
+	fun anEditorThatDeclaresATypeForComponentsGetsTheirTagsInIt() {
+		fun typeOfButtonTag(initialize: JsonObjectBuilder.() -> Unit): String {
+			val sent = session(open(app), request(1, "textDocument/semanticTokens/full") { putJsonObject("textDocument") { put("uri", app.toUri().toString()) } }, initialize = initialize)
+			val legend = sent.result(0).jsonObject.getValue("capabilities").jsonObject.getValue("semanticTokensProvider").jsonObject
+				.getValue("legend").jsonObject.getValue("tokenTypes").jsonArray.map { it.jsonPrimitive.content }
+			var line = 0
+			for (token in sent.result(1).jsonObject.getValue("data").jsonArray.map { it.jsonPrimitive.int }.chunked(5)) {
+				line += token[0]
+				/** `<Button` is on the fifth line of the file, after the `<`. */
+				if (line == 4 && token[3] != -1 && token[2] == "Button".length) return legend[token[3]]
+			}
+			error("no token for the tag")
+		}
+		assertEquals("class", typeOfButtonTag {})
+		assertEquals("component", typeOfButtonTag { putJsonObject("initializationOptions") { put("componentTokens", true) } })
+	}
+
+	@Test
 	fun blocksEndTagsAndLocalMarkupAreCompletedAndFound() {
 		val text = "@fun row(name: String) {\n\t<li>{name}</li>\n}\n\n<ul>@row(\"a\")</ul>\n@\n<div></"
 		val sent = session(

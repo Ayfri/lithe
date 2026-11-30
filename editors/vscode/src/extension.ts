@@ -78,7 +78,8 @@ async function start(context: ExtensionContext): Promise<void> {
 	const server: ServerOptions = { command: java.command, args: ["-jar", jar], transport: TransportKind.stdio };
 	client = new LanguageClient("lithe", "Lithe", server, {
 		documentSelector: [{ scheme: "file", language: "lithe" }],
-		initializationOptions: { referencesCommand: SHOW_REFERENCES },
+		/** `componentTokens`: the `component` token type of the package.json, which colors tags like the classes of the theme. */
+		initializationOptions: { referencesCommand: SHOW_REFERENCES, componentTokens: true },
 		/** What the Lithe server can't tell about Kotlin, the Kotlin language server of the editor tells, on the Kotlin the file compiles to. */
 		middleware: {
 			/** Both tell something: Lithe what the name is for the page, Kotlin its type. The ranges Kotlin gives are the ones of its file. */
