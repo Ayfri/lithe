@@ -243,8 +243,11 @@ class SiteBuild(
 			it to compile(it.source, project.options(it.module, comments, sourceMaps, devLiterals = !release))
 		}.toList()
 		for ((entry, result) in results) for (diagnostic in result.diagnostics) log.appendLine(logPath(entry.module, "$diagnostic"))
+		/** The options of a page are the ones Kobweb reads, a site of Lithe has a single page. */
+		val pages = project.sources.filter { it.source.page != null }
+		for (entry in pages) log.appendLine(logPath(entry.module, "${entry.source.path}: `<page>` is read by the pages of a Kobweb site only"))
 		return results.mapNotNull { (entry, result) -> result.component?.let { Component(entry.module, entry.source, it) } }
-			.takeIf { it.size == results.size }
+			.takeIf { it.size == results.size && pages.isEmpty() }
 	}
 
 	/**

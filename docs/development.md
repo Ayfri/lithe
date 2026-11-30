@@ -155,19 +155,21 @@ new JVM, which compiles cold what changed: [Benchmarks](benchmarks.md#site-build
 
 ## Publishing
 
-`runtime`, `runtime-compose` and `compiler` enable their publication, as `io.github.ayfri.lithe:<module>:0.1.0-SNAPSHOT`: the group and the version are in
-`kotlin.module-template.yaml`. `./kotlin publish mavenLocal` writes them to `~/.m2/repository` with their Gradle module metadata, so a Gradle project
-resolves their JVM and JavaScript variants. No module is published to a remote repository.
+`runtime`, `runtime-compose`, `compiler`, `kobweb` and `gradle-plugin` enable their publication, as `io.github.ayfri.lithe:<module>:0.1.0-SNAPSHOT`: the
+group and the version are in `kotlin.module-template.yaml`. `./kotlin publish mavenLocal` writes them to `~/.m2/repository` with their Gradle module
+metadata, so a Gradle project resolves their JVM and JavaScript variants. No module is published to a remote repository. `gradle-plugin` compiles against
+the Gradle API that `dev.gradleplugins:gradle-api` copies to Maven Central (8.11) and the Kotlin Gradle plugin, which the build that applies it gives.
 
 ### Kobweb example
 
 `examples/kobweb` is a Gradle project, not a module of the toolchain: it needs the publication above and a JDK 17 or later. From `examples/kobweb/site`,
 with the Kobweb CLI:
 
-| Command                                      | Effect                                                    |
-|----------------------------------------------|-----------------------------------------------------------|
-| `kobweb export --layout static`              | Write the static site to `.kobweb/site`.                  |
-| `kobweb run --env prod --layout static`      | Serve that site on port 8080, `kobweb stop` ends it.      |
+| Command                                      | Effect                                                                                  |
+|----------------------------------------------|-----------------------------------------------------------------------------------------|
+| `kobweb run`                                 | Serve the site and its API routes on port 8080 while editing, `kobweb stop` ends it.    |
+| `kobweb export --layout fullstack`           | Write the site to `.kobweb/site`, with the server that holds the API routes.            |
+| `kobweb run --env prod --layout fullstack`   | Serve that site on port 8080.                                                           |
 
 [Kobweb](runtime.md#kobweb) describes what the site does with Lithe.
 

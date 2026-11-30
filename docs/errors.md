@@ -60,6 +60,12 @@ These come from reading the Kotlin of the script and of the markup.
 | `@raw` isn't possible on `<{...}>` | A [dynamic tag](syntax.md#dynamic-tags) takes no raw content. |
 | only one `<style>` block is allowed | The file has a second `<style>`. |
 | only one `<style global>` block is allowed | The file has a second `<style global>`. |
+| `<page>` goes at the top level of the file | The [page options](syntax.md#page-options) are inside an element or a block. |
+| only one `<page>` is allowed | The file has a second `<page />`. |
+| `<page>` holds nothing, write `<page ... />` | `<page>` has content or an end tag. |
+| `<page>` takes `prerender={false}`, `route="..."` and `layout="..."`, as written values | Another attribute, or a value computed by Kotlin. |
+| `<page>` belongs to a file of the package `group.pages` | The Gradle plugin compiles a file outside the pages of the Kobweb site that has a `<page />`. |
+| `<page>` is read by the pages of a Kobweb site only | A Lithe site, or a Gradle site without Kobweb, has a file with a `<page />`. |
 | `name:` isn't a valid tag name | A tag name has a `:`. |
 
 ### Attributes and expressions

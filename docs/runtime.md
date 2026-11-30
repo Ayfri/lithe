@@ -339,20 +339,35 @@ Compose is most of the download of such a site, see [the size of every example](
 ### Kobweb
 
 A [Kobweb](https://github.com/varabyte/kobweb) site is a Gradle project on Compose HTML, so `Lithe { }`, `composeInto` and composable tags work in its pages.
-`examples/kobweb` is such a site, on Kobweb 0.25.1: a page mounts a component and gives it a composable, which follows the state of the component.
+`examples/kobweb` is such a site, on Kobweb 0.25.1, with a server for its API routes.
 
-- The site takes `runtime`, `runtime-compose` and `compiler` from the local Maven repository, where a [publication](development.md#publishing) puts them.
-- Its `compileLithe` task compiles the `.lithe` files that sit next to the Kotlin sources to the Kotlin of the browser, which the site compiles with the
-  rest, and their styles to one stylesheet that the pages link. A `.kt` file of the site therefore calls a component: `Lithe { Counter(start = { 3 }) }`.
+- The Gradle plugin `io.github.ayfri.lithe` (module `gradle-plugin`) adds the task `compileLithe`, which compiles the `.lithe` files of
+  `src/jsMain/kotlin` to the Kotlin of the browser, which `jsMain` compiles with the rest, and their styles to `public/lithe.css`, which the pages link. A
+  `.kt` file of the site therefore calls a component: `Lithe { Counter(start = { 3 }) }`. The plugin, `runtime-compose`, `kobweb` and `compiler` come
+  from the local Maven repository, where a [publication](development.md#publishing) puts them. The plugin has no marker artifact, so `settings.gradle.kts`
+  maps its id to the module `io.github.ayfri.lithe:gradle-plugin`, see the example.
 - A `.lithe` file in the package `<group>.pages`, or under it, is a page: the task writes the `@Page` function that Kobweb looks for, which mounts the
-  component with `Lithe { }`. Kobweb owns the routes, so the route is the one of the file name and its folders, like a Kotlin file with a `@Page` function:
-  `pages/Index.lithe` is `/`, `pages/Docs.lithe` is `/docs` and `pages/blog/Welcome.lithe` is `/blog/welcome`. The compiler gives the task the function that
-  writes the page, `kobwebPage(source, group)`.
+  component with `LithePage { }` of the module `kobweb`. Kobweb owns the routes, so the route is the one of the file name and its folders, like a Kotlin file
+  with a `@Page` function: `pages/Index.lithe` is `/`, `pages/Docs.lithe` is `/docs` and `pages/blog/Index.lithe` is `/blog/`.
+- `<page />` at the top level of a page gives its options, as written values: `route="/me"` is the route instead of the one of the file (`@Page("/me")`),
+  `layout=".components.layouts.PageLayout"` its layout (`@Layout`), and `prerender={false}` leaves its content out of what `kobweb export` writes, for
+  content that differs per visitor. `ctx.lithe { prerender = false }` in an `@InitKobweb` function changes the default of every page, and `json` the `Json`
+  that `apiData` decodes with. `<page />` anywhere else is an error, a Lithe site included, whose single page has no route.
+- A component without required props, outside `pages`, also gets a composable of the same name, which takes the attributes of the `div` that holds it. A
+  Markdown page of Kobweb renders it like any composable, `{{{ .components.Clicker }}}`, and so does Compose code, `Clicker()`. Where a `Ui` is there,
+  Kotlin picks the component: the call the plugin writes names a prop, which the composable doesn't have, since Kotlin finds the two ambiguous otherwise.
+- `apiData<T>("quote")` is the value an `@Api` route of the site gives, decoded from JSON, for an `@await`: the routes are functions of `jvmMain` that the
+  site writes like any Kobweb one, one file or several. While `kobweb export` writes a page, the JSON goes into the head of the page too, and the first load
+  of that HTML reads it from there, so a static site without a server shows it. The export takes its snapshot as soon as the `load` event of the page fires,
+  which a `fetch` doesn't hold back, so while it runs `apiData` reads the route synchronously and the value is in the page by then: measured on
+  `examples/kobweb`, where a `fetch` made the snapshot hold the `@pending` block in one export of two. The browser of a visitor uses a `fetch`, not the
+  `window.api` of Kobweb 0.25.1, which builds its `RequestInit` with `cache` set to `null` under Kotlin 2.4, which `fetch` refuses.
 - The site compiles with the Kotlin version of Lithe, because an older compiler isn't guaranteed to read its libraries.
 - Leaving a page disposes its components, and coming back mounts new ones.
 
 A Kobweb export renders each page in a headless browser, so the static rendering of Lithe on the JVM has no part in it: the exported HTML holds what the
-components rendered there, and the client builds the page again instead of hydrating it.
+components rendered there, and the client builds the page again instead of hydrating it. An `@await` of anything else than `apiData` is in the snapshot only
+when its value comes before the `load` event.
 
 What isn't possible yet:
 
@@ -360,12 +375,11 @@ What isn't possible yet:
   composable doesn't recompose it, because each tracks only its own reads. From Lithe to Compose, `composeState` and composable tags are the bridge.
   `Lithe { }` keeps the content of its first composition, so values cross back through callbacks, `key(value) { Lithe { } }`, which mounts a new component,
   or a Lithe `state` that the composable writes.
-- A page written in Lithe that takes a route parameter, a layout or the page context of Kobweb: the generated function passes none of them to the component,
-  and a route with a parameter needs `@Page("{id}")`, which a file name can't spell. A page of that kind is a Kotlin file that mounts a component.
+- A page written in Lithe that takes a route parameter or the page context of Kobweb: the generated function passes neither to the component. A
+  `route="{id}"` gives the route, but the component can't read the parameter. A page of that kind is a Kotlin file that mounts a component.
 - Calling a component from a `.kt` file of a module that the toolchain also builds, because only Lithe builds generate the Kotlin of a component. The
   example passes it as a lambda from the `.lithe` file.
-- Using `.lithe` files in a Gradle project without declaring the task that compiles them, because there is no Gradle plugin and no module is on a
-  remote repository: `examples/kobweb` declares that task in its build file. Its task gives the compiler neither the `const val` names that styles
+- Taking the plugin from a remote repository, since no module is published there. The task gives the compiler neither the `const val` names that styles
   inline nor the state of `.kt` files that bindings write.
 - Testing Kobweb with the rest: the tests cover Compose HTML, which Kobweb is built on, and no test builds `examples/kobweb`.
 

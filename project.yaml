@@ -30,6 +30,8 @@ modules:
   - examples/hello
   - examples/tasks
   - examples/todo
+  - gradle-plugin
+  - kobweb
   - lsp
   - runtime
   - runtime-compose

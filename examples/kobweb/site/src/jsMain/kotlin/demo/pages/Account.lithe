@@ -1,0 +1,4 @@
+<page prerender={false} route="/me" />
+
+<h1>Your account</h1>
+<p id="visitor">What a visitor sees here is never in the exported HTML.</p>

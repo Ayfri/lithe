@@ -1,0 +1,21 @@
+product:
+  type: kmp/lib
+  platforms: [js]
+
+apply:
+  - ../kotlin.module-template.yaml
+
+# What a Kobweb site adds to the Lithe components it mounts: its pages, their settings and the data of its API routes.
+dependencies:
+  - ../runtime-compose: exported
+  - com.varabyte.kobweb:kobweb-core:0.25.1
+
+repositories:
+  - id: mavenLocal
+    url: mavenLocal
+    publish: true
+
+settings:
+  compose: enabled
+  publishing:
+    enabled: true
