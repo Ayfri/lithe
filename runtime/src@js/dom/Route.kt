@@ -39,12 +39,13 @@ object BrowserRoute : RouteSource {
 			) event.intercept()
 		}
 		val moved: (dynamic) -> Unit = { change() }
-		navigation.addEventListener("navigate", intercept)
-		navigation.addEventListener("currententrychange", moved)
-		return {
-			navigation.removeEventListener("navigate", intercept)
-			navigation.removeEventListener("currententrychange", moved)
-		}
+		/** One `abort()` removes both listeners. */
+		val controller = js("new AbortController()")
+		val options = js("({})")
+		options.signal = controller.signal
+		navigation.addEventListener("navigate", intercept, options)
+		navigation.addEventListener("currententrychange", moved, options)
+		return { controller.abort() }
 	}
 
 	override fun go(to: String, replace: Boolean) = navigate(to, replace)
