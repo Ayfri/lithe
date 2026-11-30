@@ -263,6 +263,7 @@ private fun attributes(
 					web
 				)
 			}
+			if (context.tag == "input") for ((name, description) in BOUND_INPUT_ATTRIBUTES) suggest(name, SuggestionKind.Attribute, "$name={::\$0}", "binds") { description }
 			for (directive in Directive.entries) suggest(
 				directive.word,
 				SuggestionKind.Block,
@@ -483,6 +484,7 @@ fun hover(
 	}
 	if (component != null) return rest?.takeIf { it.takes(name) }
 		?.let { Hover(word, restDocumentation(it, name, component, web)) }
+	if (open.name == "input") BOUND_INPUT_ATTRIBUTES[name]?.let { return Hover(word, it) }
 	if (name !in GLOBAL_ATTRIBUTES && name !in ATTRIBUTES[open.name].orEmpty()) return null
 	return Hover(word, attribute(name, open.name, web))
 }

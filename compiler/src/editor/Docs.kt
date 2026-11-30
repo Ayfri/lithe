@@ -31,6 +31,13 @@ internal enum class Directive(val word: String, val snippet: String, val descrip
 	Raw("@raw", "@raw", "The content of the element is text, where `{` and `@` mean nothing."),
 }
 
+/** The attributes of an `<input>` that only exist as bindings, which bind a state: `group={::plan}`. */
+internal val BOUND_INPUT_ATTRIBUTES = mapOf(
+	"group" to "Binds a radio to a `String` or a checkbox to a `List<String>`: it is checked when the group is, or holds, its `value`, and writes it back when the " +
+		"user changes it. The element needs a `value`.",
+	"valueAsNumber" to "Binds a number or range input to a `Double`, `NaN` when the field is empty: `valueAsNumber={::price}`.",
+)
+
 /** The values an HTML attribute takes when they are a fixed list, by `element attribute` or `* attribute`. */
 internal val ATTRIBUTE_VALUES: Map<String, List<String>> = listOf(
 	"button type:button reset submit",
