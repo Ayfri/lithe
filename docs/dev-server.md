@@ -122,8 +122,9 @@ reported column. Copying isn't possible on a page served over the network with p
 
 ## Protocol
 
-The server answers on the root of its address. The client script tag is injected before `</head>` of every HTML response, and before the end of the 404
-page. Its URL carries a version, `/__lithe/client.js?v=<boot>-<n>`, where `<boot>` changes on every server start and `<n>` counts the changes announced
+The server answers on the root of its address. A path without extension that a browser asks as a page (`Accept: text/html`) and that no file matches is a
+[route](runtime.md#routing) of the app, so it gets the page of the app. The client script tag is injected before `</head>` of every HTML response, and
+before the end of the 404 page. Its URL carries a version, `/__lithe/client.js?v=<boot>-<n>`, where `<boot>` changes on every server start and `<n>` counts the changes announced
 since. The server sends the same value in `hello`, and the client reloads when the two differ.
 
 | Endpoint              | Content                                                                 |

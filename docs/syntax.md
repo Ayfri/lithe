@@ -522,8 +522,9 @@ These values follow the page, as a `val` or, for the scroll position, a `var` th
 | `document.fullscreenElement()`| `Element?` | Browser only     |
 | `document.body.clientWidth()` | `Int`      | `0`              |
 | `document.body.clientHeight()`| `Int`      | `0`              |
+| `window.route()`              | `String`   | `"/"`, writable  |
 
-- With `()` the value follows the page, without it `window.innerWidth` reads it once.
+- With `()` the value follows the page, without it `window.innerWidth` reads it once. `window.route()` is the path of the URL, see [routing](runtime.md#routing).
 - Static rendering knows them only when a declaration of the script is the call itself, `val width by window.innerWidth()`. The page takes the real value
   once the component is in it.
 - `activeElement()` and `fullscreenElement()` can't be read by the markup because static rendering has no element types, so they serve `effect` and event

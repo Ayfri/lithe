@@ -216,6 +216,43 @@ islands](development.md#static-pages-and-islands) for what the build decides. Th
 The two functions an island needs, one per platform, are generated next to its component (`Counter.island.kt`), in its package, so the types its props name
 resolve as they do in the component. A build that has no island doesn't generate them.
 
+## Routing
+
+A site is one page, so routing is the one of a single-page app: the component that holds the routes follows the path of the URL and shows the matching
+content. A site with a page per route, rendered at build time, is a [Kobweb](#kobweb) one, which owns the routes and mounts Lithe components in its pages.
+
+```html
+<script kotlin>
+	import io.github.ayfri.lithe.matchRoute
+	import web.window.window
+
+	var path by window.route()
+</script>
+
+<a href="/">Home</a> <a href="/blog/hello">Post</a>
+@if (val post = matchRoute("/blog/:slug", path)) {
+	<h1>Post {post["slug"]}</h1>
+} @else if (matchRoute("/", path) != null) {
+	<h1>Home</h1>
+} @else {
+	<h1>Not found</h1>
+}
+```
+
+- `var path by window.route()` is the path of the page, like [a page value](syntax.md#window-document-and-body). Writing it moves to that path. Static rendering
+  takes it as `/` and the browser gives the real one once the page is hydrated, so a component that reads it needs the browser.
+- `matchRoute(pattern, path)` gives the values of the `:name` segments of a pattern, or null when the path isn't one of its URLs. A `*` as the last segment takes
+  the rest as `*`. Trailing slashes count for nothing, and a captured value is decoded.
+- `navigate(to, replace, state)` moves to a path from a handler. `state` is kept with the entry of the history and copied by the browser with
+  `structuredClone`, so it holds what that holds (numbers, texts, lists, `Date`s, `Map`s) and no function or Kotlin object. `navigationState()` reads it back.
+- The links of the page need no code: the [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API) turns every same-origin link, back and
+  forward into a move that keeps the page loaded. A link to a file (a name with an extension), a download, a form, a reload and a move to a hash are left to the
+  browser. Where the browser lacks the API, a link loads its page as usual, which the host has to answer with the page of the app for every route. The dev
+  server does it for a path without extension that a browser asks as a page.
+
+A router package is plugged in as a `RouteSource`: `path()` reads where the page is, `listen(change)` calls `change` after each move and gives back what stops
+it, and `go(to, replace)` moves. `window.route(source)` follows it like it follows the browser.
+
 ## Await
 
 `Await` runs its loader with the coroutine support of the standard library, so the runtime needs no coroutine library.
