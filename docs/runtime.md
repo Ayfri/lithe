@@ -216,6 +216,11 @@ islands](development.md#static-pages-and-islands) for what the build decides. Th
   nothing outside the pair is read. Every island is hydrated before the first failure is thrown, like a page. `IslandData` gives the props of the
   marker as accessors: `plain` reads a `String`, a number or a `Boolean` from the parsed JSON without a serializer, `plainList` a list of those, and
   `prop` and `required` decode any other type with the serializer of its class.
+- Markup without parameters goes through `IslandSlot(name, markup)`, which the compiler writes in the declaration of the prop of a component that can be an
+  island. On the JVM, inside an island, it writes the markup between `<!--lithe-slot-->` and `<!--/lithe-slot-->` each time the island renders it, and
+  a `<template lithe-slot="name">` after `<!--/lithe-->` for each one it doesn't render. Anywhere else it gives the markup as it is. In the browser,
+  `IslandData.slot` gives markup that adopts the nodes between the comments while hydrating and keeps a copy of them, and inserts a copy of those, or of
+  the template, after. Hydration leaves the comments and the templates where they are.
 
 The two functions an island needs, one per platform, are generated next to its component (`Counter.island.kt`), in its package, so the types its props name
 resolve as they do in the component. A build that has no island doesn't generate them.

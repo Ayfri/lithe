@@ -93,7 +93,11 @@ prop of an island crosses from the build to the browser as JSON:
   plain props only), so plain props are the cheap way. A generic class goes through `serializer<T>()`, which looks the serializer up when the page runs and
   adds about 75 KB more, since that brings the built-in serializers of `Instant`, `Uuid`, `Duration` and the unsigned numbers. A sealed or open class isn't
   read, and a `Long` above 2^53 loses its low digits, since the page parses the JSON into JavaScript numbers.
-- A function, content (`@Markup`) or a rest prop can't cross. A component that gives one to an island needs the browser itself, and the island is that
+- Markup without parameters (`@Markup () -> Unit`, the children included) stays HTML of the page: the server writes it between two `lithe-slot` comments
+  where the island renders it, or in a `<template lithe-slot>` after the island when it doesn't, and the browser takes it from there, so the code of the
+  parent never reaches the client. It never changes, since the parent doesn't run in the browser. When the markup renders an island itself, the
+  component that gives it needs the browser, since islands don't nest.
+- A function, markup with parameters or a rest prop can't cross. A component that gives one to an island needs the browser itself, and the island is that
   component then. When one reaches the build anyway (a function in a variable, not a lambda), the render fails and names the prop.
 
 A state that an island changes isn't seen by a component rendered at build time, since that one never runs again. Two islands share state through a
