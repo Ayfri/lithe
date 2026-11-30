@@ -95,6 +95,7 @@ private val footerLinks = listOf(
 		"GitHub" to "https://github.com/Ayfri/lithe",
 		"This site's sources" to "https://github.com/Ayfri/lithe/tree/main/examples/website",
 		"Playground" to "/playground",
+		"Legal notice" to "/legal-notice",
 	),
 )
 

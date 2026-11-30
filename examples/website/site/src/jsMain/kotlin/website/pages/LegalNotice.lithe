@@ -1,0 +1,83 @@
+<script kotlin>
+	val CONTACT = "pierre.ayfri@gmail.com"
+</script>
+
+<head>
+	<title>Legal notice and privacy - Lithe</title>
+	<meta name="description" content="Legal notice and privacy information for the website of Lithe, the open-source Kotlin web UI library.">
+</head>
+
+<article class="page legal">
+	<header>
+		<p class="eyebrow">Legal</p>
+		<h1>Legal notice and privacy</h1>
+		<time class="updated" datetime="2026-12-01">Last updated: December 1, 2026</time>
+	</header>
+
+	<h2>Publisher</h2>
+	<p>
+		This website is published by Pierre Roy (Ayfri), a private individual, as part of the non-commercial open-source project Lithe. Pierre Roy is
+		also the publication director. Contact: <a href="mailto:{CONTACT}">{CONTACT}</a>.
+	</p>
+
+	<h2>Hosting</h2>
+	<p>Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA, +1 888 993 5273, <a href="https://www.cloudflare.com">cloudflare.com</a>.</p>
+
+	<h2>Intellectual property</h2>
+	<p>
+		Lithe and the source code of this website are released under the
+		<a href="https://github.com/Ayfri/lithe/blob/main/LICENSE">Apache License 2.0</a>. The fonts are Geist and Geist Mono, under the SIL Open Font
+		License, and the icons come from Lucide (ISC) and Simple Icons (CC0). Kotlin, IntelliJ IDEA, Svelte, Solid, Kobweb, Gradle and the other names and
+		marks shown here belong to their owners, and Lithe isn't affiliated with any of them.
+	</p>
+
+	<h2>Personal data and cookies</h2>
+	<p>The site has no accounts, no forms, no analytics and no cookies. The fonts and icons are served by the site itself, so no third party sees your visit through them. Still:</p>
+	<ul>
+		<li>
+			<b>Cloudflare</b> logs requests (IP address, user agent, requested page) to serve and secure the site.
+			<a href="https://www.cloudflare.com/privacypolicy/">Cloudflare privacy policy</a>.
+		</li>
+		<li><b>The playground</b> sends the file you write to this site's server, which compiles it in a temporary folder and deletes it right after.</li>
+		<li><b>Your browser</b> keeps the theme you pick and your playground draft in its local storage. They are never sent anywhere.</li>
+	</ul>
+	<p>
+		Under the GDPR you can access, correct or delete your data by writing to <a href="mailto:{CONTACT}">{CONTACT}</a>, and file a complaint with the
+		<a href="https://www.cnil.fr/en">CNIL</a>.
+	</p>
+</article>
+
+<style>
+	.legal {
+		max-width: 48rem;
+	}
+
+	.updated {
+		display: block;
+		font: 0.8rem var(--mono);
+		color: var(--ink-muted);
+	}
+
+	h2 {
+		margin: 2.4rem 0 0.6rem;
+		font-size: 1.25rem;
+	}
+
+	p,
+	li {
+		color: var(--ink-muted);
+	}
+
+	li + li {
+		margin-top: 0.5rem;
+	}
+
+	b {
+		color: var(--ink);
+		font-weight: 500;
+	}
+
+	a {
+		color: var(--accent);
+	}
+</style>
