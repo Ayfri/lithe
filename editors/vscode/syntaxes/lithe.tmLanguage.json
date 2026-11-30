@@ -105,7 +105,7 @@
 		},
 		"block": {
 			"patterns": [
-				{ "match": "(?<!\\w)@(?:if|else|for|when|key|await|pending|catch|html|raw|val|fun)\\b", "name": "keyword.control.lithe" },
+				{ "match": "(?<!\\w)@(?:if|else|for|when|key|await|pending|try|catch|html|raw|val|fun)\\b", "name": "keyword.control.lithe" },
 				{ "match": "(?<!\\w)@[A-Za-z_]\\w*(?=\\s*[({])", "name": "entity.name.function.lithe" }
 			]
 		},

@@ -31,6 +31,7 @@ import io.github.ayfri.lithe.compiler.TextNode
 import io.github.ayfri.lithe.compiler.ThisAttr
 import io.github.ayfri.lithe.compiler.ValNode
 import io.github.ayfri.lithe.compiler.ValuePart
+import io.github.ayfri.lithe.compiler.TryNode
 import io.github.ayfri.lithe.compiler.VariableNode
 import io.github.ayfri.lithe.compiler.WhenNode
 
@@ -153,6 +154,7 @@ private class Outliner(private val content: String) {
 			listOfNotNull(code(node.header)) + parts(node.children) + parts(node.pending.orEmpty()) +
 				listOfNotNull(node.catch?.let { block(it.span, parts(it.children)) }),
 		)
+		is TryNode -> block(node.span, parts(node.children) + listOfNotNull(node.catch?.let { block(it.span, parts(it.children)) }))
 		is HeadNode -> Part(PartKind.Element, "head", node.span, Span(node.span.start + 1, node.span.start + 5), parts(node.children), tagNames(content, node.span, "head"))
 		is ValNode -> {
 			val at = content.indexOf(node.name, node.span.start + "@val".length)

@@ -138,6 +138,7 @@ class Analyzer(
 			/** Whitespace is still there, it is collapsed after the checks. */
 			is TextNode if node.value.isBlank() -> Unit
 			is AwaitNode -> diagnostics.error(node.span, "`@await` isn't possible in `<head>`, put the `<head>` in a component inside the `@await`")
+			is TryNode -> diagnostics.error(node.span, "`@try` isn't possible in `<head>`, put the `<head>` in a component inside the `@try`")
 			else -> diagnostics.error(node.span, "`<head>` only holds ${HEAD_ELEMENTS.joinToString { "`<$it>`" }}, `@if`, `@when`, `@for` and `@val`")
 		}
 	}
@@ -298,6 +299,12 @@ class Analyzer(
 					children = nodes(node.children, if (declared == null) inside else inside.declaring(listOf(declared))),
 					pending = node.pending?.let { nodes(it, inside) },
 					catch = node.catch?.let { it.copy(children = nodes(it.children, inside.declaring(listOf(it.name)))) },
+				)
+			}
+			is TryNode -> {
+				return node.copy(
+					children = nodes(node.children, inside),
+					catch = node.catch?.let { it.copy(children = nodes(it.children, inside.declaring(listOfNotNull(it.error, it.retry)))) },
 				)
 			}
 			is TextNode, is ExprNode, is CommentNode, is KeyNode, is ValNode -> Unit
@@ -569,6 +576,7 @@ class Analyzer(
 			is KeyNode -> rows(node.children)
 			is WhenNode -> node.branches.any { rows(it.children) }
 			is AwaitNode -> listOfNotNull(node.children, node.pending, node.catch?.children).any(::rows)
+			is TryNode -> rows(node.children) || node.catch?.let { rows(it.children) } == true
 			else -> false
 		}
 	}

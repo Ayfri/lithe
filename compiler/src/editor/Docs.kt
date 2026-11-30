@@ -17,7 +17,11 @@ internal enum class Block(val word: String, val snippet: String, val usage: Stri
 		"The content once a suspending value is there.",
 	),
 	Pending("pending", "pending { \$0 }", "@pending { }", "What an `@await` shows while its value loads."),
-	Catch("catch", "catch (e) { \$0 }", "@catch (e) { }", "What an `@await` shows when loading throws."),
+	Try(
+		"try", "try { \$0 } @catch { error, retry -> }", "@try { } @catch { error, retry -> }",
+		"The content, and what shows in its place when building or updating it throws, nothing without a `@catch`. `retry()` builds the content again.",
+	),
+	Catch("catch", "catch (e) { \$0 }", "@catch (e) { }", "What an `@await` shows when loading throws, or with `@try`, `@catch { error, retry -> }`: what shows when the content throws."),
 	Val("val", "val \$0 = ", "@val name = value", "A value of the markup, usable after it in the same block."),
 	Fun("fun", "fun \$0() { }", "@fun name(value: Type) { }", "Local markup, rendered with `@name(...)` anywhere in its block."),
 	Html("html", "html(\$0)", "@html(markup)", "The only child of an element: writes a string as HTML, unescaped."),

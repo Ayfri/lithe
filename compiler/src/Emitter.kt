@@ -379,6 +379,7 @@ internal class Emitter(
 			is ForNode -> loop(node)
 			is KeyNode -> key(node)
 			is AwaitNode -> await(node)
+			is TryNode -> tryBlock(node)
 			is ValNode -> declare(node)
 			is VariableNode -> variable(node)
 			is FunNode -> function(node)
@@ -565,6 +566,23 @@ internal class Emitter(
 			withLocals(listOfNotNull(name)) {
 				if (name != null) declare(name, type, "__value")
 				nodes(node.children)
+			}
+		}
+	}
+
+	/**
+	 * The content, and what shows when it throws, with the error as an accessor and the function that tries again. The names the head doesn't give are
+	 * left out, and without a `@catch` the runtime shows nothing.
+	 */
+	private fun tryBlock(node: TryNode) {
+		writer.line("${use("Try")}(")
+		writer.indented { writer.block("{", "},") { nodes(node.children) } }
+		val catch = node.catch ?: return writer.line(")")
+		writer.block(") { __error, __retry ->") {
+			withLocals(listOfNotNull(catch.error, catch.retry)) {
+				catch.error?.let { declare(it, "", "__error") }
+				catch.retry?.let { writer.line("val ${identifier(it)} = __retry") }
+				nodes(catch.children)
 			}
 		}
 	}

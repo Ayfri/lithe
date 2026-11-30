@@ -342,6 +342,32 @@ class EmitterTest {
 	}
 
 	@Test
+	fun tryGivesTheContentAndACatchWithTheErrorAndTheRetry() {
+		val component = compiled("@try { <Risky /> } @catch { error, retry -> <p>{error.message}</p><button @click={retry()}>again</button> }\n@try { <p>x</p> } @catch { <p>y</p> }")
+		for (code in listOf(component.js, component.jvm)) {
+			assertContains(code, "Try(\n")
+			assertContains(code, ") { __error, __retry ->\n")
+			assertContains(code, "val error by __error\n")
+			assertContains(code, "val retry = __retry\n")
+			assertContains(code, "import io.github.ayfri.lithe.Try\n")
+		}
+		/** A catch that names nothing declares nothing. */
+		assertFalse("val  by" in component.js)
+		val unnamed = compiled("@try { <p>x</p> } @catch { <p>y</p> }").js
+		assertFalse("__error\n" in unnamed.substringAfter("{ __error, __retry ->"))
+		/** Without a `@catch` the runtime's default shows nothing. */
+		for (code in compiled("@try { <p>x</p> }").let { listOf(it.js, it.jvm) }) {
+			assertContains(code, "Try(\n")
+			assertFalse("__error" in code)
+		}
+		/** The error is read through its accessor, so a catch follows what it names like any other value. */
+		assertContains(compiled("@try { <p>x</p> } @catch { error -> <p>{error.message}</p> }").js, "Text { textOf(error.message) }")
+		assertEquals(emptyList(), errors("@try { <p>x</p> } @catch { error -> <p>{error.message}</p> }"))
+		/** `@try` doesn't belong in a `<head>`, and takes no `<tr>` rows without a `<tbody>`. */
+		assertEquals(1, errors("<head>@try { <title>a</title> } @catch { <title>b</title> }</head>").size)
+	}
+
+	@Test
 	fun loopsReadTheirItemThroughAnAccessor() {
 		val js = compiled("<script kotlin>\nvar items by state(listOf(1))\n</script>\n@for (item in items, key = item) { <p>{item}</p> }").js
 		assertContains(js, "Each({ loopItems(items) }, { item -> item }) { __item ->")

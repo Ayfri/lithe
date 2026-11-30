@@ -108,6 +108,15 @@ data class AwaitNode(val header: Kotlin, val children: List<Node>, val pending: 
 /** The `@catch (name) { }` of an `@await`. */
 data class Catch(val name: String, val children: List<Node>, val span: Span)
 
+/**
+ * `@try { } @catch { error, retry -> }`: the content, and what shows in its place when building or updating it throws. [catch] names the error and the
+ * function that builds the content again, either of which may be left out. [catch] is null without a `@catch`: nothing shows when the content throws.
+ */
+data class TryNode(val children: List<Node>, val catch: TryCatch?, override val span: Span) : Node
+
+/** The `@catch { error, retry -> }` of a `@try`, [error] and [retry] are null when the head doesn't name them. */
+data class TryCatch(val error: String?, val retry: String?, val children: List<Node>, val span: Span)
+
 data class HtmlNode(val expr: Kotlin, override val span: Span) : Node
 
 data class HeadNode(val children: List<Node>, override val span: Span) : Node
@@ -203,6 +212,7 @@ fun Node.withChildren(transform: (List<Node>) -> List<Node>): Node = when (this)
 	is KeyNode -> copy(children = transform(children))
 	is WhenNode -> copy(branches = branches.map { it.copy(children = transform(it.children)) })
 	is AwaitNode -> copy(children = transform(children), pending = pending?.let(transform), catch = catch?.let { it.copy(children = transform(it.children)) })
+	is TryNode -> copy(children = transform(children), catch = catch?.let { it.copy(children = transform(it.children)) })
 	is HeadNode -> copy(children = transform(children))
 	is FunNode -> copy(children = transform(children))
 	is TextNode, is ExprNode, is CommentNode, is HtmlNode, is RenderNode, is ValNode, is VariableNode -> this

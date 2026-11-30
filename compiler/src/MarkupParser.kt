@@ -397,9 +397,14 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			name == "val" -> valDeclaration(start)
 			name == "fun" -> funBlock(start)
 			name == "await" -> awaitBlock(start)
+			name == "try" -> tryBlock(start)
 			name == "html" && peek() == '(' -> HtmlNode(kotlin(parens()), Span(start, pos))
 			name == "else" || name == "pending" || name == "catch" -> {
-				val opener = if (name == "else") "`@if` before it, and a `@for` only takes `@else { }`" else "`@await` before it"
+				val opener = when (name) {
+					"else" -> "`@if` before it, and a `@for` only takes `@else { }`"
+					"catch" -> "`@await` or `@try` before it"
+					else -> "`@await` before it"
+				}
 				error(Span(start, pos), "`@$name` has no $opener")
 				null
 			}
@@ -615,6 +620,28 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			}
 		}
 		return AwaitNode(header, children, pending, catch, Span(start, pos))
+	}
+
+	/**
+	 * `@try { } @catch { error, retry -> }`: the head of the `@catch` names the error and the function that tries again. Without a `@catch`, nothing
+	 * shows in place of the content when it throws.
+	 */
+	private fun tryBlock(start: Int): Node? {
+		val children = braceBody().children
+		if (aborted) return null
+		val save = pos
+		skipWhitespace()
+		if (!(startsWith("@catch") && !isIdentifierPart(peek(6)))) {
+			pos = save
+			return TryNode(children, null, Span(start, pos))
+		}
+		val at = pos
+		pos += "@catch".length
+		val body = braceBody(withParams = true)
+		val names = body.params?.code?.split(',')?.map { it.trim() }.orEmpty()
+		val valid = names.size <= 2 && names.all { IDENTIFIER.matches(it) }
+		if (body.params != null && !valid) error(body.params.span, "`@catch` of a `@try` names the error and the function that tries again, write `@catch { error, retry -> }`")
+		return TryNode(children, TryCatch(names.getOrNull(0).takeIf { valid }, names.getOrNull(1).takeIf { valid }, body.children, Span(at, pos)), Span(start, pos))
 	}
 
 	/** `@raw { }` counts braces and nothing else, so the content may hold strings with unbalanced braces only when they are escaped by the author. */

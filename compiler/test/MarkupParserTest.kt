@@ -164,6 +164,18 @@ class MarkupParserTest {
 	}
 
 	@Test
+	fun tryTakesItsContentThenACatchThatMayNameTheErrorAndTheRetry() {
+		assertEquals("@try{' '<p>{x}</p>' '}@catch(error,retry){' '<b>{error}</b>' '}", markup("@try { <p>{x}</p> } @catch { error, retry -> <b>{error}</b> }"))
+		assertEquals("@try{' x '}@catch(error,){' y '}", markup("@try { x } @catch { error -> y }"))
+		assertEquals("@try{' x '}@catch(,){' y '}", markup("@try { x } @catch { y }"))
+		assertEquals("@try{' x '}", markup("@try { x }"))
+		assertEquals("@try{' x '}' y'", markup("@try { x } y"))
+		for (invalid in listOf("@catch { y }", "@try { x } @catch (e) { y }", "@try { x } @catch { a, b, c -> y }")) {
+			assertEquals(true, Parsed(invalid).errors.isNotEmpty(), invalid)
+		}
+	}
+
+	@Test
 	fun headAndHtmlBlocks() {
 		assertEquals("<head>{' '<title>{t}</title>' '}", markup("<head> <title>{t}</title> </head>"))
 		assertEquals("<p>@html(post.body)</p>", markup("<p>@html(post.body)</p>"))

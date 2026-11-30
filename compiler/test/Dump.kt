@@ -19,6 +19,8 @@ fun dump(node: Node): String = when (node) {
 	is VariableNode -> "<=${node.name}${node.attributes.joinToString("") { " " + dump(it) }}>"
 	is AwaitNode -> "@await(${node.header.code}){${dump(node.children)}}" + node.pending?.let { "@pending{${dump(it)}}" }.orEmpty() +
 		node.catch?.let { "@catch(${it.name}){${dump(it.children)}}" }.orEmpty()
+	is TryNode -> "@try{${dump(node.children)}}" +
+		node.catch?.let { "@catch(${it.error.orEmpty()},${it.retry.orEmpty()}){${dump(it.children)}}" }.orEmpty()
 	is HtmlNode -> "@html(${node.expr.code})"
 	is HeadNode -> "<head>{${dump(node.children)}}"
 	is RenderNode -> "@${node.name}${node.args?.let { "(${it.code})" }.orEmpty()}"

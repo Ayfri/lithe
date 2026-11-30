@@ -77,6 +77,7 @@ private fun childLists(node: Node): List<List<Node>> = when (node) {
 	is KeyNode -> listOf(node.children)
 	is WhenNode -> node.branches.map { it.children }
 	is AwaitNode -> listOfNotNull(node.children, node.pending, node.catch?.children)
+	is TryNode -> listOfNotNull(node.children, node.catch?.children)
 	is HeadNode -> listOf(node.children)
 	is FunNode -> listOf(node.children)
 	is TextNode, is ExprNode, is CommentNode, is HtmlNode, is RenderNode, is ValNode, is VariableNode -> emptyList()

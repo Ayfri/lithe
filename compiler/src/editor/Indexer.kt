@@ -39,12 +39,13 @@ import io.github.ayfri.lithe.compiler.ThisAttr
 import io.github.ayfri.lithe.compiler.VAL_BINDING
 import io.github.ayfri.lithe.compiler.ValNode
 import io.github.ayfri.lithe.compiler.ValuePart
+import io.github.ayfri.lithe.compiler.TryNode
 import io.github.ayfri.lithe.compiler.VariableNode
 import io.github.ayfri.lithe.compiler.WhenNode
 import io.github.ayfri.lithe.compiler.changeCallback
 
 private const val RUNTIME = "io.github.ayfri.lithe"
-private val BLOCK_KEYWORD = Regex("(?<![\\w])@(?:if|else|for|when|key|await|pending|catch|html|raw|val|fun)\\b")
+private val BLOCK_KEYWORD = Regex("(?<![\\w])@(?:if|else|for|when|key|await|pending|try|catch|html|raw|val|fun)\\b")
 private val WORD = Regex("[^\\s\"'{}]+")
 private val CSS_CLASS = Regex("\\.(-?[A-Za-z_\\x{80}-\\x{10FFFF}][\\w\\x{80}-\\x{10FFFF}-]*)")
 private val CSS_OPAQUE = Regex("/\\*[\\s\\S]*?(?:\\*/|$)|\"(?:\\\\.|[^\"\\\\\\n])*\"?|'(?:\\\\.|[^'\\\\\\n])*'?")
@@ -292,6 +293,17 @@ private class Indexer(private val file: EditorFile, private val project: Project
 					val inside = builder.scope(catch.span, scope)
 					val at = content.indexOf(catch.name, content.indexOf('(', catch.span.start))
 					if (catch.name.isNotEmpty() && at >= 0) builder.declare(inside, Span(at, at + catch.name.length), SymbolKind.Parameter)
+					nodes(catch.children, inside)
+				}
+			}
+			is TryNode -> {
+				block(node.children, node.span, scope)
+				node.catch?.let { catch ->
+					val inside = builder.scope(catch.span, scope)
+					for (name in listOfNotNull(catch.error, catch.retry)) {
+						val at = content.indexOf(name, catch.span.start + "@catch".length)
+						if (at >= 0) builder.declare(inside, Span(at, at + name.length), SymbolKind.Parameter)
+					}
 					nodes(catch.children, inside)
 				}
 			}
