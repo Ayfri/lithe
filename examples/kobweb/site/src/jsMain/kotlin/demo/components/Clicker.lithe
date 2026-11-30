@@ -1,0 +1,7 @@
+<script kotlin>
+	prop val label: String = "Clicks"
+
+	var clicks by state(0)
+</script>
+
+<button class="clicker" type="button" @click={clicks++}>{label}: {clicks}</button>

@@ -1,0 +1,13 @@
+<script kotlin>
+	import io.github.ayfri.lithe.kobweb.apiData
+</script>
+
+<h1>A quote from the server</h1>
+@await (val quote = apiData<Map<String, String>>("quote")) {
+	<blockquote id="quote">{quote.getValue("text")}</blockquote>
+	<p id="author">{quote.getValue("author")}</p>
+} @pending {
+	<p>Loading</p>
+} @catch (error) {
+	<p id="error">{error.message}</p>
+}
