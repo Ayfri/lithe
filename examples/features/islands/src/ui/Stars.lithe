@@ -1,0 +1,5 @@
+<script kotlin>
+	prop val count: Int
+</script>
+
+<span class="stars" aria-label="{count} stars">{"★".repeat(count)}</span>

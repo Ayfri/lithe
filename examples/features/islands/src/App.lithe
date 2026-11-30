@@ -1,0 +1,18 @@
+<script kotlin>
+	import model.reviews
+	import ui.Counter
+	import ui.Quote
+	import ui.Stars
+</script>
+
+<h1>Never hydrated</h1>
+<p id="intro">This page is written once at build time, {reviews.size} reviews.</p>
+<ul id="reviews">
+	@for (review in reviews) {
+		<li>{review.author} <Stars count={review.stars} /></li>
+	}
+</ul>
+<Counter id="first" label="Clicks" start={2} />
+<Counter id="second" />
+<Quote {reviews} featured={reviews.first()} />
+<footer>Static footer</footer>

@@ -1,0 +1,9 @@
+<script kotlin>
+	prop val id: String
+	prop val label: String = "Count"
+	prop val start: Int = 0
+
+	var count by state(start)
+</script>
+
+<button {id} type="button" @click={count++}>{label}: {count}</button>
