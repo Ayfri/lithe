@@ -491,8 +491,8 @@ A property reference as a value binds both ways: the element shows the variable,
 ```
 
 A radio or checkbox that binds a `group` needs a `value`, which is what the group holds for it. The server writes `checked` for the ones the state holds, and
-writes no `selected` for a `<select>`, whose options it can't match to the state: the browser picks the option of the state once the page is hydrated. A
-select whose options change later keeps the pick of the browser until the state changes.
+`selected` for the options of a `<select>` whose `value` the state holds (an option without a `value` attribute isn't matched). A select whose options change
+later keeps the pick of the browser until the state changes.
 
 On a component, `prop={::variable}` binds one of its `prop var`.
 

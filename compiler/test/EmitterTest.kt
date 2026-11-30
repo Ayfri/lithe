@@ -518,8 +518,9 @@ class EmitterTest {
 			"attrValue(\"checked\") { plan == \"pro\" }", "attrValue(\"checked\") { \"\${textOf(\"a\" + \"b\")}\" in tags }".replace("\"\${textOf(\"a\" + \"b\")}\"", "textOf(\"a\" + \"b\")"),
 			"attrValue(\"value\") { price }", "attrValue(\"open\") { opened }",
 		)) assertContains(component.jvm, attribute)
-		/** The browser picks the option of a select once it is hydrated. */
-		assertFalse("city" in component.jvm.substringAfter("Element(\"select\""), "a select has no attribute for its value")
+		/** A select hands its value to the render, which marks its options, and a multiple one its values joined. */
+		assertContains(component.jvm, "attrValue(\"lithe:value\") { city }")
+		assertContains(component.jvm, "attrValue(\"lithe:value\") { cities.joinToString(\"\\u001f\") }")
 	}
 
 	@Test

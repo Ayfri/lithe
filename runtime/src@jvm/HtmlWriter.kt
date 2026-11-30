@@ -11,6 +11,10 @@ private val RAW_TEXT_END_TAGS = listOf("script", "style").associateWith { Regex(
 private val NEWLINE_DROPPING_ELEMENTS = setOf("pre", "textarea", "listing")
 private const val FORBIDDEN_IN_NAMES = "\"'<>/="
 
+/** The attribute a compiled bound `<select>` gives the render, and what joins the values of a `<select multiple>`: the unit separator, which no value holds. */
+private const val SELECT_VALUE = "lithe:value"
+private const val SEPARATOR = "\u001f"
+
 /**
  * Writes the HTML of a page into [out] as the components run, and collects its `<head>` blocks in [pageHead]. The content of a component named in
  * [islands] is written between two comments, the first one holding the props [islands] writes for it.
@@ -89,7 +93,28 @@ internal class HtmlUi(
 		out.append("<!--/lithe-->")
 	}
 
-	fun write(tag: String, attributes: Map<String, String>, content: () -> Unit) {
+	/** The values the `<select>` being written picks, the options that hold one are written `selected`. */
+	private var picked: List<String>? = null
+
+	fun write(tag: String, given: Map<String, String>, content: () -> Unit) {
+		val outerPicked = picked
+		/** A bound select gives its value in an attribute of its own, which the HTML never sees. */
+		val attributes = when {
+			tag == "select" && SELECT_VALUE in given -> {
+				picked = given.getValue(SELECT_VALUE).split(SEPARATOR)
+				given - SELECT_VALUE
+			}
+			tag == "option" && picked?.contains(given["value"]) == true && "selected" !in given -> given + ("selected" to "")
+			else -> given
+		}
+		try {
+			writeElement(tag, attributes, content)
+		} finally {
+			if (tag == "select") picked = outerPicked
+		}
+	}
+
+	private fun writeElement(tag: String, attributes: Map<String, String>, content: () -> Unit) {
 		out.append('<').append(tag)
 		for ((name, value) in attributes) {
 			/** The names of a spread map can come from data, and any of these characters would end the name and start more markup. */

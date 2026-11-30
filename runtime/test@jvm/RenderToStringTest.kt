@@ -18,6 +18,32 @@ class RenderToStringTest {
 		assertEquals("""<button type="button" disabled></button>""", html)
 	}
 
+	context(_: Ui)
+	private fun options(vararg values: String) = values.forEach { value -> Element("option", { attr("value", value) }) { Text(value) } }
+
+	@Test
+	fun aBoundSelectMarksTheOptionsThatHoldItsValue() {
+		val single = renderToString {
+			Element("select", { attr("id", "city"); attr("lithe:value", "lyon") }) { options("paris", "lyon", "nice") }
+		}
+		assertEquals("""<select id="city"><option value="paris">paris</option><option value="lyon" selected>lyon</option><option value="nice">nice</option></select>""", single)
+		val many = renderToString {
+			Element("select", { attr("multiple", ""); attr("lithe:value", "paris\u001fnice") }) { options("paris", "lyon", "nice") }
+			Element("option", { attr("value", "paris") })
+		}
+		assertEquals(
+			"""<select multiple><option value="paris" selected>paris</option><option value="lyon">lyon</option><option value="nice" selected>nice</option></select>""" +
+				"""<option value="paris"></option>""",
+			many,
+		)
+		/** Nothing is picked, or the option marks itself: the server writes what it is given. */
+		assertEquals("""<select><option value="a"></option></select>""", renderToString { Element("select") { Element("option", { attr("value", "a") }) } })
+		assertEquals(
+			"""<select><option value="a" selected></option></select>""",
+			renderToString { Element("select", { attr("lithe:value", "b") }) { Element("option", { attr("value", "a"); attr("selected", "") }) } },
+		)
+	}
+
 	@Test
 	fun escapesTextAndAttributesDifferently() {
 		val html = renderToString {

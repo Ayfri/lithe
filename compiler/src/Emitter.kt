@@ -891,13 +891,18 @@ internal class Emitter(
 
 	/**
 	 * The attribute the server writes for [bind], as its name and its Kotlin value, null for none. A `<textarea>` shows its value as its content, and a
-	 * `<select>` has no attribute for its value: the browser picks the option once the page is hydrated. A group writes `checked` for the radio or checkbox
-	 * whose own value it holds.
+	 * `<select>` has no attribute for its value: it hands its value to the options it holds, which the render marks `selected`. A group writes `checked`
+	 * for the radio or checkbox whose own value it holds.
 	 */
 	private fun serverBinding(element: ElementNode, bind: BindAttr): Pair<String, String>? {
 		val target = code(bind.target)
 		return when (bind.property) {
-			"value" -> if (element.tag == "textarea" || element.tag == "select") null else "value" to target
+			"value" -> when {
+				element.tag == "textarea" -> null
+				/** The render marks the options that hold it, see `HtmlUi`: a list is joined with a unit separator. */
+				element.tag == "select" -> SELECT_VALUE to if (element.attributes.any { it.name == "multiple" }) "$target.joinToString(\"\\u001f\")" else target
+				else -> "value" to target
+			}
 			"valueAsNumber" -> "value" to target
 			"group" -> {
 				val own = element.attributes.first { it.name == "value" && it !is BindAttr }
@@ -1119,6 +1124,9 @@ internal class Emitter(
 		const val LITERALS = "__literals"
 		/** What a row key is written as to check whether an expression only reads constants and keys. */
 		const val ROW_KEY = "__key"
+
+		/** The attribute a bound `<select>` gives the render, which the runtime reads and never writes: `HtmlUi` has the same name. */
+		const val SELECT_VALUE = "lithe:value"
 		val MEMBER_PATH = Regex("[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*")
 		/** What can come before and after a comparison that is a whole operand. */
 		val OPERAND_OPENINGS = listOf("(", "&&", "||", ",")
