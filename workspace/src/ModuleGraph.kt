@@ -35,7 +35,7 @@ class KotlinModule(val dir: Path, val dependencies: List<KotlinModule>) {
 
 	private companion object {
 		val COMPOSE = Regex("""(?m)^\s*compose:\s*(enabled|\n\s+enabled:\s*true)\s*$""")
-		val SERIALIZATION = Regex("""(?m)^\s*serialization:\s*(json|\n\s+engine:\s*json)\s*$""")
+		val SERIALIZATION = Regex("""(?m)^\s*serialization:\s*(enabled|json|\n\s+engine:\s*json)\s*$""")
 	}
 }
 

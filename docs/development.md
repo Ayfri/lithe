@@ -85,7 +85,8 @@ prop of an island crosses from the build to the browser as JSON:
 
 - A `String`, a number, a `Boolean` and a `List` of those are read as they are, which costs nothing in the client.
 - Any other type goes through [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization): a `@Serializable` class, an enum, a nullable list, a
-  map. The module that declares the class enables the plugin with `settings: kotlin: serialization: json` in its `module.yaml`. It adds about 190 KB to
+  map. The module that declares the class enables the plugin with `settings: kotlin: serialization: enabled` and the dependency `$kotlin.serialization.json`
+  in its `module.yaml`. It adds about 190 KB to
   the client of a page (measured on `examples/features/islands`, 35 KB without it), so plain props are the cheap way.
 - A function, content (`@Markup`) or a rest prop can't cross. A component that gives one to an island needs the browser itself, and the island is that
   component then. When one reaches the build anyway (a function in a variable, not a lambda), the render fails and names the prop.
