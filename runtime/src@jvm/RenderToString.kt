@@ -19,16 +19,16 @@ class RenderedPage internal constructor(val body: String, val head: String, priv
 }
 
 /**
- * Renders [content] to the HTML the browser parses back into the DOM that `hydrate` adopts. The output has no whitespace, listeners or hydration markers.
- * Concurrent renders are independent.
+ * Renders [content] to the HTML the browser parses back into the DOM that `hydrate` adopts. The output has no whitespace or listeners, and no hydration
+ * marker except for the components of [islands], keyed by name, which `hydrateIslands` adopts one by one. Concurrent renders are independent.
  */
-fun renderPage(content: context(Ui) () -> Unit): RenderedPage {
+fun renderPage(islands: Map<String, (IslandProps) -> Unit> = emptyMap(), content: context(Ui) () -> Unit): RenderedPage {
 	val context = reactive
 	val detached = context.detached
 	context.detached = true
 	try {
 		val body = StringBuilder()
-		val ui = HtmlUi(body)
+		val ui = HtmlUi(body, islands = islands)
 		content(ui)
 		val (keys, head) = ui.pageHead.result()
 		return RenderedPage(body.toString(), head, keys)
@@ -38,7 +38,7 @@ fun renderPage(content: context(Ui) () -> Unit): RenderedPage {
 }
 
 /** The body of [renderPage], for content without `<head>` block. */
-fun renderToString(content: context(Ui) () -> Unit): String = renderPage(content).body
+fun renderToString(content: context(Ui) () -> Unit): String = renderPage(content = content).body
 
 /** An element with its indentation and line break, which leave with it. */
 private val TEMPLATE_ELEMENT = Regex(

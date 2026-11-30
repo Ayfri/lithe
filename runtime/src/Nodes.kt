@@ -16,6 +16,9 @@ abstract class Ui internal constructor() {
 	internal abstract fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit)
 	internal abstract fun <T> await(load: suspend () -> T, pending: (() -> Unit)?, catch: ((() -> Throwable) -> Unit)?, content: (() -> T) -> Unit)
 	internal abstract fun head(content: context(Ui) () -> Unit)
+
+	/** Only a server render marks the content of an island, see [Island]: the browser builds what it is given. */
+	internal open fun island(name: String, props: Map<String, (() -> Any?)?>, content: () -> Unit) = content()
 }
 
 /** The attributes and listeners of one element. */
@@ -57,6 +60,14 @@ fun tagName(name: String): String {
 	require(valid && !text) { "`$name` isn't an element name." }
 	return name
 }
+
+/**
+ * The content of a component that needs the browser, which a server render of a page with islands marks, with the [props] it was given, so that the
+ * browser hydrates it alone. A component of the app that runs in the browser calls it around its body, and the compiler writes it. Nothing is marked
+ * inside an island, or for a component the page doesn't hydrate by itself.
+ */
+context(ui: Ui)
+fun Island(name: String, props: Map<String, (() -> Any?)?>, content: () -> Unit) = ui.island(name, props, content)
 
 /** An element whose content is [html], written without escaping. */
 context(ui: Ui)

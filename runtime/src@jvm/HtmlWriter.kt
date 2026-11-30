@@ -11,10 +11,20 @@ private val RAW_TEXT_END_TAGS = listOf("script", "style").associateWith { Regex(
 private val NEWLINE_DROPPING_ELEMENTS = setOf("pre", "textarea", "listing")
 private const val FORBIDDEN_IN_NAMES = "\"'<>/="
 
-/** Writes the HTML of a page into [out] as the components run, and collects its `<head>` blocks in [pageHead]. */
-internal class HtmlUi(private val out: StringBuilder, val pageHead: HtmlHead = HtmlHead()) : Ui() {
+/**
+ * Writes the HTML of a page into [out] as the components run, and collects its `<head>` blocks in [pageHead]. The content of a component named in
+ * [islands] is written between two comments, the first one holding the props [islands] writes for it.
+ */
+internal class HtmlUi(
+	private val out: StringBuilder,
+	val pageHead: HtmlHead = HtmlHead(),
+	private val islands: Map<String, (IslandProps) -> Unit> = emptyMap(),
+) : Ui() {
 	/** Text is not escaped inside `<script>` and `<style>`. */
 	private var inRawText = false
+
+	/** Islands don't nest: what an island renders is hydrated with it. */
+	private var inIsland = false
 
 	override fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) = write(tag, attributesOf(attrs), content)
 
@@ -64,6 +74,20 @@ internal class HtmlUi(private val out: StringBuilder, val pageHead: HtmlHead = H
 	}
 
 	override fun head(content: context(Ui) () -> Unit) = pageHead.block(content)
+
+	override fun island(name: String, props: Map<String, (() -> Any?)?>, content: () -> Unit) {
+		val write = islands[name]
+		if (write == null || inIsland) return content()
+		val written = IslandProps(name, props).also(write)
+		out.append("<!--lithe:").append(name).append(' ').append(written.json()).append("-->")
+		inIsland = true
+		try {
+			content()
+		} finally {
+			inIsland = false
+		}
+		out.append("<!--/lithe-->")
+	}
 
 	fun write(tag: String, attributes: Map<String, String>, content: () -> Unit) {
 		out.append('<').append(tag)

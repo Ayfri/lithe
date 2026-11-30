@@ -9,6 +9,10 @@ apply:
 dependencies@js:
   - org.jetbrains.kotlin-wrappers:kotlin-browser:2026.11.4: exported
 
+# The props an island gets from a server render cross as JSON, and a component can name the types it gives.
+dependencies:
+  - org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0: exported
+
 repositories:
   - id: mavenLocal
     url: mavenLocal

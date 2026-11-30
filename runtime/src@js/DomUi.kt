@@ -17,7 +17,7 @@ import web.dom.Text as DomText
 private external fun reportError(error: Throwable)
 
 /** The native method: the `String` functions of the Kotlin library, `startsWith` and `substring` included, add 2 KB to the minified client of `markup`. */
-private fun String.jsStartsWith(prefix: String, position: Int): Boolean = asDynamic().startsWith(prefix, position).unsafeCast<Boolean>()
+internal fun String.jsStartsWith(prefix: String, position: Int): Boolean = asDynamic().startsWith(prefix, position).unsafeCast<Boolean>()
 
 /** The nodes from [first] to [last] included, set by [DomUi.range]. */
 internal open class NodeRange {
@@ -30,13 +30,18 @@ internal open class NodeRange {
  * current parent, and after hydration the node new ones are inserted before. A branch or a list, whose nodes can change, sits between two empty text
  * nodes that stay in place.
  */
-internal class DomUi(root: Element) : Ui() {
+internal class DomUi private constructor(private var parent: Node, first: Node?, private val end: Node?) : Ui() {
+	/** Hydrates the children of [root]. */
+	constructor(root: Element) : this(root, root.firstChild, null)
+
+	/** Hydrates the siblings between [start] and [end], the comments that mark an island: nothing outside them is read or removed. */
+	constructor(start: Node, end: Node) : this(start.parentNode!!, start.nextSibling, end)
+
 	private var hydrating = true
 	private var replacing = false
 	/** An empty root is rendered from scratch, so nothing of the page was written for it. */
-	private val serverRendered = root.firstChild != null
-	private var parent: Node = root
-	private var next: Node? = root.firstChild
+	private val serverRendered = first != end
+	private var next: Node? = first
 
 	override fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) {
 		val adopted = adopt(tag)
@@ -83,7 +88,7 @@ internal class DomUi(root: Element) : Ui() {
 
 	override fun comment(text: String) {
 		val node = next
-		if (hydrating && node is DomComment) next = node.nextSibling else insert(document.createComment(text))
+		if (hydrating && node is DomComment && node !== end) next = node.nextSibling else insert(document.createComment(text))
 	}
 
 	override fun staticHtml(html: String) {
@@ -284,9 +289,9 @@ internal class DomUi(root: Element) : Ui() {
 		return nodes
 	}
 
-	/** Removes what hydration did not claim, then stops adopting. */
+	/** Removes what hydration did not claim, up to the end of an island, then stops adopting. */
 	fun finishHydration() {
-		removeRest()
+		removeUntil(next, end)
 		hydrating = false
 		next = null
 	}
@@ -365,7 +370,7 @@ internal class DomUi(root: Element) : Ui() {
 
 	private fun removeNonElements() {
 		var node = next
-		while (node != null && node !is Element) {
+		while (node != null && node !== end && node !is Element) {
 			val following = node.nextSibling
 			node.unsafeCast<ChildNode>().remove()
 			node = following
