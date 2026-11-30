@@ -57,10 +57,9 @@ stays correct without it.
 Every page is complete, semantic HTML before any JavaScript runs, so crawlers and users get the full content on the first response. Static parts of a page
 ship no JavaScript at all, and the output HTML, CSS and JS contain nothing that the page does not use.
 
-The compiler decides on its own which parts of a page are interactive: a component with no state, no event and no effect, whose children are static too,
-is rendered at build time only and never hydrated. There is no setting for it, the output is always the smallest one. This is the design: it applies to
-whole pages for now, a page where nothing can change [ships no JavaScript](development.md#static-pages) and any other one
-[hydrates the whole app](compiler.md#limits).
+The compiler decides on its own which parts of a page are interactive: a component that listens to nothing, mounts nothing and doesn't wait for a value is
+rendered at build time only and never hydrated. There is no setting for it, the output is always the smallest one. A page where nothing can change
+[ships no JavaScript](development.md#static-pages-and-islands), and one where only some components can change hydrates those, as [islands](runtime.md#islands).
 
 ### Browser-only code
 

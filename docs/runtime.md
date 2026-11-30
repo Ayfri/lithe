@@ -197,6 +197,25 @@ The browser only draws an element of SVG or MathML that is in their namespace, s
 `<ms>` and `<mtext>` in MathML, is HTML again. A component needs no knowledge of where it is rendered. A static chunk is parsed inside an `<svg>` or
 `<math>` when it goes into one.
 
+## Islands
+
+A page whose `App` needs no browser, but that renders components that do, hydrates those only, see [Static pages and
+islands](development.md#static-pages-and-islands) for what the build decides. The runtime has two halves:
+
+- `renderPage(islands) { }` (JVM) takes the components to mark, by qualified name, each with a function that writes its props. The content of such a
+  component is written between `<!--lithe:ui.Counter {"id":"a","start":2}-->` and `<!--/lithe-->`. The props are the ones the parent gave, as a JSON
+  object without `<` and `>` (written `<` and `>`), so no text can end the comment. A component inside an island isn't marked, and a component
+  that isn't named in `islands` is rendered as it is. Every component that can be an island calls `Island(name, props) { }` around its body, which does
+  nothing in the browser.
+- `hydrateIslands { island("ui.Counter") { props -> ... } }` (JS) finds the pairs of comments in the body and hydrates what is between each pair like
+  [`hydrate`](#hydration) does for a root: the cursor starts after the first comment, the nodes nothing claimed are removed up to the second one, and
+  nothing outside the pair is read. Every island is hydrated before the first failure is thrown, like a page. `IslandData` gives the props of the
+  marker as accessors: `plain` reads a `String`, a number or a `Boolean` from the parsed JSON without a serializer, `plainList` a list of those, and
+  `prop` and `required` decode any other type with the serializer of its class.
+
+The two functions an island needs, one per platform, are generated next to its component (`Counter.island.kt`), in its package, so the types its props name
+resolve as they do in the component. A build that has no island doesn't generate them.
+
 ## Await
 
 `Await` runs its loader with the coroutine support of the standard library, so the runtime needs no coroutine library.
@@ -345,7 +364,7 @@ directly, and site builds [minify](development.md#minification) the result.
 ## Bundle size
 
 A [site build](development.md#static-sites) links the whole program into one file with dead code removal, then [minifies](development.md#minification) it. A
-[static page](development.md#static-pages) ships nothing at all, and a client only carries the blocks its components use: the link drops `@for`, `@await`,
+[static page](development.md#static-pages-and-islands) ships nothing at all, and a client only carries the blocks its components use: the link drops `@for`, `@await`,
 `<head>` and the others when nothing calls them. [Benchmarks](benchmarks.md#client-size) has the sizes.
 
 The runtime's browser code stays away from the parts of the Kotlin library that are large for what they do: a `Regex` (a whole engine), `sortBy`, the text

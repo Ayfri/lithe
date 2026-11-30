@@ -34,7 +34,7 @@ Sizes are in bytes, with Brotli at quality 11. The Compose build is minified mor
 
 ![JavaScript of each example, compressed with Brotli](charts/example-sizes.svg)
 
-Each example is built as a [site](development.md#static-sites). A [static page](development.md#static-pages) ships nothing, and a client only carries the
+Each example is built as a [site](development.md#static-sites). A [static page](development.md#static-pages-and-islands) ships nothing, and a client only carries the
 blocks its components use: the link drops `@for`, `@await`, `<head>` and the others when nothing calls them. `compose` mounts a
 [composable](runtime.md#compose), which brings the Compose runtime.
 

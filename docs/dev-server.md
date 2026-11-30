@@ -44,7 +44,7 @@ A site is built in `build/lithe-dev/<module>`: its `.lithe` files are compiled t
 of both compilers point at them, then the two steps above run for the client while the changed modules are compiled for the JVM and the page is rendered,
 in the server's JVM too. What a component prints during static rendering shows in the terminal of the server. A static render that doesn't end within 30
 seconds fails the build, and the [error panel](#error-panel) shows where the render is stuck. Nothing is minified, and `dist` holds the
-page, the resources, `app.css` and the linked modules, of which a build only writes the files that differ. A [static page](development.md#static-pages) has
+page, the resources, `app.css` and the linked modules, of which a build only writes the files that differ. A [static page](development.md#static-pages-and-islands) has
 no client to build.
 
 The Kotlin of this build reads the strings of the markup from [tables](compiler.md#generated-code): the texts, the comments, the values of static

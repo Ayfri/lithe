@@ -243,6 +243,9 @@ The page is rendered on the JVM, which has no browser.
 | Cannot resolve the dependencies of `app`: | The toolchain failed, its output follows. |
 | No `extension` of `app` found in `cache`, pass --toolchain-cache | The toolchain cache is elsewhere. |
 | Compose compiler plugin not found: `jar`. Build `app` once with the toolchain so it downloads the plugin. | A module [uses Compose](runtime.md#compose) and was never built. |
+| Serialization compiler plugin not found: `jar`. Build `app` once with the toolchain so it downloads the plugin. | A module that enables `serialization: json` was never built. |
+| The prop `name` of `Component` holds a function or content, which a server component can't give to the browser: the component that gives it has to run in the browser too (it needs a state or an event), or give plain data. | A component rendered at build time hands a function to an [island](development.md#static-pages-and-islands), through a variable that the compiler can't see is one. |
+| The page holds the island `name`, which the client doesn't know. | The page was written by another build than the client it loads. |
 | Downloading `url` failed with status `code` | esbuild can't be downloaded. |
 | `url` doesn't match the checksum of esbuild `version` | The download is corrupt or tampered with. |
 | No `file` in the archive | The esbuild package doesn't hold the binary. |

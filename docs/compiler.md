@@ -180,8 +180,10 @@ fun Counter(
   `__literals`, the [`devLiterals`](runtime.md#node-api) of the component: texts, the literal parts of interpolations, comments, static attribute values
   (the quoted props of a component included), `StaticHtml` chunks and `ClonedElement` templates. `CompiledComponent.literals` holds them, numbered apart
   for each platform, so two files that only differ by them compile to the same Kotlin.
-- `CompiledComponent.inert` is null for a component that needs the browser, otherwise it names the components it renders, which is how a site build tells a
-  [static page](development.md#static-pages).
+- `CompiledComponent.client` tells what a component asks of the browser: whether it needs it itself, whether it renders a name the build doesn't know, which
+  components it renders and which of them it gives content, a function or attributes for a rest prop to. A site build reads it to tell a
+  [static page](development.md#static-pages-and-islands) from one with islands. A component that can be an island also has `island`, the two generated
+  files that move its props from the build to the browser, and its JVM output marks its content with `Island(name, props) { }`.
 - Attributes are written in source order, `class` merged with the scope class, `style` with the custom properties. A list is one `spaced(...)` call. An
   element with a spread writes every attribute in one map, later entries overriding earlier ones.
 - Listeners, bindings and element hooks come after the attributes, so a bound input has its `type`, `min` and `max` first. A listener that reads `it` or
@@ -254,5 +256,7 @@ through the runtime and compares the two outputs.
   check the rows a component renders.
 - The stack trace of an exception thrown during static rendering names the generated files, since only the build log of the Kotlin compiler is mapped back
   to the `.lithe` files.
-- Hydrating only the interactive parts of a page isn't possible yet: a page with one thing that can change links and hydrates the whole app. A
-  [static page](development.md#static-pages) ships no JavaScript.
+- Telling that a component follows a state through a Kotlin function isn't possible because the compiler reads one file at a time: a component reads a state
+  of a `.kt` file by naming it, a function that reads it for the component isn't seen, so that component stays rendered at build time.
+- Giving an island a function or content from a component rendered at build time isn't possible because they can't be written in the page, see
+  [islands](development.md#static-pages-and-islands). The component that gives them needs the browser itself.

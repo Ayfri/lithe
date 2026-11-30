@@ -41,7 +41,7 @@ An app that renders to a static site is a `kmp/lib` module with the `jvm` and `j
 |--------------|----------------------------------------------------------------------------|
 | `index.html` | The page with the app rendered at build time, its [`<head>`](syntax.md#head) elements, which replace those of the template, and the links of the two files below. |
 | `app.css`    | The scoped styles of every component, only when a component has a style block. |
-| `app.mjs`    | The client, which hydrates the page. Linked with dead code removal and [minified](#minification). A [static page](#static-pages) has none. |
+| `app.mjs`    | The client, which hydrates the page or its [islands](#static-pages-and-islands). Linked with dead code removal and [minified](#minification). A static page has none. |
 
 The other files of `resources/` are copied next to them. The libraries, and the Compose compiler plugin for a module that [uses Compose](runtime.md#compose),
 come from the toolchain cache, so the module is built once with `./kotlin build -m <module>` before the first site build. The build compiles every `.lithe`
@@ -61,20 +61,37 @@ Paths are relative to the project directory.
 Source maps are off by default because they make the compilation of the components about 10% slower, and a build with errors is the only one that needs
 them. They only concern the build log: a site ships no source map for the browser either way.
 
-### Static pages
+### Static pages and islands
 
-A page where nothing can change ships no JavaScript: the build writes no `app.mjs`, links no script and doesn't compile the browser code, which skips the
-release link, most of the [build time](#build-time). The build log says when it happens. It needs every component `App` renders, directly or not, to be a
-`.lithe` one that:
+The build decides what the browser runs, from what each component asks of it. A component needs the browser when it:
 
-- declares only props without `var`, whose default is a constant if they have one, and script `val`s holding a constant, so no `state`, function, effect
-  or other statement;
-- has no event, binding, `@ref`, `@mount`, `@for`, `@when`, `@key`, `@await`, `@fun`, spread attribute other than its own `*prop`, variable
-  tag or runtime value in its style block;
-- writes only constants in its markup: literals, those `val`s, props and `@val`s, joined by operators.
+- listens to an event, binds a value, takes a reference with `@ref` or `@mount`, or calls `mount` or `effect`;
+- waits for a value with `@await`, or keeps a statement that uses a browser API, a [page value](syntax.md#window-document-and-body) included;
+- reads a state that a `.kt` file declares at its top level or in an `object`;
+- renders a name that isn't a `.lithe` component of the build, a Kotlin function that can hold any state;
+- gives content, a function or attributes for a rest prop to a component that needs the browser, since those can't be written in the page as data.
 
-A call (`format(date)`), a member (`user.name`), a string template or an `if` expression isn't constant, because it could read state or run browser code.
-A component nothing renders doesn't count, and a Kotlin function with the name of a component makes the page ship its client.
+Everything else only computes its markup from its props, so its output at build time says all it will ever show: a `state` nothing writes, a loop, an `if`,
+a call, a member or a string template are fine there. What happens to the page depends on `App`:
+
+| `App` | The build writes |
+|-------|------------------|
+| Needs the browser, or renders a component that does and is one of those above | `app.mjs`, which [hydrates the whole page](runtime.md#hydration). |
+| Needs the browser nowhere below it | No `app.mjs`: no script, and the browser code isn't compiled, which skips the release link, most of the [build time](#build-time). The build log says when it happens. |
+| Doesn't, but renders components that do | `app.mjs` with the code of those [islands](runtime.md#islands) only: `App` and everything above them is never hydrated. |
+
+An island is the outermost component of its tree that needs the browser. The page holds it between two comments, with the props its parent gave, so every
+prop of an island crosses from the build to the browser as JSON:
+
+- A `String`, a number, a `Boolean` and a `List` of those are read as they are, which costs nothing in the client.
+- Any other type goes through [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization): a `@Serializable` class, an enum, a nullable list, a
+  map. The module that declares the class enables the plugin with `settings: kotlin: serialization: json` in its `module.yaml`. It adds about 190 KB to
+  the client of a page (measured on `examples/features/islands`, 35 KB without it), so plain props are the cheap way.
+- A function, content (`@Markup`) or a rest prop can't cross. A component that gives one to an island needs the browser itself, and the island is that
+  component then. When one reaches the build anyway (a function in a variable, not a lambda), the render fails and names the prop.
+
+A state that an island changes isn't seen by a component rendered at build time, since that one never runs again. Two islands share state through a
+variable of a `.kt` file, which both read.
 
 ### Link
 
