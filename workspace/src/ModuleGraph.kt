@@ -13,6 +13,9 @@ class KotlinModule(val dir: Path, val dependencies: List<KotlinModule>) {
 	private val multiplatform = "kmp/" in yaml
 	val compose = COMPOSE.containsMatchIn(yaml)
 
+	/** The classes of the module can be `@Serializable`, which the props of an island need when they are not plain data. */
+	val serialization = SERIALIZATION.containsMatchIn(yaml)
+
 	/** The module file and the templates it applies. */
 	val settings: List<Path> = dir.resolve("module.yaml").let { file -> listOf(file) + relativeEntries(file, APPLY_KEY).map { dir.resolve(it).normalize() } }
 
@@ -32,6 +35,7 @@ class KotlinModule(val dir: Path, val dependencies: List<KotlinModule>) {
 
 	private companion object {
 		val COMPOSE = Regex("""(?m)^\s*compose:\s*(enabled|\n\s+enabled:\s*true)\s*$""")
+		val SERIALIZATION = Regex("""(?m)^\s*serialization:\s*(json|\n\s+engine:\s*json)\s*$""")
 	}
 }
 

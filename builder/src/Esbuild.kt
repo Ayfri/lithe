@@ -97,7 +97,7 @@ private val POLYFILL = Regex("(?m)^if \\(typeof ([\\w.]+) === 'undefined'\\) \\{
 
 /** What the ES2015 link adds for old browsers: every one of these exists in a Baseline browser. */
 private val NEEDLESS_POLYFILLS =
-	setOf("Math.imul", "Math.trunc", "ArrayBuffer.isView", "Array.prototype.fill", "Math.clz32", "String.prototype.startsWith")
+	setOf("Math.imul", "Math.trunc", "ArrayBuffer.isView", "Array.prototype.fill", "Math.clz32", "String.prototype.startsWith", "String.prototype.endsWith")
 
 /**
  * The linked module without its polyfill block, which esbuild can't tell from code with an effect. A polyfill outside [NEEDLESS_POLYFILLS] fails the

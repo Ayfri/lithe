@@ -119,7 +119,7 @@ class KotlinJsBuild(
 		arguments.compilerArguments[CommonJsAndWasmArguments.X_IR_MODULE_NAME] = module.name
 		arguments.compilerArguments[CommonJsAndWasmArguments.IR_OUTPUT_NAME] = module.name
 		arguments.compilerArguments[CommonJsAndWasmArguments.LIBRARIES] = upstream + libraries
-		if (module.compose) arguments.compilerArguments[CommonCompilerArguments.COMPILER_PLUGINS] = listOf(composePlugin())
+		plugins(module)?.let { arguments.compilerArguments[CommonCompilerArguments.COMPILER_PLUGINS] = it }
 		return execute(arguments.build())
 	}
 

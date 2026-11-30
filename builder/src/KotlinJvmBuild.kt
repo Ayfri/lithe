@@ -97,7 +97,7 @@ class KotlinJvmBuild(
 		arguments.compilerArguments[JvmCompilerArguments.NO_STDLIB] = true
 		arguments.compilerArguments[JvmCompilerArguments.NO_REFLECT] = true
 		arguments.compilerArguments[JvmCompilerArguments.CLASSPATH] = classpath
-		if (module.compose) arguments.compilerArguments[CommonCompilerArguments.COMPILER_PLUGINS] = listOf(composePlugin())
+		plugins(module)?.let { arguments.compilerArguments[CommonCompilerArguments.COMPILER_PLUGINS] = it }
 		return execute(arguments.build())
 	}
 }

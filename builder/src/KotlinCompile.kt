@@ -74,14 +74,27 @@ abstract class KotlinCompile(
 		for (source in generated) file(source)
 	}
 
-	/** The toolchain downloads the plugin with the first compile of a module that uses Compose. */
-	protected fun composePlugin(): CompilerPlugin {
+	/** The compiler plugins [module] asks for in its `module.yaml`, or null when it asks for none. */
+	protected fun plugins(module: KotlinModule): List<CompilerPlugin>? =
+		listOfNotNull(if (module.compose) composePlugin() else null, if (module.serialization) serializationPlugin() else null).takeIf { it.isNotEmpty() }
+
+	private fun pluginJar(name: String, label: String): Path {
 		val version = toolchains.getCompilerVersion()
-		val jar = mavenCache.resolve("org/jetbrains/kotlin/kotlin-compose-compiler-plugin-embeddable/$version/kotlin-compose-compiler-plugin-embeddable-$version.jar")
-		check(Files.isRegularFile(jar)) { "Compose compiler plugin not found: $jar. Build ${app.name} once with the toolchain so it downloads the plugin." }
+		val jar = mavenCache.resolve("org/jetbrains/kotlin/$name/$version/$name-$version.jar")
+		check(Files.isRegularFile(jar)) { "$label compiler plugin not found: $jar. Build ${app.name} once with the toolchain so it downloads the plugin." }
+		return jar
+	}
+
+	/** The toolchain downloads the plugin with the first compile of a module that uses Compose. */
+	private fun composePlugin(): CompilerPlugin {
+		val jar = pluginJar("kotlin-compose-compiler-plugin-embeddable", "Compose")
 		val options = listOf("generateFunctionKeyMetaAnnotations" to "true", "sourceInformation" to "false")
 		return CompilerPlugin("androidx.compose.compiler.plugins.kotlin", listOf(jar), options.map { (key, value) -> CompilerPluginOption(key, value) }, emptySet())
 	}
+
+	/** The toolchain downloads the plugin with the first compile of a module that enables the serialization. */
+	private fun serializationPlugin() =
+		CompilerPlugin("org.jetbrains.kotlinx.serialization", listOf(pluginJar("kotlin-serialization-compiler-plugin-embeddable", "Serialization")), emptyList(), emptySet())
 
 	context(log: StringBuilder)
 	protected fun execute(operation: BuildOperation<CompilationResult>) =

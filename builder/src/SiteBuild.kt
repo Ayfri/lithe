@@ -5,6 +5,7 @@ import io.github.ayfri.lithe.compiler.DevLiterals
 import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.SourceMap
 import io.github.ayfri.lithe.compiler.compile
+import io.github.ayfri.lithe.compiler.islandFunction
 import io.github.ayfri.lithe.workspace.KotlinModule
 import io.github.ayfri.lithe.workspace.LitheModules
 import io.github.ayfri.lithe.workspace.filesUnder
@@ -34,8 +35,8 @@ private val ASSETS = setOf("avif", "css", "gif", "ico", "jpeg", "jpg", "otf", "p
 
 /**
  * Builds the static site of the app module [moduleDir] into [dist]: the root component `src/App.lithe` rendered into `resources/index.html`, the scoped
- * styles in `app.css` and the client that hydrates the page in `app.mjs`, unless nothing in the page can change. The other files of `resources` are copied
- * as they are.
+ * styles in `app.css` and the client in `app.mjs`, unless nothing in the page can change. The client hydrates the whole page, or only its islands when
+ * `App` needs no browser itself, see [Hydration]. The other files of `resources` are copied as they are.
  *
  * The components of every module are compiled to Kotlin, once for the JVM that renders the page and once for the browser. Without [comments], the HTML
  * comments of their markup are left out of the page. With [sourceMaps], the errors of the Kotlin compiler point at the `.lithe` files.
@@ -110,14 +111,10 @@ class SiteBuild(
 		check(app.dir.resolve("src/App.lithe").exists()) { "${app.dir.resolve("src/App.lithe")} is missing, it is the root component of the page" }
 
 		val generated = work.resolve("generated")
-		var kotlinFunctions = emptySet<String>()
-		val components = timed("compile lithe") {
-			val project = LitheModules(modules)
-			kotlinFunctions = project.kotlin.values.flatMapTo(HashSet(), ::functions)
-			components(project)
-		} ?: return null
+		val components = timed("compile lithe") { components(LitheModules(modules)) } ?: return null
+		val hydration = hydration(components)
 		/** A page where nothing can change has no client, which also saves most of the build. */
-		val static = isStatic(components, kotlinFunctions)
+		val static = hydration is Hydration.Static
 		val jvmSources = HashMap<KotlinModule, MutableList<Path>>()
 		val jsSources = HashMap<KotlinModule, MutableList<Path>>()
 		val written = HashSet<Path>()
@@ -141,8 +138,14 @@ class SiteBuild(
 			generate(jvmSources, "jvm", component.jvm, component.jvmMap)
 			generate(jsSources, "js", component.js, component.jsMap)
 		}
-		write(jvmSources, app, "jvm/LitheServer.kt", server(components))
-		write(jsSources, app, "js/LitheClient.kt", clientMain())
+		val islands = (hydration as? Hydration.Islands)?.roots.orEmpty()
+		for ((module, source, component) in islands) {
+			val path = "${source.packageName.replace('.', '/')}/${source.componentName}.island.kt".removePrefix("/")
+			write(jvmSources, module, "jvm/${module.name}/$path", component.island!!.jvm)
+			write(jsSources, module, "js/${module.name}/$path", component.island!!.js)
+		}
+		write(jvmSources, app, "jvm/LitheServer.kt", server(components, islands))
+		write(jsSources, app, "js/LitheClient.kt", clientMain(islands))
 		/** What a removed or renamed component left. */
 		for (file in filesUnder(generated)) if (file !in written) Files.delete(file)
 
@@ -166,6 +169,7 @@ class SiteBuild(
 			log.appendLine("The page is static: nothing in it can change, so it ships no JavaScript.")
 			return page(render, script = null)
 		}
+		if (islands.isNotEmpty()) log.appendLine("The page hydrates ${islands.size} islands: ${islands.joinToString { qualified(it.source) }}.")
 		val link = linked!!.getOrThrow()
 		log.appendLine(link.log)
 		return if (link.ok) page(render, client.output, literals) else null
@@ -173,21 +177,47 @@ class SiteBuild(
 
 	private data class Component(val module: KotlinModule, val source: LitheSource, val compiled: CompiledComponent)
 
-	/** Whether every component `App` renders, directly or not, is a `.lithe` one that needs no browser. */
-	private fun isStatic(components: List<Component>, kotlinFunctions: Set<String>): Boolean {
-		val named = components.groupBy { it.source.componentName }
-		val pending = arrayListOf("App")
-		val seen = HashSet<String>()
-		while (pending.isNotEmpty()) {
-			val name = pending.removeLast()
-			if (!seen.add(name)) continue
-			/** A name a Kotlin function also takes could call it instead. */
-			if (name in kotlinFunctions) return false
-			/** Two components of the name in different packages both have to be inert. */
-			for (component in named[name] ?: return false) pending += component.compiled.inert ?: return false
-		}
-		return true
+	/** What the browser hydrates of the page: nothing, all of it, or the [Islands] that need it. */
+	private sealed interface Hydration {
+		data object Static : Hydration
+
+		data object Whole : Hydration
+
+		/** The components `App` renders to the browser, each the outermost of its tree to need it. */
+		class Islands(val roots: List<Component>) : Hydration
 	}
+
+	/**
+	 * A component needs the browser when it asks for it itself, renders a name the build doesn't know, or gives content, a function or attributes to a
+	 * component that needs it. When `App` needs it the page is hydrated whole, as the browser has to run everything below. Otherwise `App` and the
+	 * components that don't are rendered at build time only, and the browser runs the first components that do.
+	 */
+	private fun hydration(components: List<Component>): Hydration {
+		val named = components.groupBy { qualified(it.source) }
+		val known = HashMap<String, Boolean>()
+		fun needsBrowser(name: String): Boolean = known[name] ?: run {
+			/** A component that renders itself, directly or not, doesn't need the browser because of that. */
+			known[name] = false
+			named[name].orEmpty().any { (_, _, compiled) ->
+				val use = compiled.client
+				use.own || use.unknown || use.rich.any { needsBrowser(it) }
+			}.also { known[name] = it }
+		}
+		if (needsBrowser("App")) return Hydration.Whole
+		val roots = LinkedHashSet<String>()
+		val seen = HashSet<String>()
+		fun visit(name: String) {
+			if (!seen.add(name)) return
+			for ((_, _, compiled) in named[name].orEmpty()) for (use in compiled.client.uses) if (needsBrowser(use)) roots += use else visit(use)
+		}
+		visit("App")
+		return if (roots.isEmpty()) Hydration.Static else Hydration.Islands(roots.flatMap { named.getValue(it) })
+	}
+
+	private fun qualified(source: LitheSource) = listOf(source.packageName, source.componentName).filter { it.isNotEmpty() }.joinToString(".")
+
+	/** The qualified name of the function that gives the props of [island], written so that no name of the path is taken for a keyword. */
+	private fun islandCall(island: Component) = "${qualified(island.source).split('.').dropLast(1).joinToString("") { "`$it`." }}${islandFunction(island.source.componentName)}"
 
 	/** Compiles every `.lithe` file of the modules, on every core, or null with every error in the build log. */
 	context(log: StringBuilder)
@@ -204,17 +234,23 @@ class SiteBuild(
 	 * The JVM entry point: writes the rendered app, its head elements, the template without the ones they replace and the stylesheet of every component,
 	 * sorted by path, into the folder it is given. A development one reads the literal tables of its third argument first.
 	 */
-	private fun server(components: List<Component>): String {
+	private fun server(components: List<Component>, islands: List<Component>): String {
 		val styles = components.sortedBy { "${it.module.name}/${it.source.id}" }.mapNotNull { component ->
 			component.compiled.stylesheet?.let { name -> listOf(component.source.packageName, name).filter { it.isNotEmpty() }.joinToString(".") }
 		}
-		val imports = listOfNotNull("io.github.ayfri.lithe.loadDevLiterals".takeIf { !release }, "io.github.ayfri.lithe.renderPage", "java.io.File")
+		val imports = listOfNotNull(
+			"io.github.ayfri.lithe.IslandProps".takeIf { islands.isNotEmpty() }, "io.github.ayfri.lithe.loadDevLiterals".takeIf { !release },
+			"io.github.ayfri.lithe.renderPage", "java.io.File",
+		)
 		val load = if (release) "" else "\n|\tloadDevLiterals(args[2])"
+		val registry = if (islands.isEmpty()) "" else islands.joinToString(",\n|\t\t", "(mapOf(\n|\t\t", "\n|\t))") {
+			"\"${qualified(it.source)}\" to { props: IslandProps -> ${islandCall(it)}(props) }"
+		}
 		return """
 			|${imports.joinToString("\n|") { "import $it" }}
 			|
 			|fun main(args: Array<String>) {$load
-			|	val page = renderPage { App() }
+			|	val page = renderPage$registry { App() }
 			|	File(args[0], "app.html").writeText(page.body)
 			|	File(args[0], "head.html").writeText(page.head)
 			|	File(args[0], "template.html").writeText(page.removeReplaced(File(args[1]).readText()))
@@ -223,15 +259,24 @@ class SiteBuild(
 		""".trimMargin()
 	}
 
-	/** The JavaScript entry point, which hydrates the page. A development one reads the literal tables the page holds first. */
-	private fun clientMain(): String {
+	/**
+	 * The JavaScript entry point, which hydrates the page, or only its [islands]. A development one reads the literal tables the page holds first.
+	 */
+	private fun clientMain(islands: List<Component>): String {
 		val load = if (release) "" else "\n|\tloadDevLiterals()"
-		val imports = listOfNotNull("io.github.ayfri.lithe.hydrate", "io.github.ayfri.lithe.loadDevLiterals".takeIf { !release }, "web.dom.document")
+		val hydrate = if (islands.isEmpty()) "hydrate(document.querySelector(\"#app\")!!) { App() }"
+		else islands.joinToString("\n|\t\t", "hydrateIslands {\n|\t\t", "\n|\t}") {
+			"island(\"${qualified(it.source)}\") { props -> ${islandCall(it)}(props) }"
+		}
+		val imports = listOfNotNull(
+			"io.github.ayfri.lithe.hydrateIslands".takeIf { islands.isNotEmpty() }, "io.github.ayfri.lithe.hydrate".takeIf { islands.isEmpty() },
+			"io.github.ayfri.lithe.loadDevLiterals".takeIf { !release }, "web.dom.document".takeIf { islands.isEmpty() },
+		)
 		return """
 			|${imports.joinToString("\n|") { "import $it" }}
 			|
 			|fun main() {$load
-			|	hydrate(document.querySelector("#app")!!) { App() }
+			|	$hydrate
 			|}
 		""".trimMargin()
 	}
@@ -307,8 +352,3 @@ private fun jsonString(value: String) = buildString {
 	}
 	append('"')
 }
-
-private val FUNCTION = Regex("\\bfun\\s+(?:<[^>]*>\\s*)?(?:[\\w.]+\\.)?([A-Za-z_]\\w*)\\s*\\(")
-
-/** The names of the functions a Kotlin file declares. */
-private fun functions(code: String) = FUNCTION.findAll(code).map { it.groupValues[1] }.toList()
