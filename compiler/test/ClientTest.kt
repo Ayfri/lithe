@@ -83,11 +83,18 @@ class ClientTest {
 	@Test
 	fun contentFunctionsAndRestAttributesCantBeWrittenInThePage() {
 		assertEquals(emptySet(), compiled("<Card title=\"a\" count={1 + 1} />").client.rich)
-		for (text in listOf("<Card>text</Card>", "<Card>@main { <p>a</p> }</Card>", "<Card onSave={ { } } />", "<Card onSave={::save} />")) {
+		for (text in listOf("<Card>@row { item -> <p>{item}</p> }</Card>", "<Card onSave={ { } } />", "<Card onSave={::save} />")) {
 			val client = compiled(text).client
 			assertEquals(setOf("Card"), client.rich, text)
 			assertTrue(client.candidate, text)
 		}
+		/** Markup without parameters can be HTML of the page, the build tells from the components it renders whether it is. */
+		val slots = compiled("<Card>text <Badge /></Card>\n<Card>@main { <p>a</p> }</Card>\n<Badge>  </Badge>").client
+		assertEquals(emptySet(), slots.rich)
+		assertEquals(setOf("children", "main"), slots.slots.getValue("Card").props)
+		assertEquals(setOf("Badge"), slots.slots.getValue("Card").inside)
+		assertFalse("Badge" in slots.slots)
+		assertTrue(slots.candidate)
 		/** The attributes that no prop names go to the rest prop of the component. */
 		val withRest = compiled("<Card class=\"x\" />", CompileOptions(components = index + ("Card" to componentProps()))).client
 		assertEquals(setOf("Card"), withRest.rich)
@@ -130,6 +137,31 @@ class ClientTest {
 		assertFalse("onSave" in island.js)
 		assertContains(island.js, "import model.Item")
 		assertFalse("web.html" in island.jvm)
+	}
+
+	@Test
+	fun anIslandTakesItsMarkupWithoutParametersFromThePage() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				prop val children: @Markup () -> Unit
+				prop val footer: (@Markup () -> Unit)? = null
+				prop val row: @Markup (String) -> Unit
+			</script>
+			<button @click={ }>@children()</button>
+			""",
+		)
+		assertEquals(setOf("children", "footer"), component.client.slotProps)
+		assertContains(component.jvm, "val children: () -> Unit by IslandSlot(\"children\", children)\n")
+		assertContains(component.jvm, "prop(IslandSlot(\"footer\", footer), lazy { null })")
+		assertFalse("IslandSlot(\"row\"" in component.jvm)
+		assertFalse("IslandSlot" in component.js)
+		val island = component.island!!
+		assertContains(island.jvm, "props.slot(\"children\")")
+		assertContains(island.jvm, "props.slot(\"footer\")")
+		assertContains(island.jvm, "props.unsupported(\"row\")")
+		assertContains(island.js, "children = props.slotRequired(\"children\")")
+		assertContains(island.js, "footer = props.slot(\"footer\")")
 	}
 
 	@Test
