@@ -3,6 +3,7 @@ import kotlinx.html.LinkAs
 import kotlinx.html.link
 import kotlinx.html.script
 import kotlinx.html.unsafe
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrLink
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
@@ -37,6 +38,38 @@ val demoSources = tasks.register("demoSources") {
 			"package website.demos\n\n/** The `.lithe` file of each demo component, by name. */\nval demoSources: Map<String, String> = mapOf(\n$entries\n)\n",
 		)
 	}
+}
+
+/**
+ * The Kotlin compiler the playground runs on the server, loaded in a class loader of its own: the Kobweb server ships another Kotlin standard library,
+ * and the jars of the compiler weigh 67 MB, which the API jar of the site would otherwise hold.
+ */
+val playgroundCompiler = configurations.create("playgroundCompiler") {
+	isCanBeConsumed = false
+}
+
+/** The klibs a component of the playground compiles and links against: the Lithe runtime and what it depends on, for the browser. */
+val playgroundKlibs = configurations.create("playgroundKlibs") {
+	isCanBeConsumed = false
+	attributes {
+		attribute(KotlinPlatformType.attribute, KotlinPlatformType.js)
+		attribute(Usage.USAGE_ATTRIBUTE, objects.named("kotlin-runtime"))
+		attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+	}
+}
+
+dependencies {
+	playgroundCompiler(libs.kotlin.build.tools.impl)
+	playgroundKlibs(libs.lithe.runtime)
+}
+
+/** `build/playground`, which the server reads from its working directory, the site folder under `kobweb run`. */
+val playgroundFiles = tasks.register<Sync>("playgroundFiles") {
+	group = "website"
+	description = "Copies the compiler and the klibs the playground builds with, where the server reads them."
+	into(layout.buildDirectory.dir("playground"))
+	into("compiler") { from(playgroundCompiler) }
+	into("klibs") { from(playgroundKlibs) }
 }
 
 kobweb {
@@ -118,10 +151,15 @@ kotlin {
 			resources.srcDir("src/jsMain/resources/markdown")
 			dependencies {
 				implementation(libs.kobweb.api)
+				implementation(libs.kotlin.build.tools.api)
 				implementation(libs.lithe.compiler)
 			}
 		}
 	}
+}
+
+tasks.named("jvmJar") {
+	dependsOn(playgroundFiles)
 }
 
 /**

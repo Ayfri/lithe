@@ -16,9 +16,12 @@ compose-runtime = { module = "androidx.compose.runtime:runtime", version.ref = "
 kobweb-api = { module = "com.varabyte.kobweb:kobweb-api", version.ref = "kobweb" }
 kobweb-core = { module = "com.varabyte.kobweb:kobweb-core", version.ref = "kobweb" }
 kobwebx-markdown = { module = "com.varabyte.kobwebx:kobwebx-markdown", version.ref = "kobweb" }
+kotlin-build-tools-api = { module = "org.jetbrains.kotlin:kotlin-build-tools-api", version.ref = "kotlin" }
+kotlin-build-tools-impl = { module = "org.jetbrains.kotlin:kotlin-build-tools-impl", version.ref = "kotlin" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 lithe-compiler = { module = "io.github.ayfri.lithe:compiler", version.ref = "lithe" }
 lithe-kobweb = { module = "io.github.ayfri.lithe:kobweb", version.ref = "lithe" }
+lithe-runtime = { module = "io.github.ayfri.lithe:runtime", version.ref = "lithe" }
 lithe-runtime-compose = { module = "io.github.ayfri.lithe:runtime-compose", version.ref = "lithe" }
 
 [plugins]

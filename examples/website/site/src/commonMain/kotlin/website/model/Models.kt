@@ -54,6 +54,14 @@ data class Problem(val start: Int, val end: Int, val line: Int, val column: Int,
 @Serializable
 data class CompileResponse(val js: String?, val jvm: String?, val css: String?, val problems: List<Problem>, val millis: Double)
 
+/**
+ * A build of the playground: [script] is the component linked with the Lithe runtime into one ES module that renders it into `#app`, [css] its scoped
+ * CSS, null without a style block. [problems] are those of the Lithe compiler, then of the Kotlin compiler placed in the `.lithe` file, and [script] is
+ * null when one is an error. [millis] is the time of the build on the server.
+ */
+@Serializable
+data class BuildResponse(val script: String?, val css: String?, val problems: List<Problem>, val millis: Double)
+
 /** A section of the documentation that matches a search: [excerpt] is a piece of its text around the first match. */
 @Serializable
 data class SearchHit(val page: String, val section: String, val href: String, val excerpt: String)

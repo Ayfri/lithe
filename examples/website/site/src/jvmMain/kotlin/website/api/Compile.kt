@@ -6,6 +6,7 @@ import com.varabyte.kobweb.api.http.HttpMethod
 import com.varabyte.kobweb.api.http.bodyOf
 import com.varabyte.kobweb.api.http.text
 import io.github.ayfri.lithe.compiler.CompileOptions
+import io.github.ayfri.lithe.compiler.CompileResult
 import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.compile
 import kotlinx.serialization.json.Json
@@ -17,29 +18,36 @@ import kotlin.time.measureTimedValue
 /** The largest file the playground compiles, about ten times the largest component of the repository. */
 private const val MAX_SOURCE = 100_000
 
-/** Answers with [value] as JSON, for the routes of the site, which Kobweb names after their function: `compile` is `/api/compile`. */
+/** Answers with [value] as JSON, for the routes of the site, which Kobweb names after their file: `Compile.kt` is `/api/compile`. */
 internal inline fun <reified T> ApiContext.respond(value: T) {
 	res.body = bodyOf(Json.encodeToString(value), "application/json")
 }
 
-/** `POST /api/compile`: compiles the `.lithe` file of the playground with the compiler the build uses, as `src/App.lithe`. */
+/** The `.lithe` file a playground route is posted, as `src/App.lithe`, or null with the status of the answer set when the request isn't one. */
+internal suspend fun ApiContext.playgroundSource(): LitheSource? {
+	if (req.method != HttpMethod.POST) {
+		res.status = 405
+		return null
+	}
+	val request = Json.decodeFromString<CompileRequest>(req.body?.text().orEmpty())
+	if (request.source.length > MAX_SOURCE) {
+		res.status = 413
+		return null
+	}
+	return LitheSource("src/App.lithe", request.source)
+}
+
+/** The diagnostics of the Lithe compiler, placed in [source]. */
+internal fun CompileResult.problems(source: LitheSource) = diagnostics.map {
+	val position = source.position(it.span.start)
+	Problem(it.span.start, it.span.end, position.line, position.column, it.message, it.warning)
+}
+
+/** `POST /api/compile`: compiles the `.lithe` file of the playground with the compiler the build uses. */
 @Api
 suspend fun compile(ctx: ApiContext) {
-	if (ctx.req.method != HttpMethod.POST) {
-		ctx.res.status = 405
-		return
-	}
-	val request = Json.decodeFromString<CompileRequest>(ctx.req.body?.text().orEmpty())
-	if (request.source.length > MAX_SOURCE) {
-		ctx.res.status = 413
-		return
-	}
-	val source = LitheSource("src/App.lithe", request.source)
+	val source = ctx.playgroundSource() ?: return
 	val (result, time) = measureTimedValue { compile(source, CompileOptions(module = "playground")) }
-	val problems = result.diagnostics.map {
-		val position = source.position(it.span.start)
-		Problem(it.span.start, it.span.end, position.line, position.column, it.message, it.warning)
-	}
 	val component = result.component
-	ctx.respond(CompileResponse(component?.js, component?.jvm, component?.css, problems, time.inWholeMicroseconds / 1000.0))
+	ctx.respond(CompileResponse(component?.js, component?.jvm, component?.css, result.problems(source), time.inWholeMicroseconds / 1000.0))
 }
