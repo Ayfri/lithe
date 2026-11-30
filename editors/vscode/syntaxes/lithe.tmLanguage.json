@@ -96,7 +96,19 @@
 			"end": "\\)",
 			"endCaptures": { "0": { "name": "punctuation.section.parens.end.lithe" } },
 			"contentName": "meta.embedded.expression.lithe",
-			"patterns": [{ "include": "#parentheses" }, { "include": "source.kotlin" }]
+			"patterns": [{ "include": "#option" }, { "include": "#assignment" }, { "include": "#parentheses" }, { "include": "source.kotlin" }]
+		},
+		"option": {
+			"comment": "The `key = value` of a loop header, which reads like a named argument. Kotlin grammars leave the `=` and the names without a scope.",
+			"match": "(?<![\\w.])(key)\\s*(=)(?!=)",
+			"captures": {
+				"1": { "name": "variable.parameter.lithe" },
+				"2": { "name": "keyword.operator.assignment.lithe" }
+			}
+		},
+		"assignment": {
+			"match": "(?<![=!<>+\\-*/%])=(?![=>])",
+			"name": "keyword.operator.assignment.lithe"
 		},
 		"parentheses": {
 			"begin": "\\(",
