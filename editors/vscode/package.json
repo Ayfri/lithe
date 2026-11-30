@@ -56,7 +56,7 @@
 				"lithe.javaHome": {
 					"type": "string",
 					"default": "",
-					"markdownDescription": "The JDK 17 or newer that runs the language server. Empty uses `JAVA_HOME`, then `java` from the `PATH`."
+					"markdownDescription": "The JDK 17 or newer that runs the language server. Empty uses `JAVA_HOME`, then `java` from the `PATH`, then the JDK of the Java extension, then the JDKs installed on the machine (`~/.jdks`, SDKMAN, the system folders). One older than 17 is skipped."
 				},
 				"lithe.server.jar": {
 					"type": "string",

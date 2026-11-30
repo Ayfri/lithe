@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import {
 	commands,
 	type ExtensionContext,
@@ -11,6 +10,7 @@ import {
 	workspace,
 } from "vscode";
 import { LanguageClient, type Location, type Position, type ServerOptions, TransportKind } from "vscode-languageclient/node";
+import { findJava, MINIMUM_JAVA } from "./java";
 import { reactiveUses } from "./reactive";
 
 let client: LanguageClient | undefined;
@@ -21,9 +21,18 @@ const SHOW_REFERENCES = "lithe.showReferences";
 /** Starts the language server of `.lithe` files, a jar run by a JDK, which does all the work. */
 export async function activate(context: ExtensionContext): Promise<void> {
 	const settings = workspace.getConfiguration("lithe");
-	const javaHome = settings.get<string>("javaHome") || process.env.JAVA_HOME;
+	const java = await findJava(settings.get<string>("javaHome"), workspace.getConfiguration("java").get<string>("jdt.ls.java.home"));
+	if (!java.command) {
+		const open = "Open the setting";
+		const choice = await window.showErrorMessage(
+			`The Lithe language server needs a JDK ${MINIMUM_JAVA} or newer, and none was found. ${java.tried.join(" ")}`,
+			open,
+		);
+		if (choice === open) await commands.executeCommand("workbench.action.openSettings", "lithe.javaHome");
+		return;
+	}
 	const server: ServerOptions = {
-		command: javaHome ? join(javaHome, "bin", "java") : "java",
+		command: java.command,
 		args: ["-jar", settings.get<string>("server.jar") || context.asAbsolutePath("server/lithe-lsp.jar")],
 		transport: TransportKind.stdio,
 	};

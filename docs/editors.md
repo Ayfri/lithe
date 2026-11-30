@@ -107,8 +107,11 @@ Then run `Developer: Install Extension from Location...` from the command palett
 
 | Setting            | Effect                                                                                  |
 |--------------------|-----------------------------------------------------------------------------------------|
-| `lithe.javaHome`   | The JDK that runs the server. Empty uses `JAVA_HOME`, then `java` from the `PATH`.        |
+| `lithe.javaHome`   | The JDK 17 or newer that runs the server. Empty uses the first of `JAVA_HOME`, `java` of the `PATH`, the JDK of the Java extension and the JDKs installed on the machine that is 17 or newer. |
 | `lithe.server.jar` | Another server jar than the one in the extension.                                        |
+
+The jar is compiled for Java 17, which an older JDK can't load: it stops with `UnsupportedClassVersionError` before the server starts. So the extension checks
+the version of each `java` it considers with `java -version`, skips the ones older than 17, and when none is left it says so and doesn't start the server.
 
 Its grammar colors the markup, and the Kotlin of the `<script kotlin>` block, of the `{...}` values and of the `${...}` of a style block when an installed
 extension provides a Kotlin grammar.
