@@ -15,6 +15,9 @@ private const val FORBIDDEN_IN_NAMES = "\"'<>/="
 private const val SELECT_VALUE = "lithe:value"
 private const val SEPARATOR = "\u001f"
 
+/** The comment before the markup an island is given, `/lithe-slot` after it, see `DomUi.slot`. */
+private const val SLOT = "lithe-slot"
+
 /**
  * Writes the HTML of a page into [out] as the components run, and collects its `<head>` blocks in [pageHead]. The content of a component named in
  * [islands] is written between two comments, the first one holding the props [islands] writes for it.
@@ -92,18 +95,51 @@ internal class HtmlUi(
 		}
 	}
 
+	/** The markup props of the island being written, by name, null outside one and inside a component it renders. */
+	private var slots: MutableMap<String, () -> Unit>? = null
+
+	/** The ones of [slots] written in place, the others go in a `<template>` after the island. */
+	private val writtenSlots = HashSet<String>()
+
 	override fun island(name: String, props: Map<String, (() -> Any?)?>, content: () -> Unit) {
 		val write = islands[name]
-		if (write == null || inIsland) return content()
+		val outerSlots = slots
+		slots = null
+		if (write == null || inIsland) return try {
+			content()
+		} finally {
+			slots = outerSlots
+		}
 		val written = IslandProps(name, props).also(write)
 		out.append("<!--lithe:").append(name).append(' ').append(written.json()).append("-->")
 		inIsland = true
+		val given = LinkedHashMap<String, () -> Unit>()
+		slots = given
+		writtenSlots.clear()
 		try {
 			content()
 		} finally {
 			inIsland = false
+			slots = outerSlots
 		}
 		out.append("<!--/lithe-->")
+		for ((slot, markup) in given) if (slot !in writtenSlots) {
+			out.append("<template lithe-slot=\"").append(slot).append("\">")
+			markup()
+			out.append("</template>")
+		}
+	}
+
+	override fun islandSlot(name: String, content: (() -> Unit)?): (() -> Unit)? {
+		val given = slots ?: return content
+		if (content == null) return null
+		given[name] = content
+		return {
+			writtenSlots += name
+			comment(SLOT)
+			content()
+			comment("/$SLOT")
+		}
 	}
 
 	/** The values the `<select>` being written picks, the options that hold one are written `selected`. */

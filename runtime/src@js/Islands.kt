@@ -6,6 +6,8 @@ import js.objects.PropertyKey
 import js.objects.ReadonlyRecord
 import js.objects.get
 import kotlinx.serialization.KSerializer
+import web.components.HTMLTemplateElement
+import web.dom.DocumentFragment
 import web.dom.document
 import web.dom.Comment as DomComment
 import web.dom.Node
@@ -24,7 +26,7 @@ class IslandRegistry internal constructor() {
  * The props the server wrote in the marker of an island, as the JSON it parsed. Each one is an accessor, or null when the parent gave none and the
  * default of the component applies.
  */
-class IslandData internal constructor(private val data: ReadonlyRecord<JsString, JsAny?>) {
+class IslandData internal constructor(private val data: ReadonlyRecord<JsString, JsAny?>, private val templates: Map<String, DocumentFragment>) {
 	/** Whether the parent gave the prop [name], a prop that is `null` is there all the same. */
 	private fun has(name: String) = Object.hasOwn(data, name.toJsString().unsafeCast<PropertyKey>())
 
@@ -53,7 +55,22 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 	}
 
 	fun <T> required(name: String, serializer: KSerializer<T>): () -> T = prop(name, serializer) ?: error("The island has no prop `$name`.")
+
+	/** Markup without parameters, which the page holds as HTML: rendering it takes that HTML, see [DomUi.slot]. */
+	context(ui: Ui)
+	fun slot(name: String): (() -> () -> Unit)? {
+		if (!has(name)) return null
+		val slot = IslandSlot(templates[name])
+		val markup = { (ui as DomUi).slot(slot) }
+		return { markup }
+	}
+
+	context(_: Ui)
+	fun slotRequired(name: String): () -> () -> Unit = slot(name) ?: error("The island has no prop `$name`.")
 }
+
+/** The HTML of a markup prop of an island: the nodes the server wrote, kept untouched once adopted, or the `<template>` it wrote when it rendered none. */
+internal class IslandSlot(var nodes: DocumentFragment?)
 
 /**
  * Hydrates the islands of the page: each pair of comments `<!--lithe:name props-->` and `<!--/lithe-->` the server wrote around a component. What is
@@ -99,7 +116,14 @@ private fun hydrateIsland(start: DomComment, registry: IslandRegistry) {
 	var end = start.nextSibling
 	while (end != null && !(end is DomComment && end.data == END)) end = end.nextSibling
 	check(end != null) { "The island `$name` has no end mark." }
-	val props = IslandData(parse(start.data.substring(separator + 1)))
+	/** The markup the island didn't render on the server follows its end mark, in templates that stay there, inert. */
+	val templates = HashMap<String, DocumentFragment>()
+	var following = end.nextSibling
+	while (following is HTMLTemplateElement) {
+		templates[following.getAttribute("lithe-slot") ?: break] = following.content
+		following = following.nextSibling
+	}
+	val props = IslandData(parse(start.data.substring(separator + 1)), templates)
 	val ui = DomUi(start, end)
 	building { Scope().run { content(ui, props) } }
 	ui.finishHydration()

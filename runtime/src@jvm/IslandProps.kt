@@ -4,10 +4,11 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * The props an island gets from a server render, written as the JSON object the browser reads them from. A generated function per island lists its props
- * with their serializers: [prop] writes the ones the parent gave, [unsupported] the ones that can't cross to the browser.
+ * with their serializers: [prop] writes the ones the parent gave, [slot] the markup it gave, [unsupported] the ones that can't cross to the browser.
  */
 class IslandProps internal constructor(private val component: String, private val values: Map<String, (() -> Any?)?>) {
 	private val written = LinkedHashMap<String, JsonElement>()
@@ -18,9 +19,14 @@ class IslandProps internal constructor(private val component: String, private va
 		written[name] = Json.encodeToJsonElement(serializer, value() as T)
 	}
 
+	/** Markup without parameters, which the page holds as HTML: the props only tell that the parent gave some. */
+	fun slot(name: String) {
+		if (values[name]?.invoke() != null) written[name] = JsonPrimitive(1)
+	}
+
 	fun unsupported(name: String) {
 		check(values[name] == null) {
-			"The prop `$name` of `$component` holds a function or content, which a server component can't give to the browser: the component that gives it " +
+			"The prop `$name` of `$component` holds a function or markup with parameters, which a server component can't give to the browser: the component that gives it " +
 				"has to run in the browser too (it needs a state or an event), or give plain data."
 		}
 	}

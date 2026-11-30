@@ -21,6 +21,9 @@ abstract class Ui internal constructor() {
 
 	/** Only a server render marks the content of an island, see [Island]: the browser builds what it is given. */
 	internal open fun island(name: String, props: Map<String, (() -> Any?)?>, content: () -> Unit) = content()
+
+	/** Only a server render marks the markup an island is given, see [IslandSlot]. */
+	internal open fun islandSlot(name: String, content: (() -> Unit)?): (() -> Unit)? = content
 }
 
 /** The attributes and listeners of one element. */
@@ -70,6 +73,22 @@ fun tagName(name: String): String {
  */
 context(ui: Ui)
 fun Island(name: String, props: Map<String, (() -> Any?)?>, content: () -> Unit) = ui.island(name, props, content)
+
+/**
+ * The markup prop [name] of an island, `@Markup () -> Unit`, which the compiler wraps first thing in [Island]. A server render of the island writes it
+ * between two comments wherever the island renders it, or in a `<template>` after the island when it doesn't, so the browser takes the HTML from the page
+ * instead of running the parent. Anywhere else it is [markup] as it is.
+ */
+@Suppress("UNCHECKED_CAST")
+context(ui: Ui)
+fun <M : (() -> Unit)?> IslandSlot(name: String, markup: () -> M): () -> M {
+	val content = ui.islandSlot(name, markup()) as M
+	return { content }
+}
+
+@kotlin.jvm.JvmName("IslandSlotOptional")
+context(_: Ui)
+fun <M : (() -> Unit)?> IslandSlot(name: String, markup: (() -> M)?): (() -> M)? = markup?.let { IslandSlot(name, it) }
 
 /** An element whose content is [html], written without escaping. */
 context(ui: Ui)
