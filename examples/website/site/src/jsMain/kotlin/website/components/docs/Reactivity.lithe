@@ -1,0 +1,109 @@
+<figure class="diagram">
+	<svg viewBox="0 0 760 220" role="img" aria-labelledby="reactivity-title">
+		<title id="reactivity-title">A click writes count, which runs doubled and the text that reads both. The button and the rest of the page don't run again.</title>
+		<defs>
+			<marker id="reactivity-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+				<path class="head" d="M0 0 10 5 0 10z" />
+			</marker>
+		</defs>
+
+		<rect class="box event" x="10" y="82" width="120" height="56" rx="10" />
+		<text class="name" x="70" y="108">@click</text>
+		<text class="note" x="70" y="126">count += step</text>
+
+		<path class="line" d="M130 110 H190" marker-end="url(#reactivity-arrow)" />
+		<text class="step" x="138" y="100">write</text>
+
+		<rect class="box state" x="190" y="82" width="140" height="56" rx="10" />
+		<text class="name" x="260" y="108">count</text>
+		<text class="note" x="260" y="126">state(0)</text>
+
+		<path class="line" d="M330 100 H380 V58 H430" marker-end="url(#reactivity-arrow)" />
+		<path class="line" d="M330 120 H380 V162 H430" marker-end="url(#reactivity-arrow)" />
+
+		<rect class="box" x="430" y="30" width="150" height="56" rx="10" />
+		<text class="name" x="505" y="56">doubled</text>
+		<text class="note" x="505" y="74" @raw>derived { count * 2 }</text>
+
+		<rect class="box dom" x="430" y="134" width="150" height="56" rx="10" />
+		<text class="name" x="505" y="160">text node</text>
+		<text class="note" x="505" y="178" @raw>"{count} × 2 = {doubled}"</text>
+
+		<path class="line" d="M580 58 H620 V150 H580" marker-end="url(#reactivity-arrow)" />
+
+		<text class="aside" x="640" y="80">Only these run.</text>
+		<text class="aside" x="640" y="98">The component,</text>
+		<text class="aside" x="640" y="116">the button and</text>
+		<text class="aside" x="640" y="134">the rest of the</text>
+		<text class="aside" x="640" y="152">page don't.</text>
+	</svg>
+</figure>
+
+<style>
+	.diagram {
+		margin: 1.6rem 0 2rem;
+		padding: 1rem;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
+		background: var(--paper-raised);
+	}
+
+	svg {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+
+	.box {
+		fill: var(--paper);
+		stroke: var(--rule-strong);
+		stroke-width: 1.5;
+	}
+
+	.event,
+	.state {
+		fill: var(--accent-soft);
+		stroke: var(--accent);
+	}
+
+	.dom {
+		stroke-dasharray: 5 3;
+	}
+
+	.line {
+		fill: none;
+		stroke: var(--ink-muted);
+		stroke-width: 1.5;
+	}
+
+	.head {
+		fill: var(--ink-muted);
+	}
+
+	text {
+		fill: var(--ink);
+		font-family: var(--sans);
+		text-anchor: middle;
+	}
+
+	.name {
+		font: 600 14px var(--mono);
+	}
+
+	.note {
+		fill: var(--ink-muted);
+		font: 11px var(--mono);
+	}
+
+	.step {
+		fill: var(--accent);
+		font: 600 11px var(--mono);
+		text-anchor: start;
+	}
+
+	.aside {
+		fill: var(--ink-muted);
+		font-size: 12.5px;
+		text-anchor: start;
+	}
+</style>

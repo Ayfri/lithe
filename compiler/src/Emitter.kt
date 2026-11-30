@@ -991,7 +991,7 @@ internal class Emitter(
 		val content = component.children.takeIf { nodes -> nodes.any { it !is CommentNode } }
 		val name = writer.copied(component.name, component.span.start + 1)
 		if (component.attributes.isEmpty() && component.rest == null && component.fills.isEmpty() && content == null) {
-			writer.line("$name()")
+			writer.line("$name(${component.defaulted?.let { "${identifier(it)} = null" }.orEmpty()})")
 			return
 		}
 		writer.block("$name(", ")") {

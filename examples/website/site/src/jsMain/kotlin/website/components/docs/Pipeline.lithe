@@ -1,0 +1,104 @@
+<figure class="diagram">
+	<svg viewBox="0 0 920 300" role="img" aria-labelledby="pipeline-title">
+		<title id="pipeline-title">A .lithe file compiles to Kotlin for the JVM and for the browser: the first renders the HTML at build time, the second hydrates it.</title>
+		<defs>
+			<marker id="pipeline-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+				<path class="head" d="M0 0 10 5 0 10z" />
+			</marker>
+		</defs>
+
+		<rect class="box source" x="10" y="122" width="150" height="56" rx="10" />
+		<text class="name" x="85" y="155">Counter.lithe</text>
+
+		<path class="line" d="M160 150 H205 V68 H250" marker-end="url(#pipeline-arrow)" />
+		<path class="line" d="M205 150 V232 H250" marker-end="url(#pipeline-arrow)" />
+		<text class="step" x="210" y="142">compiler</text>
+
+		<rect class="box" x="250" y="40" width="180" height="56" rx="10" />
+		<text class="name" x="340" y="64">Kotlin for the JVM</text>
+		<text class="note" x="340" y="83">static rendering</text>
+		<rect class="box" x="250" y="204" width="180" height="56" rx="10" />
+		<text class="name" x="340" y="228">Kotlin for the browser</text>
+		<text class="note" x="340" y="247">everything, events included</text>
+
+		<path class="line" d="M430 68 H500" marker-end="url(#pipeline-arrow)" />
+		<text class="step" x="465" y="58">render</text>
+		<path class="line" d="M430 232 H500" marker-end="url(#pipeline-arrow)" />
+		<text class="step" x="465" y="222">link</text>
+
+		<rect class="box" x="500" y="40" width="170" height="56" rx="10" />
+		<text class="name" x="585" y="64">index.html, app.css</text>
+		<text class="note" x="585" y="83">at build time</text>
+		<rect class="box" x="500" y="204" width="170" height="56" rx="10" />
+		<text class="name" x="585" y="228">app.mjs</text>
+		<text class="note" x="585" y="247">only what the page uses</text>
+
+		<path class="line" d="M670 68 H715 V140 H750" marker-end="url(#pipeline-arrow)" />
+		<path class="line" d="M670 232 H715 V160 H750" marker-end="url(#pipeline-arrow)" />
+
+		<rect class="box browser" x="750" y="112" width="160" height="76" rx="10" />
+		<text class="name" x="830" y="141">The browser</text>
+		<text class="note" x="830" y="160">shows the HTML, then</text>
+		<text class="note" x="830" y="176">hydrates its nodes</text>
+	</svg>
+</figure>
+
+<style>
+	.diagram {
+		margin: 1.6rem 0 2rem;
+		padding: 1rem;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
+		background: var(--paper-raised);
+	}
+
+	svg {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+
+	.box {
+		fill: var(--paper);
+		stroke: var(--rule-strong);
+		stroke-width: 1.5;
+	}
+
+	.source,
+	.browser {
+		fill: var(--accent-soft);
+		stroke: var(--accent);
+	}
+
+	.line {
+		fill: none;
+		stroke: var(--ink-muted);
+		stroke-width: 1.5;
+	}
+
+	.head {
+		fill: var(--ink-muted);
+	}
+
+	text {
+		fill: var(--ink);
+		font-family: var(--sans);
+		text-anchor: middle;
+	}
+
+	.name {
+		font-size: 14px;
+		font-weight: 600;
+	}
+
+	.note {
+		fill: var(--ink-muted);
+		font-size: 11.5px;
+	}
+
+	.step {
+		fill: var(--accent);
+		font: 600 11px var(--mono);
+		text-anchor: start;
+	}
+</style>

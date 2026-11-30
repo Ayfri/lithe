@@ -1,8 +1,8 @@
 package io.github.ayfri.lithe.compiler
 
 /**
- * Checks what the parser leaves open: props, fills, attributes, markup the browser would parse into another tree than the one rendered (see
- * docs/runtime.md, "HTML that parses back to the same tree") and features the compiler does not emit yet. Rewrites the markup where the browser would.
+ * Checks what the parser leaves open: props, fills, attributes, markup the browser would parse into another tree than the one rendered (see the
+ * "HTML that parses back to the same tree" part of the hydration docs) and features the compiler does not emit yet. Rewrites the markup where the browser would.
  */
 class Analyzer(
 	private val source: LitheSource,
@@ -236,9 +236,10 @@ class Analyzer(
 		when (node) {
 			is ElementNode -> return element(node, place)
 			is ComponentNode -> {
-				val target = resolve(node.name)
-				val (given, own) = if (target == null) emptyList<Attribute>() to node.attributes
-				else node.attributes.partition { goesToRest(it, target) }
+				val called = resolve(node.name)
+				val target = called?.rest
+				val (given, own) = if (called?.rest == null) emptyList<Attribute>() to node.attributes
+				else node.attributes.partition { goesToRest(it, called) }
 				/** The `style` an element receives lists declarations, like one written on it. */
 				val rest = given.map { if (it.name == "style") elementAttribute(it, place) else it }
 				val attributes = own.map { attribute ->
@@ -250,8 +251,10 @@ class Analyzer(
 				if (target != null) restArguments(node, target, attributes, rest, place)
 				val content = inside.copy(parent = null)
 				val fills = node.fills.map { it.copy(children = nodes(it.children, content.declaring(identifiers(it.params?.code.orEmpty())))) }
-				val arguments = target?.takeIf { rest.isNotEmpty() }?.let { RestArguments(it.rest, rest) }
-				return node.copy(attributes = attributes, children = nodes(node.children, content), fills = fills, rest = arguments)
+				val arguments = target?.takeIf { rest.isNotEmpty() }?.let { RestArguments(it, rest) }
+				/** Named with its default when the tag gives no prop, see [ComponentNode.defaulted]. */
+				val defaulted = called?.names?.let { names -> names.firstOrNull { it != KOBWEB_ATTRS } ?: names.first() }
+				return node.copy(attributes = attributes, children = nodes(node.children, content), fills = fills, rest = arguments, defaulted = defaulted)
 			}
 			is ForNode -> {
 				val header = LOOP_HEADER.find(node.header.code)
@@ -484,7 +487,7 @@ class Analyzer(
 		}
 	}
 
-	/** The component a tag [name] calls, when it has a rest prop. */
+	/** The component a tag [name] calls, when it has props. */
 	private fun resolve(name: String): ComponentProps? =
 		if (components.isEmpty()) null else resolveComponent(name, imports, source.packageName, components.keys)?.let(components::get)
 
@@ -495,9 +498,8 @@ class Analyzer(
 		is BindAttr, is SpreadAttr, is ThisAttr, is RawAttr -> false
 	}
 
-	private fun restArguments(node: ComponentNode, target: ComponentProps, own: List<Attribute>, rest: List<Attribute>, place: Place) {
+	private fun restArguments(node: ComponentNode, prop: RestProp, own: List<Attribute>, rest: List<Attribute>, place: Place) {
 		checkDuplicates(rest)
-		val prop = target.rest
 		own.firstOrNull { propName(it) == prop.name }?.takeIf { rest.isNotEmpty() }?.let {
 			diagnostics.error(it.span, "`${prop.name}` is given by name, so `<${node.name}>` takes no other attribute for it")
 		}

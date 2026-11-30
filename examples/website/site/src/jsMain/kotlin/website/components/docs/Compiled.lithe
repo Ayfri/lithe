@@ -1,0 +1,66 @@
+<script kotlin>
+	import website.compileSource
+	import website.components.Code
+
+	/** The `.lithe` file to show, which the compiler of the server compiles as the page loads. */
+	prop val source: String
+	prop val name: String
+
+	var tab by state("source")
+</script>
+
+<div class="compiled">
+	<div class="tabs" role="tablist">
+		@for (entry in TABS, key = entry.first) {
+			<button type="button" role="tab" aria-selected={tab == entry.first} @click={tab = entry.first}>{entry.second}</button>
+		}
+	</div>
+	@if (tab == "source") {
+		<Code code={source} language="html" label="{name}.lithe" />
+	} @else {
+		@await (val result = compileSource(source) { source }) {
+			@if (val compiled = result) {
+				@when (tab) {
+					"js" -> { <Code code={compiled.js.orEmpty()} language="kotlin" label="{name}.lithe.kt, browser" /> }
+					"jvm" -> { <Code code={compiled.jvm.orEmpty()} language="kotlin" label="{name}.lithe.kt, static rendering" /> }
+					else -> { <Code code={compiled.css ?: "/* No style block. */"} language="css" label="CSS" /> }
+				}
+			}
+		} @pending {
+			<p class="waiting">Compiling on the server…</p>
+		} @catch (error) {
+			<p class="waiting">The compiler didn't answer: {error.message}</p>
+		}
+	}
+</div>
+
+<style>
+	.compiled {
+		margin: 1.4rem 0 2rem;
+	}
+
+	.tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+
+	button {
+		padding: 0.3rem 0.8rem;
+		border: 1px solid var(--rule);
+		border-radius: 999px;
+		background: none;
+		font-size: 0.86rem;
+		cursor: pointer;
+	}
+
+	button[aria-selected="true"] {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
+
+	.waiting {
+		color: var(--ink-muted);
+	}
+</style>

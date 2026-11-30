@@ -1,0 +1,247 @@
+<script kotlin>
+	import io.github.ayfri.lithe.kobweb.apiData
+	import website.components.Bars
+	import website.components.FigureTableView
+	import website.components.cell
+	import website.components.clientSize
+	import website.components.number
+	import website.components.pageLoad
+	import website.components.table
+	import website.model.Figures
+
+	var compression by state("Brotli")
+	var metric by state("Hydrate")
+	var cpu by state("1x")
+</script>
+
+<head>
+	<title>Performance - Lithe</title>
+	<meta name="description" content="What a Lithe client weighs and how fast it hydrates, against Svelte and a Compose runtime, with the method behind each figure.">
+</head>
+
+<section class="page">
+	<header>
+		<p class="eyebrow">Performance</p>
+		<h1>Sizes and times</h1>
+		<p>
+			The figures of <a href="/docs/reference/performance">the performance page of the documentation</a>, which the server of this site reads from it, so
+			the two never disagree. Pick what each chart compares.
+		</p>
+	</header>
+
+	@await (val figures = apiData<Figures>("figures")) {
+		<p class="setup">{figures.setup}</p>
+
+		<section class="block">
+			<div class="text">
+				<h2>Client size</h2>
+				<p>The JavaScript of the <code>todo</code> page: Lithe, the same page written with Svelte, and a reference build on a runtime made with Compose.</p>
+				<div class="choice" role="radiogroup" aria-label="Compression">
+					@for (option in listOf("Raw", "gzip", "Brotli"), key = option) {
+						<label><input type="radio" name="compression" value={option} group={::compression}> {option}</label>
+					}
+				</div>
+			</div>
+			<Bars bars={clientSize(figures, compression)} caption="app.mjs of todo, {compression}" />
+		</section>
+
+		<section class="block">
+			<div class="text">
+				<h2>Page load</h2>
+				<p>
+					<b>Hydrate</b> is the time the client runs, <b>Ready</b> goes from the start of the navigation to the hydrated page, and <b>Click</b> from a click
+					that reverses the list to the change of the page.
+				</p>
+				<div class="choice" role="radiogroup" aria-label="Measure">
+					@for (option in listOf("Hydrate", "Ready", "Click", "Ready on slow 4G"), key = option) {
+						<label><input type="radio" name="metric" value={option} group={::metric}> {option}</label>
+					}
+				</div>
+				<div class="choice" role="radiogroup" aria-label="CPU">
+					@for (option in listOf("1x", "4x"), key = option) {
+						<label><input type="radio" name="cpu" value={option} group={::cpu}> CPU {option}</label>
+					}
+				</div>
+			</div>
+			<Bars bars={pageLoad(figures, metric, cpu)} caption="{metric} of todo, CPU slowed {cpu}" />
+		</section>
+
+		@if (val operations = figures.table("Table operations")) {
+			<section class="block wide">
+				<div class="text">
+					<h2>Table operations</h2>
+					<p>
+						The operations of js-framework-benchmark on a pre-rendered table, against the same page written with Svelte. A shorter bar is less time, or
+						less memory for the heap, and the side ahead on each row is marked.
+					</p>
+				</div>
+				<table class="duel">
+					<thead>
+						<tr><th>Operation</th><th>Lithe</th><th>Svelte</th></tr>
+					</thead>
+					<tbody>
+						@for (row in operations.rows, key = row.first()) {
+							@val lithe = number(operations.cell(row, "Lithe"))
+							@val svelte = number(operations.cell(row, "Svelte"))
+							@val longest = maxOf(lithe, svelte, 0.001)
+							<tr>
+								<th scope="row">{row.first()}</th>
+								<td class={"ahead" on (lithe < svelte)}>
+									<span class="bar ours" style={"width" to "${lithe / longest * 100}%"}></span>
+									<span class="figure">{operations.cell(row, "Lithe")}</span>
+								</td>
+								<td class={"ahead" on (svelte < lithe)}>
+									<span class="bar" style={"width" to "${svelte / longest * 100}%"}></span>
+									<span class="figure">{operations.cell(row, "Svelte")}</span>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</section>
+		}
+
+		<section class="block wide">
+			<div class="text">
+				<h2>Everything else</h2>
+				<p>The reactivity graphs, the builds, the dev server, the language server and the JVM, as the documentation lists them.</p>
+			</div>
+			<div class="tables">
+				@for (entry in figures.tables.filter { it.section !in setOf("Client size", "Page load", "Table operations") }.withIndex(), key = entry.index) {
+					<FigureTableView table={entry.value} />
+				}
+			</div>
+		</section>
+	} @catch (error) {
+		<p class="failed">The figures didn't load: {error.message}</p>
+	}
+</section>
+
+<style>
+	.setup {
+		max-width: 50rem;
+		margin: 2rem 0 0;
+		padding: 1rem 1.2rem;
+		border-left: 3px solid var(--accent);
+		background: var(--paper-raised);
+		font-size: 0.92rem;
+		color: var(--ink-muted);
+	}
+
+	.block {
+		display: grid;
+		grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+		gap: 2.5rem;
+		align-items: center;
+		padding: 3rem 0;
+		border-bottom: 1px solid var(--rule);
+	}
+
+	.block.wide {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1rem;
+	}
+
+	h2 {
+		margin: 0 0 0.6rem;
+		font-size: 1.8rem;
+	}
+
+	.text p {
+		max-width: 46rem;
+		color: var(--ink-muted);
+	}
+
+	.choice {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin-top: 0.6rem;
+	}
+
+	.choice label {
+		padding: 0.3rem 0.75rem;
+		border: 1px solid var(--rule);
+		border-radius: 999px;
+		font-size: 0.86rem;
+		cursor: pointer;
+	}
+
+	.choice label:has(input:checked) {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
+
+	.choice label:has(input:focus-visible) {
+		outline: 2px solid var(--accent);
+	}
+
+	.choice input {
+		position: absolute;
+		opacity: 0;
+	}
+
+	.duel {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.92rem;
+	}
+
+	.duel th,
+	.duel td {
+		padding: 0.45rem 0.6rem;
+		border-bottom: 1px solid var(--rule);
+		text-align: left;
+	}
+
+	.duel td {
+		width: 36%;
+		position: relative;
+	}
+
+	.bar {
+		display: block;
+		height: 0.7rem;
+		border-radius: 3px;
+		background: var(--rule-strong);
+	}
+
+	.bar.ours {
+		background: var(--accent);
+	}
+
+	.figure {
+		display: block;
+		margin-top: 0.2rem;
+		font: 0.8rem var(--mono);
+		color: var(--ink-muted);
+	}
+
+	.ahead .figure {
+		color: var(--ink);
+		font-weight: 600;
+	}
+
+	.ahead .figure::after {
+		content: " ahead";
+		font-weight: 400;
+		color: var(--good);
+	}
+
+	.tables {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr));
+		gap: 2rem 2.5rem;
+	}
+
+	.failed {
+		color: var(--bad);
+	}
+
+	@media (width < 860px) {
+		.block {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>

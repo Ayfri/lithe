@@ -16,19 +16,23 @@ class RestProp(val name: String, val element: String, val tags: Set<String>) {
 	val described get() = if (tags.isEmpty()) if (element.startsWith("web.svg.")) "an SVG element" else "an HTML element" else tags.joinToString(" or ") { "`<$it>`" }
 }
 
-/** What the parents of a component with a [rest] prop need to know about it: an attribute named like none of its [names] goes to the rest. */
-class ComponentProps(val names: Set<String>, val rest: RestProp)
+/**
+ * What the parents of a component with props need to know about it: its prop [names] in the order they are declared, and its [rest] prop, which takes an
+ * attribute named like none of them.
+ */
+class ComponentProps(val names: Set<String>, val rest: RestProp?)
 
 /**
- * Every component of a build by qualified name, with what a parent needs when it has a rest prop and null otherwise, so that a parent resolves a name to
- * the component Kotlin calls.
+ * Every component of a build by qualified name, with its props and null when it has none, so that a parent resolves a name to the component Kotlin calls.
  */
 fun componentIndex(sources: Iterable<LitheSource>): Map<String, ComponentProps?> = sources.associate { source ->
-	/** Only a file that may declare a rest prop is parsed here, its errors are reported when it compiles. */
-	val props = if ("*prop" in source.content) source.tree.props else emptyList()
-	val rest = props.firstOrNull { it.rest }?.let { restProp(it) }
-	qualified(source.packageName, source.componentName) to rest?.let { ComponentProps(props.mapTo(HashSet()) { it.name }, it) }
+	/** Only a file that may declare a prop is parsed here, its errors are reported when it compiles. */
+	val props = if (PROP.containsMatchIn(source.content)) source.tree.props else emptyList()
+	val info = if (props.isEmpty()) null else ComponentProps(props.mapTo(LinkedHashSet()) { it.name }, props.firstOrNull { it.rest }?.let { restProp(it) })
+	qualified(source.packageName, source.componentName) to info
 }
+
+private val PROP = Regex("\\bprop\\s+va[lr]\\b")
 
 internal fun qualified(packageName: String, name: String) = if (packageName.isEmpty()) name else "$packageName.$name"
 

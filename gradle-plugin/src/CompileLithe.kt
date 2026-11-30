@@ -2,8 +2,10 @@ package io.github.ayfri.lithe.gradle
 
 import io.github.ayfri.lithe.compiler.CompileOptions
 import io.github.ayfri.lithe.compiler.LitheSource
+import io.github.ayfri.lithe.compiler.StateDeclarations
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.componentIndex
+import io.github.ayfri.lithe.compiler.stateDeclarations
 import io.github.ayfri.lithe.compiler.isKobwebPage
 import io.github.ayfri.lithe.compiler.kobwebComposable
 import io.github.ayfri.lithe.compiler.kobwebPage
@@ -33,6 +35,11 @@ abstract class CompileLithe : DefaultTask() {
 	@get:PathSensitive(PathSensitivity.RELATIVE)
 	abstract val sources: ConfigurableFileCollection
 
+	/** The `.kt` files of the site, whose `by state` properties a binding writes. */
+	@get:InputFiles
+	@get:PathSensitive(PathSensitivity.RELATIVE)
+	abstract val kotlinSources: ConfigurableFileCollection
+
 	@get:Internal
 	abstract val root: DirectoryProperty
 
@@ -57,7 +64,15 @@ abstract class CompileLithe : DefaultTask() {
 	fun compile() {
 		val root = root.get().asFile
 		val files = sources.files.sorted().map { LitheSource("src/${it.relativeTo(root).invariantSeparatorsPath}", it.readText()) }
-		val options = CompileOptions(module = module.get(), components = componentIndex(files))
+		/**
+		 * No `const val` names: the stylesheet of a constant holds `${NAME}` for the Kotlin compiler to inline, which a site build reads back from the JVM
+		 * output, and this task writes the CSS as it is. A constant is then a value like any other.
+		 */
+		val options = CompileOptions(
+			module = module.get(),
+			states = kotlinSources.files.fold(StateDeclarations()) { found, file -> found + stateDeclarations(file.readText()) },
+			components = componentIndex(files),
+		)
 		val results = files.map { it to compile(it, options) }
 		val kobweb = kobweb.get()
 		val group = siteGroup.get()

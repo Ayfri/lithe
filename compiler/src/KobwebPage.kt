@@ -55,9 +55,9 @@ fun kobwebComposable(source: LitheSource): KobwebPage? {
 		|import org.jetbrains.compose.web.attributes.AttrsScope
 		|import org.w3c.dom.HTMLDivElement
 		|
-		|/** The component in a `div` of its own, which takes [attrs]. */
+		|/** The component in a `div` of its own, which takes [$KOBWEB_ATTRS]. */
 		|@Composable
-		|fun $name(attrs: (AttrsScope<HTMLDivElement>.() -> Unit)? = null) {
+		|fun $name($KOBWEB_ATTRS: (AttrsScope<HTMLDivElement>.() -> Unit)? = null) {
 		|	Lithe(attrs) { ${componentCall(source)} }
 		|}
 		|
@@ -65,13 +65,17 @@ fun kobwebComposable(source: LitheSource): KobwebPage? {
 	return KobwebPage("${source.componentName}.composable.kt", code)
 }
 
+/** The parameter of a [kobwebComposable], which a call that names a prop to tell the component from the composable avoids. */
+internal const val KOBWEB_ATTRS = "attrs"
+
 /**
  * The call of the component of [source] without props given, where a `Ui` is there and its [kobwebComposable] may be too. Kotlin finds the two ambiguous
  * when both use defaults, and a reference to a function that takes a context isn't possible, so the call names one of the props of the component, which
- * the composable doesn't have. A component without props uses no default, so Kotlin picks it.
+ * the composable doesn't have. A component without props uses no default, so Kotlin picks it. A tag of the markup does the same, see
+ * [ComponentNode.defaulted].
  */
 private fun componentCall(source: LitheSource): String {
-	val prop = source.tree.props.firstOrNull { it.name != "attrs" }
+	val prop = source.tree.props.firstOrNull { it.name != KOBWEB_ATTRS }
 	return "${identifier(source.componentName)}(${prop?.let { "${identifier(it.name)} = null" }.orEmpty()})"
 }
 

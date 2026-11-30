@@ -761,6 +761,19 @@ class EmitterTest {
 		assertFalse("addListener" in component.jvm)
 	}
 
+	/** A Kobweb site also has a composable `Counter` with defaults only, so a call that names nothing would be ambiguous. */
+	@Test
+	fun aTagThatGivesNoPropNamesOneWithItsDefault() {
+		val counter = LitheSource("src/ui/Counter.lithe", "<script kotlin>\nprop val attrs: String = \"\"\nprop val step: Int = 1\n</script>\n<p>{step}</p>")
+		val badge = LitheSource("src/ui/Badge.lithe", "<p>Badge</p>")
+		val options = CompileOptions(components = componentIndex(listOf(counter, badge)))
+		val parent = compile(LitheSource("src/App.lithe", "<script kotlin>\nimport ui.*\n</script>\n<Counter />\n<Badge />\n<Counter step={2} />"), options)
+		val js = parent.component!!.js
+		assertContains(js, "Counter(step = null)")
+		assertContains(js, "Badge()")
+		assertContains(js, "step = { 2 },")
+	}
+
 	@Test
 	fun aRestPropCanBeTheAttributesOfAnSvgElement() {
 		val mark = LitheSource(

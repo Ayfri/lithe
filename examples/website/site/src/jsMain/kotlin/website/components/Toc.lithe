@@ -1,0 +1,74 @@
+<script kotlin>
+	import js.array.asList
+	import js.array.iterator
+	import js.objects.unsafeJso
+	import web.dom.document
+	import web.intersection.IntersectionObserver
+
+	var headings by state(emptyList<Heading>())
+	var current by state("")
+
+	/** The headings of the page Kobweb wrote from the Markdown, and the one the reader is at, the topmost in the upper third of the window. */
+	mount {
+		val found = document.querySelectorAll(".prose h2[id], .prose h3[id]").asList()
+		headings = found.map { Heading("${it.id}", it.textContent.orEmpty(), it.tagName == "H3") }
+		val observer = IntersectionObserver({ entries, _ ->
+			for (entry in entries) if (entry.isIntersecting) {
+				current = "${entry.target.id}"
+				break
+			}
+		}, unsafeJso { rootMargin = "0px 0px -66% 0px" })
+		found.forEach(observer::observe)
+		onDispose { observer.disconnect() }
+	}
+</script>
+
+@if (headings.isNotEmpty()) {
+	<nav aria-labelledby="toc-title">
+		<p id="toc-title" class="title">On this page</p>
+		<ul>
+			@for (heading in headings, key = heading.id) {
+				<li class={"sub" on heading.nested}>
+					<a class={"current" on (heading.id == current)} href="#{heading.id}">{heading.text}</a>
+				</li>
+			}
+		</ul>
+	</nav>
+}
+
+<style>
+	.title {
+		margin: 0 0 0.7rem;
+		font: 600 0.72rem/1 var(--mono);
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--ink-muted);
+	}
+
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		margin: 0.15rem 0;
+	}
+
+	.sub {
+		padding-left: 0.8rem;
+	}
+
+	a {
+		display: block;
+		padding: 0.15rem 0;
+		color: var(--ink-muted);
+		text-decoration: none;
+		line-height: 1.35;
+	}
+
+	a:hover,
+	.current {
+		color: var(--accent);
+	}
+</style>

@@ -1,0 +1,73 @@
+<script kotlin>
+	import website.components.DemoCard
+	import website.demos.Boundary
+	import website.demos.Counter
+	import website.demos.PageValues
+	import website.demos.Shuffle
+	import website.demos.Stopwatch
+	import website.demos.Swatch
+	import website.demos.Temperature
+	import website.demos.Tips
+	import website.demos.Todos
+</script>
+
+<head>
+	<title>Examples - Lithe</title>
+	<meta name="description" content="Live Lithe components next to their source: state, bindings, keyed lists, effects, loading data, error boundaries and styles.">
+</head>
+
+<section class="page">
+	<header>
+		<p class="eyebrow">Examples</p>
+		<h1>Small components, running</h1>
+		<p>Each one is a <code>.lithe</code> file of this site, shown as it is. Open its source, or paste it into the <a href="/playground">playground</a> to see what it compiles to.</p>
+	</header>
+
+	<div class="grid">
+		<DemoCard title="Counter" source="Counter" about="A prop with a default, a state, a value derived from it and a block that shows past ten clicks."
+			topics={listOf("Props" to "/docs/components/files#props", "State" to "/docs/components/state#state", "@if" to "/docs/components/control-flow#if-and-else")}>
+			<Counter />
+		</DemoCard>
+		<DemoCard title="Temperature" source="Temperature" about="Two inputs and a slider bound to one state, one of them converting what is typed."
+			topics={listOf("Bindings" to "/docs/components/bindings", "Events" to "/docs/components/events#events")}>
+			<Temperature />
+		</DemoCard>
+		<DemoCard title="Tasks" source="Todos" about="A keyed list with an empty state, a checkbox bound to the state of each task and a filter bound to a radio group."
+			topics={listOf("@for" to "/docs/components/control-flow#lists", "Bindings" to "/docs/components/bindings")}>
+			<Todos />
+		</DemoCard>
+		<DemoCard title="Stopwatch" source="Stopwatch" about="An effect that starts an interval while the watch runs, and cleans it up when it stops or leaves."
+			topics={listOf("Effects" to "/docs/components/state#effects", "untracked" to "/docs/components/state#effects")}>
+			<Stopwatch />
+		</DemoCard>
+		<DemoCard title="Moving rows" source="Shuffle" about="Rows that move keep their nodes: type in a field while the list shuffles, the text and the focus stay."
+			topics={listOf("Keys" to "/docs/components/control-flow#lists")}>
+			<Shuffle />
+		</DemoCard>
+		<DemoCard title="Loading data" source="Tips" about="An @await on an API route of this site, which the export of the page holds already, and asks again for each click."
+			topics={listOf("@await" to "/docs/components/async#loading-values", "apiData" to "/docs/sites/kobweb#data-of-api-routes")}>
+			<Tips />
+		</DemoCard>
+		<DemoCard title="Error boundary" source="Boundary" about="A gauge that throws past 100: the boundary shows its fallback in its place, and retries on demand."
+			topics={listOf("@try" to "/docs/components/async#error-boundaries")}>
+			<Boundary />
+		</DemoCard>
+		<DemoCard title="Styles from Kotlin" source="Swatch" about="Kotlin values in the style block, which become CSS custom properties the runtime updates."
+			topics={listOf("Styles" to "/docs/components/styles#kotlin-values-in-css")}>
+			<Swatch />
+		</DemoCard>
+		<DemoCard title="Page values" source="PageValues" about="The size and the scroll of the window as values that follow the page, and a listener of the window."
+			topics={listOf("Page values" to "/docs/components/events#window-document-and-body")}>
+			<PageValues />
+		</DemoCard>
+	</div>
+</section>
+
+<style>
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 31rem), 1fr));
+		gap: 3.5rem 3rem;
+		margin-top: 3rem;
+	}
+</style>

@@ -1,0 +1,40 @@
+<script kotlin>
+	var hue by state(30.0)
+	var corner by state(14.0)
+</script>
+
+<div class="demo swatch">
+	<div class="sample">oklch(0.7 0.17 {hue})</div>
+	<label>Hue <input type="range" min="0" max="360" valueAsNumber={::hue}></label>
+	<label>Corners <input type="range" min="0" max="48" valueAsNumber={::corner}></label>
+</div>
+
+<style>
+	.swatch {
+		display: grid;
+		gap: 0.7rem;
+	}
+
+	.sample {
+		display: grid;
+		place-items: center;
+		height: 6.5rem;
+		background: oklch(0.7 0.17 $hue);
+		border-radius: ${corner}px;
+		color: #fff;
+		font: 600 0.95rem var(--mono);
+		text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+	}
+
+	label {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		font-size: 0.9rem;
+	}
+
+	input {
+		flex: 1;
+		accent-color: oklch(0.7 0.17 $hue);
+	}
+</style>

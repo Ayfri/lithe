@@ -78,6 +78,11 @@ data class ComponentNode(
 	val fills: List<Fill>,
 	override val span: Span,
 	val rest: RestArguments? = null,
+	/**
+	 * A prop of the component that a tag giving none names with its default, `Counter(step = null)`: a Kobweb site also has a composable `Counter` whose
+	 * parameters all have defaults, and Kotlin finds a call that names nothing ambiguous between the two.
+	 */
+	val defaulted: String? = null,
 ) : Node
 
 /** The attributes and listeners a parent gives to the [prop] of a component. */

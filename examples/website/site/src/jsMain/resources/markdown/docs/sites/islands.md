@@ -1,0 +1,77 @@
+# Static pages and islands
+
+The build decides what the browser runs, from what each component asks of it. There is no setting: the output is always the smallest one.
+
+{{{ .components.docs.Islands }}}
+
+## What needs the browser
+
+A component needs the browser when it:
+
+- listens to an event, binds a value, takes a reference with `@ref` or `@mount`, or calls `mount` or `effect`;
+- waits for a value with `@await`, or keeps a statement that uses a browser API, a [page value](/docs/components/events#page-values) included;
+- reads a state that a `.kt` file declares at its top level or in an `object`, or calls a top-level function of a `.kt` file that does, directly or through
+  others;
+- renders a name that isn't a `.lithe` component of the build, a Kotlin function that can hold any state;
+- gives content, a function or attributes for a rest prop to a component that needs the browser, since those can't be written in the page as data.
+
+Everything else only computes its markup from its props, so its output at build time says all it will ever show: a `state` nothing writes, a loop, an `if`,
+a call, a member or a string template are fine there.
+
+## What the page gets
+
+What happens to the page depends on `App`:
+
+| `App` | The build writes |
+|-------|------------------|
+| Needs the browser, or renders a component that does and is one of those above | `app.mjs`, which [hydrates the whole page](/docs/sites/hydration). |
+| Needs the browser nowhere below it | No `app.mjs`: no script, and the browser code isn't compiled, which skips the release link, most of the build time. The build log says when it happens. |
+| Doesn't, but renders components that do | `app.mjs` with the code of those islands only: `App` and everything above them is never hydrated. |
+
+An island is the outermost component of its tree that needs the browser. A component inside an island is part of it.
+
+## Props of an island
+
+The page holds an island between two comments, with the props its parent gave, so every prop of an island crosses from the build to the browser as JSON:
+
+```html
+<!--lithe:ui.Counter {"id":"a","start":2}-->...<!--/lithe-->
+```
+
+- A `String`, a number, a `Boolean` and a `List` of those are read as they are, which costs nothing in the client.
+- Any other type goes through [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization): a class or an enum marked `@Serializable`, and lists,
+  sets, maps and nullables of those and of the primitives. The module that declares the class enables the plugin, with `$kotlin.serialization.json` among
+  its dependencies:
+
+  ```yaml
+  dependencies:
+    - $kotlin.serialization.json
+
+  settings:
+    kotlin:
+      serialization: enabled
+  ```
+
+  The server writes the JSON with the library, and the client reads it with the serializers of the plugin and a decoder of Lithe, without the JSON of the
+  library. That adds about 43 KB to the client of a page (78 KB measured on `examples/features/islands`, 35 KB with plain props only), so plain props are
+  the cheap way. A generic class goes through `serializer<T>()`, which looks the serializer up when the page runs and adds about 75 KB more. A sealed or
+  open class isn't read, and a `Long` above 2^53 loses its low digits, since the page parses the JSON into JavaScript numbers.
+- Markup without parameters (`@Markup () -> Unit`, the children included) stays HTML of the page: the server writes it where the island renders it, or in a
+  `<template>` after the island when it doesn't, and the browser takes it from there, so the code of the parent never reaches the client. It never changes,
+  since the parent doesn't run in the browser. When the markup renders an island itself, the component that gives it needs the browser, since islands
+  don't nest.
+- A function, markup with parameters or a rest prop can't cross. A component that gives one to an island needs the browser itself, and the island is that
+  component then. When one reaches the build anyway (a function in a variable, not a lambda), the render fails and names the prop.
+
+## Sharing state
+
+A state that an island changes isn't seen by a component rendered at build time, since that one never runs again. Two islands share state through a
+variable of a `.kt` file, which both read.
+
+## Limits
+
+- Telling that a component follows a state through a method isn't possible, because the compiler doesn't know the type of a value: a component reads a state
+  of a `.kt` file by naming it or by calling a top-level function that reads it, directly or through others. A method of a class that reads one isn't seen,
+  so a component that only calls it stays rendered at build time.
+- Giving an island a function or content with parameters from a component rendered at build time isn't possible, because they can't be written in the page.
+  The component that gives them needs the browser itself.

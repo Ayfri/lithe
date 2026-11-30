@@ -1,0 +1,58 @@
+<script kotlin>
+	import js.array.asList
+	import web.dom.document
+
+	var query by state("")
+	var shown by state(-1)
+
+	/** Hides the rows of the page's tables that don't hold the text, and the sections left without one. */
+	effect {
+		val text = query.trim().lowercase()
+		var count = 0
+		for (row in document.querySelectorAll(".prose tbody tr").asList()) {
+			val match = text.isEmpty() || row.textContent.orEmpty().lowercase().contains(text)
+			row.toggleAttribute("hidden", !match)
+			if (match) count++
+		}
+		for (table in document.querySelectorAll(".prose table").asList()) {
+			table.toggleAttribute("hidden", text.isNotEmpty() && table.querySelector("tbody tr:not([hidden])") == null)
+		}
+		shown = if (text.isEmpty()) -1 else count
+	}
+</script>
+
+<div class="filter" role="search">
+	<input type="search" placeholder="Filter the messages, like 'binding' or '@await'" aria-label="Filter the messages of this page" value={::query}>
+	@if (shown >= 0) {
+		<span>{shown} {if (shown == 1) "message" else "messages"}</span>
+	}
+</div>
+
+<style>
+	.filter {
+		position: sticky;
+		top: 4.6rem;
+		z-index: 5;
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		margin: 1.4rem 0;
+		padding: 0.6rem;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
+		background: var(--paper-raised);
+	}
+
+	input {
+		flex: 1;
+		padding: 0.5rem 0.8rem;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background: var(--paper);
+	}
+
+	span {
+		font: 0.85rem var(--mono);
+		color: var(--ink-muted);
+	}
+</style>
