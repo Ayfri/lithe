@@ -51,7 +51,9 @@ import kotlin.io.path.extension
 import kotlin.io.path.name
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -429,6 +431,27 @@ class LanguageServerTest {
 		val index = index(file, project)
 		val found = listOf("isBlank", "first", "title", "size", "clientX").map { hover(index, project, source.indexOf(it) + 1, web)?.markdown }
 		assertEquals(listOf("String.isBlank", "List.first", "Document.title", "null.size", "PointerEvent.clientX"), found)
+	}
+
+	/** Without a JetBrains IDE, the standard library a build downloaded documents and completes the members of a value whose type the file tells. */
+	@Test
+	fun theMembersOfAValueOfAKnownTypeAreDescribedAndCompletedWithoutAnIde() {
+		val jar = StandardLibrary.downloaded()
+		assumeTrue(jar != null, "no build downloaded the sources of the standard library")
+		val web = LibraryDocumentation(jar!!)
+		val source = "<script kotlin>\n\tprop val unString: String\n</script>\n\n<p>{unString.lowercase()}</p>\n<p>{unString.}</p>\n"
+		val file = EditorFile("App", LitheSource("src/App.lithe", source))
+		val project = Project(listOf(Component(file)))
+		val index = index(file, project)
+		assertContains(hover(index, project, source.indexOf("lowercase") + 2, web)!!.markdown, "fun String.lowercase(): String")
+		val completed = complete(index, project, source.indexOf("unString.}") + "unString.".length, web).map { it.label }
+		for (name in listOf("lowercase", "length", "isBlank", "let")) assertTrue(name in completed, "$name in $completed")
+		assertTrue("toLowerCase" !in completed, "deprecated")
+		/** A value whose type the file doesn't tell gets no list, rather than a wrong one. */
+		val unknown = "<script kotlin>\n\tval value = load()\n</script>\n\n<p>{value.}</p>\n"
+		val other = EditorFile("Other", LitheSource("src/Other.lithe", unknown))
+		val otherProject = Project(listOf(Component(other)))
+		assertEquals(emptyList(), complete(index(other, otherProject), otherProject, unknown.indexOf("value.}") + "value.".length, web))
 	}
 
 	/** The functions of the runtime document themselves, whatever the IDE has: a name the build declares is its own, and an import tells the others. */
