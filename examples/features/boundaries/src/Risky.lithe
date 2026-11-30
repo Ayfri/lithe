@@ -1,0 +1,11 @@
+<script kotlin>
+	prop val broken: Boolean
+
+	/** Throws while the page updates, when `broken` turns true, and while it builds when it starts true. */
+	val label by derived {
+		check(!broken) { "boom" }
+		"ok"
+	}
+</script>
+
+<p id="risky">{label}</p>

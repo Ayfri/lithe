@@ -1,0 +1,25 @@
+<script kotlin>
+	var broken by state(false)
+	var tries by state(0)
+</script>
+
+<button id="break" type="button" @click={broken = true}>Break</button>
+<button id="fix" type="button" @click={broken = false}>Fix</button>
+
+@try {
+	<Risky {broken} />
+} @catch { error, retry ->
+	<p id="error">Failed: {error.message}</p>
+	<button id="retry" type="button" @click={
+		tries++
+		retry()
+	}>Retry {tries}</button>
+}
+
+@try {
+	<Boom />
+} @catch { error ->
+	<p id="static">Caught: {error.message}</p>
+}
+
+<p id="after">after</p>

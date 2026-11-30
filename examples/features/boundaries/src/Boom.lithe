@@ -1,0 +1,6 @@
+<script kotlin>
+	/** Throws every time the component runs, on the server and in the browser. */
+	val never: String = error("always")
+</script>
+
+<p id="never">{never}</p>
