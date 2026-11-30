@@ -62,15 +62,17 @@ internal fun serializerCode(type: String): String {
 
 /**
  * The generated files of an island. A prop is written with the serializer of its type, which a `@Serializable` class of the app needs the serialization
- * plugin for. A function, content or the rest prop can't be written, a parent that gives one is an error.
+ * plugin for. Markup without parameters is HTML of the page, which the browser takes from there. A function, markup with parameters or the rest prop
+ * can't be written, a parent that gives one is an error.
  */
 internal fun islandCode(source: LitheSource, file: LitheFile, browser: BrowserCode): IslandCode {
 	val function = islandFunction(source.componentName)
 	val header = buildString {
 		if (source.packageName.isNotEmpty()) append("package ").append(source.packageName.split('.').joinToString(".", transform = ::identifier)).append("\n\n")
 	}
+	val slots = file.props.filter(::isSlotProp)
 	val supported = file.props.filter { !it.rest && !isComposableType(it.type.code) && "->" !in it.type.code }
-	val unsupported = file.props - supported.toSet()
+	val unsupported = file.props - supported.toSet() - slots.toSet()
 
 	val serverImports = listOf("io.github.ayfri.lithe.IslandProps", "kotlinx.serialization.serializer").map { "import $it" } +
 		file.imports.filterNot { it in browser.browserImports }.map { it.code.code }
@@ -79,6 +81,7 @@ internal fun islandCode(source: LitheSource, file: LitheFile, browser: BrowserCo
 		for (line in serverImports) append(line).append('\n')
 		append("\nfun $function(props: IslandProps) {\n")
 		for (prop in supported) append("\tprops.prop(${literal(prop.name)}, serializer<${prop.type.code.trim()}>())\n")
+		for (prop in slots) append("\tprops.slot(${literal(prop.name)})\n")
 		for (prop in unsupported) append("\tprops.unsupported(${literal(prop.name)})\n")
 		append("}\n")
 	}
@@ -103,6 +106,9 @@ internal fun islandCode(source: LitheSource, file: LitheFile, browser: BrowserCo
 				else -> "props.${if (required.isEmpty()) "prop" else "required"}(${literal(prop.name)}, ${serializerCode(type)})"
 			}
 			"${identifier(prop.name)} = $read"
+		} + slots.map { prop ->
+			val required = if (prop.default == null) "Required" else ""
+			"${identifier(prop.name)} = props.slot$required(${literal(prop.name)})"
 		}
 		append(arguments.joinToString(",\n\t\t", if (arguments.isEmpty()) "" else "\n\t\t", if (arguments.isEmpty()) "" else "\n\t"))
 		append(")\n}\n")

@@ -62,6 +62,42 @@ class IslandTest {
 		assertEquals("<!--lithe:Counter {\"start\":1}--><button>count</button><!--/lithe-->", page.body)
 	}
 
+	context(_: Ui)
+	private fun card(open: Boolean, children: () -> () -> Unit, footer: (() -> (() -> Unit)?)? = null) {
+		Island("Card", mapOf("children" to children, "footer" to footer)) {
+			val children: () -> Unit by IslandSlot("children", children)
+			val footer: (() -> Unit)? by prop(IslandSlot("footer", footer), lazy { null })
+			Element("section") { if (open) children() }
+			footer?.invoke()
+		}
+	}
+
+	private val cards: Map<String, (IslandProps) -> Unit> = mapOf("Card" to { props -> props.slot("children"); props.slot("footer") })
+
+	@Test
+	fun theMarkupAnIslandIsGivenIsMarkedWhereItRendersIt() {
+		val page = renderPage(cards) { card(open = true, children = { { Element("p") { Text("body") } } }) }
+		assertEquals("<!--lithe:Card {\"children\":1}--><section><!--lithe-slot--><p>body</p><!--/lithe-slot--></section><!--/lithe-->", page.body)
+	}
+
+	@Test
+	fun markupTheIslandDoesntRenderGoesInATemplateAfterIt() {
+		val page = renderPage(cards) { card(open = false, children = { { Text("hidden") } }, footer = { { Text("end") } }) }
+		assertEquals(
+			"<!--lithe:Card {\"children\":1,\"footer\":1}--><section></section><!--lithe-slot-->end<!--/lithe-slot--><!--/lithe-->" +
+				"<template lithe-slot=\"children\">hidden</template>",
+			page.body,
+		)
+	}
+
+	@Test
+	fun markupIsLeftAsItIsOutsideAnIsland() {
+		assertEquals("<section><p>body</p></section>", renderPage { card(open = true, children = { { Element("p") { Text("body") } } }) }.body)
+		/** A component inside an island is hydrated with it, so the markup it is given isn't marked. */
+		val page = renderPage(cards + islands) { counter(); Island("Counter", mapOf()) { card(open = true, children = { { Text("x") } }) } }
+		assertEquals("<!--lithe:Counter {}--><button>count</button><!--/lithe--><!--lithe:Counter {}--><section>x</section><!--/lithe-->", page.body)
+	}
+
 	@Test
 	fun aFunctionCantBeGivenToTheBrowser() {
 		val error = assertFailsWith<IllegalStateException> { renderPage(islands) { counter(onSave = { { } }) } }

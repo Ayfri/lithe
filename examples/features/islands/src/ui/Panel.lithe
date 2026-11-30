@@ -1,0 +1,16 @@
+<script kotlin>
+	prop val title: String
+	prop val children: @Markup () -> Unit
+	prop val footer: @Markup () -> Unit
+
+	var open by state(true)
+</script>
+
+<section id="panel">
+	<button type="button" @click={open = !open}>{title}</button>
+	@if (open) {
+		<div class="body">@children()</div>
+	} @else {
+		<p class="footer">@footer()</p>
+	}
+</section>

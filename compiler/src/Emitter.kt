@@ -106,7 +106,10 @@ internal class Emitter(
 		}
 	}
 
-	/** A component that can be an island marks its content for a server render, with the accessors its function takes: only a page with islands reads them. */
+	/**
+	 * A component that can be an island marks its content for a server render, with the accessors its function takes: only a page with islands reads them.
+	 * Its markup without parameters is marked too, see [declareProps], so the browser finds its HTML in the page.
+	 */
 	private fun framed() {
 		if (platform != Platform.Jvm || island == null) return body()
 		val props = file.props.joinToString { "${literal(it.name)} to ${identifier(it.name)}" }
@@ -136,13 +139,17 @@ internal class Emitter(
 	/** A composable type is `Any?` in static rendering, which never composes and may not know what the type names. */
 	private fun platformType(type: String) = if (platform == Platform.Jvm && isComposableType(type)) "Any?" else markupType(type)
 
-	/** Delegates every prop to its accessor, so the script and the markup read it like a variable. */
+	/**
+	 * Delegates every prop to its accessor, so the script and the markup read it like a variable. In the frame of an island, see [framed], markup without
+	 * parameters goes through `IslandSlot`.
+	 */
 	private fun declareProps() {
 		for (prop in file.props) writer.from(prop.span.start) {
 			val name = identifier(prop.name)
 			val type = propType(prop)
 			val default = if (prop.rest) "${use("Attributes")}()" else prop.default?.let { defaultValue(prop, it) }
-			val accessor = default?.let { if (platform == Platform.Jvm) "${use("prop")}($name, lazy { $it })" else "${use("prop")}($name) { $it }" } ?: name
+			val given = if (platform == Platform.Jvm && island != null && isSlotProp(prop)) "${use("IslandSlot")}(${literal(prop.name)}, $name)" else name
+			val accessor = default?.let { if (platform == Platform.Jvm) "${use("prop")}($given, lazy { $it })" else "${use("prop")}($given) { $it }" } ?: given
 			use("getValue")
 			if (prop.mutable) writer.line("var $name: $type by ${use("bindable")}($accessor, ${changeCallback(prop.name)})")
 			else writer.line("val $name: $type by $accessor")

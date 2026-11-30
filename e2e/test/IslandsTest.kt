@@ -32,8 +32,20 @@ class IslandsTest : ExampleTest("examples/features/islands") {
 	}
 
 	@Test
+	fun markupThePageGivesAnIslandStaysHtmlOfThePage() = page {
+		assertEquals("Markup of the page, 2 reviews ★★★", text("#panel .static"))
+		click("#panel button")
+		/** The island didn't render the footer on the server, the page holds it in a template. */
+		assertEquals("Footer of the page", text("#panel .footer"))
+		click("#panel button")
+		assertEquals("Markup of the page, 2 reviews ★★★", text("#panel .static"))
+	}
+
+	@Test
 	fun theClientHoldsTheCodeOfTheIslandsOnly() = page {
 		val client = Site.of("examples/features/islands").dist.resolve("app.mjs").readText()
-		for (text in listOf("Never hydrated", "Static footer", "This page is written once")) assertFalse(text in client, "`$text` is never hydrated")
+		for (text in listOf("Never hydrated", "Static footer", "This page is written once", "Markup of the page", "Footer of the page")) {
+			assertFalse(text in client, "`$text` is never hydrated")
+		}
 	}
 }

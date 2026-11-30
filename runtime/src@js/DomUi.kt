@@ -19,6 +19,12 @@ private external fun reportError(error: Throwable)
 /** The native method: the `String` functions of the Kotlin library, `startsWith` and `substring` included, add 2 KB to the minified client of `markup`. */
 internal fun String.jsStartsWith(prefix: String, position: Int): Boolean = asDynamic().startsWith(prefix, position).unsafeCast<Boolean>()
 
+/**
+ * The comment the server writes before the markup an island is given, `/lithe-slot` after it. Not in the companion of [DomUi], where Kotlin/JS keeps
+ * every constant as a field of the object, so every client would hold it.
+ */
+private const val SLOT = "lithe-slot"
+
 /** The nodes from [first] to [last] included, set by [DomUi.range]. */
 internal open class NodeRange {
 	lateinit var first: Node
@@ -326,6 +332,33 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 		} while (depth > 0)
 		next = node
 		return nodes
+	}
+
+	/**
+	 * Markup a server parent gave an island. While hydrating, the nodes between the comments the server wrote around it stay as they are, and a copy of them
+	 * is kept. After, a copy of those, or of the `<template>` the server wrote when the island didn't render it, is inserted. The parent doesn't run in the
+	 * browser, so it never changes.
+	 */
+	fun slot(slot: IslandSlot) {
+		val start = next
+		if (hydrating && start is DomComment && start.data == SLOT) {
+			var end = start.nextSibling
+			while (end != null && !(end is DomComment && end.data == "/$SLOT")) end = end.nextSibling
+			check(end != null) { "The markup given to an island has no end mark." }
+			if (slot.nodes == null) {
+				val copy = document.createDocumentFragment()
+				var node = start.nextSibling
+				while (node != end) {
+					copy.appendChild(node!!.cloneNode(true))
+					node = node.nextSibling
+				}
+				slot.nodes = copy
+			}
+			/** The comments stay like the ones of the island: hydration changes nothing of what the server wrote. */
+			next = end.nextSibling
+			return
+		}
+		slot.nodes?.let { insert(it.cloneNode(true)) }
 	}
 
 	/** Removes what hydration did not claim, up to the end of an island, then stops adopting. */
