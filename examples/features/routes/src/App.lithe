@@ -1,0 +1,33 @@
+<script kotlin>
+	import io.github.ayfri.lithe.dom.navigate
+	import io.github.ayfri.lithe.dom.navigationState
+	import io.github.ayfri.lithe.matchRoute
+	import web.window.window
+
+	var path by window.route()
+	var restored by state(0)
+
+	/** The state a move was given comes back with its entry. */
+	effect {
+		if (path == "/state") restored = navigationState<dynamic>()?.count
+	}
+</script>
+
+<nav>
+	<a id="home" href="/">Home</a>
+	<a id="post" href="/blog/hello%20you">Post</a>
+	<button id="write" type="button" @click={path = "/blog/written"}>Write</button>
+	<button id="state" type="button" @click={navigate("/state", state = js("({count: 2})"))}>State</button>
+</nav>
+<p id="path">{path}</p>
+@if (val post = matchRoute("/blog/:slug", path)) {
+	<h1 id="page">Post {post["slug"]}</h1>
+} @else if (val rest = matchRoute("/docs/*", path)) {
+	<h1 id="page">Docs {rest["*"]}</h1>
+} @else if (matchRoute("/state", path) != null) {
+	<h1 id="page">State {restored}</h1>
+} @else if (matchRoute("/", path) != null) {
+	<h1 id="page">Home</h1>
+} @else {
+	<h1 id="page">Not found</h1>
+}
