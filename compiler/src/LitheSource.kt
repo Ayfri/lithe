@@ -27,6 +27,9 @@ data class LitheSource(val path: String, val text: String) {
 
 	internal val outline by lazy { readOutline(this) }
 
+	/** The `<page />` of the file, which only the pages of a Kobweb site read. */
+	val page: PageOptions? get() = tree.page
+
 	/** Line and column of [offset], 1-based, columns counted in UTF-16 units (a tab is one column). */
 	fun position(offset: Int): Position {
 		val line = lineStarts.binarySearch(offset).let { if (it >= 0) it else -it - 2 }

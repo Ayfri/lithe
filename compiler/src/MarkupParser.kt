@@ -17,12 +17,13 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 	private val openTags = ArrayList<String>()
 	private val styles = ArrayList<StyleBlock>()
 	private var script: ScriptParser.Script? = null
+	private var page: PageOptions? = null
 	private var nesting = 0
 	private var aborted = false
 
 	fun parse(): LitheFile {
 		val nodes = content(closesOnBrace = false)
-		return LitheFile(script?.imports.orEmpty(), script?.props.orEmpty(), script?.chunks.orEmpty(), nodes, styles)
+		return LitheFile(script?.imports.orEmpty(), script?.props.orEmpty(), script?.chunks.orEmpty(), nodes, styles, page)
 	}
 
 	private fun abort() {
@@ -135,6 +136,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		val name = text.substring(nameStart, pos)
 		if (peek() == ':') error(Span(start, pos + 1), "`$name:` isn't a valid tag name")
 		if (name == "head") return headElement(start)
+		if (name == "page") return pageElement(start)
 		val component = name[0].isUpperCase()
 		if (if (component) '-' in name else '_' in name) error(Span(start, pos), "`$name` isn't a valid tag name")
 		val head = head()
@@ -186,6 +188,36 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		head.attributes.firstOrNull()?.let { error(it.span, "`<head>` takes no attribute") }
 		val children = if (head.selfClosing) emptyList() else children("head", start, null)
 		return HeadNode(children, Span(start, pos))
+	}
+
+	/** `<page prerender={false} route="..." layout="..." />` at the top level, after `<page`. Kobweb reads the options while it builds, so they are written values. */
+	private fun pageElement(start: Int): Node? {
+		val head = head()
+		if (!head.selfClosing) {
+			children("page", start, null)
+			error(Span(start, pos), "`<page>` holds nothing, write `<page ... />`")
+		}
+		val span = Span(start, pos)
+		when {
+			nesting > 0 -> error(span, "`<page>` goes at the top level of the file")
+			page != null -> error(span, "only one `<page>` is allowed")
+		}
+		var prerender: Boolean? = null
+		var route: String? = null
+		var layout: String? = null
+		for (attribute in head.attributes) {
+			val value = (attribute as? StaticAttr)?.value
+			val code = (attribute as? ExprAttr)?.expr?.code
+			when {
+				attribute.name == "prerender" && attribute is StaticAttr && value == null -> prerender = true
+				attribute.name == "prerender" && (code == "true" || code == "false") -> prerender = code == "true"
+				attribute.name == "route" && value != null -> route = value
+				attribute.name == "layout" && value != null -> layout = value
+				else -> error(attribute.span, "`<page>` takes `prerender={false}`, `route=\"...\"` and `layout=\"...\"`, as written values")
+			}
+		}
+		if (nesting == 0 && page == null) page = PageOptions(prerender, route, layout, span)
+		return null
 	}
 
 	private fun scriptBlock(attributes: List<Attribute>, content: Span, span: Span) {

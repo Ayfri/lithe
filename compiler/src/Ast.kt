@@ -22,7 +22,14 @@ data class LitheFile(
 	val script: List<Kotlin>,
 	val markup: List<Node>,
 	val styles: List<StyleBlock>,
+	val page: PageOptions? = null,
 )
+
+/**
+ * The `<page />` of a file that is a page of a Kobweb site, see [kobwebPage]: whether `kobweb export` writes its content ([prerender], null when the
+ * file doesn't say), the [route] Kobweb gives it instead of the one of its file, and its [layout].
+ */
+data class PageOptions(val prerender: Boolean?, val route: String?, val layout: String?, val span: Span)
 
 /** An `import` of the script, [path] being what it imports, without its alias: `ui.Button`, `ui.*`. */
 data class Import(val code: Kotlin, val path: String, val simpleName: String)
