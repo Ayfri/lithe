@@ -76,8 +76,11 @@
 	val page by derived { script?.let { previewDocument(it, built?.second?.css) + "\n<!-- run $runs -->" } }
 	val download by derived { "data:text/plain;charset=utf-8," + percentEncode(source) }
 
+	/** The playground waits for a server to compile on: its controls are disabled until then, and nothing builds. */
+	val soon = true
+
 	fun run() {
-		if (building) return
+		if (soon || building) return
 		val text = source
 		building = true
 		buildFailure = null
@@ -248,10 +251,14 @@
 </head>
 
 <section>
+	<fieldset class="lock" disabled={soon}>
 	<div class={"ide", "focus" on focus, "dragging" on dragging} style={"--split" to "${split * 100}%"}>
 		<header class="titlebar">
 			<div class="group">
 				<h1>Playground</h1>
+				@if (soon) {
+					<span class="soon">Soon</span>
+				}
 				<span class="slash" aria-hidden="true">/</span>
 				<select class="file" aria-label="Example to start from" @change={choose(it.target.value)}>
 					@if (preset.isEmpty()) {
@@ -279,7 +286,7 @@
 					title={if (live) "Live: the file builds once you stop typing" else "Manual: only Run builds"}>Live</button>
 				<span class="separator" aria-hidden="true"></span>
 				<button type="button" class="tool" title="Copy a link to this file" @click={share()}><Icon name="share-2" /> {if (shared) "Link copied" else "Share"}</button>
-				<a class="tool" href={download} download="App.lithe" title="Download the file"><Icon name="download" /> Download</a>
+				<a class="tool" href={download} download="App.lithe" title="Download the file" tabindex={if (soon) "-1" else "0"} inert={soon}><Icon name="download" /> Download</a>
 				<button type="button" class={"tool", "on" on focus} aria-pressed={focus} title={if (focus) "Leave focus mode (Escape)" else "Focus mode"}
 					@click={focus = !focus}><Icon name={if (focus) "minimize-2" else "maximize-2"} /> {if (focus) "Exit" else "Focus"}</button>
 				<button type="button" class="tool" popovertarget="about" title="How the playground runs"><Icon name="info" /> About</button>
@@ -406,6 +413,7 @@
 			<span class="right">{if (live) "Live" else "Manual"}</span>
 		</footer>
 	</div>
+	</fieldset>
 
 	<div id="about" class="about" popover>
 		<p>The file compiles on this site's server as you type. <strong>Run</strong> also builds it with Kotlin/JS and runs it in a sandboxed frame.</p>
@@ -528,6 +536,34 @@
 	.run:disabled {
 		opacity: 0.75;
 		cursor: progress;
+	}
+
+	/* A disabled fieldset disables the controls inside it, and `contents` leaves it without a box of its own. */
+	.lock {
+		display: contents;
+	}
+
+	.tool:disabled,
+	.tool[inert],
+	.file:disabled,
+	.collapse:disabled,
+	.tabs button:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	.lock:disabled .run {
+		cursor: not-allowed;
+	}
+
+	.soon {
+		padding: 0.1rem 0.5rem;
+		border: 1px solid var(--accent);
+		border-radius: 999px;
+		color: var(--accent);
+		font: 600 0.7rem var(--sans);
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
 	}
 
 	.run svg {
