@@ -20,7 +20,7 @@ class PluginFilesTest {
 	@Test
 	fun theServerStartsWithTheRuntimeOfTheIde() {
 		val command = LitheLspClientDescriptor(ProjectManager.getInstance().defaultProject).createCommandLine()
-		assertEquals(javaExecutable(), command.exePath)
+		assertEquals(ideJava().toString(), command.exePath)
 		assertEquals(listOf("-jar", pluginPath.resolve("server/lithe-lsp.jar").toString(), "--stdio"), command.parametersList.list)
 	}
 }

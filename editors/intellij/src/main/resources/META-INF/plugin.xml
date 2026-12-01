@@ -19,6 +19,7 @@
 		<additionalTextAttributes scheme="Darcula Contrast" file="colorSchemes/LitheDark.xml"/>
 		<internalFileTemplate name="Lithe Component"/>
 		<errorHandler implementation="io.github.ayfri.lithe.intellij.LitheErrorReportSubmitter"/>
+		<applicationConfigurable parentId="language" instance="io.github.ayfri.lithe.intellij.LitheConfigurable" id="io.github.ayfri.lithe.settings" displayName="Lithe"/>
 		<colorSettingsPage implementation="io.github.ayfri.lithe.intellij.LitheColorSettingsPage"/>
 		<textmate.bundleProvider implementation="io.github.ayfri.lithe.intellij.LitheTextMateBundleProvider"/>
 	</extensions>

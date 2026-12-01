@@ -5,7 +5,9 @@ import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspIntegrationProvider
+import com.intellij.platform.lsp.api.lsWidget.LspClientWidgetItem
 import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
 import java.net.URI
 import java.nio.file.Path
@@ -25,6 +27,9 @@ internal class LitheLspIntegrationProvider : LspIntegrationProvider {
 	override fun fileOpened(project: Project, file: VirtualFile, clientStarter: LspIntegrationProvider.LspClientStarter) {
 		if (file.extension == EXTENSION) clientStarter.ensureClientStarted(LitheLspClientDescriptor(project))
 	}
+
+	/** The item of the status bar links to the settings of the plugin. */
+	override fun createWidgetItem(client: LspClient, currentFile: VirtualFile?) = LspClientWidgetItem(client, currentFile, LitheFileType.icon, LitheConfigurable::class.java)
 }
 
 internal class LitheLspClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(project, "Lithe") {
@@ -33,10 +38,13 @@ internal class LitheLspClientDescriptor(project: Project) : ProjectWideLspClient
 	override fun getLanguageId(file: VirtualFile) = EXTENSION
 
 	/**
-	 * The server is a jar of Java 17 or newer, run by the runtime of the IDE, which is always newer, so no JDK has to be found. `ideHome` tells where the
-	 * documentation of HTML, CSS and the Kotlin library is, which the server reads from the installation of the IDE.
+	 * The server is a jar of Java 17 or newer, run by the runtime of the IDE unless the settings name a JDK: the runtime is always newer, so no JDK has to be
+	 * found. `ideHome` tells where the documentation of HTML, CSS and the Kotlin library is, which the server reads from the installation of the IDE.
 	 */
-	override fun createCommandLine() = GeneralCommandLine(javaExecutable(), "-jar", pluginPath.resolve("server/lithe-lsp.jar").toString(), "--stdio")
+	override fun createCommandLine(): GeneralCommandLine {
+		val settings = LitheSettings.getInstance()
+		return GeneralCommandLine(settings.java().toString(), "-jar", settings.serverJar().toString(), "--stdio")
+	}
 
 	/** `componentTokens`: the server gives a component in a tag its own token type, [LitheColors.COMPONENT], instead of the one of a function. */
 	override fun createInitializationOptions() = mapOf("ideHome" to PathManager.getHomePath(), "componentTokens" to true)
@@ -44,4 +52,7 @@ internal class LitheLspClientDescriptor(project: Project) : ProjectWideLspClient
 	override val lspCustomization = LitheCustomization()
 }
 
-internal fun javaExecutable(): String = Path(System.getProperty("java.home"), "bin", if (SystemInfo.isWindows) "java.exe" else "java").toString()
+internal fun javaFile() = if (SystemInfo.isWindows) "java.exe" else "java"
+
+/** The `java` of the runtime of the IDE. */
+internal fun ideJava(): Path = Path(System.getProperty("java.home"), "bin", javaFile())

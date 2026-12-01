@@ -87,7 +87,8 @@ cd editors/intellij
 Then pick `build/distributions/lithe-intellij-0.1.0.zip` in **Settings | Plugins | Install Plugin from Disk...**.
 
 The server runs on the runtime of the IDE, which is newer than Java 17, so no JDK has to be found, and it reads its documentation from the installation of the
-IDE. The grammar is the one of the VS Code extension. `*.lithe` must not be a pattern of the HTML file type (**Settings | Editor | File Types**), because
+IDE. **Settings | Languages & Frameworks | Lithe** names another JDK or another server jar, like `lithe.javaHome` and `lithe.server.jar` do in VS Code, and
+the language server item of the status bar links to it. The grammar is the one of the VS Code extension. `*.lithe` must not be a pattern of the HTML file type (**Settings | Editor | File Types**), because
 IntelliJ IDEA then reads a component as HTML and reports its components, `{...}` values and `@` blocks as errors.
 
 Without the plugin, an IDE with the language server API takes the server from **Settings | Languages & Frameworks | Language Servers** (see
