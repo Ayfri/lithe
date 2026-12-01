@@ -1,6 +1,6 @@
 # Bindings
 
-A property reference as a value binds both ways: the element shows the variable, and user input writes back to it.
+Give an attribute a property reference and it **binds both ways**: the element shows the variable, and what the user types writes back to it.
 
 {{{ .demos.Temperature }}}
 
@@ -53,7 +53,7 @@ These are bound on an element:
 - The server writes `checked` for the ones the state holds, and `selected` for the options of a `<select>` whose `value` the state holds. An option without
   a `value` attribute isn't matched. A select whose options change later keeps the pick of the browser until the state changes.
 - What the user typed or checked in a server rendered control before the page hydrated is written to the state instead of being replaced.
-- A binding owns the event that writes it back, so these pairs can't share an element:
+- A binding owns the event that writes it back, so these pairs **can't share an element**:
 
   | Bound attribute | Can't share the element with |
   |-----------------|------------------------------|
@@ -87,8 +87,8 @@ Only what the markup can follow is bound:
 
 The receiver is an `object`, or a prop, a loop variable, a `@val` or a script `val` declared with its type or built by calling the class, as `form` is.
 
-An element that gets any other reference as one of those attributes is a compile error. A component receives it as the value it is, so `sortBy={User::name}`
-passes the reference.
+An element that gets any other reference on one of those attributes is a compile error. A component receives it as the plain value it is, so
+`sortBy={User::name}` passes the reference.
 
 The build reads the `.kt` files of every module for their top-level `var` by `state` or `derived` and the ones of their classes and objects. In a Gradle
 project, the [plugin](/docs/sites/kobweb) reads the `.kt` files of `jsMain` and `commonMain`.

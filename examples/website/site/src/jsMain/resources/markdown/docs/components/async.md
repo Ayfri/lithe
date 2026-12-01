@@ -41,16 +41,16 @@ This one asks an API route of this site for its sections of the documentation, a
 
 ### When it runs again
 
-The expression runs again when something it read before its first suspension changes, here `round`: the `@pending` block takes the place of the content,
-or the content stays until the new value arrives when there is no `@pending`. The result of an older run that arrives late is ignored.
+The expression runs again when something it read before its first suspension changes, here `round`. The `@pending` block takes the place of the content,
+or the content stays until the new value arrives when there is no `@pending`. If an older run finishes late, its result is ignored.
 
 `Await` uses the coroutine support of the standard library, so the runtime needs no coroutine library.
 
 ### At build time
 
-During static rendering, the build waits for the value and writes the first block into the HTML, or the `@catch` block when it throws, so the data is in the
-page for crawlers. Without `@catch` the build fails. The expression runs on the JVM there, so it can't use a browser API: a loader that differs between the
-two platforms is declared once in `src@jvm` and once in `src@js`.
+During static rendering, the build waits for the value and writes the first block into the HTML (or the `@catch` block when it throws), so the data is in the
+page for crawlers. Without `@catch`, **the build fails**. The expression runs on the JVM there, so it can't use a browser API: a loader that differs between
+the two platforms is declared once in `src@jvm` and once in `src@js`.
 
 ### In the browser
 
@@ -76,7 +76,7 @@ content again, both optional:
 }
 ```
 
-The gauge below throws past 100. Drag the slider past it, then retry:
+The gauge below throws past 100. Drag the slider past it and break it on purpose, then retry:
 
 {{{ .demos.Boundary }}}
 

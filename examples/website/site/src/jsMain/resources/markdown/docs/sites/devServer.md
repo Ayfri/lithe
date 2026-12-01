@@ -1,6 +1,6 @@
 # Dev server
 
-The dev server serves an app while you edit it. It rebuilds the app when a file changes and tells every open tab to reload, to swap a stylesheet, or to show
+The dev server serves your app while you edit it. When a file changes, it rebuilds the app and tells every open tab to reload, swap a stylesheet, or show
 the build error. From the root of the repository:
 
 ```shell
@@ -43,8 +43,8 @@ as a selector that gives elements the scope class or a runtime value does. A sty
 ### Edits that compile nothing
 
 A development build reads the strings of the markup at runtime: the texts, the comments, the values of static attributes and of the quoted props of
-components, and the HTML of the parts that never change. An edit of those alone, like a word, a class or a static element added inside static markup,
-leaves the Kotlin as it was, so nothing compiles: the page reloads with the new strings. An edit that touches Kotlin, or that adds or removes something the
+components, and the HTML of the parts that never change. Edit only those (a word, a class, a static element added inside static markup) and the Kotlin
+stays as it was, so **nothing compiles**: the page just reloads with the new strings. An edit that touches Kotlin, or that adds or removes something the
 client builds on its own, like an expression, a block or a component, compiles as usual. [Performance](/docs/reference/performance#dev-server) has the time
 of each kind of edit.
 
@@ -62,7 +62,7 @@ it. Each entry has:
 - **VS Code**: opens the file at that line and column.
 - **Copy**: copies `file:line:column: message`, and **Copy all** every entry.
 
-A static render that doesn't end within 30 seconds fails the build, and the panel shows where the render is stuck.
+A static render that doesn't end within **30 seconds** fails the build, and the panel shows where the render is stuck.
 
 ## Limits
 

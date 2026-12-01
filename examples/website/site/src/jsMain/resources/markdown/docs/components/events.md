@@ -10,10 +10,10 @@
 <form @submit={it.preventDefault(); save()}>...</form>
 ```
 
-Events have no modifiers: `preventDefault()`, `stopPropagation()` and the like are called on the event object, so the handler shows everything it does.
+Events have no modifiers. You call `preventDefault()`, `stopPropagation()` and the like on the event object, so the handler shows everything it does.
 
-The event object is typed per event and element: `@click` gives a `PointerEvent`, `@input` on an `<input>` gives an `InputEvent` whose target is an
-`HTMLInputElement`, so `it.target.value` is a typed `String`. `currentTarget` has the type of the element on every element, `target` on `<input>`,
+The event object is typed per event and element: `@click` gives a `PointerEvent`, and `@input` on an `<input>` gives an `InputEvent` whose target is an
+`HTMLInputElement`, so `it.target.value` is a typed `String`. `currentTarget` has the type of the element on every element, and `target` too on `<input>`,
 `<textarea>` and `<select>`, which have no element children. The handler's result is ignored, so a handler can be any expression.
 
 ### Handlers by name
@@ -32,11 +32,11 @@ A handler calls what it names. `@click={save()}` calls a function that takes not
 	fun pick(event: PointerEvent) { x = event.clientX }
 </script>
 
-<button @click={close()}>Close</button>
+<button @click={close()}>Close (it's not a trap)</button>
 <canvas @click={::pick}></canvas>
 ```
 
-The compiler writes the call itself, so the page holds no function reference. A name alone, `@click={save}`, is an error, because it would read the function
+The compiler writes the call itself, so the page holds no function reference. A bare name, `@click={save}`, is an error, because it would read the function
 without calling it.
 
 ### Custom events
@@ -121,7 +121,7 @@ The script listens to the window, the document and any element with one function
 <button @click={scroll = 0.0}>Back to top, from {scroll} on a {width} px window</button>
 ```
 
-This component reads the size and the scroll of the window and the last key pressed. Scroll, resize the window or press a key:
+This component reads the size and the scroll of the window and the last key pressed. Go on, scroll, resize the window or mash a key:
 
 {{{ .demos.PageValues }}}
 

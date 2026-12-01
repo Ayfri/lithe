@@ -1,7 +1,18 @@
 settings:
   kotlin:
     version: 2.4.21
-  # The coordinates of the modules that enable their publication.
+  # The coordinates of the modules that enable their publication, and what Maven Central asks of every artifact: sources, signatures and the POM metadata.
+  # `kotlin publish mavenCentral` uploads and waits for the validation of the Central Portal, then stops: the release itself is confirmed in its web page.
   publishing:
     group: io.github.ayfri.lithe
-    version: 0.1.0-SNAPSHOT
+    version: 0.1.0
+    signArtifacts: true
+    publishSources: true
+    pom:
+      url: https://github.com/Ayfri/lithe
+      scm: https://github.com/Ayfri/lithe
+      developers:
+        - name: Ayfri
+      licenses:
+        - name: Apache-2.0
+          url: https://www.apache.org/licenses/LICENSE-2.0

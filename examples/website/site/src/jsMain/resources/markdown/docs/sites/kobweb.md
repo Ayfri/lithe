@@ -1,10 +1,10 @@
 # Kobweb
 
 A [Kobweb](https://github.com/varabyte/kobweb) site is a Gradle project on Compose HTML, and its `.lithe` files can be pages. This documentation site is one,
-on Kobweb 0.25.1, with a server for its API routes: every page you read is a `.lithe` file or a Markdown file of it.
+on Kobweb 0.25.1, with a server for its API routes: every page you're reading is a `.lithe` file or a Markdown file.
 
-Since the project is on Compose HTML, `Lithe { }`, `composeInto` and composable tags work in its pages. `examples/kobweb` is a smaller site, with the
-complete build files.
+Since the project is on Compose HTML, `Lithe { }`, `composeInto` and composable tags work in its pages. `examples/kobweb` is a smaller site with the
+complete build files, a good starting point to copy.
 
 ## Setup
 
@@ -75,8 +75,8 @@ kotlin {
 			implementation(libs.compose.runtime)
 			implementation(libs.compose.html.core)
 			implementation(libs.kobweb.core)
-			implementation("io.github.ayfri.lithe:kobweb:0.1.0-SNAPSHOT")
-			implementation("io.github.ayfri.lithe:runtime-compose:0.1.0-SNAPSHOT")
+			implementation("io.github.ayfri.lithe:kobweb:0.1.0")
+			implementation("io.github.ayfri.lithe:runtime-compose:0.1.0")
 		}
 		jvmMain.dependencies {
 			implementation(libs.kobweb.api)
@@ -100,7 +100,7 @@ component with `LithePage { }`. Kobweb owns the routes, so the route is the one 
 | `pages/blog/Index.lithe` | `/blog/` |
 | `pages/GettingStarted.lithe` | `/getting-started` |
 
-A name in camel case becomes a route in kebab case, as Kobweb does for its own pages and Markdown files. A hyphen in a file name isn't possible, because Kobweb
+A camelCase name becomes a kebab-case route, as Kobweb does for its own pages and Markdown files. A hyphen in a file name isn't possible, because Kobweb
 reads the name as a Kotlin identifier.
 
 Leaving a page disposes its components, and coming back mounts new ones.
@@ -113,7 +113,7 @@ are written values.
 ```html
 <page prerender={false} route="/me" layout=".components.layouts.PageLayout" />
 
-<h1>Your account</h1>
+<h1>Your account, just for you</h1>
 ```
 
 | Option              | Effect                                                                                                   |

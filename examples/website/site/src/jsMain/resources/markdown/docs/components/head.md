@@ -1,6 +1,6 @@
 # Head and SEO
 
-`<head>` holds elements for the page's head: title, meta tags, canonical link, OpenGraph, JSON-LD. Any component can use it, static rendering moves its
+`<head>` holds the elements for the page's head: title, meta tags, canonical link, OpenGraph, JSON-LD. Any component can use it. Static rendering moves its
 content into the page's head, and values that read state update in the browser when the state changes.
 
 ```html
@@ -21,7 +21,7 @@ The pages of this site that are `.lithe` files, like the home page and the playg
 
 ## What it holds
 
-- `<head>` goes at the top level of the markup, outside every element and block, and takes no attribute. A condition goes inside it.
+- `<head>` goes at the **top level** of the markup, outside every element and block, and takes no attribute. A condition goes inside it.
 - It holds `<title>`, `<meta>`, `<link>`, `<script>` and `<style>`, in `@if`, `@when` and `@for` blocks if needed, with `@val`. Those elements take text and
   attributes, no event, binding or spread. The component's `<style>` block doesn't apply to them.
 - `<base>` and `<meta charset>` go in `resources/index.html`, because the browser reads them before the rest of the head.

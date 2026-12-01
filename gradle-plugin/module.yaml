@@ -1,5 +1,7 @@
 product: jvm/lib
 
+description: The Gradle plugin that compiles the .lithe files of a Gradle Compose project.
+
 apply:
   - ../kotlin.module-template.yaml
 
@@ -21,3 +23,4 @@ settings:
     release: 17
   publishing:
     enabled: true
+    mavenCentral: enabled

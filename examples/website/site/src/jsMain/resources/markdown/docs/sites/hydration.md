@@ -1,6 +1,6 @@
 # Rendering and hydration
 
-A page is rendered twice: once on the JVM at build time, which writes its HTML, and once in the browser, which adopts the nodes of that HTML instead of
+A page is rendered twice: once on the JVM at build time, which writes its HTML, and once in the browser, which **adopts** the nodes of that HTML instead of
 building them again. Both run the same components, so they agree on what the page holds.
 
 ## At build time
@@ -33,7 +33,7 @@ A branch, a list and the content of an `@await` are delimited by empty text node
 
 ### When the two pages differ
 
-Structure is always repaired, and texts and attributes that follow state are rewritten. Two things are not repaired: attributes present only in the server
+Structure is always repaired, and texts and attributes that follow state are rewritten. Two things are **not** repaired: attributes present only in the server
 HTML, and the content of a static chunk when another chunk with the same tag sits at the same position. Both mean that the server and the client rendered
 different pages, like a page that reads the clock or the storage of the browser while it builds.
 

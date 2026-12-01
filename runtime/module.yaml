@@ -2,6 +2,8 @@ product:
   type: kmp/lib
   platforms: [jvm, js]
 
+description: The fine-grained runtime of Lithe components, for the browser and static rendering.
+
 apply:
   - ../kotlin.module-template.yaml
 
@@ -21,3 +23,4 @@ repositories:
 settings:
   publishing:
     enabled: true
+    mavenCentral: enabled

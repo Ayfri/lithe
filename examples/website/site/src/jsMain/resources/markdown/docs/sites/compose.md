@@ -1,8 +1,8 @@
 # Compose
 
-Compose HTML and Lithe share a page because both write plain DOM. A module that uses Compose enables it in its `module.yaml` and lists the libraries it
+Compose HTML and Lithe can share a page because both write plain DOM. A module that uses Compose enables it in its `module.yaml` and lists the libraries it
 needs, and [site builds](/docs/sites/static-sites) and the [dev server](/docs/sites/dev-server) then run the Compose compiler plugin on it. Compose is
-opt-in: a site with no such module ships none of it.
+opt-in: a site with no such module ships **none of it**.
 
 The `runtime-compose` module joins the two. It depends on the runtime and Compose HTML, and a module that lists it enables Compose:
 
@@ -59,5 +59,5 @@ inside a composable doesn't recompose it, because each tracks only its own reads
 
 ## Cost
 
-Compose is most of the download of a site that uses it: on `examples/todo`, a client on a runtime made with Compose is about 7 times the size of the Lithe
-one, see [Performance](/docs/reference/performance#client-size).
+Compose is most of the download of a site that uses it: on `examples/todo`, a client on a runtime made with Compose is about **7 times** the size of the
+Lithe one, see [Performance](/docs/reference/performance#client-size). Use it where it pays off, and only there.

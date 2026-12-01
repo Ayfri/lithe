@@ -2,6 +2,8 @@ product:
   type: kmp/lib
   platforms: [js]
 
+description: What a Kobweb site adds to the Lithe components it mounts.
+
 apply:
   - ../kotlin.module-template.yaml
 
@@ -19,3 +21,4 @@ settings:
   compose: enabled
   publishing:
     enabled: true
+    mavenCentral: enabled
