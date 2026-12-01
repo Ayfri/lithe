@@ -88,7 +88,11 @@ Then pick `build/distributions/lithe-intellij-0.1.0.zip` in **Settings | Plugins
 
 The server runs on the runtime of the IDE, which is newer than Java 17, so no JDK has to be found, and it reads its documentation from the installation of the
 IDE. **Settings | Languages & Frameworks | Lithe** names another JDK or another server jar, like `lithe.javaHome` and `lithe.server.jar` do in VS Code, and
-the language server item of the status bar links to it. The grammar is the one of the VS Code extension. `*.lithe` must not be a pattern of the HTML file type (**Settings | Editor | File Types**), because
+the language server item of the status bar links to it.
+
+**New | Lithe Component** creates a component file, the live templates write the declarations and the blocks of a component, and **Tools | Run
+Lithe Dev Server** serves the module of the open file in the Run window, with links to the address of the server and to the files of the build errors. The
+last one needs a project of the Kotlin toolchain that lists the [dev server](/docs/sites/dev-server), like the repository of Lithe. The grammar is the one of the VS Code extension. `*.lithe` must not be a pattern of the HTML file type (**Settings | Editor | File Types**), because
 IntelliJ IDEA then reads a component as HTML and reports its components, `{...}` values and `@` blocks as errors.
 
 Without the plugin, an IDE with the language server API takes the server from **Settings | Languages & Frameworks | Language Servers** (see
