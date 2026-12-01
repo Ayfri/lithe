@@ -24,7 +24,7 @@
 		<p class="eyebrow">Performance</p>
 		<h1>Sizes and times</h1>
 		<p>
-			The figures of <a href="/docs/reference/performance">the performance page of the documentation</a>, which the server of this site reads from it, so
+			The figures of <a href="/docs/reference/performance">the performance page of the documentation</a>, which this site reads from it at build time, so
 			the two never disagree. Pick what each chart compares.
 		</p>
 	</header>

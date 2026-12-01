@@ -23,8 +23,12 @@ internal inline fun <reified T> ApiContext.respond(value: T) {
 	res.body = bodyOf(Json.encodeToString(value), "application/json")
 }
 
-/** The `.lithe` file a playground route is posted, as `src/App.lithe`, or null with the status of the answer set when the request isn't one. */
+/**
+ * The `.lithe` file a playground route is posted, as `src/App.lithe`, or null with the status of the answer set when the request isn't one. Every answer
+ * is open to any origin, so the playground of a site served as files can use this server. The page sends the file as plain text, which needs no preflight.
+ */
 internal suspend fun ApiContext.playgroundSource(): LitheSource? {
+	res.headers.set("Access-Control-Allow-Origin", "*")
 	if (req.method != HttpMethod.POST) {
 		res.status = 405
 		return null

@@ -70,6 +70,19 @@ val docsMarkdown = tasks.register("docsMarkdown") {
 }
 
 /**
+ * What the site reads from its documentation as files of `public/`, written by `DocsIndex` of the server code: `docs.json`, which the search reads in the
+ * browser, and `api/figures` and `api/tips`, the answers of the routes of the same names. With them the exported site needs no server for any page.
+ */
+val docsIndex = tasks.register<JavaExec>("docsIndex") {
+	val jvm = kotlin.jvm().compilations.getByName("main")
+	val output = layout.buildDirectory.dir("generated/docsIndex/resources")
+	classpath(jvm.output.allOutputs, jvm.runtimeDependencyFiles)
+	mainClass = "website.api.DocsIndexKt"
+	outputs.dir(output)
+	argumentProviders += CommandLineArgumentProvider { listOf(output.get().dir("public").asFile.path) }
+}
+
+/**
  * The Kotlin compiler the playground runs on the server, loaded in a class loader of its own: the Kobweb server ships another Kotlin standard library,
  * and the jars of the compiler weigh 67 MB, which the API jar of the site would otherwise hold.
  */
@@ -103,6 +116,11 @@ val playgroundFiles = tasks.register<Sync>("playgroundFiles") {
 
 kobweb {
 	app {
+		/**
+		 * The server the playground compiles on, `https://api.example.com` for a site served as files: `-Plithe.playgroundApiUrl=...` at export. Empty, the
+		 * playground asks the server of the site itself, which is the one of `kobweb run`.
+		 */
+		globals.set(mapOf("playgroundApiUrl" to (findProperty("lithe.playgroundApiUrl") as String? ?: "")))
 		index {
 			description = "Lithe: single-file components for Kotlin, rendered to HTML at build time and hydrated by a fine-grained runtime."
 			faviconPath = "/favicon.svg"
@@ -182,7 +200,10 @@ kobweb {
 }
 
 kotlin {
-	/** The server holds the API routes: the compiler of the playground, the search and the figures of the performance page. */
+	/**
+	 * The server holds the API routes: the compiler of the playground, and the figures and tips, which `docsIndex` also writes as files. Only the playground
+	 * needs a server once the site is exported.
+	 */
 	configAsKobwebApplication("website", includeServer = true)
 
 	js {
@@ -205,6 +226,7 @@ kotlin {
 		jsMain {
 			kotlin.srcDir(demoSources)
 			resources.srcDir(docsMarkdown)
+			resources.srcDir(docsIndex)
 			dependencies {
 				implementation(libs.compose.runtime)
 				implementation(libs.compose.html.core)

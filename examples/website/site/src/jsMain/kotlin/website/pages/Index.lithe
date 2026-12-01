@@ -105,17 +105,17 @@
 		<Install />
 		<p class="works">
 			<span>Works with</span>
-			<a href="/docs/tooling/editors"><Icon name="square-code" /> VS Code</a>
-			<a href="/docs/tooling/editors"><Brand name="intellij" /> IntelliJ IDEA</a>
-			<a href="/docs/sites/kobweb"><Brand name="kobweb" /> Kobweb</a>
-			<a href="/docs/sites/compose"><Brand name="compose" /> Compose HTML</a>
+			<a href="/docs/tooling/editors"><Brand name="vscode-color" /> VS Code</a>
+			<a href="/docs/tooling/editors"><Brand name="intellij-color" /> IntelliJ IDEA</a>
+			<a href="/docs/sites/kobweb"><Brand name="kobweb-color" /> Kobweb</a>
+			<a href="/docs/sites/compose"><Brand name="compose-color" /> Compose HTML</a>
 		</p>
 	</div>
 </section>
 
 <section class="band meta-band">
 	<p>
-		This site is a Kobweb site whose pages are <code>.lithe</code> files, and its search, playground and figures are API routes of its server.
+		This site is a Kobweb site whose pages are <code>.lithe</code> files, and its search runs in your browser on an index written at build time, so only its playground needs a server.
 		<a href="https://github.com/Ayfri/lithe/tree/main/examples/website">Read its sources →</a>
 	</p>
 </section>

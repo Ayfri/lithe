@@ -27,7 +27,7 @@
 	<p>
 		Lithe and the source code of this website are released under the
 		<a href="https://github.com/Ayfri/lithe/blob/main/LICENSE">Apache License 2.0</a>. The fonts are Geist and Geist Mono, under the SIL Open Font
-		License, and the icons come from Lucide (ISC) and Simple Icons (CC0). Kotlin, IntelliJ IDEA, Svelte, Solid, Kobweb, Gradle and the other names and
+		License, and the icons come from Lucide (ISC) and Simple Icons (CC0). Kotlin, VS Code, IntelliJ IDEA, Svelte, Solid, Kobweb, Gradle and the other names and
 		marks shown here belong to their owners, and Lithe isn't affiliated with any of them.
 	</p>
 
@@ -38,7 +38,7 @@
 			<b>Cloudflare</b> logs requests (IP address, user agent, requested page) to serve and secure the site.
 			<a href="https://www.cloudflare.com/privacypolicy/">Cloudflare privacy policy</a>.
 		</li>
-		<li><b>The playground</b> sends the file you write to this site's server, which compiles it in a temporary folder and deletes it right after.</li>
+		<li><b>The playground</b> sends the file you write to a server that compiles it in a temporary folder and deletes it right after.</li>
 		<li><b>Your browser</b> keeps the theme you pick and your playground draft in its local storage. They are never sent anywhere.</li>
 	</ul>
 	<p>

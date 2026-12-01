@@ -68,7 +68,7 @@ class InstallMethod(val label: String, val brand: String, val file: String, val 
 
 val INSTALL_METHODS = listOf(
 	InstallMethod(
-		"Gradle (Kotlin)", "gradle", "build.gradle.kts", "kotlin",
+		"Gradle (Kotlin)", "gradle-color", "build.gradle.kts", "kotlin",
 		"""
 		plugins {
 			// Compiles the .lithe files of the project
@@ -85,7 +85,7 @@ val INSTALL_METHODS = listOf(
 		""".trimIndent(),
 	),
 	InstallMethod(
-		"Gradle (Groovy)", "gradle", "build.gradle", "text",
+		"Gradle (Groovy)", "gradle-color", "build.gradle", "text",
 		"""
 		plugins {
 			// Compiles the .lithe files of the project
@@ -102,7 +102,7 @@ val INSTALL_METHODS = listOf(
 		""".trimIndent(),
 	),
 	InstallMethod(
-		"Kotlin toolchain", "kotlin", "module.yaml", "yaml",
+		"Kotlin toolchain", "kotlin-color", "module.yaml", "yaml",
 		"""
 		product:
 		  type: kmp/lib

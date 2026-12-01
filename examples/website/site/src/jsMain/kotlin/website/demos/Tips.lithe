@@ -6,13 +6,15 @@
 </script>
 
 <div class="demo tips">
-	@await (val tip = apiData<Tip>("tip?n=$round")) {
-		<blockquote>
-			<p>{tip.text}</p>
-			<a href={tip.href}>{tip.page}: {tip.section}</a>
-		</blockquote>
+	@await (val tips = apiData<List<Tip>>("tips")) {
+		@if (val tip = tips.getOrNull(round * 7919 % tips.size)) {
+			<blockquote>
+				<p>{tip.text}</p>
+				<a href={tip.href}>{tip.page}: {tip.section}</a>
+			</blockquote>
+		}
 	} @pending {
-		<p class="waiting">Asking the server for a section…</p>
+		<p class="waiting">Loading the sections…</p>
 	} @catch (error) {
 		<p class="failed">No tip this time: {error.message}</p>
 	}
