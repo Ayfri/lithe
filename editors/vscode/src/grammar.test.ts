@@ -1,0 +1,148 @@
+import { beforeAll, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { INITIAL, parseRawGrammar, Registry, type IGrammar, type StateStack } from "vscode-textmate";
+import { createOnigScanner, createOnigString, loadWASM } from "vscode-oniguruma";
+
+/**
+ * The grammars Lithe embeds are stubs that scope what the real Kotlin grammars of editors get wrong, so the tests check the layering of Lithe's grammar and
+ * nothing of theirs: a soft keyword scoped wherever it stands, strings, and HTML tags.
+ */
+const STUBS: Record<string, object> = {
+	"source.kotlin": {
+		scopeName: "source.kotlin",
+		patterns: [
+			{ match: "\\b(val|var|fun|class|this|init)\\b", name: "storage.type.kotlin" },
+			{ match: "\\b(data|open|private|value|const|override)\\b", name: "storage.modifier.kotlin" },
+			{ match: "\\b(if|in|is|by|get|set|where)\\b", name: "keyword.control.kotlin" },
+			{ match: "->|\\.", name: "keyword.operator.kotlin" },
+			{ begin: "\"", end: "\"", name: "string.quoted.double.kotlin" },
+		],
+	},
+	"text.html.derivative": {
+		scopeName: "text.html.derivative",
+		patterns: [{ match: "(</?)([a-z][\\w-]*)", captures: { 1: { name: "punctuation.definition.tag.begin.html" }, 2: { name: "entity.name.tag.html" } } }],
+	},
+	"source.css.scss": { scopeName: "source.css.scss", patterns: [] },
+};
+
+let grammar: IGrammar;
+
+beforeAll(async () => {
+	const wasm = readFileSync(join(import.meta.dir, "..", "node_modules", "vscode-oniguruma", "release", "onig.wasm"));
+	await loadWASM(wasm.buffer as ArrayBuffer);
+	const lithe = readFileSync(join(import.meta.dir, "..", "syntaxes", "lithe.tmLanguage.json"), "utf8");
+	const registry = new Registry({
+		onigLib: Promise.resolve({ createOnigScanner, createOnigString }),
+		loadGrammar: async (scope) =>
+			scope === "source.lithe" ? parseRawGrammar(lithe, "lithe.tmLanguage.json") : scope in STUBS ? parseRawGrammar(JSON.stringify(STUBS[scope]), `${scope}.json`) : null,
+	});
+	grammar = (await registry.loadGrammar("source.lithe"))!;
+});
+
+/** The scopes of each token of [source], in the order they appear, with the offset where it starts. */
+function tokens(source: string): { start: number; text: string; scopes: string }[] {
+	let state: StateStack = INITIAL;
+	let offset = 0;
+	return source.split("\n").flatMap((line) => {
+		const result = grammar.tokenizeLine(line, state);
+		state = result.ruleStack;
+		const start = offset;
+		offset += line.length + 1;
+		return result.tokens.map((token) => ({ start: start + token.startIndex, text: line.slice(token.startIndex, token.endIndex), scopes: token.scopes.slice(1).join(" ") }));
+	});
+}
+
+/** The scopes of the token that holds the first occurrence of [text], at its start. */
+function scopesOf(source: string, text: string): string {
+	const at = source.indexOf(text);
+	if (at < 0) throw new Error(`No "${text}" in ${JSON.stringify(source)}`);
+	const all = tokens(source);
+	return all.findLast((token) => token.start <= at)!.scopes;
+}
+
+/** The scopes of every occurrence of the word [text] in [source]. */
+function everyScopes(source: string, text: string): string[] {
+	return [...source.matchAll(new RegExp(`\\b${text}\\b`, "g"))].map((match) => tokens(source).findLast((token) => token.start <= match.index)!.scopes);
+}
+
+test("the condition of a @when branch is Kotlin, and the markup after its arrow is not", () => {
+	const source = "@when (kind) {\n\tis Foo -> { <b>foo</b> }\n\t\"a\" -> <i>x</i>\n}";
+	expect(scopesOf(source, "is")).toContain("meta.embedded.expression.lithe keyword.control.kotlin");
+	expect(scopesOf(source, "Foo")).toContain("entity.name.type.lithe");
+	expect(tokens(source).filter((token) => token.text === "->").every((token) => token.scopes.includes("keyword.operator.lithe"))).toBe(true);
+	expect(scopesOf(source, "foo")).not.toContain("meta.embedded");
+	expect(scopesOf(source, "b>foo")).toContain("entity.name.tag.html");
+});
+
+test("a @when without a subject has branches too", () => {
+	expect(scopesOf("@when {\n\tx > 1 -> <b />\n}", "x")).toContain("meta.embedded.expression.lithe");
+});
+
+test("the content of @raw stays text, as a block and as an element", () => {
+	expect(scopesOf("@raw {\n\t<p>{not code}</p>\n}", "not code")).toContain("meta.raw.lithe");
+	expect(scopesOf("@raw {\n\t<p>{not code}</p>\n}", "not code")).not.toContain("meta.embedded");
+	const element = "<pre @raw class=\"a\">{x}</pre>";
+	expect(scopesOf(element, "{x}")).toContain("meta.raw.lithe");
+	expect(scopesOf(element, "@raw")).toContain("keyword.control.lithe");
+});
+
+test("@fun and @catch take parameters like a Kotlin function", () => {
+	const source = "@fun row(label: String, n: Int = 1) {";
+	expect(scopesOf(source, "row")).toContain("entity.name.function.lithe");
+	expect(scopesOf(source, "label")).toContain("variable.parameter.lithe");
+	expect(scopesOf(source, "String")).toContain("entity.name.type.lithe");
+	expect(scopesOf(source, "n: Int")).toContain("variable.parameter.lithe");
+	expect(scopesOf("@catch (error, retry) {", "retry")).toContain("variable.parameter.lithe");
+});
+
+test("markup that takes parameters and an event handler that names its event color them as parameters", () => {
+	expect(scopesOf("\t{ user ->\n\t\t<p />", "user")).toContain("variable.parameter.lithe");
+	expect(scopesOf("@catch { error, retry -> <p />", "retry")).toContain("variable.parameter.lithe");
+	expect(scopesOf("<li @click={e -> pick(e)}>", "e ->")).toContain("variable.parameter.lithe");
+	expect(scopesOf("<li @click={e -> pick(e)}>", "pick")).toContain("entity.name.function.call.lithe");
+});
+
+test("a name before = in the parentheses of a header is a named argument", () => {
+	expect(scopesOf("@for (item in items, key = item.id) {", "key")).toContain("variable.parameter.lithe");
+	expect(scopesOf("@if (a == b) {", "a ==")).not.toContain("variable.parameter.lithe");
+});
+
+test("the braces of a block that share its line with content hold markup", () => {
+	expect(scopesOf("@else { text }", "{")).toContain("punctuation.section.block.begin.lithe");
+	expect(scopesOf("@if (ok) { text }", "text")).not.toContain("meta.embedded");
+});
+
+test("@val is Kotlin to the end of its line", () => {
+	expect(scopesOf("@val total = count * 2", "count")).toContain("meta.embedded.expression.lithe");
+});
+
+test("a soft keyword is one only where it acts as one", () => {
+	expect(scopesOf("@await (data) { <p /> }", "data")).not.toContain("storage.modifier");
+	const script = "<script kotlin>\n\topen class Box(val data: String)\n\tval value = items.value\n\tvar a by state(0)\n</script>";
+	expect(scopesOf(script, "open")).toContain("storage.modifier.kotlin");
+	expect(everyScopes(script, "value").every((scopes) => !scopes.includes("storage.modifier"))).toBe(true);
+	expect(scopesOf(script, "data:")).not.toContain("storage.modifier");
+	expect(scopesOf(script, "by")).toContain("keyword.control.kotlin");
+	expect(scopesOf("<script kotlin>\n\tval b = a.get(0) + c.in\n</script>", "get")).toContain("entity.name.function.call.lithe");
+});
+
+test("calls, infix functions, labels, constants, types and the it of a lambda have a scope of their own", () => {
+	const script = "<script kotlin>\n\tval s = \"a\" to \"b\"\n\tconst val MAX_ITEMS = 1\n\teffect { list.map { it.id }; return@effect }\n\tfun <T> List<T>.pick(i: Int) = i\n</script>";
+	expect(scopesOf(script, "to \"b")).toContain("entity.name.function.infix.lithe");
+	expect(scopesOf(script, "MAX_ITEMS")).toContain("variable.other.constant.lithe");
+	expect(scopesOf(script, "effect")).toContain("entity.name.function.call.lithe");
+	expect(scopesOf(script, "map")).toContain("entity.name.function.call.lithe");
+	expect(scopesOf(script, "it.id")).toContain("variable.parameter.it.lithe");
+	expect(scopesOf(script, "@effect")).toContain("entity.name.label.lithe");
+	expect(scopesOf(script, "pick")).toContain("entity.name.function.lithe");
+	expect(scopesOf(script, "i: Int")).toContain("variable.parameter.lithe");
+	expect(scopesOf("<script kotlin>\n\tprop val step: Int = 1\n</script>", "prop")).toContain("storage.modifier.lithe");
+});
+
+test("a component takes rest props and single quoted values with Kotlin in braces", () => {
+	const source = "<Table *rows={rows} title='x {count}'>";
+	expect(scopesOf(source, "*rows")).toContain("entity.other.attribute-name.html");
+	expect(scopesOf(source, "count")).toContain("meta.embedded.expression.lithe");
+	expect(scopesOf(source, "x ")).toContain("string.quoted.single.html");
+});

@@ -43,11 +43,27 @@
 		{ "include": "text.html.derivative" }
 	],
 	"injections": {
-		"L:source.lithe -meta.embedded -comment -source.css -source.css.scss -source.js -source.json": {
-			"patterns": [{ "include": "#component" }, { "include": "#condition" }, { "include": "#block" }, { "include": "#expression" }]
+		"L:source.lithe -meta.embedded -meta.raw -comment -source.css -source.css.scss -source.js -source.json": {
+			"patterns": [
+				{ "include": "#raw-element" },
+				{ "include": "#raw-block" },
+				{ "include": "#component" },
+				{ "include": "#when" },
+				{ "include": "#when-subjectless" },
+				{ "include": "#parameters-block" },
+				{ "include": "#value-block" },
+				{ "include": "#condition" },
+				{ "include": "#block" },
+				{ "include": "#markup-parameters" },
+				{ "include": "#event-lambda" },
+				{ "include": "#expression" }
+			]
 		},
 		"L:meta.tag.style.lithe -meta.embedded -comment": {
 			"patterns": [{ "include": "#style-expression" }, { "include": "#style-name" }]
+		},
+		"L:source.lithe (meta.embedded.block.kotlin | meta.embedded.expression.lithe) -comment -string": {
+			"patterns": [{ "include": "#kotlin-overlay" }]
 		}
 	},
 	"repository": {
@@ -70,6 +86,14 @@
 				"2": { "name": "meta.embedded.expression.lithe variable.other.lithe" }
 			}
 		},
+		"attributes": {
+			"patterns": [
+				{ "match": "[@*]?[\\w:.-]+", "name": "entity.other.attribute-name.html" },
+				{ "match": "=", "name": "punctuation.separator.key-value.html" },
+				{ "name": "string.quoted.double.html", "begin": "\"", "end": "\"" },
+				{ "name": "string.quoted.single.html", "begin": "'", "end": "'" }
+			]
+		},
 		"component": {
 			"name": "meta.tag.component.lithe",
 			"begin": "(</?)([A-Z]\\w*)",
@@ -79,14 +103,135 @@
 			},
 			"end": "/?>",
 			"endCaptures": { "0": { "name": "punctuation.definition.tag.end.html" } },
+			"patterns": [{ "include": "#attributes" }]
+		},
+		"raw-block": {
+			"comment": "`@raw { }` writes its content as it is, so it stays text, whatever it holds.",
+			"begin": "(?<!\\w)(@raw)[ \\t]*(\\{)",
+			"beginCaptures": {
+				"1": { "name": "keyword.control.lithe" },
+				"2": { "name": "punctuation.section.embedded.begin.lithe" }
+			},
+			"end": "\\}",
+			"endCaptures": { "0": { "name": "punctuation.section.embedded.end.lithe" } },
+			"contentName": "meta.raw.lithe",
+			"patterns": [{ "include": "#raw-braces" }]
+		},
+		"raw-braces": {
+			"begin": "\\{",
+			"end": "\\}",
+			"patterns": [{ "include": "#raw-braces" }]
+		},
+		"raw-element": {
+			"comment": "The content of an element with `@raw` is text, like that of `@raw { }`.",
+			"begin": "(<)([A-Za-z][\\w.:-]*)((?=[^>]*[ \\t]@raw\\b)[^>]*)(>)",
+			"beginCaptures": {
+				"1": { "name": "punctuation.definition.tag.begin.html" },
+				"2": { "name": "entity.name.tag.html" },
+				"3": { "patterns": [{ "include": "#attributes" }, { "include": "#expression" }] },
+				"4": { "name": "punctuation.definition.tag.end.html" }
+			},
+			"end": "(</)(\\2)\\s*(>)",
+			"endCaptures": {
+				"1": { "name": "punctuation.definition.tag.begin.html" },
+				"2": { "name": "entity.name.tag.html" },
+				"3": { "name": "punctuation.definition.tag.end.html" }
+			},
+			"contentName": "meta.raw.lithe"
+		},
+		"when": {
+			"comment": "The body of a `@when` holds Kotlin conditions before the `->` of each branch, and markup after it.",
+			"begin": "(?<!\\w)(@when)[ \\t]*(?=\\()",
+			"beginCaptures": { "1": { "name": "keyword.control.lithe" } },
+			"end": "(?<=\\})",
+			"patterns": [{ "include": "#when-header" }, { "include": "#when-body" }]
+		},
+		"when-subjectless": {
+			"begin": "(?<!\\w)(@when)[ \\t]*(\\{)",
+			"beginCaptures": {
+				"1": { "name": "keyword.control.lithe" },
+				"2": { "name": "punctuation.section.block.begin.lithe" }
+			},
+			"end": "\\}",
+			"endCaptures": { "0": { "name": "punctuation.section.block.end.lithe" } },
+			"patterns": [{ "include": "#when-branch" }, { "include": "#when-nested" }, { "include": "$self" }]
+		},
+		"when-header": {
+			"begin": "\\(",
+			"beginCaptures": { "0": { "name": "punctuation.section.parens.begin.lithe" } },
+			"end": "\\)",
+			"endCaptures": { "0": { "name": "punctuation.section.parens.end.lithe" } },
+			"contentName": "meta.embedded.expression.lithe",
+			"patterns": [{ "include": "#parentheses" }, { "include": "source.kotlin" }]
+		},
+		"when-body": {
+			"begin": "\\{",
+			"beginCaptures": { "0": { "name": "punctuation.section.block.begin.lithe" } },
+			"end": "\\}",
+			"endCaptures": { "0": { "name": "punctuation.section.block.end.lithe" } },
+			"patterns": [{ "include": "#when-branch" }, { "include": "#when-nested" }, { "include": "$self" }]
+		},
+		"when-nested": {
+			"begin": "\\{",
+			"end": "\\}",
+			"patterns": [{ "include": "#when-nested" }, { "include": "$self" }]
+		},
+		"when-branch": {
+			"comment": "A condition that starts a line of the body and ends with `->` on that line.",
+			"begin": "(?=[^\\s{}<@][^\\n]*?->)",
+			"end": "(->)",
+			"endCaptures": { "1": { "name": "keyword.operator.lithe" } },
+			"contentName": "meta.embedded.expression.lithe",
+			"patterns": [{ "include": "source.kotlin" }]
+		},
+		"parameters-block": {
+			"comment": "The parameters of `@fun` and `@catch` read like those of a Kotlin function.",
+			"begin": "(?<!\\w)(@fun|@catch)(?:[ \\t]+([A-Za-z_]\\w*))?[ \\t]*(\\()",
+			"beginCaptures": {
+				"1": { "name": "keyword.control.lithe" },
+				"2": { "name": "entity.name.function.lithe" },
+				"3": { "name": "punctuation.section.parens.begin.lithe" }
+			},
+			"end": "\\)",
+			"endCaptures": { "0": { "name": "punctuation.section.parens.end.lithe" } },
+			"contentName": "meta.embedded.expression.lithe",
+			"patterns": [{ "include": "#parameter-list" }]
+		},
+		"parameter-list": {
 			"patterns": [
-				{ "match": "[@\\w:.-]+", "name": "entity.other.attribute-name.html" },
-				{ "match": "=", "name": "punctuation.separator.key-value.html" },
-				{ "name": "string.quoted.double.html", "begin": "\"", "end": "\"" }
+				{
+					"match": "(?:^|(?<=[(,]))[ \\t]*([A-Za-z_]\\w*)",
+					"captures": { "1": { "name": "variable.parameter.lithe" } }
+				},
+				{
+					"match": "(:)[ \\t]*([\\w.]+(?:<[^>]*>)?\\??)",
+					"captures": {
+						"1": { "name": "keyword.operator.lithe" },
+						"2": { "name": "entity.name.type.lithe" }
+					}
+				},
+				{
+					"comment": "A default value runs to the comma that ends the parameter, outside brackets.",
+					"begin": "=(?!=)",
+					"beginCaptures": { "0": { "name": "keyword.operator.assignment.lithe" } },
+					"end": "(?=,|\\))",
+					"patterns": [{ "include": "#parentheses" }, { "include": "source.kotlin" }]
+				},
+				{ "match": ",", "name": "punctuation.separator.comma.lithe" },
+				{ "include": "#parentheses" },
+				{ "include": "source.kotlin" }
 			]
 		},
+		"value-block": {
+			"comment": "`@val name = value` is Kotlin to the end of its line.",
+			"begin": "(?<!\\w)(@val)\\b",
+			"beginCaptures": { "1": { "name": "keyword.control.lithe" } },
+			"end": "$",
+			"contentName": "meta.embedded.expression.lithe",
+			"patterns": [{ "include": "#braces" }, { "include": "source.kotlin" }]
+		},
 		"condition": {
-			"begin": "(?<!\\w)(@(?:if|for|when|key|await|catch|html))\\s*(\\()|(?<=@else)\\s+(if)\\s*(\\()",
+			"begin": "(?<!\\w)(@(?:if|for|key|await|html))\\s*(\\()|(?<=@else)\\s+(if)\\s*(\\()",
 			"beginCaptures": {
 				"1": { "name": "keyword.control.lithe" },
 				"2": { "name": "punctuation.section.parens.begin.lithe" },
@@ -99,8 +244,8 @@
 			"patterns": [{ "include": "#option" }, { "include": "#assignment" }, { "include": "#parentheses" }, { "include": "source.kotlin" }]
 		},
 		"option": {
-			"comment": "The `key = value` of a loop header, which reads like a named argument. Kotlin grammars leave the `=` and the names without a scope.",
-			"match": "(?<![\\w.])(key)\\s*(=)(?!=)",
+			"comment": "A name before `=` right inside the parentheses of a header, such as the `key = value` of a loop, reads like a named argument. Kotlin grammars leave the `=` and the names without a scope.",
+			"match": "(?:(?<=[(,])|^)[ \\t]*([A-Za-z_]\\w*)[ \\t]*(=)(?!=)",
 			"captures": {
 				"1": { "name": "variable.parameter.lithe" },
 				"2": { "name": "keyword.operator.assignment.lithe" }
@@ -117,13 +262,62 @@
 		},
 		"block": {
 			"patterns": [
+				{
+					"comment": "The braces of these blocks hold markup, so they aren't a value even when the content shares their line.",
+					"match": "(?<!\\w)(@(?:else|pending|try))[ \\t]*(\\{)",
+					"captures": {
+						"1": { "name": "keyword.control.lithe" },
+						"2": { "name": "punctuation.section.block.begin.lithe" }
+					}
+				},
+				{
+					"match": "(?<!\\w)(@fun)[ \\t]+([A-Za-z_]\\w*)",
+					"captures": {
+						"1": { "name": "keyword.control.lithe" },
+						"2": { "name": "entity.name.function.lithe" }
+					}
+				},
 				{ "match": "(?<!\\w)@(?:if|else|for|when|key|await|pending|try|catch|html|raw|val|fun)\\b", "name": "keyword.control.lithe" },
 				{ "match": "(?<!\\w)@[A-Za-z_]\\w*(?=\\s*[({])", "name": "entity.name.function.lithe" }
 			]
 		},
+		"markup-parameters": {
+			"comment": "Markup that takes parameters, `{ user ->` or `{ (index, item): Pair<Int, Item> ->` before a line break or a tag: its parameters are Kotlin's.",
+			"match": "(\\{)[ \\t]*([\\w \\t,:()<>?.]*?)[ \\t]*(->)(?=[ \\t]*(?:$|<))",
+			"captures": {
+				"1": { "name": "punctuation.section.block.begin.lithe" },
+				"2": { "patterns": [{ "include": "#lambda-parameters" }] },
+				"3": { "name": "keyword.operator.lithe" }
+			}
+		},
+		"event-lambda": {
+			"comment": "A handler that names its event, `@click={e -> ...}`.",
+			"begin": "(?<==)(\\{)[ \\t]*([\\w \\t,:()<>?.]*?)[ \\t]*(->)",
+			"beginCaptures": {
+				"1": { "name": "punctuation.section.embedded.begin.lithe" },
+				"2": { "patterns": [{ "include": "#lambda-parameters" }] },
+				"3": { "name": "keyword.operator.lithe" }
+			},
+			"end": "\\}",
+			"endCaptures": { "0": { "name": "punctuation.section.embedded.end.lithe" } },
+			"contentName": "meta.embedded.expression.lithe",
+			"patterns": [{ "include": "#braces" }, { "include": "source.kotlin" }]
+		},
+		"lambda-parameters": {
+			"patterns": [
+				{
+					"match": "(:)[ \\t]*([\\w.]+(?:<[^>]*>)?\\??)",
+					"captures": {
+						"1": { "name": "keyword.operator.lithe" },
+						"2": { "name": "entity.name.type.lithe" }
+					}
+				},
+				{ "match": "[A-Za-z_]\\w*", "name": "variable.parameter.lithe" }
+			]
+		},
 		"expression": {
-			"comment": "A value of an attribute, or braces in the text that don't open a block of markup: one that ends its line, starts with a tag or takes parameters.",
-			"begin": "(?<==)\\{|\\{(?!\\s*(?:$|<|[\\w\\s,()]*->\\s*(?:$|<)))",
+			"comment": "A value of an attribute, or braces in the text that don't open a block of markup: one that ends its line, starts with a tag, takes parameters, or follows the parentheses of a header.",
+			"begin": "(?<==)\\{|(?<!\\))(?<!\\)[ \\t])(?<!\\)[ \\t]{2})\\{(?!\\s*(?:$|<|[\\w\\s,()]*->\\s*(?:$|<)))",
 			"beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.lithe" } },
 			"end": "\\}",
 			"endCaptures": { "0": { "name": "punctuation.section.embedded.end.lithe" } },
@@ -134,6 +328,84 @@
 			"begin": "\\{",
 			"end": "\\}",
 			"patterns": [{ "include": "#braces" }, { "include": "source.kotlin" }]
+		},
+		"kotlin-overlay": {
+			"comment": "What Kotlin grammars leave out or get wrong in the Kotlin of a component, as the documentation colors it. They scope a soft keyword wherever it stands, and no call, type or lambda parameter.",
+			"patterns": [
+				{
+					"comment": "A function the code declares, with its parameters: `fun <T> List<T>.pick(id: Int)`.",
+					"begin": "(?<![.\\w])(fun)\\b[ \\t]*(?:<[^>]*>[ \\t]*)?(?:[\\w.<>?]+\\.)?([A-Za-z_]\\w*)[ \\t]*(\\()",
+					"beginCaptures": {
+						"1": { "name": "storage.type.function.kotlin" },
+						"2": { "name": "entity.name.function.lithe" },
+						"3": { "name": "punctuation.section.parens.begin.lithe" }
+					},
+					"end": "\\)",
+					"endCaptures": { "0": { "name": "punctuation.section.parens.end.lithe" } },
+					"patterns": [{ "include": "#parameter-list" }]
+				},
+				{
+					"comment": "`prop`, and the `*` of a rest prop, is a modifier of Lithe's before a declaration.",
+					"match": "(?<![.\\w])(\\*?)(prop)\\b(?=[ \\t]+(?:val|var)\\b)",
+					"captures": {
+						"1": { "name": "storage.modifier.lithe" },
+						"2": { "name": "storage.modifier.lithe" }
+					}
+				},
+				{
+					"comment": "A label after a word, `return@effect`, names the call of its lambda.",
+					"match": "(?<=\\w)@([A-Za-z_]\\w*)",
+					"name": "entity.name.label.lithe"
+				},
+				{
+					"comment": "A lambda with its parameters on the line of its brace: `{ entries, _ ->`.",
+					"match": "(\\{)[ \\t]*([\\w \\t,:()<>?.]*?)[ \\t]*(->)",
+					"captures": {
+						"1": { "name": "punctuation.section.braces.begin.lithe" },
+						"2": { "patterns": [{ "include": "#lambda-parameters" }] },
+						"3": { "name": "keyword.operator.lithe" }
+					}
+				},
+				{
+					"comment": "A call, after a `.` too: no word of the list is one where it stands, and `init {` or `get() =` are keywords.",
+					"match": "(?:(?<=\\.)|(?<![\\w.@])(?!(?:package|import|class|interface|object|fun|val|var|if|else|when|for|while|do|return|break|continue|in|is|as|typealias|this|super|null|true|false|try|catch|finally|throw|init|constructor|get|set|context)\\b))([a-z_]\\w*)(?=[ \\t]*[({]|[ \\t]*<[\\w \\t,.?*:<>]*>[ \\t]*[({])",
+					"captures": { "1": { "name": "entity.name.function.call.lithe" } }
+				},
+				{
+					"comment": "No word is a keyword after a `.`.",
+					"match": "(?<=\\.)(?:package|import|class|interface|object|fun|val|var|if|else|when|for|while|do|return|break|continue|in|is|as|typealias|this|super|null|true|false|try|catch|finally|throw|data|sealed|enum|annotation|inline|value|open|override|private|public|protected|internal|abstract|final|lateinit|const|suspend|operator|infix|tailrec|external|companion|inner|expect|actual|prop|by|vararg|out|reified|crossinline|noinline|where|init|constructor|get|set|context)\\b"
+				},
+				{
+					"comment": "A modifier is a keyword only before another keyword or modifier, `open class` or `private val`, so a variable can be named `open` or `value`.",
+					"match": "(?<![.\\w])(?:data|sealed|enum|annotation|inline|value|open|override|private|public|protected|internal|abstract|final|lateinit|const|suspend|operator|infix|tailrec|external|companion|inner|expect|actual|prop)\\b(?![ \\t]+(?:package|import|class|interface|object|fun|val|var|if|else|when|for|while|do|return|break|continue|in|is|as|typealias|this|super|null|true|false|try|catch|finally|throw|data|sealed|enum|annotation|inline|value|open|override|private|public|protected|internal|abstract|final|lateinit|const|suspend|operator|infix|tailrec|external|companion|inner|expect|actual|prop)\\b)"
+				},
+				{
+					"comment": "`by state(0)`, `vararg items`, `out T`, `where T : Any`: keywords before a name or a type.",
+					"match": "(?<![.\\w])(?:by|vararg|out|reified|crossinline|noinline|where)\\b(?![ \\t]*[A-Za-z_])"
+				},
+				{
+					"comment": "`init {`, `constructor(`, `get() =`, `context(scope: Scope)`: keywords before a bracket.",
+					"match": "(?<![.\\w])(?:init|constructor|get|set|context)\\b(?![ \\t]*[({])"
+				},
+				{
+					"comment": "An infix function between two values: `\"active\" on active`, `0 until n`, `id(\"plugin\") version \"1.0\"`.",
+					"match": "(?<=[\\w)\\]\"'}] )(?<!val |var |fun )\\b(on|to|version|until|downTo|step|and|or|xor|shl|shr|ushr|zip|union|intersect|subtract)\\b(?= +[^\\s=,:;.)}])",
+					"captures": { "1": { "name": "entity.name.function.infix.lithe" } }
+				},
+				{
+					"comment": "The `it` of a lambda.",
+					"match": "(?<![\\w@])it\\b(?!\\s*->)",
+					"name": "variable.parameter.it.lithe"
+				},
+				{
+					"match": "(?<![\\w@])[A-Z][A-Z0-9_]+\\b",
+					"name": "variable.other.constant.lithe"
+				},
+				{
+					"match": "(?<![\\w@])[A-Z]\\w*",
+					"name": "entity.name.type.lithe"
+				}
+			]
 		}
 	}
 }
