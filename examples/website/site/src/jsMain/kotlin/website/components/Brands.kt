@@ -16,5 +16,8 @@ private val BRANDS = mapOf(
 	"kobweb" to """<path d="M9 3.5 17.5 12 9 20.5.5 12z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" opacity=".45"/><path d="M15 3.5 23.5 12 15 20.5 6.5 12z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>""",
 )
 
+/** The frameworks the figures compare to, with their brand color, lightened in the dark theme where Solid's own blue is too dark to read. */
+val FRAMEWORK_COLORS = mapOf("Svelte" to "#ff3e00", "Solid" to "light-dark(#2c4f7c, #6fa3dc)", "Compose" to "#4285f4")
+
 /** The mark of [name] as an SVG in the color of the text. */
 fun brand(name: String): String = """<svg class="brand-mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${BRANDS.getValue(name)}</svg>"""

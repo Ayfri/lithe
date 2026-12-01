@@ -71,7 +71,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .icon { width: 1.1em; height: 1.1em; flex: none; vertical-align: -0.18em; }
 .icon-host { display: inline-flex; }
 /* A mark of components/Brands.kt, a little smaller than an icon since marks are filled. */
-.brand-mark { width: 1em; height: 1em; flex: none; vertical-align: -0.14em; }.love { color: #ef4444; }
+.brand-mark { width: 1em; height: 1em; flex: none; vertical-align: -0.14em; }
+/* FrameworkLabel, the cells of the documentation tables that name a framework. */
+.framework-label { display: inline-flex; align-items: center; gap: 0.5em; }
+.framework-label .mark { display: inline-flex; font-size: 1.15em; }
+.framework-label .logo { width: 1em; height: 1em; }.love { color: #ef4444; }
 .love .icon { fill: currentColor; }
 .docs-head .actions a { display: inline-flex; align-items: center; gap: 0.4rem; }
 .docs-filter .icon-host { position: absolute; top: 50%; left: 0.6rem; translate: 0 -50%; color: var(--ink-muted); font-size: 0.86rem; pointer-events: none; }

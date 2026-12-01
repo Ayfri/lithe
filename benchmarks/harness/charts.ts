@@ -9,6 +9,22 @@ import type { Summary } from "./stats.ts";
 const SERIES = { lithe: "Lithe", svelte: "Svelte", solid: "Solid", compose: "Compose" } as const;
 type Series = keyof typeof SERIES;
 
+/**
+ * The mark of each build, drawn next to its name: the logo of Lithe in its own colors, and the other marks in the color of the bars of their build. They are
+ * read from the components of the website, `Logo.lithe` and `Brands.kt`, so the charts draw the marks the site shows.
+ */
+const components = join(import.meta.dirname, "..", "..", "examples", "website", "site", "src", "jsMain", "kotlin", "website", "components");
+const [logo, brands] = await Promise.all([Bun.file(join(components, "Logo.lithe")).text(), Bun.file(join(components, "Brands.kt")).text()]);
+const brand = (series: Series) => `<svg viewBox="0 0 24 24" fill="var(--${series})">${brands.match(new RegExp(`"${series}" to """(.*?)"""`))![1]}</svg>`;
+const MARKS: Record<Series, string> = {
+	lithe: `<svg viewBox="0 0 64 64">${logo.match(/<svg[^>]*>([\s\S]*?)<\/svg>/)![1].replace(/<\/?g[^>]*>/g, "").replace(/\s*\n\s*/g, "")}</svg>`,
+	svelte: brand("svelte"),
+	solid: brand("solid"),
+	compose: brand("compose"),
+};
+const MARK = 14;
+const mark = (series: Series, x: number, y: number) => MARKS[series].replace("<svg ", `<svg x="${x}" y="${y}" width="${MARK}" height="${MARK}" `);
+
 type Bar = { series: Series; value: number; text: string };
 type Row = { label: string; bars: Bar[] };
 type Panel = { title: string; rows: Row[] };
@@ -22,8 +38,11 @@ const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "
 
 const STYLE = `
 	svg { --surface: #ffffff; --text: #191919; --muted: #666666; --axis: #c2c2c2; --lithe: #257de0; --svelte: #f47230; --solid: #a855d6; --compose: #00b894; }
+	.top { fill: #8a9094; } .front { fill: #3a3f42; } .side { fill: #16191b; }
+	.island-top { fill: #8ff3e0; } .island-front { fill: #2ee6c5; } .island-side { fill: #2b98c9; }
 	@media (prefers-color-scheme: dark) {
 		svg { --surface: #191919; --text: #efefef; --muted: #9c9c9c; --axis: #474747; --lithe: #338ced; --svelte: #e76624; --solid: #b36be0; --compose: #00a888; }
+		.top { fill: #ececea; } .front { fill: #b4b8ba; } .side { fill: #5d6164; }
 	}
 	text { font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text); }
 	.title { font-weight: 600; font-size: 14px; }
@@ -46,8 +65,8 @@ function chart(label: string, panels: Panel[]): string {
 	if (panels.some((panel) => panel.rows.some((row) => row.bars.length > 1))) {
 		let x = 16;
 		for (const name of series) {
-			parts.push(`<rect x="${x}" y="${y - 9}" width="10" height="10" rx="2" fill="var(--${name})"/><text x="${x + 16}" y="${y}">${SERIES[name]}</text>`);
-			x += 90;
+			parts.push(`<rect x="${x}" y="${y - 9}" width="10" height="10" rx="2" fill="var(--${name})"/>${mark(name, x + 16, y - 11)}<text x="${x + 36}" y="${y}">${SERIES[name]}</text>`);
+			x += 110;
 		}
 		y += 26;
 	}
@@ -58,7 +77,10 @@ function chart(label: string, panels: Panel[]): string {
 		const top = y;
 		for (const row of panel.rows) {
 			const height = row.bars.length * BAR + (row.bars.length - 1) * GAP;
-			parts.push(`<text class="muted" x="${LABELS - 8}" y="${y + height / 2 + 4.5}" text-anchor="end">${escape(row.label)}</text>`);
+			/** A row that is a build gets its mark, in a column of its own so the marks line up, with the name after it. */
+			const build = row.bars.length === 1 && SERIES[row.bars[0].series] === row.label ? row.bars[0].series : null;
+			if (build) parts.push(`${mark(build, LABELS - 96, y + height / 2 - MARK / 2)}<text x="${LABELS - 76}" y="${y + height / 2 + 4.5}">${row.label}</text>`);
+			else parts.push(`<text class="muted" x="${LABELS - 8}" y="${y + height / 2 + 4.5}" text-anchor="end">${escape(row.label)}</text>`);
 			for (const [index, value] of row.bars.entries()) {
 				const width = Math.max(1, (value.value / largest) * (WIDTH - LABELS - VALUES));
 				const top = y + index * (BAR + GAP);

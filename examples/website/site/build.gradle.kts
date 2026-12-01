@@ -165,6 +165,15 @@ kobweb {
 				"website.components.CodeBlock(\"$language\", \"\"\"${block.literal.escapeTripleQuotedText()}\"\"\")"
 			}
 			/** The anchors GitHub gives the headings, so a link written for one works on the other: `## Window, document and body` is `#window-document-and-body`. */
+			/** A table cell that holds only the name of a framework the figures compare gets its mark, like the charts of the performance page. */
+			for ((handler, tag) in listOf(th to "Th", td to "Td")) handler.set { cell ->
+				val align = cell.alignment?.let { "(attrs = { style { property(\"text-align\", \"${it.name.lowercase()}\") } })" }.orEmpty()
+				val name = (cell.firstChild as? org.commonmark.node.Text)?.takeIf { it.next == null }?.literal?.trim()
+				if (name in setOf("Lithe", "Svelte", "Solid", "Compose")) {
+					childrenOverride = emptyList()
+					"org.jetbrains.compose.web.dom.$tag$align { website.components.FrameworkLabel(\"$name\") }"
+				} else "org.jetbrains.compose.web.dom.$tag$align"
+			}
 			idGenerator.set { text ->
 				text.lowercase().filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }.replace(' ', '-')
 			}

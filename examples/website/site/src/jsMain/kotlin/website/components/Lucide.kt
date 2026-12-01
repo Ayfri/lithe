@@ -2,6 +2,7 @@ package website.components
 
 import androidx.compose.runtime.Composable
 import org.jetbrains.compose.web.dom.Span
+import org.jetbrains.compose.web.dom.Text
 
 /**
  * The Lucide icons the site uses, from lucide-static 1.84.0 under the ISC license, inlined so they are in the static HTML and only these ship.
@@ -55,6 +56,20 @@ fun LucideIcon(name: String) {
 			onDispose {}
 		}
 	})
+}
+
+/**
+ * A framework name of a table of the documentation with its mark, like `Framework.lithe` on the pages of the site, which a Markdown component can't call
+ * since it takes a prop. The Markdown handler of `build.gradle.kts` writes it for each table cell that holds only the name of a framework.
+ */
+@Composable
+fun FrameworkLabel(name: String) {
+	Span({ classes("framework-label") }) {
+		val color = FRAMEWORK_COLORS[name]
+		if (name == "Lithe") Logo({ classes("mark") })
+		else if (color != null) Span({ classes("mark"); style { property("color", color) } }) { BrandMark(name.lowercase()) }
+		Text(name)
+	}
 }
 
 /** The mark [name] of `Brands.kt` for Compose HTML, set as the content of a `<span>` like [LucideIcon]. */

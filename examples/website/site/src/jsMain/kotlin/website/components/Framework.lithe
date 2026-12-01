@@ -2,15 +2,7 @@
 	/** The name of a build the figures compare, with its mark when it has one: the site's own for Lithe, the brand's for the others. */
 	prop val name: String
 
-	/** The brand colors, lightened in the dark theme where Solid's own blue is too dark to read on the page. */
-	val color by derived {
-		when (name) {
-			"Svelte" -> "#ff3e00"
-			"Solid" -> "light-dark(#2c4f7c, #6fa3dc)"
-			"Compose" -> "#4285f4"
-			else -> null
-		}
-	}
+	val color by derived { FRAMEWORK_COLORS[name] }
 </script>
 
 <span class="framework">
