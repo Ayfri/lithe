@@ -1,5 +1,7 @@
 product: jvm/lib
 
+description: The compiler of Lithe, which turns .lithe single-file components into Kotlin.
+
 apply:
   - ../kotlin.module-template.yaml
 
@@ -17,3 +19,4 @@ settings:
     release: 17
   publishing:
     enabled: true
+    mavenCentral: enabled

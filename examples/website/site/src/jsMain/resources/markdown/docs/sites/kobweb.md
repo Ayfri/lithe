@@ -75,8 +75,8 @@ kotlin {
 			implementation(libs.compose.runtime)
 			implementation(libs.compose.html.core)
 			implementation(libs.kobweb.core)
-			implementation("io.github.ayfri.lithe:kobweb:0.1.0-SNAPSHOT")
-			implementation("io.github.ayfri.lithe:runtime-compose:0.1.0-SNAPSHOT")
+			implementation("io.github.ayfri.lithe:kobweb:0.1.0")
+			implementation("io.github.ayfri.lithe:runtime-compose:0.1.0")
 		}
 		jvmMain.dependencies {
 			implementation(libs.kobweb.api)
