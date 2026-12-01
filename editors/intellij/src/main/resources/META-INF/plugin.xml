@@ -9,6 +9,7 @@
 
 	<extensions defaultExtensionNs="com.intellij">
 		<platform.lsp.integrationProvider implementation="io.github.ayfri.lithe.intellij.LitheLspIntegrationProvider"/>
+		<fileType name="Lithe" implementationClass="io.github.ayfri.lithe.intellij.LitheFileType" fieldName="INSTANCE" extensions="lithe"/>
 		<textmate.bundleProvider implementation="io.github.ayfri.lithe.intellij.LitheTextMateBundleProvider"/>
 	</extensions>
 </idea-plugin>
