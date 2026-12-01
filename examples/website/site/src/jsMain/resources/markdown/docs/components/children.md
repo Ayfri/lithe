@@ -2,10 +2,10 @@
 
 ## Passing children
 
-An attribute on a component is a prop, `{name}` and `name={expr}` work like on an element, and a bare attribute is `true` (`<Button disabled>` is
+An attribute on a component is a prop. `{name}` and `name={expr}` work like on an element, and a bare attribute is `true` (`<Button disabled>` is
 `<Button disabled={true}>`).
 
-The content between a component's tags is its default children. A lambda with parameters receives values from the component.
+The content between a component's tags is its default children. Start it with a lambda head to receive values from the component.
 
 ```html
 <Card>
@@ -57,7 +57,7 @@ updates.
 </table>
 ```
 
-Nothing declares `children` on its own: a component that takes children declares the prop, `prop val children: @Markup () -> Unit`. The cards of the
+Nothing declares `children` for you: a component that takes children declares the prop itself, `prop val children: @Markup () -> Unit`. The cards of the
 [examples page](/examples) are a component that takes the live demo as its children.
 
 ## Components in variables
@@ -82,7 +82,7 @@ A lowercase tag that names markup renders it. Markup is a [`@fun`](/docs/compone
 
 @val view: @Markup (User) -> Unit = if (editing) ::editor else ::profile
 
-<button @click={editing = !editing}>Edit</button>
+<button @click={editing = !editing}>Edit (or stop editing, I won't judge)</button>
 <view {user} />
 ```
 

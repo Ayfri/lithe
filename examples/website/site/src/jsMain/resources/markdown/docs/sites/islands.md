@@ -1,6 +1,6 @@
 # Static pages and islands
 
-The build decides what the browser runs, from what each component asks of it. There is no setting: the output is always the smallest one.
+The build decides what the browser runs, based on what each component asks of it. There's no setting, you always get the smallest output.
 
 {{{ .components.docs.Islands }}}
 
@@ -28,7 +28,7 @@ What happens to the page depends on `App`:
 | Needs the browser nowhere below it | No `app.mjs`: no script, and the browser code isn't compiled, which skips the release link, most of the build time. The build log says when it happens. |
 | Doesn't, but renders components that do | `app.mjs` with the code of those islands only: `App` and everything above them is never hydrated. |
 
-An island is the outermost component of its tree that needs the browser. A component inside an island is part of it.
+An **island** is the outermost component of its tree that needs the browser. A component inside an island is part of it.
 
 ## Props of an island
 
@@ -59,8 +59,8 @@ settings:
 ```
 
 The server writes the JSON with the library, and the client reads it with the serializers of the plugin and a decoder of Lithe, without the JSON of the
-library. That adds about 43 KB to the client of a page (78 KB measured on `examples/features/islands`, 35 KB with plain props only), so plain props are the
-cheap way.
+library. That adds about **43 KB** to the client of a page (**78 KB** measured on `examples/features/islands`, **35 KB** with plain props only), so plain props are
+the cheap way.
 
 Markup without parameters (`@Markup () -> Unit`, the children included) doesn't cross as JSON: it stays HTML of the page. The server writes it where
 the island renders it, or in a `<template>` after the island when it doesn't, and the browser takes it from there, so the code of the parent never reaches the

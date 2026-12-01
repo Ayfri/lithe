@@ -8,27 +8,27 @@
 
 ## A component runs once
 
-A component is a function that runs once and builds its part of the page. What can change is a small lambda, a text, an attribute or a block, which runs
-again when the state it read changes. There is no virtual DOM to compare and no re-rendering to memoize against: [State and effects](/docs/components/state)
+A component is a function that runs **once** and builds its part of the page. Each part that can change (a text, an attribute, a block) is a small lambda,
+and only that lambda runs again when the state it read changes. No virtual DOM to diff, nothing to memoize: [State and effects](/docs/components/state)
 has the details.
 
 ## Two outputs per component
 
-Event handlers, `mount`, `effect`, `@mount` and element references use browser types (`PointerEvent`, `window`, `HTMLCanvasElement`), which have no JVM
-equivalent: the typed DOM of `kotlin-browser` exists for JS only. So the compiler writes two outputs per component:
+Event handlers, `mount`, `effect`, `@mount` and element references use browser types (`PointerEvent`, `window`, `HTMLCanvasElement`). The JVM has no
+equivalent, because the typed DOM of `kotlin-browser` exists for JS only. So the compiler writes two outputs per component:
 
 - The **browser** output holds everything.
-- The **static rendering** output, which runs on the JVM, leaves out what never runs on the server: those parts, and every statement of the script that uses
-  a browser API, which the compiler finds on its own rather than asking for a marker.
+- The **static rendering** output runs on the JVM and leaves out what never runs on the server: those parts, plus every statement of the script that uses
+  a browser API. The compiler finds them on its own, no marker needed.
 
 Props and callbacks between components stay in both. [Generated code](/docs/reference/generated-code) shows both outputs of a component.
 
 ## The browser runs only what can change
 
-The compiler decides on its own which parts of a page are interactive. A component that listens to nothing, mounts nothing and doesn't wait for a value is
-rendered at build time only and never hydrated. There is no setting for it, the output is always the smallest one:
+The compiler works out which parts of a page are interactive. A component that listens to nothing, mounts nothing and doesn't wait for a value is
+rendered at build time only and never hydrated. There's no setting for it, you always get the smallest output:
 
-- A page where nothing can change ships no JavaScript.
+- A page where nothing can change ships **no JavaScript**.
 - A page where only some components can change hydrates those, as [islands](/docs/sites/islands).
 - A page whose root needs the browser hydrates as a whole, see [Rendering and hydration](/docs/sites/hydration).
 
@@ -37,7 +37,7 @@ Every page is complete, semantic HTML before any JavaScript runs, so crawlers an
 ## Why it is built this way
 
 - **Its own fine-grained runtime.** Reactive signals in the style of Svelte and Solid, where each dynamic part of the page updates on its own. On the `todo`
-  example, a client on a runtime made with Compose is several times larger and hydrates about 4 times slower, see [Performance](/docs/reference/performance).
+  example, a client on a runtime made with Compose is several times larger and hydrates about **4 times slower**, see [Performance](/docs/reference/performance).
   Compose Multiplatform UI draws on a canvas through Skia and Wasm, so its page has no real HTML and its download is several megabytes.
 - **Still compatible with Compose.** The output is plain DOM, so a component and a Compose HTML composable [mount each other](/docs/sites/compose), and only
   the sites that use Compose ship it.
@@ -49,11 +49,13 @@ Every page is complete, semantic HTML before any JavaScript runs, so crawlers an
 - **A file format of its own.** Components live in `.lithe` files rather than `.kt` files, so the template syntax isn't limited by Kotlin's grammar, and the
   markup reads apart from the Kotlin around it.
 - **Its own reload.** Compose Hot Reload only works on the JVM desktop target, so the [dev server](/docs/sites/dev-server) rebuilds a changed component and
-  tells the browser. An edit of the texts and attribute values of the markup alone compiles nothing.
+  tells the browser. Edit only the texts and attribute values of the markup and nothing gets compiled.
 
 ## Browser target
 
-Lithe targets browsers that support every web feature that reached [Baseline](https://web.dev/baseline) by early 2025. The runtime ships no polyfill and
-no legacy fallback, the generated JS and CSS use modern syntax and APIs directly (ES modules, CSS nesting, `:has()`, container queries, `@layer`), and the
-HTML uses modern loading primitives (`type="module"`, `modulepreload`, `fetchpriority`). A feature that became Baseline later is only used when the page
-stays correct without it, like `moveBefore` for the rows of a list and the Navigation API for links. Their status is on [webstatus.dev](https://webstatus.dev).
+Lithe targets browsers that support every web feature that reached [Baseline](https://web.dev/baseline) by **early 2025**. The runtime ships no polyfill and
+no legacy fallback. The generated JS and CSS use modern syntax and APIs directly (ES modules, CSS nesting, `:has()`, container queries, `@layer`), and the
+HTML uses modern loading primitives (`type="module"`, `modulepreload`, `fetchpriority`).
+
+A feature that became Baseline later is only used when the page stays correct without it, like `moveBefore` for the rows of a list and the Navigation API
+for links. Check their status on [webstatus.dev](https://webstatus.dev).

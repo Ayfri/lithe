@@ -1,13 +1,13 @@
 # Getting started
 
 Lithe isn't published to a package repository yet, so an app lives in the Lithe repository as a module of its build, or in a Gradle project that takes
-Lithe from the local Maven repository. This page runs an example, then makes an app of your own.
+Lithe from the local Maven repository. This page runs an example first, then walks you through an app of your own.
 
 ## Run an example
 
-The wrappers of the [Kotlin toolchain](https://github.com/JetBrains/amper) are in the repository and provide the JDK, so a shell is all it takes. Every
-command goes through the wrapper at the root, `./kotlin` on Linux and macOS and `.\kotlin.bat` on Windows. The first run downloads the toolchain and a JDK
-into the user cache.
+The wrappers of the [Kotlin toolchain](https://github.com/JetBrains/amper) are in the repository and provide the JDK, so all you need is a shell. Every
+command goes through the wrapper at the root: `./kotlin` on Linux and macOS, `.\kotlin.bat` on Windows. The first run downloads the toolchain and a JDK
+into the user cache, so grab a coffee.
 
 ```shell
 git clone https://github.com/Ayfri/lithe.git
@@ -23,12 +23,17 @@ cd lithe
 ./kotlin run -m cli -- examples/todo
 ```
 
-`examples/tasks` is a complete app, `examples/todo` the page the [performance figures](/docs/reference/performance) measure, and `examples/features/` holds
-one small app per feature. `./kotlin test` runs every test, the end to end ones in a headless Chrome when one is installed.
+Which example to open:
+
+- `examples/tasks` is a complete app.
+- `examples/todo` is the page the [performance figures](/docs/reference/performance) measure.
+- `examples/features/` holds one small app per feature.
+
+`./kotlin test` runs every test, the end to end ones in a headless Chrome when one is installed.
 
 ## An app of your own
 
-An app that renders to a static site is a module of the repository: a folder with a `module.yaml`, listed under `modules:` in `project.yaml`. It is a
+An app that renders to a static site is a module of the repository: a folder with a `module.yaml`, listed under `modules:` in `project.yaml`. It's a
 `kmp/lib` module with the `jvm` and `js` platforms that depends on `runtime`:
 
 ```yaml
@@ -64,7 +69,7 @@ It holds:
 </html>
 ```
 
-Then a first component, in `src/App.lithe`:
+Now a first component, in `src/App.lithe`:
 
 ```html
 <script kotlin>
@@ -75,8 +80,10 @@ Then a first component, in `src/App.lithe`:
 <input value={::name}>
 ```
 
-Build the module once with `./kotlin build -m <module>`, which downloads its libraries into the toolchain cache, then serve it with the
-[dev server](/docs/sites/dev-server), or build the site with `./kotlin run -m cli -- <module dir>`, see [Static sites](/docs/sites/static-sites).
+Type in the input and the title follows. That's the whole reactivity story for now.
+
+Build the module once with `./kotlin build -m <module>`, which downloads its libraries into the toolchain cache. Then either serve it with the
+[dev server](/docs/sites/dev-server), or build the site with `./kotlin run -m cli -- <module dir>` (see [Static sites](/docs/sites/static-sites)).
 
 ## In a Gradle project
 
@@ -91,5 +98,5 @@ the Gradle plugin `io.github.ayfri.lithe`. The plugin and the libraries come fro
 
 ## Editors
 
-The language server of `.lithe` files gives errors as you type, completion, hover, rename and more, in VS Code and IntelliJ IDEA. [Editors](/docs/tooling/editors)
-tells how to set it up.
+The language server for `.lithe` files gives you errors as you type, completion, hover, rename and more, in VS Code and IntelliJ IDEA. [Editors](/docs/tooling/editors)
+shows how to set it up.

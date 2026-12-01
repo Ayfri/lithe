@@ -1,11 +1,11 @@
 # Styles
 
-The `<style>` block is CSS scoped to the component: its selectors only match elements written in this component's markup, not the ones of child components.
-The compiler scopes selectors at build time and writes the CSS to a static stylesheet, so no style code runs in the browser. A file has one `<style>` and
-one `<style global>`, at its top level.
+The `<style>` block is CSS **scoped to the component**: its selectors only match elements written in this component's markup, not the ones of child
+components. The compiler scopes selectors at build time and writes the CSS to a static stylesheet, so no style code runs in the browser. A file has one
+`<style>` and one `<style global>`, at its top level.
 
 ```html
-<p>Scoped paragraph</p>
+<p>Scoped paragraph, it stays in its lane</p>
 
 <style>
 	p { color: steelblue; }
@@ -22,8 +22,8 @@ A selector with a part that matches no element of the markup never applies, and 
 may add its class or id while the page runs: it names it, or reads `classList` or `className`. For elements the markup doesn't write, such as the ones of a
 child component, of `@html` or of a `.kt` file that adds classes, write [`:global(...)`](#scope-escapes).
 
-The page itself is never an element of a component: `:root`, `html` and `body` stay scoped like any selector, so the compiler warns about them, and the
-rules of the page go in a [`<style global>`](#scope-escapes) block.
+The page itself is never an element of a component. `:root`, `html` and `body` stay scoped like any selector, so the compiler warns about them. Put the
+rules of the page in a [`<style global>`](#scope-escapes) block.
 
 ## Kotlin values in CSS
 

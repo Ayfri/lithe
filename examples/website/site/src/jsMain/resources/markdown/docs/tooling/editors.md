@@ -1,7 +1,7 @@
 # Editors
 
-The language server of `.lithe` files speaks the [Language Server Protocol](https://microsoft.github.io/language-server-protocol/), so VS Code, IntelliJ
-IDEA and other editors with an LSP client run the same server. It runs on Java 17 or newer.
+The language server for `.lithe` files speaks the [Language Server Protocol](https://microsoft.github.io/language-server-protocol/), so VS Code, IntelliJ
+IDEA and any other editor with an LSP client run the same server. It needs **Java 17 or newer**.
 
 ![A .lithe file in VS Code: the script with the types of its state values as inlay hints, usage counts and links to the generated code above the declarations, and a background on the uses of state and derived values](/docs/editors/overview.webp)
 

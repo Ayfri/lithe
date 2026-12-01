@@ -1,14 +1,14 @@
 # State and effects
 
-A component function runs once. What can change is a small lambda, a text, an attribute, a block or an effect, which runs again when the state it read
-changes, and only then:
+A component function runs **once**. Whatever can change (a text, an attribute, a block or an effect) is a small lambda that runs again when the state it
+read changes, and only then:
 
 {{{ .components.docs.Reactivity }}}
 
 ## State
 
-State is explicit: `var x by state(initial)` declares a reactive variable. The markup, `derived` blocks and effects that read it update when it changes.
-Writing a value equal to the current one does nothing, so a list changes by assigning a new list (`items = items + item`).
+State is explicit: `var x by state(initial)` declares a reactive variable, and the markup, `derived` blocks and effects that read it update when it changes.
+Writing a value equal to the current one does nothing, so to change a list you assign a new one (`items = items + item`).
 
 ```kotlin
 var count by state(0)
@@ -20,7 +20,7 @@ A `var` by `state` that nothing assigns, increments, binds or fills with `@ref` 
 ## Derived values
 
 A value computed from state is declared with `by derived { }`. It follows whatever its block reads, directly or through a function. A plain `val` is computed
-once, when the component is created, and the compiler warns when it reads state or a prop.
+**once**, when the component is created, and the compiler warns when it reads state or a prop.
 
 ```kotlin
 var count by state(0)
@@ -95,10 +95,10 @@ effect {
 }
 ```
 
-An effect follows what it reads while it runs. A value only read in a callback that runs later, like the one of a timer, doesn't make it run again, and the
+An effect follows what it reads while it runs. A value only read in a callback that runs later, like a timer's, doesn't make it run again, and the
 compiler warns about it. `untracked { }` reads a value without following it.
 
-This stopwatch starts an interval in an effect that reads `running`, and the cleanup stops it when the watch stops or the component leaves:
+This stopwatch starts an interval in an effect that reads `running`. The cleanup stops it when the watch stops or the component leaves:
 
 {{{ .demos.Stopwatch }}}
 
@@ -126,7 +126,7 @@ This stopwatch starts an interval in an effect that reads `running`, and the cle
 
 ## When things run
 
-- **Writes are batched.** State writes are applied in a microtask, so the writes of one handler update the DOM once, before the next paint.
+- **Writes are batched.** State writes are applied in a microtask, so all the writes of one handler update the DOM **once**, before the next paint.
 - **Outer first.** Effects run in the order they were created, so a block runs before what it contains: a branch that disappears is removed before its
   content reads state that no longer holds. `mount` and `effect` blocks run after the DOM updates of the same pass.
 - **Scopes.** Effects, derived values and cleanups belong to the scope that created them: the component, a branch of an `@if`, the content of a `@key`, or
@@ -134,7 +134,7 @@ This stopwatch starts an interval in an effect that reads `running`, and the cle
 - **Failures stay local.** A block that throws doesn't stop the others, and the first failure is thrown at the end of the pass. A text, an attribute, a
   branch or a list that throws the first time it runs keeps its place in the page, what follows it is built, and it runs again when the state it read
   changes. [Error boundaries](/docs/components/async#error-boundaries) show a fallback in its place.
-- **No endless loops.** An effect that keeps writing the state it reads fails after 1000 rounds, with `An effect keeps changing the state it reads.`
+- **No endless loops.** An effect that keeps writing the state it reads fails after **1000 rounds**, with `An effect keeps changing the state it reads.`
 
 ## Browser APIs and static rendering
 

@@ -1,7 +1,7 @@
 # Generated code
 
 The compiler turns a `.lithe` file into two Kotlin files, one for the browser and one for static rendering, or reports every error it finds. Here is the
-counter of the [introduction](/docs/), compiled right now by the compiler of this site's server, like the [playground](/playground) does:
+counter of the [introduction](/docs/), compiled live by the compiler of this site's server, like the [playground](/playground) does:
 
 {{{ .components.docs.CompiledCounter }}}
 

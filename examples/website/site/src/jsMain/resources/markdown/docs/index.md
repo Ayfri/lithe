@@ -1,7 +1,7 @@
 # Introduction
 
-Lithe is a web UI library for Kotlin. A component is a `.lithe` file that mixes Kotlin, HTML and scoped CSS, in the spirit of single-file components. It
-compiles to plain Kotlin on a small reactive runtime: the page is rendered to HTML at build time, then hydrated in the browser by Kotlin/JS.
+Lithe is a web UI library for Kotlin. A component is a single `.lithe` file where you write Kotlin, HTML and scoped CSS side by side, like a Svelte
+component. It compiles to plain Kotlin on a small reactive runtime. The page is rendered to HTML at build time, then Kotlin/JS hydrates it in the browser.
 
 ```html
 <script kotlin>
@@ -14,7 +14,7 @@ compiles to plain Kotlin on a small reactive runtime: the page is rendered to HT
 <button class="counter" @click={count += step}>{count} × 2 = {doubled}</button>
 
 @if (count > 10) {
-	<p>That's a lot of clicks.</p>
+	<p>That's a lot of clicks. Everything okay at home?</p>
 }
 
 <style>
@@ -22,11 +22,11 @@ compiles to plain Kotlin on a small reactive runtime: the page is rendered to HT
 </style>
 ```
 
-This is that component, running in the page:
+And here it is, running live in the page:
 
 {{{ .demos.Counter }}}
 
-> Lithe is experimental. Nothing is published to a package repository, so an app is a module of the [Lithe repository](https://github.com/Ayfri/lithe),
+> Heads up, Lithe is **experimental**. Nothing is published to a package repository yet, so an app is a module of the [Lithe repository](https://github.com/Ayfri/lithe),
 > or a Gradle project that takes Lithe from the local Maven repository, like a [Kobweb](/docs/sites/kobweb) site.
 
 ## What it does
@@ -34,7 +34,7 @@ This is that component, running in the page:
 | Feature | Read more |
 |---------|-----------|
 | **HTML first.** Every page is complete before any JavaScript runs, and only the components that can change hydrate, as islands. | [Static pages and islands](/docs/sites/islands) |
-| **Fine-grained updates.** A component runs once, and each dynamic part of the page follows the state it reads. There is no virtual DOM. | [State](/docs/components/state) |
+| **Fine-grained updates.** A component runs once, and each dynamic part of the page follows the state it reads. No virtual DOM. | [State](/docs/components/state) |
 | **Plain Kotlin.** Props, state and handlers are Kotlin, with the typed DOM of `kotlin-browser`. A client only carries what its components use. | [Component files](/docs/components/files) |
 | **A template language.** Blocks such as `@if`, `@for` and `@await`, two-way bindings, `<head>` elements and scoped styles. | [Control flow](/docs/components/control-flow), [Bindings](/docs/components/bindings), [Styles](/docs/components/styles) |
 | **Routing.** `var path by window.route()` follows the URL, and links move without reloading through the Navigation API where the browser has it. | [Routing](/docs/sites/routing) |
@@ -45,7 +45,7 @@ This is that component, running in the page:
 
 | Page | What it covers |
 |------|----------------|
-| [Getting started](/docs/getting-started) | Running an example, then an app of your own. |
+| [Getting started](/docs/getting-started) | Run an example, then build an app of your own. |
 | [How it works](/docs/how-it-works) | From a `.lithe` file to HTML and JavaScript, and why it is built this way. |
 | [Component files](/docs/components/files) | The script, props and the parts of a file. |
 | [Static sites](/docs/sites/static-sites) | Building a site and what the build writes. |

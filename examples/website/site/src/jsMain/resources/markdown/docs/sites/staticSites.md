@@ -1,6 +1,6 @@
 # Static sites
 
-A site of Lithe is one page: the root component `App` rendered to HTML at build time, and a client that hydrates what can change. An app that renders to a
+A Lithe site is one page: the root component `App` rendered to HTML at build time, plus a client that hydrates what can change. An app that renders to a
 static site is a `kmp/lib` module with the `jvm` and `js` platforms that depends on `runtime`, with:
 
 - `src/App.lithe`, the root component of the page, without required props. Other `.lithe` and `.kt` files sit anywhere under `src/`.
@@ -48,14 +48,14 @@ Kotlin compiler name the generated files. With `--source-maps`, they point at th
 app/src/App.lithe:12:8: Unresolved reference 'nope'.
 ```
 
-Paths are relative to the project directory. Source maps are off by default because they make the compilation of the components about 10% slower, and a
+Paths are relative to the project directory. Source maps are off by default because they make the compilation of the components about **10% slower**, and a
 build with errors is the only one that needs them. They only concern the build log: a site ships no source map for the browser either way.
 
 ## The client
 
 The client is linked as a whole program with dead code removal, so it only carries the blocks its components use: the link drops `@for`, `@await`, `<head>`
 and the others when nothing calls them. Then [esbuild](https://esbuild.github.io) minifies it. The first site build downloads its native binary (about
-4.8 MB) from the npm registry into the build cache and checks it against the registry checksum, so neither Node nor Bun is needed.
+**4.8 MB**) from the npm registry into the build cache and checks it against the registry checksum, so you need neither Node nor Bun.
 
 - A `Long` is a JavaScript `bigint`, so the classes that emulate 64-bit integers are not shipped. The dev server does the same, so a `Long` is the same value
   in both builds.
@@ -67,7 +67,7 @@ and the others when nothing calls them. Then [esbuild](https://esbuild.github.io
 ## Build cache
 
 Builds keep their intermediate outputs in `build/lithe-cache`, addressed by a hash of their inputs, and share them between the apps of the project. Each
-step keeps its 8 latest outputs, and deleting the folder is always safe. Static rendering always runs, because the app can read files or the clock while it
+step keeps its **8** latest outputs, and deleting the folder is always safe. Static rendering always runs, because the app can read files or the clock while it
 renders.
 
 ## Errors of a build

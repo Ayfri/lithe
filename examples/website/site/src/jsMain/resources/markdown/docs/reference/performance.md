@@ -1,9 +1,9 @@
 # Performance
 
-Every figure of this page comes from one machine: an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM) on Windows 11, with Kotlin 2.4.21, esbuild 0.28.2,
+Every figure on this page comes from **one machine**: an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM) on Windows 11, with Kotlin 2.4.21, esbuild 0.28.2,
 Svelte 5.59.2, Solid 2.0.4, Compose HTML 1.12.1 and headless Chrome 158. The client sizes, the page load, the table operations and the reactivity were
-measured on 2026-11-30, the site builds, the dev server, the language server and the JVM on 2026-11-27 and 2026-11-28. Times are medians. They move by 10 to
-20% from one session to the next, so only times measured back to back compare.
+measured on 2026-11-30, the site builds, the dev server, the language server and the JVM on 2026-11-27 and 2026-11-28. Times are medians. They move by **10 to
+20%** from one session to the next, so only times measured back to back compare.
 
 The [performance page](/performance) of this site draws these tables as charts you can switch.
 

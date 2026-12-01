@@ -1,7 +1,7 @@
 # Control flow
 
-Blocks start with `@`, take a Kotlin expression in parentheses, and use Kotlin braces. They follow one rule: parentheses hold Kotlin (`@if (x)`,
-`@row(user)`, `@html(text)`), braces hold markup.
+Blocks start with `@`, take a Kotlin expression in parentheses, and use Kotlin braces. One rule to remember: **parentheses hold Kotlin** (`@if (x)`,
+`@row(user)`, `@html(text)`), **braces hold markup**.
 
 ## If and else
 
@@ -9,7 +9,7 @@ Blocks start with `@`, take a Kotlin expression in parentheses, and use Kotlin b
 @if (user != null) {
 	<p>Hi {user.name}</p>
 } @else if (guest) {
-	<p>Hi guest</p>
+	<p>Hi guest, make yourself at home</p>
 } @else {
 	<a href="/login">Log in</a>
 }
@@ -50,18 +50,18 @@ has the checked type, and after a `null ->` branch it isn't null, when the subje
 @for (item in items, key = item.id) {
 	<li>{item.name}</li>
 } @else {
-	<li>Nothing yet</li>
+	<li>Nothing yet, enjoy the silence</li>
 }
 ```
 
 `@for` accepts what a Kotlin `for` loop does for lists, ranges, maps, arrays, sequences and strings, and a pattern like `(index, item) in items.withIndex()`.
 The `@else` block shows while there is no item, and takes no condition.
 
-`key` identifies each item, so reordering a list moves its DOM nodes instead of rebuilding them, and two items can't share a key. Without a key an item is
-identified by its position. A new value for the same key updates the item in place.
+`key` identifies each item, so reordering a list moves its DOM nodes instead of rebuilding them. Two items can't share a key. Without a key an item is
+identified by its position, and a new value for the same key updates the item in place.
 
 An item that moves keeps its focus, its selection, its animations and its loading `<iframe>`s, through
-[`moveBefore`](https://developer.mozilla.org/docs/Web/API/Element/moveBefore). Type in a field while this list shuffles:
+[`moveBefore`](https://developer.mozilla.org/docs/Web/API/Element/moveBefore). Try typing in a field while this list shuffles:
 
 {{{ .demos.Shuffle }}}
 
@@ -86,7 +86,7 @@ the new row when the state changes.
 
 ## Key
 
-`@key (value)` builds its content again from scratch each time the value changes, compared with `equals`: new elements, new component state, and effects
+`@key (value)` builds its content again from scratch each time the value changes (compared with `equals`): new elements, new component state, and effects
 that start over. Use it when a component must forget what it holds, like a form that moves to another user.
 
 ```html

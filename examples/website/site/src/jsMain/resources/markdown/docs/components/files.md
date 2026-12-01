@@ -1,11 +1,11 @@
 # Component files
 
-A `.lithe` file is one component. Its name comes from the file name (`Counter.lithe` is the `Counter` component) and its package from its folder under
-`src/`, like a Kotlin file (`src/ui/Counter.lithe` is `ui.Counter`). The file holds three parts, each optional:
+A `.lithe` file is **one component**. The file name is the component name (`Counter.lithe` is `Counter`), and the folder under `src/` is the package,
+like in Kotlin (`src/ui/Counter.lithe` is `ui.Counter`). The file holds three parts, each optional:
 
 - a `<script kotlin>` block with the Kotlin of the component,
 - the markup,
-- a `<style>` block, scoped to the component, see [Styles](/docs/components/styles).
+- a `<style>` block, scoped to the component (see [Styles](/docs/components/styles)).
 
 ```html
 <script kotlin>
@@ -23,11 +23,11 @@ A `.lithe` file is one component. Its name comes from the file name (`Counter.li
 </style>
 ```
 
-A tag starting with an uppercase letter is a component, a lowercase one is an HTML element, or calls a
-[variable](/docs/components/children#components-in-variables) when HTML has no element of that name. Components of the same package need no import, others
-are imported in `<script kotlin>` like any Kotlin declaration.
+A tag starting with an uppercase letter is a component. A lowercase one is an HTML element, or calls a
+[variable](/docs/components/children#components-in-variables) when HTML has no element of that name. Components of the same package need no import, and
+others are imported in `<script kotlin>` like any Kotlin declaration.
 
-The compiler turns the file into a Kotlin function that runs once and builds the page, where the parts that can change update on their own:
+The compiler turns the file into a Kotlin function that runs once and builds the page, and the parts that can change update on their own:
 
 ```kotlin
 context(_: Ui)
@@ -44,11 +44,11 @@ fun Counter(start: (() -> Int)? = null, step: (() -> Int)? = null) {
 
 ## Script
 
-The `<script kotlin>` block is Kotlin. Its top-level statements become the body of the component function, in order, and run once. It goes at the top level
-of the file, once, and takes no other attribute.
+The `<script kotlin>` block is plain Kotlin. Its top-level statements become the body of the component function, in order, and run **once**. It goes at the
+top level of the file, once, and takes no other attribute.
 
-Only `<script kotlin>` holds the component's Kotlin. Any other `<script>` is part of the markup and is written to the page as it is, its content never
-parsed, so JSON-LD and third-party scripts need no escaping:
+Any other `<script>` is part of the markup. It's written to the page as it is and its content is never parsed, so JSON-LD and third-party scripts need
+no escaping:
 
 ```html
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite"}</script>
@@ -70,8 +70,8 @@ prop val todos: List<Todo>
 
 ## Props
 
-Each prop is declared on its own line with `prop val`, typed, with an optional default value. Props become the parameters of the component function, in
-declaration order, so a prop without a default value is required. Reading a prop gives the value the parent passes now.
+Declare each prop on its own line with `prop val`, typed, with an optional default value. Props become the parameters of the component function, in
+declaration order, so a prop without a default value is **required**. Reading a prop always gives the value the parent passes right now.
 
 ```kotlin
 prop val label: String

@@ -1,7 +1,7 @@
 # Routing
 
-A site of Lithe is one page, so routing is the one of a single-page app: the component that holds the routes follows the path of the URL and shows the
-matching content. A site with a page per route, rendered at build time, is a [Kobweb](/docs/sites/kobweb) one, which owns the routes and mounts Lithe
+A Lithe site is one page, so routing works like in any single-page app: the component that holds the routes follows the path of the URL and shows the
+matching content. Want one page per route, rendered at build time? That's a [Kobweb](/docs/sites/kobweb) site, which owns the routes and mounts Lithe
 components in its pages.
 
 ```html
@@ -40,7 +40,7 @@ rendering takes it as `/` and the browser gives the real one once the page is hy
 - `navigate(to, replace, state)` moves to a path from a handler. `state` is kept with the entry of the history and copied by the browser with
   `structuredClone`: a `String`, a `Boolean`, an `Int` or a `Double` come back as they were, and a Kotlin class, list or function doesn't, since the copy
   keeps the fields and not the type. `navigationState<Int>()` reads it back.
-- The links of the page need no code: the [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API) turns every same-origin link, back and
+- Links need **no code**: the [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API) turns every same-origin link, back and
   forward into a move that keeps the page loaded. A link to a file (a name with an extension), a download, a form, a reload and a move to a hash are left to
   the browser.
 - Where the browser lacks the API, a link loads its page as usual, which the host has to answer with the page of the app for every route. The

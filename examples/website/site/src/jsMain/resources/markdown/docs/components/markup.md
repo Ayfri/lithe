@@ -7,12 +7,12 @@ Markup is HTML. `{expr}` inserts a Kotlin expression as escaped text, in text co
 <span class="badge {if (online) "online" else "offline"}">{user.name}</span>
 ```
 
-Any Kotlin expression works inside `{}`, `if`/`else` and `when` included. An expression that reads state updates on its own when that state changes.
+Any Kotlin expression works inside `{}`, `if`/`else` and `when` included. If it reads state, it updates on its own when that state changes.
 
 ## Values
 
 `null` renders nothing, in text and inside a quoted value. Numbers print like in JavaScript on both sides (`30.0` is `30`), so the page built at build time
-matches the one in the browser. A Kotlin string template (`"${price}€"`) follows Kotlin instead.
+matches the one in the browser. A Kotlin string template (`"${price}€"`) follows Kotlin rules instead.
 
 An attribute given as `name={expr}` follows the type of its value: `null` and `false` leave it out, `true` writes it bare, anything else is written as text.
 `aria-*` and `data-*` attributes write `false` as text, since it means something there.
@@ -51,9 +51,11 @@ named like the attribute is written. `{form::name}` is `name={form::name}`.
 
 ## Lists of values
 
-A quoted value is written as it is, with its `{expr}` parts: `class="btn {variant}"`. A list, `name={a, b, c}`, takes Kotlin expressions separated by commas
-on any attribute: `null` and blank entries are dropped and the rest is joined with single spaces, so it is the form for conditional entries. The infix
-function `on` of the runtime turns a name into a blank string when its condition is false:
+A quoted value is written as it is, with its `{expr}` parts: `class="btn {variant}"`.
+
+A list, `name={a, b, c}`, takes Kotlin expressions separated by commas on any attribute. `null` and blank entries are dropped and the rest is joined with
+single spaces, which makes it the form for conditional entries. The infix function `on` of the runtime turns a name into a blank string when its condition
+is false:
 
 ```kotlin
 infix fun String.on(condition: Boolean): String = if (condition) this else ""
@@ -96,8 +98,8 @@ override its entries. The [rest prop](/docs/components/files#rest-prop) of a com
 
 ## Whitespace and comments
 
-Runs of spaces, tabs and newlines in markup collapse to a single space in the output, and whitespace between block-level tags is removed, so the
-indentation of a `.lithe` file costs nothing. `<pre>` and `<textarea>` keep their content exactly.
+Runs of spaces, tabs and newlines in markup collapse to a single space in the output, and whitespace between block-level tags is removed. Indent your
+`.lithe` files as much as you like, it costs nothing. `<pre>` and `<textarea>` keep their content exactly.
 
 HTML comments `<!-- -->` are kept in the output by default, a [build option](/docs/sites/static-sites#options) removes them.
 
@@ -118,8 +120,8 @@ in an element with the `@raw` attribute. Their content is written as text, escap
 
 ## Raw HTML
 
-`{expr}` always escapes. `@html(expr)` inserts the string as HTML, without escaping, so it must never receive untrusted input: Lithe sanitizes nothing.
-It is the only child of its element, since it replaces that element's whole content.
+`{expr}` always escapes. `@html(expr)` inserts the string as HTML, without escaping, so **never give it untrusted input**: Lithe sanitizes nothing.
+It's the only child of its element, since it replaces that element's whole content.
 
 ```html
 <article>@html(post.renderedMarkdown)</article>
