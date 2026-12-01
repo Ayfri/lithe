@@ -18,18 +18,26 @@
 	import website.launch
 	import website.model.BuildResponse
 	import website.model.CompileResponse
+	import website.model.PRESETS
 	import website.model.Problem
 	import website.pause
 	import website.percentEncode
+	import website.precompiled
 	import kotlin.io.encoding.Base64
 
 	/** Where the draft and the layout stay between visits. */
 	val DRAFT = "lithe-playground-draft"
 	val LAYOUT = "lithe-playground-layout"
 
+	/**
+	 * The playground waits for a server to compile on: its controls are disabled until then, and nothing builds. The examples keep the output of the Lithe
+	 * compiler that the build of the site wrote for them, which the views of the generated code show meanwhile.
+	 */
+	val soon = true
+
 	var source by state(PRESETS.first().source)
 	var preset by state(PRESETS.first().name)
-	var tab by state("preview")
+	var tab by state(if (soon) "js" else "preview")
 	var panel by state("problems")
 	var panelOpen by state(true)
 	var live by state(false)
@@ -76,8 +84,12 @@
 	val page by derived { script?.let { previewDocument(it, built?.second?.css) + "\n<!-- run $runs -->" } }
 	val download by derived { "data:text/plain;charset=utf-8," + percentEncode(source) }
 
-	/** The playground waits for a server to compile on: its controls are disabled until then, and nothing builds. */
-	val soon = true
+	/** The views of the Lithe compiler have nothing to show for a file it hasn't compiled, which only a server does for an edited one. */
+	val waiting by derived { compiled == null && tab !in BUILT_TABS }
+	val view by derived { if (waiting) "waiting" else tab }
+
+	/** The output of the build of the site stands in for the compiler of a server, which the view tells in a note. */
+	val noted by derived { compiled?.precompiled == true && tab !in BUILT_TABS }
 
 	/** The tooltip of a control: [text] once the playground is open, "Coming soon" before. */
 	fun hint(text: String) = if (soon) "Coming soon" else text
@@ -201,7 +213,10 @@
 		if (restored) localStorage.setItem(DRAFT, text)
 		launch {
 			try {
-				compileSource(text) { source }?.let {
+				if (soon) {
+					val output = precompiled(text)
+					if (source == text) compiled = output
+				} else compileSource(text) { source }?.let {
 					compiled = it
 					compileFailure = null
 				}
@@ -254,7 +269,6 @@
 </head>
 
 <section>
-	<fieldset class="lock" disabled={soon}>
 	<div class={"ide", "focus" on focus, "dragging" on dragging} style={"--split" to "${split * 100}%"}>
 		<header class="titlebar">
 			<div class="group">
@@ -263,7 +277,7 @@
 					<span class="soon" title="The playground will be available soon">Soon</span>
 				}
 				<span class="slash" aria-hidden="true">/</span>
-				<select class="file" title={hint("Example to start from")} aria-label="Example to start from" @change={choose(it.target.value)}>
+				<select class="file" title="Example to start from" aria-label="Example to start from" @change={choose(it.target.value)}>
 					@if (preset.isEmpty()) {
 						<option value="" selected>Shared file</option>
 					}
@@ -273,9 +287,10 @@
 				</select>
 				@if (edited && preset.isNotEmpty()) {
 					<span class="dot" title="Edited"></span>
-					<button type="button" class="tool" title={hint("Go back to the example")} @click={choose(preset)}><Icon name="rotate-ccw" /> Reset</button>
+					<button type="button" class="tool" title="Go back to the example" @click={choose(preset)}><Icon name="rotate-ccw" /> Reset</button>
 				}
 			</div>
+			<fieldset class="lock" disabled={soon}>
 			<div class="group">
 				<button type="button" class="run" title={hint("Run (Ctrl+Enter)")} disabled={building} @click={run()}>
 					@if (building) {
@@ -294,6 +309,7 @@
 					@click={focus = !focus}><Icon name={if (focus) "minimize-2" else "maximize-2"} /> {if (focus) "Exit" else "Focus"}</button>
 				<button type="button" class="tool" popovertarget="about" title={hint("How the playground runs")}><Icon name="info" /> About</button>
 			</div>
+			</fieldset>
 		</header>
 
 		<div class="workspace" @ref={workspace}>
@@ -305,7 +321,7 @@
 				</div>
 				<div class="layers">
 					<pre aria-hidden="true"><code>@html(highlighted)</code></pre>
-					<textarea aria-label="App.lithe" spellcheck="false" autocapitalize="off" value={::source} @ref={editor} @keydown={::key}
+					<textarea aria-label="App.lithe" spellcheck="false" autocapitalize="off" value={::source} disabled={soon} @ref={editor} @keydown={::key}
 						@keyup={moveCaret()} @pointerup={moveCaret()}></textarea>
 				</div>
 			</div>
@@ -313,17 +329,24 @@
 			<div class="divider" role="separator" aria-orientation="vertical" aria-label="Resize the editor" aria-valuenow={(split * 100).toInt()} tabindex="0"
 				@pointerdown={::startDrag} @pointermove={::drag} @pointerup={dragging = false} @lostpointercapture={dragging = false} @keydown={::nudge}></div>
 
-			<div class="output">
+			<div class={"output", "noted" on noted}>
 				<div class="tabs" role="tablist">
 					@for (entry in TABS, key = entry.first) {
-						<button type="button" role="tab" title={hint(entry.second)} aria-selected={tab == entry.first} @click={tab = entry.first}>{entry.second}</button>
+						<button type="button" role="tab" title={if (entry.first in BUILT_TABS) hint(entry.second) else entry.second} disabled={soon && entry.first in BUILT_TABS}
+							aria-selected={tab == entry.first} @click={tab = entry.first}>{entry.second}</button>
 					}
 				</div>
+				@if (noted) {
+					<p class="note">What the Lithe compiler wrote for <code>{preset}.lithe</code> when this site was built. Compiling your own edits is coming soon.</p>
+				}
 				<div class="view">
 					@if (val doc = page) {
 						<iframe title="Preview of the component" sandbox="allow-scripts" srcdoc={doc} hidden={tab != "preview"} @ref={frame}></iframe>
 					}
-					@when (tab) {
+					@when (view) {
+						"waiting" -> {
+							<p class="empty">{if (soon) "Compiling your own edits is coming soon. Pick an example to read what Lithe writes for it." else compileFailure ?: "Compiling..."}</p>
+						}
 						"preview" -> {
 							@if (page == null) {
 								<div class="empty">
@@ -362,13 +385,13 @@
 
 		<div class={"panel", "open" on panelOpen}>
 			<div class="tabs" role="tablist">
-				<button type="button" role="tab" title={hint("Problems")} aria-selected={panelOpen && panel == "problems"} @click={panel = "problems"; panelOpen = true}>
+				<button type="button" role="tab" title="Problems" aria-selected={panelOpen && panel == "problems"} @click={panel = "problems"; panelOpen = true}>
 					Problems <span class={"count", "bad" on (errors > 0)}>{problems.size}</span>
 				</button>
-				<button type="button" role="tab" title={hint("Console")} aria-selected={panelOpen && panel == "console"} @click={panel = "console"; panelOpen = true}>
+				<button type="button" role="tab" title={hint("Console")} disabled={soon} aria-selected={panelOpen && panel == "console"} @click={panel = "console"; panelOpen = true}>
 					Console <span class={"count", "bad" on logs.any { it.level == "error" }}>{logs.size}</span>
 				</button>
-				<button type="button" class="collapse" aria-expanded={panelOpen} title={hint(if (panelOpen) "Hide the panel" else "Show the panel")}
+				<button type="button" class="collapse" aria-expanded={panelOpen} title={if (panelOpen) "Hide the panel" else "Show the panel"}
 					@click={panelOpen = !panelOpen}>{if (panelOpen) "Hide" else "Show"}</button>
 			</div>
 			@if (panelOpen) {
@@ -405,7 +428,7 @@
 				<span class={"bad" on (errors > 0)}>{plural(errors, "error")}, {plural(problems.size - errors, "warning")}</span>
 			}
 			@if (val result = compiled) {
-				<span>Lithe {result.millis} ms</span>
+				<span>{if (result.precompiled) "Generated at build" else "Lithe ${result.millis} ms"}</span>
 			}
 			@if (val last = built) {
 				<span>Build {last.second.millis.toInt()} ms</span>
@@ -416,7 +439,6 @@
 			<span class="right">{if (live) "Live" else "Manual"}</span>
 		</footer>
 	</div>
-	</fieldset>
 
 	<div id="about" class="about" popover>
 		<p>The file compiles on this site's server as you type. <strong>Run</strong> also builds it with Kotlin/JS and runs it in a sandboxed frame.</p>
@@ -610,6 +632,8 @@
 	.workspace {
 		display: grid;
 		grid-template-columns: var(--split) 5px minmax(0, 1fr);
+		/* Without it the implicit row takes the height of the longest content, and a long output pushes both panes over the panel under them. */
+		grid-template-rows: minmax(0, 1fr);
 		min-height: 0;
 	}
 
@@ -714,6 +738,19 @@
 		display: grid;
 		grid-template-rows: auto minmax(0, 1fr);
 		min-width: 0;
+	}
+
+	.output.noted {
+		grid-template-rows: auto auto minmax(0, 1fr);
+	}
+
+	.note {
+		margin: 0;
+		padding: 0.4rem 0.8rem;
+		border-bottom: 1px solid var(--code-rule);
+		background: var(--code-raised);
+		color: var(--code-muted);
+		font-size: 0.78rem;
 	}
 
 	.tabs {

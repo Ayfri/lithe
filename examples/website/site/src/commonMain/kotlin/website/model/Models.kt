@@ -55,9 +55,12 @@ data class CompileRequest(val source: String)
 @Serializable
 data class Problem(val start: Int, val end: Int, val line: Int, val column: Int, val message: String, val warning: Boolean)
 
-/** What the compiler wrote for the browser ([js]) and for static rendering ([jvm]), the scoped [css], and the [problems], all of them null on an error. */
+/**
+ * What the compiler wrote for the browser ([js]) and for static rendering ([jvm]), the scoped [css], and the [problems], all of them null on an error.
+ * [precompiled] is true for the answer the build of the site wrote to a preset, a file of the site whose [millis] means nothing, not an answer of a server.
+ */
 @Serializable
-data class CompileResponse(val js: String?, val jvm: String?, val css: String?, val problems: List<Problem>, val millis: Double)
+data class CompileResponse(val js: String?, val jvm: String?, val css: String?, val problems: List<Problem>, val millis: Double, val precompiled: Boolean = false)
 
 /**
  * A build of the playground: [script] is the component linked with the Lithe runtime into one ES module that renders it into `#app`, [css] its scoped

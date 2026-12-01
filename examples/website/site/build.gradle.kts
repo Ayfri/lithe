@@ -23,7 +23,10 @@ plugins {
 group = "website"
 version = "1.0-SNAPSHOT"
 
-/** The source of every component of `website.demos`, so a page shows the exact file next to the component it runs. */
+/**
+ * The source of every component of `website.demos`, so a page shows the exact file next to the component it runs. Common code: the build of the site
+ * compiles the presets of the playground, which are some of them, on the JVM.
+ */
 val demoSources = tasks.register("demoSources") {
 	val sources = layout.projectDirectory.dir("src/jsMain/kotlin/website/demos").asFileTree.matching { include("*.lithe") }
 	val output = layout.buildDirectory.dir("generated/demoSources/kotlin")
@@ -70,8 +73,9 @@ val docsMarkdown = tasks.register("docsMarkdown") {
 }
 
 /**
- * What the site reads from its documentation as files of `public/`, written by `DocsIndex` of the server code: `docs.json`, which the search reads in the
- * browser, and `api/figures` and `api/tips`, the answers of the routes of the same names. With them the exported site needs no server for any page.
+ * What the site reads from its documentation and its examples as files of `public/`, written by `DocsIndex` of the server code: `docs.json`, which the
+ * search reads in the browser, `api/figures` and `api/tips`, the answers of the routes of the same names, and `generated/<name>.json`, what the compiler
+ * writes for each preset of the playground. With them the exported site needs no server for any page but the compile of an edited file.
  */
 val docsIndex = tasks.register<JavaExec>("docsIndex") {
 	val jvm = kotlin.jvm().compilations.getByName("main")
@@ -227,11 +231,13 @@ kotlin {
 	}
 
 	sourceSets {
-		commonMain.dependencies {
-			implementation(libs.kotlinx.serialization.json)
+		commonMain {
+			kotlin.srcDir(demoSources)
+			dependencies {
+				implementation(libs.kotlinx.serialization.json)
+			}
 		}
 		jsMain {
-			kotlin.srcDir(demoSources)
 			resources.srcDir(docsMarkdown)
 			resources.srcDir(docsIndex)
 			dependencies {

@@ -38,8 +38,11 @@ internal suspend fun ApiContext.playgroundSource(): LitheSource? {
 		res.status = 413
 		return null
 	}
-	return LitheSource("src/App.lithe", request.source)
+	return playgroundFile(request.source)
 }
+
+/** [text] as `src/App.lithe`, the file every route and example compiles as. */
+internal fun playgroundFile(text: String) = LitheSource("src/App.lithe", text)
 
 /** The diagnostics of the Lithe compiler, placed in [source]. */
 internal fun CompileResult.problems(source: LitheSource) = diagnostics.map {
@@ -47,11 +50,16 @@ internal fun CompileResult.problems(source: LitheSource) = diagnostics.map {
 	Problem(it.span.start, it.span.end, position.line, position.column, it.message, it.warning)
 }
 
+/** What the compiler writes for [source], the same for the route and for the files of the examples that `DocsIndex` writes. */
+internal fun compileResponse(source: LitheSource): CompileResponse {
+	val (result, time) = measureTimedValue { compile(source, CompileOptions(module = "playground")) }
+	val component = result.component
+	return CompileResponse(component?.js, component?.jvm, component?.css, result.problems(source), time.inWholeMicroseconds / 1000.0)
+}
+
 /** `POST /api/compile`: compiles the `.lithe` file of the playground with the compiler the build uses. */
 @Api
 suspend fun compile(ctx: ApiContext) {
 	val source = ctx.playgroundSource() ?: return
-	val (result, time) = measureTimedValue { compile(source, CompileOptions(module = "playground")) }
-	val component = result.component
-	ctx.respond(CompileResponse(component?.js, component?.jvm, component?.css, result.problems(source), time.inWholeMicroseconds / 1000.0))
+	ctx.respond(compileResponse(source))
 }

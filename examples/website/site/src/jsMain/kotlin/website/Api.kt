@@ -15,6 +15,7 @@ import website.model.BuildResponse
 import website.model.CompileRequest
 import website.model.CompileResponse
 import website.model.DocSection
+import website.model.PRESETS
 import website.model.SearchHit
 import website.model.search
 import kotlin.coroutines.Continuation
@@ -65,14 +66,37 @@ private suspend fun post(route: String, source: String): Pair<Int, String> {
 	return fetch("$server/api/$route", init).use { response -> response.value.status.toInt() to if (response.value.ok) response.value.text() else "" }
 }
 
-/** The compiler of the server run on [source], after the same pause as [searchDocs]. */
+private val presetOutputs = HashMap<String, CompileResponse>()
+
+/**
+ * What the compiler wrote for [source] when it is a preset, from the file `/generated/<name>.json` the build of the site wrote, or null for any other file.
+ * It answers for a site without a server, and reads the same as the route would give.
+ */
+suspend fun precompiled(source: String): CompileResponse? {
+	val preset = PRESETS.firstOrNull { it.source == source } ?: return null
+	return presetOutputs.getOrPut(preset.name) {
+		fetch(BasePath.prependTo("/generated/${preset.name}.json")).use { response ->
+			check(response.value.ok) { "The generated code of ${preset.name} answered ${response.value.status}." }
+			Json.decodeFromString<CompileResponse>(response.value.text())
+		}
+	}
+}
+
+/**
+ * The compiler of the server run on [source], after the same pause as [searchDocs]. When the server doesn't answer, a preset gets its [precompiled] output,
+ * and any other file the error: it needs the server.
+ */
 suspend fun compileSource(source: String, latest: () -> String): CompileResponse? {
 	pause(260)
 	if (latest() != source) return null
-	val (status, text) = post("compile", source)
-	check(status != 404) { "This site has no server to compile on." }
-	check(status == 200) { "The compiler answered $status." }
-	return Json.decodeFromString<CompileResponse>(text)
+	return try {
+		val (status, text) = post("compile", source)
+		check(status != 404) { "This site has no server to compile on." }
+		check(status == 200) { "The compiler answered $status." }
+		Json.decodeFromString<CompileResponse>(text)
+	} catch (error: Throwable) {
+		precompiled(source) ?: throw error
+	}
 }
 
 /** [source] built by the server into a script the browser runs, see `/api/build`. */

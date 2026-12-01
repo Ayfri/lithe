@@ -1,4 +1,4 @@
-package website.pages
+package website.model
 
 import website.demos.demoSources
 
@@ -7,7 +7,8 @@ class Preset(val name: String, val source: String)
 
 /**
  * The demos of the site that build alone, and a file with mistakes that shows the diagnostics. `Tips` calls an API route of the site and `Boundary`
- * renders `Gauge`, another file, which the build of the playground doesn't have.
+ * renders `Gauge`, another file, which the build of the playground doesn't have. Common code, since the build of the site compiles each of them to the
+ * files [CompileResponse] describes.
  */
 val PRESETS = listOf("Counter", "Temperature", "Todos", "Swatch").map { Preset(it, demoSources.getValue(it)) } + Preset(
 	"Mistakes",
@@ -27,14 +28,4 @@ val PRESETS = listOf("Counter", "Temperature", "Todos", "Swatch").map { Preset(i
 			.missing { color: red; }
 		</style>
 	""".trimIndent() + "\n",
-)
-
-/** The views of the output pane, by the key of their tab: what the build runs and renders, then what the Lithe compiler writes. */
-val TABS = listOf(
-	"preview" to "Preview",
-	"html" to "HTML",
-	"script" to "JavaScript",
-	"js" to "Kotlin, browser",
-	"jvm" to "Kotlin, static",
-	"css" to "CSS",
 )

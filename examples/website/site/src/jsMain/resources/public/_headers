@@ -22,6 +22,9 @@
 /api/*
   Cache-Control: public, max-age=0, stale-while-revalidate=2592000
 
+/generated/*
+  Cache-Control: public, max-age=0, stale-while-revalidate=2592000
+
 /*.webp
   Cache-Control: public, max-age=0, stale-while-revalidate=2592000
 
