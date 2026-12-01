@@ -64,6 +64,8 @@ private val TWO_SPACE_LINE = Regex("^ {2}\\S", RegexOption.MULTILINE)
 private class Highlighter(val code: String, val links: Boolean) {
 	private val out = StringBuilder()
 	private var at = 0
+	/** The functions the code declares with `fun` or `@fun`, whose references (`@click={::pick}`) read like calls, unlike `{::name}` on a state. */
+	private val functions = FUNCTION.findAll(code).map { it.groupValues[1] }.toSet()
 
 	fun render(language: String): String {
 		when (language.lowercase()) {
@@ -130,7 +132,14 @@ private class Highlighter(val code: String, val links: Boolean) {
 	/** `{expr}` of the markup, or `${expr}` of a string or a style when [prefix] is 1: the braces in `p`, the expression as Kotlin. */
 	private fun embedded(prefix: Int) {
 		val end = closing(at + prefix)
+		val lambda = LAMBDA_PARAMETERS.matchAt(code, at + prefix) != null
 		take('p', at + prefix + 1)
+		/** A handler that names its event, `@click={e -> ...}`. */
+		if (lambda) {
+			val arrow = code.indexOf("->", at)
+			parameters(arrow)
+			take('o', arrow + 2)
+		}
 		kotlin(end - 1)
 		take('p', end)
 	}
@@ -142,9 +151,17 @@ private class Highlighter(val code: String, val links: Boolean) {
 	private fun kotlin(end: Int, inside: Boolean = false) {
 		var previous = ""
 		var depth = if (inside) 1 else 0
+		/** True from a `when` to its `{`, whose branches `a -> b` aren't the parameters of a lambda. */
+		var branches = false
 		while (at < end) {
 			val char = code[at]
 			when {
+				char == '{' && !branches && match(LAMBDA_PARAMETERS) != null -> {
+					take('o', at + 1)
+					val arrow = code.indexOf("->", at)
+					parameters(arrow)
+					take('o', arrow + 2)
+				}
 				code.startsWith("//", at) -> take('c', endOf(code.indexOf('\n', at), end).coerceAtMost(end))
 				code.startsWith("/*", at) -> take('c', (endOf(code.indexOf("*/", at), end - 2) + 2).coerceAtMost(end))
 				char == '"' -> kotlinString(stringEnd(at).coerceAtMost(end))
@@ -155,24 +172,33 @@ private class Highlighter(val code: String, val links: Boolean) {
 					val word = match(IDENTIFIER)!!
 					val next = (at + word.length..<end).firstOrNull { code[it] != ' ' && code[it] != '\t' } ?: end
 					val called = code.getOrNull(next) == '(' || code.getOrNull(next) == '{' || match(TYPE_ARGUMENTS_CALL, at + word.length)
-					take(
-						when {
-							word in KEYWORDS -> 'k'
-							word == "it" -> 'i'
-							CONSTANT.matches(word) -> 'x'
-							word.first().isUpperCase() -> 'y'
-							previous == "fun" -> 'f'
-							called -> 'l'
-							depth > 0 && previous != "val" && code.getOrNull(next) == '=' && code.getOrNull(next + 1) != '=' -> 'g'
-							else -> null
-						},
-						at + word.length,
-					)
+					val kind = when {
+						keyword(word) -> 'k'
+						word in functions && code.startsWith("::", at - 2) -> 'l'
+						word == "it" -> 'i'
+						CONSTANT.matches(word) -> 'x'
+						word.first().isUpperCase() -> 'y'
+						previous == "fun" -> 'f'
+						called -> 'l'
+						depth > 0 && previous != "val" && code.getOrNull(next) == '=' && code.getOrNull(next + 1) != '=' -> 'g'
+						else -> null
+					}
+					take(kind, at + word.length)
+					if (word == "when") branches = true
 					previous = word
+					/** The parameters a `fun` declares, colored like those of a lambda. */
+					if (kind == 'f' && code.getOrNull(next) == '(' && next < end) {
+						take(null, next)
+						val close = closing(at, '(', ')').coerceAtMost(end)
+						take('o', at + 1)
+						parameters(close - 1)
+						take('o', close)
+					}
 				}
 				char in OPERATORS -> {
 					val stop = (at..<end).firstOrNull { code[it] !in OPERATORS || it > at && (code.startsWith("//", it) || code.startsWith("/*", it)) } ?: end
 					depth += (at..<stop).count { code[it] == '(' } - (at..<stop).count { code[it] == ')' }
+					if ((at..<stop).any { code[it] == '{' }) branches = false
 					take('o', stop)
 				}
 				else -> take(null, at + 1)
@@ -181,6 +207,20 @@ private class Highlighter(val code: String, val links: Boolean) {
 	}
 
 	private fun match(regex: Regex, from: Int) = regex.matchAt(code, from) != null
+
+	/** True when [word], at [at], is a keyword where it stands: the soft ones depend on what follows them, and no word after a `.` is one. */
+	private fun keyword(word: String): Boolean {
+		if (code.getOrNull(at - 1) == '.') return false
+		val after = (at + word.length..<code.length).firstOrNull { code[it] != ' ' && code[it] != '\t' } ?: code.length
+		val next = code.getOrNull(after)
+		return when (word) {
+			in KEYWORDS -> true
+			in MODIFIERS -> IDENTIFIER.matchAt(code, after)?.value.let { it in KEYWORDS || it in MODIFIERS }
+			in BEFORE_NAME -> next != null && (next.isLetter() || next == '_')
+			in BEFORE_BRACKET -> next == '(' || next == '{'
+			else -> false
+		}
+	}
 
 	/** A string that ends at [end], its `${expr}` templates as Kotlin and its escapes apart. */
 	private fun kotlinString(end: Int) {
@@ -275,7 +315,7 @@ private class Highlighter(val code: String, val links: Boolean) {
 				}
 				else -> {
 					val word = match(IDENTIFIER)
-					if (word == null) take(null, at + 1) else take(if (word in KEYWORDS) 'k' else 'g', at + word.length)
+					if (word == null) take(null, at + 1) else take(if (keyword(word)) 'k' else 'g', at + word.length)
 				}
 			}
 		}
@@ -582,6 +622,10 @@ private class Highlighter(val code: String, val links: Boolean) {
 		val TAG = Regex("""[A-Za-z][A-Za-z0-9.:-]*""")
 		val ATTRIBUTE = Regex("""[@*]?[A-Za-z_:][A-Za-z0-9_:.\-]*""")
 		val ELSE_IF = Regex("""\s+if\b""")
+		/** The name a `fun` or `@fun` declares, after its type parameters and its receiver: `fun <T> List<T>.pick(`. */
+		val FUNCTION = Regex("""(?:@fun|\bfun)\s+(?:<[^>]*>\s*)?(?:[\w.<>?]+\.)?([A-Za-z_]\w*)\s*\(""")
+		/** The parameters of a Kotlin lambda on the line of its `{`: `{ entries, _ ->`. */
+		val LAMBDA_PARAMETERS = Regex("""\{[ \t]*[\w \t,:()<>?.]*?->""")
 		/** The parameters of markup, `{ user ->` or `{ (index, item): Pair<Int, Item> ->`, which a line break or a tag follows. */
 		val MARKUP_PARAMETERS = Regex("""\{[ \t]*[\w \t,:()<>?.]*?->[ \t]*(?=\r?\n|<)""")
 		val SPACES = Regex("""[ \t]*""")
@@ -592,12 +636,19 @@ private class Highlighter(val code: String, val links: Boolean) {
 		val IMPORTANT = Regex("""!\s*important""")
 		val SHELL_TOKEN = Regex(""""[^"]*"|'[^']*'|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|--?[A-Za-z][\w-]*|[^\s"']+""")
 		val YAML_KEY = Regex("""(\s*-?\s*)([A-Za-z_][\w.-]*):(?=\s|$)""")
+		/** The words that are keywords wherever they are, unless a `.` comes before them. */
 		val KEYWORDS = setOf(
 			"package", "import", "class", "interface", "object", "fun", "val", "var", "if", "else", "when", "for", "while", "do", "return", "break", "continue",
-			"in", "is", "as", "typealias", "by", "get", "set", "this", "super", "null", "true", "false", "try", "catch", "finally", "throw", "where", "init",
-			"constructor", "companion", "data", "sealed", "enum", "annotation", "inline", "value", "open", "override", "private", "public", "protected",
-			"internal", "abstract", "final", "lateinit", "const", "suspend", "operator", "infix", "tailrec", "external", "reified", "crossinline",
-			"noinline", "vararg", "out", "context", "expect", "actual", "prop",
+			"in", "is", "as", "typealias", "this", "super", "null", "true", "false", "try", "catch", "finally", "throw",
 		)
+		/** Modifiers, keywords only before another keyword or modifier (`open class`, `private val`), so a variable can be named `open` or `value`. */
+		val MODIFIERS = setOf(
+			"data", "sealed", "enum", "annotation", "inline", "value", "open", "override", "private", "public", "protected", "internal", "abstract", "final",
+			"lateinit", "const", "suspend", "operator", "infix", "tailrec", "external", "companion", "inner", "expect", "actual", "prop",
+		)
+		/** Soft keywords before a name or a type: `by state(0)`, `vararg items`, `out T`, `where T : Any`. */
+		val BEFORE_NAME = setOf("by", "vararg", "out", "reified", "crossinline", "noinline", "where")
+		/** Soft keywords before a bracket: `init {`, `constructor(`, `get() =`, `context(scope: Scope)`. */
+		val BEFORE_BRACKET = setOf("init", "constructor", "get", "set", "context")
 	}
 }
