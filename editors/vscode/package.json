@@ -3,13 +3,39 @@
 	"displayName": "Lithe",
 	"description": "Errors, completion, definitions, descriptions and colors for .lithe components.",
 	"version": "0.1.0",
-	"publisher": "ayfri",
-	"private": true,
+	"publisher": "Ayfri",
+	"license": "Apache-2.0",
+	"author": {
+		"name": "Ayfri",
+		"url": "https://ayfri.com"
+	},
+	"homepage": "https://lithe.ayfri.com",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/Ayfri/lithe.git",
+		"directory": "editors/vscode"
+	},
+	"bugs": {
+		"url": "https://github.com/Ayfri/lithe/issues"
+	},
+	"icon": "icon.png",
+	"galleryBanner": {
+		"color": "#0b0c0d",
+		"theme": "dark"
+	},
 	"engines": {
-		"vscode": "^1.91.0"
+		"vscode": "^1.146.0"
 	},
 	"categories": [
 		"Programming Languages"
+	],
+	"keywords": [
+		"lithe",
+		"kotlin",
+		"kotlin/js",
+		"components",
+		"html",
+		"language server"
 	],
 	"main": "./dist/extension.js",
 	"contributes": {
@@ -99,15 +125,16 @@
 	"scripts": {
 		"build": "bun build src/extension.ts --target=node --format=cjs --external=vscode --outdir=dist",
 		"check": "tsc --noEmit",
+		"package": "bun scripts/package.ts",
 		"server": "bun scripts/server.ts"
 	},
 	"dependencies": {
-		"vscode-languageclient": "11.0.1"
+		"vscode-languageclient": "12.0.0"
 	},
 	"devDependencies": {
 		"@types/bun": "^1.4.5",
 		"@types/node": "^26.6.11",
-		"@types/vscode": "1.91.0",
+		"@types/vscode": "1.146.0",
 		"typescript": "^7.0.2",
 		"vscode-oniguruma": "^2.0.1",
 		"vscode-textmate": "^9.4.0"
