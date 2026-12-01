@@ -3,6 +3,7 @@ package io.github.ayfri.lithe.intellij
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertSame
@@ -23,6 +24,12 @@ class LitheColorsTest {
 	@Test
 	fun aComponentHasItsOwnColor() {
 		assertSame(LitheColors.COMPONENT, tokens.getTextAttributesKey("component", emptyList()))
+	}
+
+	@Test
+	fun aComponentHasTheColorOfAComposeCall() {
+		assertSame(LitheColors.COMPOSABLE_CALL, LitheColors.COMPONENT.fallbackAttributeKey)
+		assertEquals("IntelliJComposableCallTextAttributes", LitheColors.COMPOSABLE_CALL.externalName)
 	}
 
 	@Test

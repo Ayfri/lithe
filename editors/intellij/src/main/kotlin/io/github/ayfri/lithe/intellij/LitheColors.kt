@@ -7,11 +7,16 @@ import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
 
 /**
  * The colors of the tokens the server sends that the standard ones can't say: a component in a tag, and a value the page follows. The first falls back to the
- * color of classes. The others fall back to the color of their kind and add a background, which `colorSchemes/` gives in each scheme, since a token has one
- * attribute key and that key can't be a color of the editor plus a background.
+ * color of a call of a Compose component. The others fall back to the color of their kind and add a background, which `colorSchemes/` gives in each scheme, since
+ * a token has one attribute key and that key can't be a color of the editor plus a background.
  */
 object LitheColors {
-	val COMPONENT = TextAttributesKey.createTextAttributesKey("LITHE_COMPONENT", DefaultLanguageHighlighterColors.CLASS_NAME)
+	/**
+	 * The key of the Compose plugin of the IDE for a `@Composable` call, found by its name since the plugin may be absent, with the fallback it declares. A color
+	 * scheme that sets it, the user's included, colors a Lithe component the same way as a Compose one.
+	 */
+	val COMPOSABLE_CALL = TextAttributesKey.createTextAttributesKey("IntelliJComposableCallTextAttributes", DefaultLanguageHighlighterColors.FUNCTION_CALL)
+	val COMPONENT = TextAttributesKey.createTextAttributesKey("LITHE_COMPONENT", COMPOSABLE_CALL)
 	val REACTIVE_VARIABLE = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_VARIABLE", DefaultLanguageHighlighterColors.LOCAL_VARIABLE)
 	val REACTIVE_PROPERTY = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_PROPERTY", DefaultLanguageHighlighterColors.INSTANCE_FIELD)
 	val REACTIVE_PARAMETER = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_PARAMETER", DefaultLanguageHighlighterColors.PARAMETER)

@@ -101,7 +101,7 @@ Without the plugin, an IDE with the language server API takes the server from **
 `editors/vscode/server/lithe-lsp.jar`, and the grammar colors come from adding the `editors/vscode` folder in **Settings | Editor | TextMate Bundles**.
 
 The plugin colors the tokens of the server with the colors of the IDE, and with colors of its own for what those can't say: a component in a tag takes the
-color of classes, and the uses of what the page follows get a background, as they do in VS Code. **Settings | Editor | Color Scheme | Lithe** changes them. A
+color of a Compose component call (the IDE's Compose plugin, so it follows the scheme), and the uses of what the page follows get a background, as they do in VS Code. **Settings | Editor | Color Scheme | Lithe** changes them. A
 value the page follows has the default text color, since a color scheme can't add a background to the color of another attribute. The code of a hover is
 colored by the Kotlin lexer of the IDE and nothing more.
 
