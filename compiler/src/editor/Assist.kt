@@ -413,7 +413,9 @@ internal fun documentation(declaration: Declaration): String {
 				if (declaration.kind == SymbolKind.Prop) " of `<${declaration.file.source.componentName}>`" else ""
 			val follows =
 				if (declaration.reactive && declaration.kind != SymbolKind.Prop) ", which the page follows" else ""
-			"```kotlin\n$code\n```\n${KINDS.getValue(declaration.kind)}$owner$follows"
+			val type = if (declaration.kind == SymbolKind.Variable || declaration.kind == SymbolKind.Value) declaredType(declaration) else null
+			val typed = if (type == null) "" else " of type `$type`"
+			"```kotlin\n$code\n```\n${KINDS.getValue(declaration.kind)}$typed$owner$follows"
 		}
 	}
 	return if (comment == null) body else "$body\n\n$comment"

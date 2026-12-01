@@ -525,6 +525,27 @@ class LanguageServerTest {
 		assertTrue("fun effect(block" !in at("effect", "effect()\n"))
 	}
 
+	/** The hover of a name says its type as the hint after it does, wherever the name is used: what the file writes or a literal tells, not what only Kotlin infers. */
+	@Test
+	fun hoverTellsTheTypeOfWhatTheFileTypes() {
+		val source = "<script kotlin>\n\tvar user by state(\"ada\")\n\tvar age by state(42)\n\tvar names by state(listOf(\"a\", \"b\"))\n\tvar maybe by state<String?>(null)\n" +
+			"\tvar typed: Int by state(1)\n\tval title = \"Lithe\"\n\tvar width by window.innerWidth()\n\tval doubled by derived { age * 2 }\n</script>\n\n" +
+			"<p>{user} {age} {names} {maybe} {typed} {title} {width} {doubled}</p>\n"
+		val file = EditorFile("App", LitheSource("src/App.lithe", source))
+		val project = Project(listOf(Component(file)))
+		val index = index(file, project)
+		fun at(name: String) = hover(index, project, source.indexOf("{$name}") + 1)?.markdown.orEmpty()
+		assertContains(at("user"), "Variable of type `String`, which the page follows")
+		assertContains(at("age"), "Variable of type `Int`, which the page follows")
+		assertContains(at("names"), "Variable of type `List<String>`, which the page follows")
+		assertContains(at("maybe"), "Variable of type `String?`, which the page follows")
+		assertContains(at("title"), "Value of type `String`")
+		assertContains(at("width"), "Variable of type `Int`, which the page follows")
+		/** A type the file writes is in the code already, and one Kotlin infers isn't known here. */
+		assertTrue("of type" !in at("typed"), at("typed"))
+		assertTrue("of type" !in at("doubled"), at("doubled"))
+	}
+
 	@Test
 	fun theMarksOfAStringTemplateAreColoredLikeOperators() {
 		val source = "<script kotlin>\n\tval name = \"a\"\n\tval greeting = \"Hi \$name and \${name}\${name}!\"\n</script>"

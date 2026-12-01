@@ -56,6 +56,26 @@ internal fun literalType(code: String): String? = when {
 	else -> null
 }
 
+private val STATE_TYPE = Regex("\\bby\\s+state\\s*<(.+)>\\s*\\(")
+private val INITIAL = Regex("^(?:val|var)\\s+\\w+\\s*=\\s*(.+?)\\s*$")
+
+/**
+ * The type of a `val` or `var` of the script that Lithe reads from how it is written, which the hover of its name tells like the hint after it: a literal,
+ * `state` of a literal or with its type argument, or a value of the page. Null when the declaration writes its type already, and for what only the Kotlin
+ * compiler infers.
+ */
+internal fun declaredType(declaration: Declaration): String? {
+	val content = declaration.file.content
+	val text = content.substring(declaration.full.start, declaration.full.end)
+	val name = Regex.escape(declaration.text)
+	if (Regex("^(?:val|var)\\s+$name\\s*:").containsMatchIn(text)) return null
+	STATE_LITERAL.find(text)?.takeIf { it.groupValues[1] == declaration.text }?.let { literalType(it.groupValues[2].trim()) }?.let { return it }
+	STATE_TYPE.find(text.lineSequence().first())?.groupValues?.get(1)?.trim()?.let { return it }
+	PAGE_VALUE.find(text)?.takeIf { it.groupValues[1] == declaration.text }
+		?.let { BrowserValues.STAND_INS[it.groupValues[2].filterNot(Char::isWhitespace)] }?.let(::literalType)?.let { return it }
+	return INITIAL.find(text.lineSequence().first())?.let { literalType(it.groupValues[1]) }
+}
+
 /** `web.pointer.PointerEvent` as it is written once imported. */
 private fun simple(type: String) = type.replace(Regex("\\b(?:[a-z]\\w*\\.)+(?=[A-Z])"), "")
 
