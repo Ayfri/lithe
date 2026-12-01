@@ -150,13 +150,18 @@ private class Highlighter(val code: String, val links: Boolean) {
 	 */
 	private fun kotlin(end: Int, inside: Boolean = false) {
 		var previous = ""
-		var depth = if (inside) 1 else 0
+		/** The brackets open around [at]: a name before `=` names an argument only right inside `(`, not in a lambda `{` within it. */
+		val open = ArrayDeque<Char>()
+		if (inside) open.addLast('(')
 		/** True from a `when` to its `{`, whose branches `a -> b` aren't the parameters of a lambda. */
 		var branches = false
+		/** True from a `fun` to its name, the word before `(`, after its type parameters and receiver: `fun <T> List<T>.pick(`. */
+		var declaring = false
 		while (at < end) {
 			val char = code[at]
 			when {
 				char == '{' && !branches && match(LAMBDA_PARAMETERS) != null -> {
+					open.addLast('{')
 					take('o', at + 1)
 					val arrow = code.indexOf("->", at)
 					parameters(arrow)
@@ -167,24 +172,31 @@ private class Highlighter(val code: String, val links: Boolean) {
 				char == '"' -> kotlinString(stringEnd(at).coerceAtMost(end))
 				char == '\'' -> take('s', at + (match(CHAR)?.length ?: 1))
 				char.isDigit() -> take('n', at + match(NUMBER)!!.length)
-				char == '@' && code.getOrNull(at + 1)?.isLetter() == true -> take('m', at + match(WORD_AT)!!.length)
+				/** A label right after a word, `return@effect` or `this@Outer`, names the call of its lambda or a class, an annotation stands alone. */
+				char == '@' && code.getOrNull(at + 1)?.isLetter() == true -> {
+					val label = code.getOrNull(at - 1)?.isLetter() == true
+					take(if (!label) 'm' else if (code[at + 1].isUpperCase()) 'y' else 'l', at + match(WORD_AT)!!.length)
+				}
 				char.isLetter() || char == '_' || char == '`' -> {
 					val word = match(IDENTIFIER)!!
 					val next = (at + word.length..<end).firstOrNull { code[it] != ' ' && code[it] != '\t' } ?: end
 					val called = code.getOrNull(next) == '(' || code.getOrNull(next) == '{' || match(TYPE_ARGUMENTS_CALL, at + word.length)
 					val kind = when {
 						keyword(word) -> 'k'
+						declaring && code.getOrNull(next) == '(' -> 'f'
 						word in functions && code.startsWith("::", at - 2) -> 'l'
+						word in INFIX && code.getOrNull(at - 1) == ' ' && previous != "val" && previous != "var" && previous != "fun" &&
+							code.getOrNull(next).let { it != null && it !in "=,:;.)}" } -> 'l'
 						word == "it" -> 'i'
 						CONSTANT.matches(word) -> 'x'
 						word.first().isUpperCase() -> 'y'
-						previous == "fun" -> 'f'
 						called -> 'l'
-						depth > 0 && previous != "val" && code.getOrNull(next) == '=' && code.getOrNull(next + 1) != '=' -> 'g'
+						open.lastOrNull() == '(' && previous != "val" && code.getOrNull(next) == '=' && code.getOrNull(next + 1) != '=' -> 'g'
 						else -> null
 					}
 					take(kind, at + word.length)
 					if (word == "when") branches = true
+					if (word == "fun") declaring = true else if (kind == 'f') declaring = false
 					previous = word
 					/** The parameters a `fun` declares, colored like those of a lambda. */
 					if (kind == 'f' && code.getOrNull(next) == '(' && next < end) {
@@ -197,8 +209,12 @@ private class Highlighter(val code: String, val links: Boolean) {
 				}
 				char in OPERATORS -> {
 					val stop = (at..<end).firstOrNull { code[it] !in OPERATORS || it > at && (code.startsWith("//", it) || code.startsWith("/*", it)) } ?: end
-					depth += (at..<stop).count { code[it] == '(' } - (at..<stop).count { code[it] == ')' }
+					for (index in at..<stop) when (code[index]) {
+						'(', '{', '[' -> open.addLast(code[index])
+						')', '}', ']' -> open.removeLastOrNull()
+					}
 					if ((at..<stop).any { code[it] == '{' }) branches = false
+					if ((at..<stop).any { code[it] == '{' || code[it] == '=' }) declaring = false
 					take('o', stop)
 				}
 				else -> take(null, at + 1)
@@ -237,6 +253,13 @@ private class Highlighter(val code: String, val links: Boolean) {
 					embedded(1)
 					index = at
 				}
+				/** A short template, `"h$level"`: the `$` like the braces of a long one, the name as Kotlin. */
+				TEMPLATE_NAME.matchAt(code, index) != null -> {
+					take('s', index)
+					take('p', at + 1)
+					take(null, index + TEMPLATE_NAME.matchAt(code, index)!!.value.length)
+					index = at
+				}
 				else -> index++
 			}
 		}
@@ -266,6 +289,14 @@ private class Highlighter(val code: String, val links: Boolean) {
 				}
 				char == '<' && (next?.isLetter() == true || next == '{') -> tag()
 				char == '@' && next?.isLetter() == true && code.getOrNull(at - 1)?.isLetterOrDigit() != true -> opening = block()
+				/** `@raw { }` writes its content as it is, so it stays text, whatever it holds. */
+				char == '{' && opening == "@raw" -> {
+					val end = closing(at)
+					take('p', at + 1)
+					take(null, end - 1)
+					take('p', end)
+					opening = null
+				}
 				char == '{' -> {
 					val first = code.substring(at + 1).trimStart(' ', '\t').firstOrNull()
 					/** Markup that takes parameters, `{ user -> <li>...` between the tags of a component or after `@name`: its parameters are Kotlin. */
@@ -304,10 +335,12 @@ private class Highlighter(val code: String, val links: Boolean) {
 					var depth = 0
 					var index = at
 					while (index < end && (depth > 0 || code[index] != ',')) {
-						when (code[index]) {
-							'"' -> index = stringEnd(index) - 1
-							'(', '<', '[' -> depth++
-							')', '>', ']' -> depth--
+						when {
+							code[index] == '"' -> index = stringEnd(index) - 1
+							/** The arrow of a function type, `(() -> Int)?`, closes no bracket. */
+							code.startsWith("->", index) -> index++
+							code[index] in "(<[" -> depth++
+							code[index] in ")>]" -> depth--
 						}
 						index++
 					}
@@ -364,6 +397,8 @@ private class Highlighter(val code: String, val links: Boolean) {
 		val (attributes, closed) = attributes()
 		if (closed) return
 		val end = { close: String -> endOf(code.indexOf(close, at), code.length) }
+		/** The content of an element with `@raw` is text, like that of `@raw { }`. */
+		if ("@raw" in attributes) return take(null, end("</$name"))
 		when (name.lowercase()) {
 			"script" -> if ("kotlin" in attributes) kotlin(end("</script")) else take(null, end("</script"))
 			"style" -> css(end("</style"))
@@ -646,6 +681,8 @@ private class Highlighter(val code: String, val links: Boolean) {
 			"data", "sealed", "enum", "annotation", "inline", "value", "open", "override", "private", "public", "protected", "internal", "abstract", "final",
 			"lateinit", "const", "suspend", "operator", "infix", "tailrec", "external", "companion", "inner", "expect", "actual", "prop",
 		)
+		/** Infix functions, colored like calls between two values: `"active" on active`, `"color" to "red"`, `0 until n`. */
+		val INFIX = setOf("on", "to", "until", "downTo", "step", "and", "or", "xor", "shl", "shr", "ushr", "zip", "union", "intersect", "subtract")
 		/** Soft keywords before a name or a type: `by state(0)`, `vararg items`, `out T`, `where T : Any`. */
 		val BEFORE_NAME = setOf("by", "vararg", "out", "reified", "crossinline", "noinline", "where")
 		/** Soft keywords before a bracket: `init {`, `constructor(`, `get() =`, `context(scope: Scope)`. */
