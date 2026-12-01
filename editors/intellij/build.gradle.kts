@@ -28,8 +28,10 @@ dependencies {
 		intellijIdea(providers.gradleProperty("platformVersion"))
 		bundledPlugin("org.jetbrains.plugins.textmate")
 		testFramework(TestFrameworkType.Platform)
+		testFramework(TestFrameworkType.JUnit5)
 	}
-	testImplementation("junit:junit:4.13.2")
+	testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
+	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 /** The IDE 2026.3 runs on Java 25 and bundles Kotlin 2.4, whose standard library is the one the plugin runs on. */
@@ -90,7 +92,13 @@ val packageServer by tasks.registering(Exec::class) {
 	workingDir = repository.asFile
 	val wrapper = if (System.getProperty("os.name").startsWith("Windows")) listOf("cmd", "/c", "kotlin.bat") else listOf("./kotlin")
 	commandLine(wrapper + listOf("package", "-m", "lsp", "-f", "executable-jar"))
+	/** Without its inputs the task only checks that the jar exists, so a change of the server wouldn't reach the plugin. */
+	inputs.files(repository.asFileTree.matching { include("lsp/src/**", "compiler/src/**", "workspace/src/**", "*/module.yaml", "kotlin.module-template.yaml") })
 	outputs.file(serverJar)
+}
+
+tasks.test {
+	useJUnitPlatform()
 }
 
 /** The sandbox of the IDE that runs the plugin, and the one of its tests, get the same files. */
