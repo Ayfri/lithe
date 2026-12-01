@@ -71,8 +71,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .icon { width: 1.1em; height: 1.1em; flex: none; vertical-align: -0.18em; }
 .icon-host { display: inline-flex; }
 /* A mark of components/Brands.kt, a little smaller than an icon since marks are filled. */
-.brand-mark { width: 1em; height: 1em; flex: none; vertical-align: -0.14em; }
-.love { color: #ef4444; }
+.brand-mark { width: 1em; height: 1em; flex: none; vertical-align: -0.14em; }.love { color: #ef4444; }
 .love .icon { fill: currentColor; }
 .docs-head .actions a { display: inline-flex; align-items: center; gap: 0.4rem; }
 .docs-filter .icon-host { position: absolute; top: 50%; left: 0.6rem; translate: 0 -50%; color: var(--ink-muted); font-size: 0.86rem; pointer-events: none; }
@@ -241,7 +240,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .prose :not(pre) > code {
 	background: var(--paper-raised); border-radius: 4px; padding: 0.1em 0.35em; white-space: break-spaces;
 }
-.prose img { max-width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--rule); }
+.prose img { display: block; max-width: 100%; height: auto; margin: 1.4rem 0 2rem; border-radius: var(--radius); border: 1px solid var(--rule); }
 .prose blockquote {
 	margin: 1.5rem 0; padding: 0.8rem 1.2rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper-raised);
 }

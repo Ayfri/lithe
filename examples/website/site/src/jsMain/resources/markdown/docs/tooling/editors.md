@@ -3,6 +3,8 @@
 The language server of `.lithe` files speaks the [Language Server Protocol](https://microsoft.github.io/language-server-protocol/), so VS Code, IntelliJ
 IDEA and other editors with an LSP client run the same server. It runs on Java 17 or newer.
 
+![A .lithe file in VS Code: the script with the types of its state values as inlay hints, usage counts and links to the generated code above the declarations, and a background on the uses of state and derived values](/docs/editors/overview.webp)
+
 ## Features
 
 | Feature | What it covers |
@@ -21,6 +23,14 @@ IDEA and other editors with an LSP client run the same server. It runs on Java 1
 | Expand selection | From the word to the file, through strings, brackets, tag contents, elements and blocks. |
 | Colors | A swatch next to each color of a style block or a `style` attribute, and a color picker where the editor has one for servers. |
 | Code lenses | How often the component, its props and the declarations of its script are used, and links to [the generated code](#generated-code). |
+
+The hover of a component lists its props with their types and defaults, and how often it is used:
+
+![The hover of a Rating component in VS Code, listing its props value and max with their types and defaults, the component name and its use count](/docs/editors/hover.webp)
+
+Completion in a tag offers the props of the component with their types, and the `{::name}` binding of a prop:
+
+![The completion list in the tag of a Rating component in VS Code, offering the props max and value and the binding {::value}](/docs/editors/completion.webp)
 
 ## VS Code
 
@@ -53,6 +63,10 @@ of Vue and Svelte. Other editors get `class` for them, and IntelliJ IDEA `functi
 
 The uses of what the page follows, state, derived values and props, get a background. `lithe.reactiveBackground` in `workbench.colorCustomizations`
 changes its color, `#2B2B2B` in dark themes.
+
+Each color of a style block, including those inside `light-dark()`, gets a swatch:
+
+![A style block in VS Code with a color swatch next to each hex color of the light-dark() fills](/docs/editors/colors.webp)
 
 ## IntelliJ IDEA
 
@@ -88,6 +102,8 @@ keywords. A server can't use the colors of a plugin, such as the one of Compose 
 they have in VS Code, or color the code of a hover beyond what the IDE's Kotlin lexer does.
 
 ## Quick fixes
+
+![The quick fix menu of VS Code on an img tag without alt, offering to add alt="" for a decorative image](/docs/editors/fix.webp)
 
 | Warning or name | Fix |
 |-----------------|-----|
