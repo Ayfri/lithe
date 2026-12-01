@@ -58,7 +58,7 @@ the page is rendered to HTML at build time, then hydrated in the browser by Kotl
 | Routing         | `var path by window.route()`, `matchRoute("/blog/:slug", path)`, and links that move without reloading through the Navigation API.            |
 | Kobweb          | A `.lithe` file under `pages` is a page, a component is a composable that Markdown pages render, and `apiData` reads an API route of the site. |
 | Gradle          | A plugin that compiles `.lithe` files in a Compose project.                                                                                    |
-| Tooling         | A dev server that rebuilds on save, a language server, a VS Code extension and a setup for IntelliJ IDEA.                                      |
+| Tooling         | A dev server that rebuilds on save, a language server, a VS Code extension and an IntelliJ IDEA plugin.                                      |
 
 Browser target: [Baseline](https://web.dev/baseline) early 2025, with no polyfills.
 

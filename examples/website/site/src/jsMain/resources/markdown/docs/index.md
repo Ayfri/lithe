@@ -39,7 +39,7 @@ And here it is, running live in the page:
 | **A template language.** Blocks such as `@if`, `@for` and `@await`, two-way bindings, `<head>` elements and scoped styles. | [Control flow](/docs/components/control-flow), [Bindings](/docs/components/bindings), [Styles](/docs/components/styles) |
 | **Routing.** `var path by window.route()` follows the URL, and links move without reloading through the Navigation API where the browser has it. | [Routing](/docs/sites/routing) |
 | **Compose interop.** Components and Compose HTML composables mount each other, and only the sites that use Compose ship it. | [Compose](/docs/sites/compose), [Kobweb](/docs/sites/kobweb) |
-| **Tooling.** A dev server that rebuilds on save, and a language server with a VS Code extension and a setup for IntelliJ IDEA. | [Dev server](/docs/sites/dev-server), [Editors](/docs/tooling/editors) |
+| **Tooling.** A dev server that rebuilds on save, and a language server with a VS Code extension and a plugin for IntelliJ IDEA. | [Dev server](/docs/sites/dev-server), [Editors](/docs/tooling/editors) |
 
 ## Where to go next
 

@@ -70,32 +70,25 @@ Each color of a style block, including those inside `light-dark()`, gets a swatc
 
 ## IntelliJ IDEA
 
-IntelliJ IDEA 2026.3 connects to the server without a plugin. Build the server jar first:
+The plugin in `editors/intellij` starts the server and brings the grammar, so nothing has to be configured. It needs an IDE with the language server API:
+IntelliJ IDEA 2026.3 or newer, or another JetBrains IDE of that version, but not the open source builds of IntelliJ IDEA or Android Studio. It builds with
+Gradle, since the Kotlin toolchain can't build an IntelliJ plugin, with a JDK 17 or newer in `JAVA_HOME`:
 
 ```shell
-./kotlin package -m lsp -f executable-jar
+cd editors/intellij
+./gradlew buildPlugin   # packages the server and the grammar, then the plugin
 ```
 
-The jar is `build/tasks/_lsp_executableJarJvm/lsp-jvm-executable.jar`. Give the editor a copy of it, since a server reads its jar as it runs: writing over
-the jar of a running server crashes it. In this repository, the copy `bun run server` writes for VS Code, `editors/vscode/server/lithe-lsp.jar`, serves
-IntelliJ IDEA too.
+Then pick `build/distributions/lithe-intellij-0.1.0.zip` in **Settings | Plugins | Install Plugin from Disk...**.
 
-In **Settings | Languages & Frameworks | Language Servers**, add an LSP server (see
-[Language servers](https://www.jetbrains.com/help/idea/language-servers.html)):
+The server runs on the runtime of the IDE, which is newer than Java 17, so no JDK has to be found, and it reads its documentation from the installation of the
+IDE. The grammar is the one of the VS Code extension. `*.lithe` must not be a pattern of the HTML file type (**Settings | Editor | File Types**), because
+IntelliJ IDEA then reads a component as HTML and reports its components, `{...}` values and `@` blocks as errors.
 
-| Field              | Value                                    |
-|--------------------|------------------------------------------|
-| Name               | `Lithe`                                  |
-| Executable path    | The `java` executable of a JDK, 17 or newer |
-| Arguments          | `-jar "<path to a copy of the executable jar>" --stdio` |
-| File name patterns | `*.lithe`                                |
-
-The configuration belongs to the project, which has to be trusted.
-
-The grammar colors come from the VS Code extension: add the `editors/vscode` folder in **Settings | Editor | TextMate Bundles**. The IDE loads a bundle when
-it starts, so after a change of the grammar, clear the checkbox of the bundle, apply, and select it again. `*.lithe` must not be a pattern of the HTML file
-type (**Settings | Editor | File Types**), because IntelliJ IDEA then reads a component as HTML and reports its components, `{...}` values and `@` blocks as
-errors.
+Without the plugin, an IDE with the language server API takes the server from **Settings | Languages & Frameworks | Language Servers** (see
+[Language servers](https://www.jetbrains.com/help/idea/language-servers.html)): the `java` executable of a JDK 17 or newer, the arguments
+`-jar "<path to a copy of the executable jar>" --stdio` and the pattern `*.lithe`. The jar is the one `bun run server` writes for VS Code,
+`editors/vscode/server/lithe-lsp.jar`, and the grammar colors come from adding the `editors/vscode` folder in **Settings | Editor | TextMate Bundles**.
 
 IntelliJ IDEA paints the tokens of a server with the generic colors of the color scheme: components get the color of functions, and annotations the color of
 keywords. A server can't use the colors of a plugin, such as the one of Compose calls, paint a background, which leaves reactive values without the one
