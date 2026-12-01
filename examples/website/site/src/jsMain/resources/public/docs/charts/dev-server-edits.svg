@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="160" viewBox="0 0 720 160" role="img" aria-label="Time from a save to the event the browser receives, by kind of edit">
+<style>
+	svg { --surface: #ffffff; --text: #191919; --muted: #666666; --axis: #c2c2c2; --lithe: #257de0; --svelte: #f47230; --solid: #a855d6; --compose: #00b894; }
+	.top { fill: #8a9094; } .front { fill: #3a3f42; } .side { fill: #16191b; }
+	.island-top { fill: #8ff3e0; } .island-front { fill: #2ee6c5; } .island-side { fill: #2b98c9; }
+	@media (prefers-color-scheme: dark) {
+		svg { --surface: #191919; --text: #efefef; --muted: #9c9c9c; --axis: #474747; --lithe: #338ced; --svelte: #e76624; --solid: #b36be0; --compose: #00a888; }
+		.top { fill: #ececea; } .front { fill: #b4b8ba; } .side { fill: #5d6164; }
+	}
+	text { font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text); }
+	.title { font-weight: 600; font-size: 14px; }
+	.muted { fill: var(--muted); }
+	.value { font-variant-numeric: tabular-nums; }
+</style>
+<rect width="720" height="160" rx="8" fill="var(--surface)"/>
+<text class="title" x="16" y="16">From a save to the event of the dev server, on the todo example</text>
+<text class="muted" x="202" y="41.5" text-anchor="end">A stylesheet of resources/</text>
+<path d="M210 30h5.0728611529229894q4 0 4 4v6q0 4 -4 4h-5.0728611529229894z" fill="var(--lithe)"/>
+<text class="value" x="227.072861152923" y="41.5">53 ms</text>
+<text class="muted" x="202" y="65.5" text-anchor="end">A text of the markup</text>
+<path d="M210 54h25.115170253447786q4 0 4 4v6q0 4 -4 4h-25.115170253447786z" fill="var(--lithe)"/>
+<text class="value" x="247.1151702534478" y="65.5">170 ms</text>
+<text class="muted" x="202" y="89.5" text-anchor="end">The style block of a component</text>
+<path d="M210 78h88.18095276839836q4 0 4 4v6q0 4 -4 4h-88.18095276839836z" fill="var(--lithe)"/>
+<text class="value" x="310.18095276839836" y="89.5">540 ms</text>
+<text class="muted" x="202" y="113.5" text-anchor="end">Code of a mount block</text>
+<path d="M210 102h353.7714494935113q4 0 4 4v6q0 4 -4 4h-353.7714494935113z" fill="var(--lithe)"/>
+<text class="value" x="575.7714494935112" y="113.5">2.09 s</text>
+<text class="muted" x="202" y="137.5" text-anchor="end">An expression of the markup</text>
+<path d="M210 126h416q4 0 4 4v6q0 4 -4 4h-416z" fill="var(--lithe)"/>
+<text class="value" x="638" y="137.5">2.46 s</text>
+<line x1="209.5" y1="26" x2="209.5" y2="144" stroke="var(--axis)"/>
+</svg>

@@ -51,4 +51,5 @@ And here it is, running live in the page:
 | [Static sites](/docs/sites/static-sites) | Building a site and what the build writes. |
 | [Compile errors and warnings](/docs/reference/errors) | Every message of the compiler, with its cause. |
 | [Build, dev server and runtime errors](/docs/reference/build-errors) | The messages of a site build, the dev server and a running app. |
+| [Optimizations](/docs/reference/optimizations) | The choices that keep the client small and fast, with their measured effect and what they ask of you. |
 | [Performance](/docs/reference/performance) | Sizes and times, against Svelte and Compose. |

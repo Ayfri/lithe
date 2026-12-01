@@ -43,6 +43,7 @@ val docPages = listOf(
 	DocPage("reference/build-errors", "Build, dev server and runtime errors", "Reference"),
 	DocPage("reference/generated-code", "Generated code", "Reference"),
 	DocPage("reference/runtime-api", "Runtime API", "Reference"),
+	DocPage("reference/optimizations", "Optimizations", "Reference"),
 	DocPage("reference/performance", "Performance", "Reference"),
 )
 

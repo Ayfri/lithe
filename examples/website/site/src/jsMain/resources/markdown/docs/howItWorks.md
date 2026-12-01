@@ -36,6 +36,8 @@ Every page is complete, semantic HTML before any JavaScript runs, so crawlers an
 
 ## Why it is built this way
 
+[Optimizations](/docs/reference/optimizations) measures each of these choices and says what it asks of you.
+
 - **Its own fine-grained runtime.** Reactive signals in the style of Svelte and Solid, where each dynamic part of the page updates on its own. On the `todo`
   example, a client on a runtime made with Compose is several times larger and hydrates about **4 times slower**, see [Performance](/docs/reference/performance).
   Compose Multiplatform UI draws on a canvas through Skia and Wasm, so its page has no real HTML and its download is several megabytes.

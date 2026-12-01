@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="232" viewBox="0 0 720 232" role="img" aria-label="One .lithe file becomes two outputs: an HTML writer that renders the page on the JVM, and DOM code that hydrates it in the browser">
+<style>
+	svg { --surface: #ffffff; --text: #191919; --muted: #666666; --axis: #c2c2c2; --lithe: #257de0; --svelte: #f47230; --solid: #a855d6; --compose: #00b894; }
+	.top { fill: #8a9094; } .front { fill: #3a3f42; } .side { fill: #16191b; }
+	.island-top { fill: #8ff3e0; } .island-front { fill: #2ee6c5; } .island-side { fill: #2b98c9; }
+	@media (prefers-color-scheme: dark) {
+		svg { --surface: #191919; --text: #efefef; --muted: #9c9c9c; --axis: #474747; --lithe: #338ced; --svelte: #e76624; --solid: #b36be0; --compose: #00a888; }
+		.top { fill: #ececea; } .front { fill: #b4b8ba; } .side { fill: #5d6164; }
+	}
+	text { font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text); }
+	.title { font-weight: 600; font-size: 14px; }
+	.muted { fill: var(--muted); }
+	.value { font-variant-numeric: tabular-nums; }
+	.box { fill: var(--surface); stroke: var(--axis); stroke-width: 1.5; }
+	.lithe { fill: var(--lithe); fill-opacity: .16; stroke: var(--lithe); }
+	.absent { stroke-dasharray: 5 4; }
+	.arrow { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+	.head { fill: var(--muted); }
+	.small { font-size: 12px; }
+	.middle { text-anchor: middle; }
+</style>
+<rect width="720" height="232" rx="8" fill="var(--surface)"/>
+<rect class="box quiet" x="16" y="75" width="130" height="64" rx="6"/>
+<text class="title middle" x="81" y="103">A .lithe file</text>
+<text class="small muted middle" x="81" y="122">Kotlin and HTML</text>
+<rect class="box quiet" x="202" y="75" width="130" height="64" rx="6"/>
+<text class="title middle" x="267" y="103">Compiler</text>
+<text class="small muted middle" x="267" y="122">plain Kotlin</text>
+<path class="arrow" d="M146 107L202 107"/><path class="head" transform="translate(202 107) rotate(0)" d="M0 0L-8 -4V4z"/>
+<path class="arrow" d="M332 107L360 107L360 52L388 52"/><path class="head" transform="translate(388 52) rotate(0)" d="M0 0L-8 -4V4z"/>
+<path class="arrow" d="M360 107L360 162L388 162"/><path class="head" transform="translate(388 162) rotate(0)" d="M0 0L-8 -4V4z"/>
+<rect class="box quiet" x="388" y="20" width="130" height="64" rx="6"/>
+<text class="title middle" x="453" y="48">JVM output</text>
+<text class="small muted middle" x="453" y="67">an HTML writer</text>
+<rect class="box lithe" x="388" y="130" width="130" height="64" rx="6"/>
+<text class="title middle" x="453" y="158">JS output</text>
+<text class="small muted middle" x="453" y="177">the DOM</text>
+<path class="arrow" d="M518 52L574 52"/><path class="head" transform="translate(574 52) rotate(0)" d="M0 0L-8 -4V4z"/>
+<path class="arrow" d="M518 162L574 162"/><path class="head" transform="translate(574 162) rotate(0)" d="M0 0L-8 -4V4z"/>
+<rect class="box quiet" x="574" y="20" width="130" height="64" rx="6"/>
+<text class="title middle" x="639" y="48">index.html</text>
+<text class="small muted middle" x="639" y="67">complete page</text>
+<rect class="box lithe" x="574" y="130" width="130" height="64" rx="6"/>
+<text class="title middle" x="639" y="158">app.mjs</text>
+<text class="small muted middle" x="639" y="177">only what it uses</text>
+<text class="small muted" x="388" y="104">Runs at build time, leaves out browser-only code</text>
+<text class="small muted" x="388" y="214">Runs in the browser, hydrates the nodes of the page</text>
+</svg>
