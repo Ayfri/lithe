@@ -1,0 +1,8 @@
+{
+	"name": "lithe",
+	"compatibility_date": "2026-11-01",
+	"assets": {
+		"directory": ".kobweb/site",
+		"not_found_handling": "404-page"
+	}
+}
