@@ -1,0 +1,42 @@
+package io.github.ayfri.lithe.intellij
+
+import com.intellij.execution.configurations.GeneralCommandLine
+import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.SystemInfo
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.LspIntegrationProvider
+import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
+import java.nio.file.Path
+import kotlin.io.path.Path
+
+private const val EXTENSION = "lithe"
+
+/**
+ * The folder the plugin is installed in, where `build.gradle.kts` puts the server and the grammar: the parent of `lib/`, which holds the jar of this class.
+ * The plugin manager gives it too, but only through an internal API, which the Marketplace refuses.
+ */
+internal val pluginPath: Path = Path.of(LitheLspIntegrationProvider::class.java.protectionDomain.codeSource.location.toURI()).parent.parent
+
+/** Starts the language server of `.lithe` files for the project of the first one that opens. */
+internal class LitheLspIntegrationProvider : LspIntegrationProvider {
+	override fun fileOpened(project: Project, file: VirtualFile, clientStarter: LspIntegrationProvider.LspClientStarter) {
+		if (file.extension == EXTENSION) clientStarter.ensureClientStarted(LitheLspClientDescriptor(project))
+	}
+}
+
+internal class LitheLspClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(project, "Lithe") {
+	override fun isSupportedFile(file: VirtualFile) = file.extension == EXTENSION
+
+	override fun getLanguageId(file: VirtualFile) = EXTENSION
+
+	/**
+	 * The server is a jar of Java 17 or newer, run by the runtime of the IDE, which is always newer, so no JDK has to be found. `ideHome` tells where the
+	 * documentation of HTML, CSS and the Kotlin library is, which the server reads from the installation of the IDE.
+	 */
+	override fun createCommandLine() = GeneralCommandLine(javaExecutable(), "-jar", pluginPath.resolve("server/lithe-lsp.jar").toString(), "--stdio")
+
+	override fun createInitializationOptions() = mapOf("ideHome" to PathManager.getHomePath())
+}
+
+internal fun javaExecutable(): String = Path(System.getProperty("java.home"), "bin", if (SystemInfo.isWindows) "java.exe" else "java").toString()

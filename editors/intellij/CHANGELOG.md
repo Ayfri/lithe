@@ -1,0 +1,10 @@
+# Changelog
+
+## [Unreleased]
+
+## [0.1.0]
+
+### Added
+
+- Errors, completion, hover, definitions, rename, inlay hints, quick fixes, code lenses, structure view and folding for `.lithe` files, from the Lithe language server.
+- Syntax highlighting of the markup, the `<script kotlin>` block and the styles.

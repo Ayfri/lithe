@@ -1,0 +1,14 @@
+<idea-plugin>
+	<id>io.github.ayfri.lithe</id>
+	<name>Lithe</name>
+	<vendor url="https://github.com/Ayfri/lithe">Ayfri</vendor>
+
+	<depends>com.intellij.modules.platform</depends>
+	<depends>com.intellij.modules.lsp</depends>
+	<depends>org.jetbrains.plugins.textmate</depends>
+
+	<extensions defaultExtensionNs="com.intellij">
+		<platform.lsp.integrationProvider implementation="io.github.ayfri.lithe.intellij.LitheLspIntegrationProvider"/>
+		<textmate.bundleProvider implementation="io.github.ayfri.lithe.intellij.LitheTextMateBundleProvider"/>
+	</extensions>
+</idea-plugin>

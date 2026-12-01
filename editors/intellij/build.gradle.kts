@@ -1,0 +1,107 @@
+import org.jetbrains.changelog.Changelog
+import org.jetbrains.changelog.markdownToHTML
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+
+/**
+ * The Kotlin toolchain of the repository can't build an IntelliJ plugin, so this is a Gradle project of its own, next to the VS Code extension. It packages
+ * the language server (`lsp`) and the grammar of the extension into the plugin.
+ */
+plugins {
+	kotlin("jvm") version "2.4.21"
+	id("org.jetbrains.intellij.platform") version "2.20.1"
+	id("org.jetbrains.changelog") version "2.5.0"
+}
+
+group = "io.github.ayfri.lithe"
+version = providers.gradleProperty("pluginVersion").get()
+
+repositories {
+	mavenCentral()
+	intellijPlatform { defaultRepositories() }
+}
+
+dependencies {
+	intellijPlatform {
+		intellijIdea(providers.gradleProperty("platformVersion"))
+		bundledPlugin("org.jetbrains.plugins.textmate")
+		testFramework(TestFrameworkType.Platform)
+	}
+	testImplementation("junit:junit:4.13.2")
+}
+
+/** The IDE 2026.3 runs on Java 25 and bundles Kotlin 2.4, whose standard library is the one the plugin runs on. */
+kotlin {
+	compilerOptions {
+		languageVersion = KotlinVersion.KOTLIN_2_4
+		apiVersion = KotlinVersion.KOTLIN_2_4
+		/** Without it, every class that implements a platform interface gets forwarding stubs, which the Plugin Verifier reads as uses of deprecated or experimental API. */
+		jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
+	}
+}
+
+intellijPlatform {
+	/** The plugin has no settings page to index. */
+	buildSearchableOptions = false
+
+	pluginConfiguration {
+		ideaVersion.sinceBuild = providers.gradleProperty("sinceBuild")
+		ideaVersion.untilBuild = provider { null }
+
+		/** The description of the Marketplace is the part of the README between the two markers, and the change notes the section of the version in `CHANGELOG.md`. */
+		description = providers.fileContents(layout.projectDirectory.file("README.md")).asText.map {
+			val start = "<!-- Plugin description -->"
+			val end = "<!-- Plugin description end -->"
+			with(it.lines()) {
+				if (!containsAll(listOf(start, end))) throw GradleException("Plugin description section not found in README.md:\n$start ... $end")
+				subList(indexOf(start) + 1, indexOf(end)).joinToString("\n").let(::markdownToHTML)
+			}
+		}
+		val changelog = project.changelog
+		changeNotes = providers.gradleProperty("pluginVersion").map { version ->
+			with(changelog) { renderItem((getOrNull(version) ?: getUnreleased()).withHeader(false).withEmptySections(false), Changelog.OutputType.HTML) }
+		}
+	}
+	signing {
+		certificateChain = providers.environmentVariable("CERTIFICATE_CHAIN")
+		privateKey = providers.environmentVariable("PRIVATE_KEY")
+		password = providers.environmentVariable("PRIVATE_KEY_PASSWORD")
+	}
+	publishing {
+		token = providers.environmentVariable("PUBLISH_TOKEN")
+	}
+	pluginVerification {
+		/** `-PverifierIde=<installation folder>` checks against an IDE that is installed, `verifyPlugin` downloads the recommended ones otherwise. */
+		ides { providers.gradleProperty("verifierIde").orNull?.let { local(it) } ?: recommended() }
+	}
+}
+
+changelog {
+	groups.empty()
+	repositoryUrl = "https://github.com/Ayfri/lithe"
+}
+
+val repository = layout.projectDirectory.dir("../..")
+val serverJar = repository.file("build/tasks/_lsp_executableJarJvm/lsp-jvm-executable.jar")
+
+val packageServer by tasks.registering(Exec::class) {
+	workingDir = repository.asFile
+	val wrapper = if (System.getProperty("os.name").startsWith("Windows")) listOf("cmd", "/c", "kotlin.bat") else listOf("./kotlin")
+	commandLine(wrapper + listOf("package", "-m", "lsp", "-f", "executable-jar"))
+	outputs.file(serverJar)
+}
+
+tasks.prepareSandbox {
+	dependsOn(packageServer)
+	/** Next to the jars of the plugin and not in them: the server jar holds its own libraries, which would clash with the ones of the IDE on its class path. */
+	from(serverJar) {
+		into(pluginName.map { "$it/server" })
+		rename { "lithe-lsp.jar" }
+	}
+	/** The grammar of the VS Code extension, which the IDE reads from a folder as a TextMate bundle. */
+	from("../vscode") {
+		include("package.json", "language-configuration.json", "syntaxes/**")
+		into(pluginName.map { "$it/textmate/lithe" })
+	}
+}
