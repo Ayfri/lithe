@@ -1,13 +1,23 @@
 <script kotlin>
 	/** The name of a build the figures compare, with its mark when it has one: the site's own for Lithe, the brand's for the others. */
 	prop val name: String
+
+	/** The brand colors, lightened in the dark theme where Solid's own blue is too dark to read on the page. */
+	val color by derived {
+		when (name) {
+			"Svelte" -> "#ff3e00"
+			"Solid" -> "light-dark(#2c4f7c, #6fa3dc)"
+			"Compose" -> "#4285f4"
+			else -> null
+		}
+	}
 </script>
 
 <span class="framework">
 	@if (name == "Lithe") {
 		<span class="mark"><Logo /></span>
-	} @else if (name in setOf("Svelte", "Solid", "Compose")) {
-		<span class="mark"><Brand name={name.lowercase()} /></span>
+	} @else if (val tint = color) {
+		<span class="mark" style={"color" to tint}><Brand name={name.lowercase()} /></span>
 	}
 	{name}
 </span>
@@ -16,12 +26,12 @@
 	.framework {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.45em;
+		gap: 0.5em;
 	}
 
 	.mark {
 		display: inline-flex;
-		color: var(--ink-muted);
+		font-size: 1.15em;
 	}
 
 	.mark :global(.logo) {
