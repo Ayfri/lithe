@@ -1,0 +1,26 @@
+/*
+  Content-Security-Policy: base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: browsing-topics=(), camera=(), geolocation=(), microphone=(), payment=(), usb=()
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+
+# The names carry no hash, so nothing is `immutable`: a revisit uses the cached copy at once and picks up a new build in the background.
+/fonts/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+
+/*.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+
+/*.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+
+/og.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+
+/docs.json
+  Cache-Control: public, max-age=0, stale-while-revalidate=2592000
+
+/api/*
+  Cache-Control: public, max-age=0, stale-while-revalidate=2592000

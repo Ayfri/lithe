@@ -4,5 +4,12 @@
 	"assets": {
 		"directory": ".kobweb/site",
 		"not_found_handling": "404-page"
+	},
+	/* Everything is logged and traced: the site is small, so the sampling stays at 100%. The domain is given to `wrangler deploy --domain`. */
+	"observability": {
+		"enabled": true,
+		"head_sampling_rate": 1,
+		"logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
+		"traces": { "enabled": true, "persist": true, "head_sampling_rate": 1 }
 	}
 }
