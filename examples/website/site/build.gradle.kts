@@ -162,7 +162,14 @@ kobweb {
 						)
 					}
 				}
-				/** Applies the theme a visitor picked before the first paint, which a component would only do once the page runs. */
+				/** Google Tag Manager, the container `GTM-5T2ZFFLL`, loaded without blocking the page: `gtm.start` makes it fire its page view tags. */
+					script {
+						unsafe {
+							raw("""window.dataLayer = window.dataLayer || []; window.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" })""")
+						}
+					}
+					script(src = "https://www.googletagmanager.com/gtm.js?id=GTM-5T2ZFFLL") { async = true }
+					/** Applies the theme a visitor picked before the first paint, which a component would only do once the page runs. */
 				script {
 					unsafe {
 						raw("""try { const theme = localStorage.getItem("theme"); if (theme) document.documentElement.dataset.theme = theme } catch {}""")
