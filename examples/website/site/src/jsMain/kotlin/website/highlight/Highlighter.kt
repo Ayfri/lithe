@@ -135,10 +135,13 @@ private class Highlighter(val code: String, val links: Boolean) {
 		take('p', end)
 	}
 
-	/** Kotlin up to [end]: a name before `(` or `{` is a call, unless `fun` declares it, and a name before `=` in parentheses names an argument. */
-	private fun kotlin(end: Int) {
+	/**
+	 * Kotlin up to [end]: a name before `(` or `{` is a call, unless `fun` declares it, and a name before `=` in parentheses names an argument. [inside] is
+	 * true for the inside of parentheses the caller took, like those of a block header.
+	 */
+	private fun kotlin(end: Int, inside: Boolean = false) {
 		var previous = ""
-		var depth = 0
+		var depth = if (inside) 1 else 0
 		while (at < end) {
 			val char = code[at]
 			when {
@@ -160,7 +163,7 @@ private class Highlighter(val code: String, val links: Boolean) {
 							word.first().isUpperCase() -> 'y'
 							previous == "fun" -> 'f'
 							called -> 'l'
-							depth > 0 && code.getOrNull(next) == '=' && code.getOrNull(next + 1) != '=' -> 'g'
+							depth > 0 && previous != "val" && code.getOrNull(next) == '=' && code.getOrNull(next + 1) != '=' -> 'g'
 							else -> null
 						},
 						at + word.length,
@@ -201,11 +204,19 @@ private class Highlighter(val code: String, val links: Boolean) {
 	}
 
 	private fun markup() {
-		var blockBrace = false
+		/** The block whose `{` comes next, if any. */
+		var opening: String? = null
+		/** The open markup braces, each with the block it belongs to: the body of a `@when` holds Kotlin conditions before its branches. */
+		val braces = ArrayDeque<String?>()
 		while (at < code.length) {
 			val char = code[at]
 			val next = code.getOrNull(at + 1)
+			val arrow = if (braces.lastOrNull() == "@when") branchArrow() else null
 			when {
+				arrow != null -> {
+					kotlin(arrow)
+					take('o', arrow + 2)
+				}
 				code.startsWith("<!--", at) -> take('c', endOf(code.indexOf("-->", at), code.length - 3) + 3)
 				code.startsWith("</", at) -> {
 					val close = endOf(code.indexOf('>', at), code.length - 1)
@@ -214,26 +225,40 @@ private class Highlighter(val code: String, val links: Boolean) {
 					take('o', close + 1)
 				}
 				char == '<' && (next?.isLetter() == true || next == '{') -> tag()
-				char == '@' && next?.isLetter() == true && code.getOrNull(at - 1)?.isLetterOrDigit() != true -> blockBrace = block()
+				char == '@' && next?.isLetter() == true && code.getOrNull(at - 1)?.isLetterOrDigit() != true -> opening = block()
 				char == '{' -> {
 					val first = code.substring(at + 1).trimStart(' ', '\t').firstOrNull()
-					if (blockBrace || first == null || first == '\n' || first == '<') take('p', at + 1) else embedded(0)
-					blockBrace = false
+					if (opening != null || first == null || first == '\n' || first == '<') {
+						braces.addLast(opening)
+						take('p', at + 1)
+					} else embedded(0)
+					opening = null
 				}
-				char == '}' -> take('p', at + 1)
+				char == '}' -> {
+					braces.removeLastOrNull()
+					take('p', at + 1)
+				}
 				else -> take(null, endOf(code.indexOfAny(charArrayOf('<', '@', '{', '}'), at + 1), code.length))
 			}
 		}
 	}
 
-	/** An `@` block or directive of the markup, true when a `{` that opens markup follows it. */
-	private fun block(): Boolean {
+	/** The `->` of the branch of a `@when` whose condition starts at [at], after blank space, and ends on the same line, null when markup comes first. */
+	private fun branchArrow(): Int? {
+		val start = (at..<code.length).firstOrNull { !code[it].isWhitespace() } ?: return null
+		if (code[start] in "{}<@") return null
+		val lineEnd = endOf(code.indexOf('\n', start), code.length)
+		return code.indexOf("->", start).takeIf { it in start..<lineEnd }
+	}
+
+	/** An `@` block or directive of the markup, its name when a `{` that opens markup follows it. Its parentheses read like those of a Kotlin call. */
+	private fun block(): String? {
 		val word = match(WORD_AT)!!
 		take('b', at + word.length)
 		when (word) {
 			"@val" -> {
 				kotlin(endOf(code.indexOf('\n', at), code.length))
-				return false
+				return null
 			}
 			"@fun" -> match(SPACED_IDENTIFIER)?.let { take('f', at + it.length) }
 			"@else" -> match(ELSE_IF)?.let { take('k', at + it.length) }
@@ -242,11 +267,11 @@ private class Highlighter(val code: String, val links: Boolean) {
 		if (code.getOrNull(at + gap) == '(') {
 			take(null, at + gap)
 			val end = closing(at, '(', ')')
-			take(null, at + 1)
-			kotlin(end - 1)
-			take(null, end)
+			take('o', at + 1)
+			kotlin(end - 1, inside = true)
+			take('o', end)
 		}
-		return code.substring(at).trimStart(' ', '\t').startsWith("{")
+		return word.takeIf { code.substring(at).trimStart(' ', '\t').startsWith("{") }
 	}
 
 	private fun tag() {
