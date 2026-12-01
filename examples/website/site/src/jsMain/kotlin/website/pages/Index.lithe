@@ -115,7 +115,7 @@
 
 <section class="band meta-band">
 	<p>
-		This site is a Kobweb site whose pages are <code>.lithe</code> files, and its search, playground and figures are API routes of its server.
+		This site is a Kobweb site whose pages are <code>.lithe</code> files, and its search runs in your browser on an index written at build time, so only its playground needs a server.
 		<a href="https://github.com/Ayfri/lithe/tree/main/examples/website">Read its sources →</a>
 	</p>
 </section>

@@ -62,12 +62,12 @@
 			topics={listOf("Bindings" to "/docs/components/bindings#what-can-be-bound", "Derived" to "/docs/components/state#derived-values")}>
 			<Signup />
 		</DemoCard>
-		<DemoCard title="Search the docs" source="DocSearch" about="A search box bound to a query, whose results come from an API route of this site while a Loader waits, and ask again as you type."
+		<DemoCard title="Search the docs" source="DocSearch" about="A search box bound to a query, whose results come from an index file of this site while a Loader waits, and ask again as you type."
 			kinds={listOf("Async", "Lists")} filter={topic}
-			topics={listOf("@await" to "/docs/components/async#loading-values", "apiData" to "/docs/sites/kobweb#data-of-api-routes")}>
+			topics={listOf("@await" to "/docs/components/async#loading-values")}>
 			<DocSearch />
 		</DemoCard>
-		<DemoCard title="Loading data" source="Tips" about="An @await on an API route of this site, which the export of the page holds already, and asks again for each click."
+		<DemoCard title="Loading data" source="Tips" about="An @await on an API route of this site, which the export of the page holds already, and shows another section for each click."
 			kinds={listOf("Async")} filter={topic}
 			topics={listOf("@await" to "/docs/components/async#loading-values", "apiData" to "/docs/sites/kobweb#data-of-api-routes")}>
 			<Tips />

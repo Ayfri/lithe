@@ -38,7 +38,7 @@
 			<b>Cloudflare</b> logs requests (IP address, user agent, requested page) to serve and secure the site.
 			<a href="https://www.cloudflare.com/privacypolicy/">Cloudflare privacy policy</a>.
 		</li>
-		<li><b>The playground</b> sends the file you write to this site's server, which compiles it in a temporary folder and deletes it right after.</li>
+		<li><b>The playground</b> sends the file you write to a server that compiles it in a temporary folder and deletes it right after.</li>
 		<li><b>Your browser</b> keeps the theme you pick and your playground draft in its local storage. They are never sent anywhere.</li>
 	</ul>
 	<p>

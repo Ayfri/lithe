@@ -16,7 +16,7 @@ data class DocPage(val path: String, val title: String, val group: String) {
 	val file get() = if (path.isEmpty()) "index.md" else path.split('-').reduce { name, word -> name + word.replaceFirstChar { it.uppercase() } } + ".md"
 }
 
-/** The pages in reading order, which the sidebar and the previous and next links follow, and the server searches. */
+/** The pages in reading order, which the sidebar and the previous and next links follow, and the search index of `/docs.json` covers. */
 val docPages = listOf(
 	DocPage("", "Introduction", "Start"),
 	DocPage("getting-started", "Getting started", "Start"),
@@ -78,6 +78,6 @@ data class FigureTable(val section: String, val columns: List<String>, val rows:
 @Serializable
 data class Figures(val setup: String, val tables: List<FigureTable>)
 
-/** A section of the documentation picked at random, for the demo of `@await`. */
+/** A section of the documentation worth a quote, for the demo of `@await`: `/api/tips` lists them. */
 @Serializable
 data class Tip(val page: String, val section: String, val href: String, val text: String)

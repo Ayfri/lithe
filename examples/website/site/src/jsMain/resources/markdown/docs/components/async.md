@@ -15,7 +15,7 @@ loads, and `@catch (e) { }` when it throws, both optional. Without a value to na
 }
 ```
 
-This one asks an API route of this site for a section of the documentation, and asks again with another `n` on each click:
+This one asks an API route of this site for its sections of the documentation, and shows another one on each click:
 
 {{{ .demos.Tips }}}
 
@@ -27,10 +27,12 @@ This one asks an API route of this site for a section of the documentation, and 
 	var round by state(0)
 </script>
 
-@await (val tip = apiData<Tip>("tip?n=$round")) {
-	<blockquote>{tip.text}</blockquote>
+@await (val tips = apiData<List<Tip>>("tips")) {
+	@if (val tip = tips.getOrNull(round * 7919 % tips.size)) {
+		<blockquote>{tip.text}</blockquote>
+	}
 } @pending {
-	<p>Asking the server for a section…</p>
+	<p>Loading the sections…</p>
 } @catch (error) {
 	<p>No tip this time: {error.message}</p>
 }

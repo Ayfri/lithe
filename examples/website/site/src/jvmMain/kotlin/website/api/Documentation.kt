@@ -1,8 +1,10 @@
 package website.api
 
 import website.model.DocPage
+import website.model.DocSection
 import website.model.FigureTable
 import website.model.Figures
+import website.model.Tip
 import website.model.docPages
 
 /**
@@ -22,10 +24,20 @@ object Documentation {
 	private val link = Regex("""!?\[([^\]]*)]\([^)]*\)""")
 	private val marks = Regex("""[`*]|^\s*[-+]\s+|^\s*\d+\.\s+|^\s*>\s?""")
 	private val spaces = Regex("""\s+""")
+	private val sentence = Regex("""(?<=[.!?])\s+""")
 
 	val sections: List<Section> = docPages.flatMap(::sectionsOf)
 
 	val figures: Figures = figuresOf(markdown(docPages.first { it.path == "reference/performance" }))
+
+	/** The sections of the pages about components that have a heading of their own and enough prose, each cut to about a sentence or two. */
+	val tips: List<Tip> = sections.filter { it.page.group == "Components" && it.anchor.isNotEmpty() && it.prose.length > 120 }.map { section ->
+		val text = sentence.split(section.prose).fold("") { text, next -> if (text.length > 200) text else "$text $next".trim() }
+		Tip(section.page.title, section.heading, section.href, text)
+	}
+
+	/** What the search of the site reads, `/docs.json`. */
+	val index: List<DocSection> = sections.map { DocSection(it.page.title, it.heading, it.href, it.prose, it.code) }
 
 	private fun sectionsOf(page: DocPage): List<Section> {
 		val sections = ArrayList<Section>()
