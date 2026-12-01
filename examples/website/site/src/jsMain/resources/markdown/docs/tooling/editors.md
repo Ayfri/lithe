@@ -59,7 +59,7 @@ The grammar of the extension colors the markup, and the Kotlin of the `<script k
 when an installed extension provides a Kotlin grammar.
 
 Components get the semantic token type `component`, which color themes paint like classes (`support.class.component.lithe`), as they do for the components
-of Vue and Svelte. Other editors get `class` for them, and IntelliJ IDEA `function`.
+of Vue and Svelte. Other editors get `class` for them, and IntelliJ IDEA a color of its own.
 
 A hover colors its code blocks with a TextMate grammar only, so the semantic tokens that color the file don't reach them. The extension declares the language
 `lithe-script`, the Kotlin grammar of the editor with what the grammar of Lithe adds to it: calls, types, constants, parameters and the `it` of a lambda,
@@ -95,9 +95,10 @@ Without the plugin, an IDE with the language server API takes the server from **
 `-jar "<path to a copy of the executable jar>" --stdio` and the pattern `*.lithe`. The jar is the one `bun run server` writes for VS Code,
 `editors/vscode/server/lithe-lsp.jar`, and the grammar colors come from adding the `editors/vscode` folder in **Settings | Editor | TextMate Bundles**.
 
-IntelliJ IDEA paints the tokens of a server with the generic colors of the color scheme: components get the color of functions, and annotations the color of
-keywords. A server can't use the colors of a plugin, such as the one of Compose calls, paint a background, which leaves reactive values without the one
-they have in VS Code, or color the code of a hover beyond what the IDE's Kotlin lexer does.
+The plugin colors the tokens of the server with the colors of the IDE, and with colors of its own for what those can't say: a component in a tag takes the
+color of classes, and the uses of what the page follows get a background, as they do in VS Code. **Settings | Editor | Color Scheme | Lithe** changes them. A
+value the page follows has the default text color, since a color scheme can't add a background to the color of another attribute. The code of a hover is
+colored by the Kotlin lexer of the IDE and nothing more.
 
 ## Quick fixes
 

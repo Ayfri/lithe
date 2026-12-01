@@ -10,6 +10,14 @@
 	<extensions defaultExtensionNs="com.intellij">
 		<platform.lsp.integrationProvider implementation="io.github.ayfri.lithe.intellij.LitheLspIntegrationProvider"/>
 		<fileType name="Lithe" implementationClass="io.github.ayfri.lithe.intellij.LitheFileType" fieldName="INSTANCE" extensions="lithe"/>
+		<additionalTextAttributes scheme="Default" file="colorSchemes/LitheLight.xml"/>
+		<additionalTextAttributes scheme="Light" file="colorSchemes/LitheLight.xml"/>
+		<additionalTextAttributes scheme="Classic Light" file="colorSchemes/LitheLight.xml"/>
+		<additionalTextAttributes scheme="Dark" file="colorSchemes/LitheDark.xml"/>
+		<additionalTextAttributes scheme="Islands Dark" file="colorSchemes/LitheDark.xml"/>
+		<additionalTextAttributes scheme="Darcula" file="colorSchemes/LitheDark.xml"/>
+		<additionalTextAttributes scheme="Darcula Contrast" file="colorSchemes/LitheDark.xml"/>
+		<colorSettingsPage implementation="io.github.ayfri.lithe.intellij.LitheColorSettingsPage"/>
 		<textmate.bundleProvider implementation="io.github.ayfri.lithe.intellij.LitheTextMateBundleProvider"/>
 	</extensions>
 </idea-plugin>

@@ -38,7 +38,10 @@ internal class LitheLspClientDescriptor(project: Project) : ProjectWideLspClient
 	 */
 	override fun createCommandLine() = GeneralCommandLine(javaExecutable(), "-jar", pluginPath.resolve("server/lithe-lsp.jar").toString(), "--stdio")
 
-	override fun createInitializationOptions() = mapOf("ideHome" to PathManager.getHomePath())
+	/** `componentTokens`: the server gives a component in a tag its own token type, [LitheColors.COMPONENT], instead of the one of a function. */
+	override fun createInitializationOptions() = mapOf("ideHome" to PathManager.getHomePath(), "componentTokens" to true)
+
+	override val lspCustomization = LitheCustomization()
 }
 
 internal fun javaExecutable(): String = Path(System.getProperty("java.home"), "bin", if (SystemInfo.isWindows) "java.exe" else "java").toString()

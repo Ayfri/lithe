@@ -1,0 +1,43 @@
+package io.github.ayfri.lithe.intellij
+
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
+import com.intellij.openapi.editor.colors.TextAttributesKey
+import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
+
+/**
+ * The colors of the tokens the server sends that the standard ones can't say: a component in a tag, and a value the page follows. The first falls back to the
+ * color of classes. The others fall back to the color of their kind and add a background, which `colorSchemes/` gives in each scheme, since a token has one
+ * attribute key and that key can't be a color of the editor plus a background.
+ */
+object LitheColors {
+	val COMPONENT = TextAttributesKey.createTextAttributesKey("LITHE_COMPONENT", DefaultLanguageHighlighterColors.CLASS_NAME)
+	val REACTIVE_VARIABLE = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_VARIABLE", DefaultLanguageHighlighterColors.LOCAL_VARIABLE)
+	val REACTIVE_PROPERTY = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_PROPERTY", DefaultLanguageHighlighterColors.INSTANCE_FIELD)
+	val REACTIVE_PARAMETER = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_PARAMETER", DefaultLanguageHighlighterColors.PARAMETER)
+}
+
+/** The token type of the server for a component, which the VS Code extension declares the same way, and its modifier for what the page follows. */
+private const val COMPONENT = "component"
+private const val REACTIVE = "reactive"
+
+/** The attribute keys of the tokens of the server: [LitheColors] for its own, the IDE's for the standard ones. */
+internal class LitheSemanticTokens : LspSemanticTokensSupport() {
+	override val tokenTypes get() = super.tokenTypes + COMPONENT
+
+	override val tokenModifiers get() = super.tokenModifiers + REACTIVE
+
+	override fun getTextAttributesKey(tokenType: String, modifiers: List<String>): TextAttributesKey? = when {
+		tokenType == COMPONENT -> LitheColors.COMPONENT
+		REACTIVE in modifiers -> when (tokenType) {
+			"property" -> LitheColors.REACTIVE_PROPERTY
+			"parameter" -> LitheColors.REACTIVE_PARAMETER
+			else -> LitheColors.REACTIVE_VARIABLE
+		}
+		else -> super.getTextAttributesKey(tokenType, modifiers)
+	}
+}
+
+internal class LitheCustomization : LspCustomization() {
+	override val semanticTokensCustomizer = LitheSemanticTokens()
+}
