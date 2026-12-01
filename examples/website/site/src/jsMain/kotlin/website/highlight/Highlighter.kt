@@ -228,9 +228,16 @@ private class Highlighter(val code: String, val links: Boolean) {
 				char == '@' && next?.isLetter() == true && code.getOrNull(at - 1)?.isLetterOrDigit() != true -> opening = block()
 				char == '{' -> {
 					val first = code.substring(at + 1).trimStart(' ', '\t').firstOrNull()
-					if (opening != null || first == null || first == '\n' || first == '<') {
+					/** Markup that takes parameters, `{ user -> <li>...` between the tags of a component or after `@name`: its parameters are Kotlin. */
+					val parameters = opening != "@when" && MARKUP_PARAMETERS.matchAt(code, at) != null
+					if (parameters || opening != null || first == null || first == '\n' || first == '<') {
 						braces.addLast(opening)
 						take('p', at + 1)
+						if (parameters) {
+							val arrow = code.indexOf("->", at)
+							parameters(arrow)
+							take('o', arrow + 2)
+						}
 					} else embedded(0)
 					opening = null
 				}
@@ -239,6 +246,37 @@ private class Highlighter(val code: String, val links: Boolean) {
 					take('p', at + 1)
 				}
 				else -> take(null, endOf(code.indexOfAny(charArrayOf('<', '@', '{', '}'), at + 1), code.length))
+			}
+		}
+	}
+
+	/**
+	 * Declared parameters up to [end], `user`, `(index, item)` or `amount: Int = 1`: their names in the color of Kotlin parameters, and their types and
+	 * default values as Kotlin, up to the comma that ends each one outside brackets.
+	 */
+	private fun parameters(end: Int) {
+		while (at < end) {
+			val char = code[at]
+			when {
+				char.isWhitespace() -> take(null, at + 1)
+				char == '(' || char == ')' || char == ',' -> take('o', at + 1)
+				char == ':' || char == '=' -> {
+					var depth = 0
+					var index = at
+					while (index < end && (depth > 0 || code[index] != ',')) {
+						when (code[index]) {
+							'"' -> index = stringEnd(index) - 1
+							'(', '<', '[' -> depth++
+							')', '>', ']' -> depth--
+						}
+						index++
+					}
+					kotlin(index.coerceAtMost(end))
+				}
+				else -> {
+					val word = match(IDENTIFIER)
+					if (word == null) take(null, at + 1) else take(if (word in KEYWORDS) 'k' else 'g', at + word.length)
+				}
 			}
 		}
 	}
@@ -268,7 +306,7 @@ private class Highlighter(val code: String, val links: Boolean) {
 			take(null, at + gap)
 			val end = closing(at, '(', ')')
 			take('o', at + 1)
-			kotlin(end - 1, inside = true)
+			if (word == "@fun" || word == "@catch") parameters(end - 1) else kotlin(end - 1, inside = true)
 			take('o', end)
 		}
 		return word.takeIf { code.substring(at).trimStart(' ', '\t').startsWith("{") }
@@ -544,6 +582,8 @@ private class Highlighter(val code: String, val links: Boolean) {
 		val TAG = Regex("""[A-Za-z][A-Za-z0-9.:-]*""")
 		val ATTRIBUTE = Regex("""[@*]?[A-Za-z_:][A-Za-z0-9_:.\-]*""")
 		val ELSE_IF = Regex("""\s+if\b""")
+		/** The parameters of markup, `{ user ->` or `{ (index, item): Pair<Int, Item> ->`, which a line break or a tag follows. */
+		val MARKUP_PARAMETERS = Regex("""\{[ \t]*[\w \t,:()<>?.]*?->[ \t]*(?=\r?\n|<)""")
 		val SPACES = Regex("""[ \t]*""")
 		val TEMPLATE_NAME = Regex("""\$[A-Za-z_][A-Za-z0-9_]*""")
 		val HEX = Regex("""#[0-9a-fA-F]{3,8}\b""")
