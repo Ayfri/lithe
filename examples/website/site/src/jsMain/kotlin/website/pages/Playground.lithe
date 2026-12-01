@@ -79,6 +79,9 @@
 	/** The playground waits for a server to compile on: its controls are disabled until then, and nothing builds. */
 	val soon = true
 
+	/** The tooltip of a control: [text] once the playground is open, "Coming soon" before. */
+	fun hint(text: String) = if (soon) "Coming soon" else text
+
 	fun run() {
 		if (soon || building) return
 		val text = source
@@ -257,10 +260,10 @@
 			<div class="group">
 				<h1>Playground</h1>
 				@if (soon) {
-					<span class="soon">Soon</span>
+					<span class="soon" title="The playground will be available soon">Soon</span>
 				}
 				<span class="slash" aria-hidden="true">/</span>
-				<select class="file" aria-label="Example to start from" @change={choose(it.target.value)}>
+				<select class="file" title={hint("Example to start from")} aria-label="Example to start from" @change={choose(it.target.value)}>
 					@if (preset.isEmpty()) {
 						<option value="" selected>Shared file</option>
 					}
@@ -270,11 +273,11 @@
 				</select>
 				@if (edited && preset.isNotEmpty()) {
 					<span class="dot" title="Edited"></span>
-					<button type="button" class="tool" title="Go back to the example" @click={choose(preset)}><Icon name="rotate-ccw" /> Reset</button>
+					<button type="button" class="tool" title={hint("Go back to the example")} @click={choose(preset)}><Icon name="rotate-ccw" /> Reset</button>
 				}
 			</div>
 			<div class="group">
-				<button type="button" class="run" title="Run (Ctrl+Enter)" disabled={building} @click={run()}>
+				<button type="button" class="run" title={hint("Run (Ctrl+Enter)")} disabled={building} @click={run()}>
 					@if (building) {
 						<span class="spinner" aria-hidden="true"></span> Building
 					} @else {
@@ -283,13 +286,13 @@
 					}
 				</button>
 				<button type="button" class={"tool", "on" on live} role="switch" aria-checked={live} @click={live = !live}
-					title={if (live) "Live: the file builds once you stop typing" else "Manual: only Run builds"}>Live</button>
+					title={hint(if (live) "Live: the file builds once you stop typing" else "Manual: only Run builds")}>Live</button>
 				<span class="separator" aria-hidden="true"></span>
-				<button type="button" class="tool" title="Copy a link to this file" @click={share()}><Icon name="share-2" /> {if (shared) "Link copied" else "Share"}</button>
-				<a class="tool" href={download} download="App.lithe" title="Download the file" tabindex={if (soon) "-1" else "0"} inert={soon}><Icon name="download" /> Download</a>
-				<button type="button" class={"tool", "on" on focus} aria-pressed={focus} title={if (focus) "Leave focus mode (Escape)" else "Focus mode"}
+				<button type="button" class="tool" title={hint("Copy a link to this file")} @click={share()}><Icon name="share-2" /> {if (shared) "Link copied" else "Share"}</button>
+				<a class="tool" href={download} download="App.lithe" title={hint("Download the file")} tabindex={if (soon) "-1" else "0"} inert={soon}><Icon name="download" /> Download</a>
+				<button type="button" class={"tool", "on" on focus} aria-pressed={focus} title={hint(if (focus) "Leave focus mode (Escape)" else "Focus mode")}
 					@click={focus = !focus}><Icon name={if (focus) "minimize-2" else "maximize-2"} /> {if (focus) "Exit" else "Focus"}</button>
-				<button type="button" class="tool" popovertarget="about" title="How the playground runs"><Icon name="info" /> About</button>
+				<button type="button" class="tool" popovertarget="about" title={hint("How the playground runs")}><Icon name="info" /> About</button>
 			</div>
 		</header>
 
@@ -313,7 +316,7 @@
 			<div class="output">
 				<div class="tabs" role="tablist">
 					@for (entry in TABS, key = entry.first) {
-						<button type="button" role="tab" aria-selected={tab == entry.first} @click={tab = entry.first}>{entry.second}</button>
+						<button type="button" role="tab" title={hint(entry.second)} aria-selected={tab == entry.first} @click={tab = entry.first}>{entry.second}</button>
 					}
 				</div>
 				<div class="view">
@@ -330,7 +333,7 @@
 										<p>The build failed, the problems are listed below.</p>
 									} @else {
 										<p>Run the file to see it here, with its console below.</p>
-										<button type="button" class="run" @click={run()}>Run <kbd>Ctrl+Enter</kbd></button>
+										<button type="button" class="run" title={hint("Run (Ctrl+Enter)")} @click={run()}>Run <kbd>Ctrl+Enter</kbd></button>
 									}
 								</div>
 							}
@@ -359,13 +362,13 @@
 
 		<div class={"panel", "open" on panelOpen}>
 			<div class="tabs" role="tablist">
-				<button type="button" role="tab" aria-selected={panelOpen && panel == "problems"} @click={panel = "problems"; panelOpen = true}>
+				<button type="button" role="tab" title={hint("Problems")} aria-selected={panelOpen && panel == "problems"} @click={panel = "problems"; panelOpen = true}>
 					Problems <span class={"count", "bad" on (errors > 0)}>{problems.size}</span>
 				</button>
-				<button type="button" role="tab" aria-selected={panelOpen && panel == "console"} @click={panel = "console"; panelOpen = true}>
+				<button type="button" role="tab" title={hint("Console")} aria-selected={panelOpen && panel == "console"} @click={panel = "console"; panelOpen = true}>
 					Console <span class={"count", "bad" on logs.any { it.level == "error" }}>{logs.size}</span>
 				</button>
-				<button type="button" class="collapse" aria-expanded={panelOpen} title={if (panelOpen) "Hide the panel" else "Show the panel"}
+				<button type="button" class="collapse" aria-expanded={panelOpen} title={hint(if (panelOpen) "Hide the panel" else "Show the panel")}
 					@click={panelOpen = !panelOpen}>{if (panelOpen) "Hide" else "Show"}</button>
 			</div>
 			@if (panelOpen) {
