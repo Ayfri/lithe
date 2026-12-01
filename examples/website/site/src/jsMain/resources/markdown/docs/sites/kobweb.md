@@ -9,21 +9,18 @@ complete build files, a good starting point to copy.
 ## Setup
 
 The Gradle plugin `io.github.ayfri.lithe` adds the task `compileLithe`. It compiles the `.lithe` files of `src/jsMain/kotlin` to the Kotlin of the browser,
-which `jsMain` compiles with the rest, and their styles to `public/lithe.css`, which the pages link. The plugin and the libraries come from the local Maven
-repository, where `./kotlin publish mavenLocal` puts them.
+which `jsMain` compiles with the rest, and their styles to `public/lithe.css`, which the pages link. The plugin and the libraries come from **Maven Central**,
+from version **0.1.0**.
 
 ### Settings
 
-The plugin has no marker artifact, so `settings.gradle.kts` maps its id to its module, `io.github.ayfri.lithe:gradle-plugin`. It also adds the local Maven
-repository, limited to the group of Lithe, for the plugin and for the libraries:
+The plugin has no marker artifact, so `settings.gradle.kts` maps its id to its module, `io.github.ayfri.lithe:gradle-plugin`, and takes it from Maven Central:
 
 ```kotlin
 // settings.gradle.kts
 pluginManagement {
 	repositories {
-		mavenLocal {
-			content { includeGroup("io.github.ayfri.lithe") }
-		}
+		mavenCentral()
 		gradlePluginPortal()
 	}
 	resolutionStrategy {
@@ -35,14 +32,14 @@ pluginManagement {
 
 dependencyResolutionManagement {
 	repositories {
-		mavenLocal {
-			content { includeGroup("io.github.ayfri.lithe") }
-		}
 		mavenCentral()
 		google()
 	}
 }
 ```
+
+To try the code of the repository instead of a release, `./kotlin publish mavenLocal` puts it in the local Maven repository, and a `mavenLocal { content {
+includeGroup("io.github.ayfri.lithe") } }` before `mavenCentral()` in both blocks reads it first. The two examples of the repository do that.
 
 ### The site module
 
@@ -181,4 +178,5 @@ when its value comes before the `load` event of the page.
   component.
 - A `const val` of a `.kt` file is a value like any other in a style block, a CSS custom property, so it isn't possible where custom properties don't work:
   the task writes the stylesheet as the compiler gives it, and only a site build has the values the Kotlin compiler inlines.
-- Taking the plugin from a remote repository isn't possible, since nothing is published there yet.
+- Applying the plugin by its id alone isn't possible, because it has no marker artifact and isn't on the Gradle Plugin Portal: `settings.gradle.kts` maps its id to
+  its module, as shown in [Settings](#settings).

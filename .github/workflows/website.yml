@@ -1,0 +1,71 @@
+name: Website
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'examples/website/**'
+      - '.github/workflows/website.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 60
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: examples/website
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: 25
+
+      # Committing from Windows can drop the executable bit.
+      - name: Ensure Gradle is executable
+        run: chmod +x gradlew
+
+      # The site takes the Lithe plugin and libraries from Maven Central, where the `Publish` workflow puts a release.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Query Browser Cache ID
+        id: browser-cache-id
+        run: echo "value=$(./gradlew -q :site:kobwebBrowserCacheId)" >> $GITHUB_OUTPUT
+
+      - name: Cache Browser Dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: "${{ runner.os }}-playwright-${{ steps.browser-cache-id.outputs.value }}"
+
+      # Snapshotting is CPU-bound, and the Kobweb server serving the pages needs a core of its own, so `high` not `max`.
+      - name: Run Kobweb export
+        run: ./gradlew :site:kobwebExport -PkobwebExportLayout=STATIC -PkobwebBuildTarget=RELEASE -PkobwebReuseServer=false --stacktrace
+        env:
+          KOBWEB_EXPORT_NUM_THREADS: high
+
+      # The domain goes through the CLI: Cloudflare creates its DNS record and its certificate.
+      - name: Deploy the Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          workingDirectory: examples/website/site
+          command: deploy --domain lithe.ayfri.com

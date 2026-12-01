@@ -1,9 +1,10 @@
 pluginManagement {
 	repositories {
-		/** The Lithe plugin, which `kotlin publish mavenLocal` puts there. */
+		/** The Lithe plugin: the code of the repository when `kotlin publish mavenLocal` has put it there, the release of Maven Central otherwise. */
 		mavenLocal {
 			content { includeGroup("io.github.ayfri.lithe") }
 		}
+		mavenCentral()
 		gradlePluginPortal()
 	}
 	/** The plugin is published without the marker artifact that maps its id to its module. */
@@ -16,7 +17,7 @@ pluginManagement {
 
 dependencyResolutionManagement {
 	repositories {
-		/** The Lithe modules, which `kotlin publish mavenLocal` puts there. */
+		/** The Lithe modules: the code of the repository when `kotlin publish mavenLocal` has put it there, the release of Maven Central otherwise. */
 		mavenLocal {
 			content { includeGroup("io.github.ayfri.lithe") }
 		}

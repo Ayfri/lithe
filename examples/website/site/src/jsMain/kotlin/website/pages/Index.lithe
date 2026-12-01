@@ -34,7 +34,7 @@
 				<button class="button" type="button" disabled title="Coming soon"><Icon name="play" /> Try the playground (soon)</button>
 				<a class="button" href="https://github.com/Ayfri/lithe">GitHub</a>
 			</div>
-			<p class="note">Still experimental, and not on Maven Central yet: clone the repo to try it.</p>
+			<p class="note">Still experimental, and on Maven Central since <b>{LITHE_VERSION}</b>.</p>
 		</div>
 		<div class="sample">
 			<Compiled source={demoSources.getValue("Counter")} name="Counter" />
@@ -99,7 +99,7 @@
 			<li><b>Write a component</b><p>An <code>App.lithe</code> with a <code>&lt;script kotlin&gt;</code>, some markup and, if you like, a <code>&lt;style&gt;</code>.</p></li>
 			<li><b>Run the dev server</b><p>It rebuilds on save, and edits to the markup text show up without a Kotlin compile.</p></li>
 		</ol>
-		<p class="meta">Lithe {LITHE_VERSION} isn't on Maven Central yet: until it is, clone the repo and use the last tab.</p>
+		<p class="meta">Lithe <b>{LITHE_VERSION}</b> is on Maven Central. The plugin has no marker artifact yet, so <code>settings.gradle.kts</code> maps its id to its module: <a href="/docs/sites/kobweb#settings">Kobweb</a> shows how.</p>
 	</div>
 	<div class="setup-side">
 		<Install />

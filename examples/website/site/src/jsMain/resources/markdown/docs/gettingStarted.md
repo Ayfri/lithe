@@ -1,7 +1,7 @@
 # Getting started
 
-Lithe isn't published to a package repository yet, so an app lives in the Lithe repository as a module of its build, or in a Gradle project that takes
-Lithe from the local Maven repository. This page runs an example first, then walks you through an app of your own.
+An app lives in a Gradle project that takes Lithe **0.1.0** from Maven Central, or in the Lithe repository as a module of its build. This page runs an example
+first, then walks you through an app of your own.
 
 ## Run an example
 
@@ -88,7 +88,8 @@ Build the module once with `./kotlin build -m <module>`, which downloads its lib
 ## In a Gradle project
 
 A Kotlin Multiplatform project that renders with Compose HTML in the browser, a [Kobweb](/docs/sites/kobweb) site included, compiles its `.lithe` files with
-the Gradle plugin `io.github.ayfri.lithe`. The plugin and the libraries come from the local Maven repository, where this command puts them:
+the Gradle plugin `io.github.ayfri.lithe`. The plugin and the libraries come from **Maven Central**. To try the code of the repository instead, this command puts
+it in the local Maven repository, which the examples read first:
 
 ```shell
 ./kotlin publish mavenLocal

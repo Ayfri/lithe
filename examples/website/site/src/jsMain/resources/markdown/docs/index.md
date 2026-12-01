@@ -26,8 +26,8 @@ And here it is, running live in the page:
 
 {{{ .demos.Counter }}}
 
-> Heads up, Lithe is **experimental**. Nothing is published to a package repository yet, so an app is a module of the [Lithe repository](https://github.com/Ayfri/lithe),
-> or a Gradle project that takes Lithe from the local Maven repository, like a [Kobweb](/docs/sites/kobweb) site.
+> Heads up, Lithe is **experimental**. **0.1.0** is on Maven Central, for a Gradle project like a [Kobweb](/docs/sites/kobweb) site, and you can also write an app
+> as a module of the [Lithe repository](https://github.com/Ayfri/lithe).
 
 ## What it does
 
