@@ -65,6 +65,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: "${{ runner.os }}-playwright-${{ steps.browser-cache-id.outputs.value }}"
 
+      # The lock file is written on Windows, where npm records only `@esbuild/win32-x64`: esbuild then has no binary on Linux. Without the lock, npm
+      # installs the one of the runner.
+      - name: Drop the npm lock file of Windows
+        run: rm -f kotlin-js-store/package-lock.json
+
       # Snapshotting is CPU-bound, and the Kobweb server serving the pages needs a core of its own, so `high` not `max`.
       - name: Run Kobweb export
         run: ./gradlew :site:kobwebExport -PkobwebExportLayout=STATIC -PkobwebBuildTarget=RELEASE -PkobwebReuseServer=false --stacktrace
