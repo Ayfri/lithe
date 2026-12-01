@@ -681,8 +681,8 @@ private class Highlighter(val code: String, val links: Boolean) {
 			"data", "sealed", "enum", "annotation", "inline", "value", "open", "override", "private", "public", "protected", "internal", "abstract", "final",
 			"lateinit", "const", "suspend", "operator", "infix", "tailrec", "external", "companion", "inner", "expect", "actual", "prop",
 		)
-		/** Infix functions, colored like calls between two values: `"active" on active`, `"color" to "red"`, `0 until n`. */
-		val INFIX = setOf("on", "to", "until", "downTo", "step", "and", "or", "xor", "shl", "shr", "ushr", "zip", "union", "intersect", "subtract")
+		/** Infix functions, colored like calls between two values: `"active" on active`, `"color" to "red"`, `0 until n`, `id("plugin") version "1.0"`. */
+		val INFIX = setOf("on", "to", "version", "until", "downTo", "step", "and", "or", "xor", "shl", "shr", "ushr", "zip", "union", "intersect", "subtract")
 		/** Soft keywords before a name or a type: `by state(0)`, `vararg items`, `out T`, `where T : Any`. */
 		val BEFORE_NAME = setOf("by", "vararg", "out", "reified", "crossinline", "noinline", "where")
 		/** Soft keywords before a bracket: `init {`, `constructor(`, `get() =`, `context(scope: Scope)`. */
