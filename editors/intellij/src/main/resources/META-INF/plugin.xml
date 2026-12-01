@@ -17,6 +17,7 @@
 		<additionalTextAttributes scheme="Islands Dark" file="colorSchemes/LitheDark.xml"/>
 		<additionalTextAttributes scheme="Darcula" file="colorSchemes/LitheDark.xml"/>
 		<additionalTextAttributes scheme="Darcula Contrast" file="colorSchemes/LitheDark.xml"/>
+		<errorHandler implementation="io.github.ayfri.lithe.intellij.LitheErrorReportSubmitter"/>
 		<colorSettingsPage implementation="io.github.ayfri.lithe.intellij.LitheColorSettingsPage"/>
 		<textmate.bundleProvider implementation="io.github.ayfri.lithe.intellij.LitheTextMateBundleProvider"/>
 	</extensions>
