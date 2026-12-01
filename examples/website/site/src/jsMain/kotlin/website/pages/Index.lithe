@@ -105,10 +105,10 @@
 		<Install />
 		<p class="works">
 			<span>Works with</span>
-			<a href="/docs/tooling/editors"><Icon name="square-code" /> VS Code</a>
-			<a href="/docs/tooling/editors"><Brand name="intellij" /> IntelliJ IDEA</a>
-			<a href="/docs/sites/kobweb"><Brand name="kobweb" /> Kobweb</a>
-			<a href="/docs/sites/compose"><Brand name="compose" /> Compose HTML</a>
+			<a href="/docs/tooling/editors"><Brand name="vscode-color" /> VS Code</a>
+			<a href="/docs/tooling/editors"><Brand name="intellij-color" /> IntelliJ IDEA</a>
+			<a href="/docs/sites/kobweb"><Brand name="kobweb-color" /> Kobweb</a>
+			<a href="/docs/sites/compose"><Brand name="compose-color" /> Compose HTML</a>
 		</p>
 	</div>
 </section>
