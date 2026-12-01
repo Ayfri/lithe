@@ -1,0 +1,110 @@
+<script kotlin>
+	class Form {
+		var name by state("")
+		var email by state("")
+		var role by state("developer")
+		var interests by state(listOf("state"))
+		var terms by state(false)
+	}
+
+	val form = Form()
+	var touched by state(emptyList<String>())
+	var sent by state(false)
+
+	val nameOk by derived { form.name.trim().length >= 2 }
+	val emailOk by derived { form.email.matches(Regex("""[^@\s]+@[^@\s]+\.\w+""")) }
+	/** An error shows once its field lost the focus, so nobody is told off while typing. */
+	val nameError by derived { "Two letters at least.".takeIf { "name" in touched && !nameOk } }
+	val emailError by derived { "That isn't an email address.".takeIf { "email" in touched && !emailOk } }
+</script>
+
+<form class="demo" novalidate @submit={it.preventDefault(); sent = true}>
+	<label>Name <input autocomplete="name" value={form::name} @blur={touched = touched + "name"}></label>
+	<small>{nameError}</small>
+	<label>Email <input type="email" autocomplete="email" value={form::email} @blur={touched = touched + "email"}></label>
+	<small>{emailError}</small>
+	<label>Role
+		<select value={form::role}>
+			<option value="developer">Developer</option>
+			<option value="designer">Designer</option>
+			<option value="other">Other</option>
+		</select>
+	</label>
+	<fieldset>
+		<legend>Interested in</legend>
+		@for (interest in listOf("state", "lists", "styles"), key = interest) {
+			<label><input type="checkbox" value={interest} group={form::interests}> {interest}</label>
+		}
+	</fieldset>
+	<label><input type="checkbox" checked={form::terms}> I accept the terms</label>
+	<button type="submit" disabled={!(nameOk && emailOk && form.terms)}>Create account</button>
+	@if (sent) {
+		<p>Welcome {form.name}, a {form.role} reading about {form.interests.joinToString().ifEmpty { "nothing yet" }}.</p>
+	}
+</form>
+
+<style>
+	.demo {
+		display: grid;
+		gap: 0.3rem;
+	}
+
+	label,
+	fieldset {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	/* The name above its field, so the fields line up whatever the length of their name. */
+	label:has(input:not([type="checkbox"]), select) {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.3rem;
+		font-size: 0.85rem;
+		color: var(--ink-muted);
+	}
+
+	legend {
+		margin-bottom: 0.3rem;
+		font-size: 0.85rem;
+		color: var(--ink-muted);
+	}
+
+	input:not([type="checkbox"]),
+	select {
+		flex: 1;
+		padding: 0.4rem 0.7rem;
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius);
+		background: var(--paper);
+		font-size: 1rem;
+		color: var(--ink);
+	}
+
+	input[type="checkbox"] {
+		accent-color: var(--accent);
+	}
+
+	small {
+		min-height: 1.3em;
+		color: var(--bad);
+	}
+
+	button {
+		justify-self: start;
+		padding: 0.45rem 1rem;
+		border: 0;
+		border-radius: var(--radius);
+		background: var(--grad);
+		color: var(--on-grad);
+		font-weight: 500;
+	}
+
+	button:disabled {
+		opacity: 0.4;
+	}
+</style>

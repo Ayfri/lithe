@@ -1,7 +1,13 @@
 import com.varabyte.kobweb.gradle.application.util.configAsKobwebApplication
+import kotlinx.html.LinkAs
 import kotlinx.html.link
+import kotlinx.html.meta
 import kotlinx.html.script
 import kotlinx.html.unsafe
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrLink
+import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 plugins {
 	alias(libs.plugins.kotlin.multiplatform)
@@ -35,14 +41,109 @@ val demoSources = tasks.register("demoSources") {
 	}
 }
 
+/**
+ * Each page of the documentation as raw Markdown at `/docs/<route>.md`, which a page links to as its Markdown alternate and its "Copy as Markdown" button
+ * fetches. A file of `public/` and not an API route, so the static export serves it without a server. The files take the kebab case Kobweb gives the
+ * routes (`controlFlow.md` is `/docs/control-flow.md`). A line that is only a component embed is dropped, since `{{{ .demos.Name }}}` means nothing outside
+ * the site, except in a code block, where it is an example.
+ */
+val docsMarkdown = tasks.register("docsMarkdown") {
+	val docs = layout.projectDirectory.dir("src/jsMain/resources/markdown/docs")
+	val sources = docs.asFileTree.matching { include("**/*.md") }
+	val output = layout.buildDirectory.dir("generated/docsMarkdown/resources")
+	inputs.files(sources)
+	outputs.dir(output)
+	doLast {
+		val embed = Regex("""\s*\{\{\{ \.[\w.]+ \}\}\}\s*""")
+		val camelHumps = Regex("([a-z0-9])([A-Z])")
+		val target = output.get().asFile.resolve("public/docs").apply { deleteRecursively() }
+		for (file in sources.files) {
+			var fenced = false
+			val lines = file.readLines().filter { line ->
+				if (line.trimStart().startsWith("```")) fenced = !fenced
+				fenced || !embed.matches(line)
+			}
+			val route = file.relativeTo(docs.asFile).invariantSeparatorsPath.replace(camelHumps, "\$1-\$2").lowercase()
+			target.resolve(route).apply { parentFile.mkdirs() }.writeText(lines.joinToString("\n", postfix = "\n"))
+		}
+	}
+}
+
+/**
+ * The Kotlin compiler the playground runs on the server, loaded in a class loader of its own: the Kobweb server ships another Kotlin standard library,
+ * and the jars of the compiler weigh 67 MB, which the API jar of the site would otherwise hold.
+ */
+val playgroundCompiler = configurations.create("playgroundCompiler") {
+	isCanBeConsumed = false
+}
+
+/** The klibs a component of the playground compiles and links against: the Lithe runtime and what it depends on, for the browser. */
+val playgroundKlibs = configurations.create("playgroundKlibs") {
+	isCanBeConsumed = false
+	attributes {
+		attribute(KotlinPlatformType.attribute, KotlinPlatformType.js)
+		attribute(Usage.USAGE_ATTRIBUTE, objects.named("kotlin-runtime"))
+		attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+	}
+}
+
+dependencies {
+	playgroundCompiler(libs.kotlin.build.tools.impl)
+	playgroundKlibs(libs.lithe.runtime)
+}
+
+/** `build/playground`, which the server reads from its working directory, the site folder under `kobweb run`. */
+val playgroundFiles = tasks.register<Sync>("playgroundFiles") {
+	group = "website"
+	description = "Copies the compiler and the klibs the playground builds with, where the server reads them."
+	into(layout.buildDirectory.dir("playground"))
+	into("compiler") { from(playgroundCompiler) }
+	into("klibs") { from(playgroundKlibs) }
+}
+
 kobweb {
 	app {
 		index {
 			description = "Lithe: single-file components for Kotlin, rendered to HTML at build time and hydrated by a fine-grained runtime."
 			faviconPath = "/favicon.svg"
+			/** The exported pages paint without the script, which runs once the page is parsed instead of blocking it. */
+			scriptAttributes.put("defer", "")
+			/**
+			 * Where the site is published, for the absolute addresses that link previews need. A local value: the configuration cache stores the head
+			 * block, and a property of the build script would make it capture the whole script, which it can't store.
+			 */
+			val siteUrl = "https://lithe.ayfri.com"
 			head.add {
+				/** The script sits at the end of the body, after the whole exported page: the preload starts its download with the head. */
+				link("/website.js", "preload", htmlAs = LinkAs.script)
+				/** The text font loads with the stylesheet instead of after it, so the first paint already uses it. */
+				link("/fonts/geist.woff2", "preload", type = "font/woff2", htmlAs = LinkAs.font) { attributes["crossorigin"] = "" }
 				link(rel = "stylesheet", href = "/site.css")
 				link(rel = "stylesheet", href = "/lithe.css")
+				meta(name = "theme-color", content = "#0b0c0d")
+				/** What a shared link shows: crawlers need the absolute address of the image. */
+				meta { attributes["property"] = "og:site_name"; content = "Lithe" }
+				meta { attributes["property"] = "og:type"; content = "website" }
+				meta { attributes["property"] = "og:image"; content = "$siteUrl/og.png" }
+				meta { attributes["property"] = "og:image:width"; content = "1200" }
+				meta { attributes["property"] = "og:image:height"; content = "630" }
+				meta { attributes["property"] = "og:image:alt"; content = "Lithe: write the HTML, keep the Kotlin right next to it." }
+				meta(name = "twitter:card", content = "summary_large_image")
+				meta(name = "twitter:image", content = "$siteUrl/og.png")
+				meta(name = "twitter:image:alt", content = "Lithe: write the HTML, keep the Kotlin right next to it.")
+				/** The site and the library for search engines, the same on every page. */
+				script(type = "application/ld+json") {
+					unsafe {
+						raw(
+							"""{"@context":"https://schema.org","@graph":[""" +
+								"""{"@type":"WebSite","name":"Lithe","url":"$siteUrl"},""" +
+								"""{"@type":"SoftwareSourceCode","name":"Lithe","url":"$siteUrl","codeRepository":"https://github.com/Ayfri/lithe",""" +
+								""""description":"Single-file components for Kotlin, rendered to HTML at build time and hydrated by a fine-grained runtime.",""" +
+								""""programmingLanguage":"Kotlin","license":"https://www.apache.org/licenses/LICENSE-2.0",""" +
+								""""author":{"@type":"Person","name":"Ayfri","url":"https://ayfri.com"}}]}""",
+						)
+					}
+				}
 				/** Applies the theme a visitor picked before the first paint, which a component would only do once the page runs. */
 				script {
 					unsafe {
@@ -50,6 +151,9 @@ kobweb {
 					}
 				}
 			}
+		}
+		export {
+			includeSourceMap = false
 		}
 	}
 	/** The documentation is `src/jsMain/resources/markdown/docs`, whose pages render the live components they name with `{{{ .components.docs.Name }}}`. */
@@ -61,6 +165,15 @@ kobweb {
 				"website.components.CodeBlock(\"$language\", \"\"\"${block.literal.escapeTripleQuotedText()}\"\"\")"
 			}
 			/** The anchors GitHub gives the headings, so a link written for one works on the other: `## Window, document and body` is `#window-document-and-body`. */
+			/** A table cell that holds only the name of a framework the figures compare gets its mark, like the charts of the performance page. */
+			for ((handler, tag) in listOf(th to "Th", td to "Td")) handler.set { cell ->
+				val align = cell.alignment?.let { "(attrs = { style { property(\"text-align\", \"${it.name.lowercase()}\") } })" }.orEmpty()
+				val name = (cell.firstChild as? org.commonmark.node.Text)?.takeIf { it.next == null }?.literal?.trim()
+				if (name in setOf("Lithe", "Svelte", "Solid", "Compose")) {
+					childrenOverride = emptyList()
+					"org.jetbrains.compose.web.dom.$tag$align { website.components.FrameworkLabel(\"$name\") }"
+				} else "org.jetbrains.compose.web.dom.$tag$align"
+			}
 			idGenerator.set { text ->
 				text.lowercase().filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }.replace(' ', '-')
 			}
@@ -72,12 +185,26 @@ kotlin {
 	/** The server holds the API routes: the compiler of the playground, the search and the figures of the performance page. */
 	configAsKobwebApplication("website", includeServer = true)
 
+	js {
+		compilerOptions {
+			target = "es2015"
+			useEsClasses = true
+			/**
+			 * Kotlin 2.4 inlines same-module calls while writing the klib, but an incremental compile doesn't recompile the callers of an inline function
+			 * whose body changed, so they keep the old one. Left to the link, like cross-module calls, inlining always sees the current body.
+			 */
+			freeCompilerArgs.add("-Xklib-ir-inliner=disabled")
+		}
+		useEsModules()
+	}
+
 	sourceSets {
 		commonMain.dependencies {
 			implementation(libs.kotlinx.serialization.json)
 		}
 		jsMain {
 			kotlin.srcDir(demoSources)
+			resources.srcDir(docsMarkdown)
 			dependencies {
 				implementation(libs.compose.runtime)
 				implementation(libs.compose.html.core)
@@ -85,6 +212,8 @@ kotlin {
 				implementation(libs.kobwebx.markdown)
 				implementation(libs.lithe.kobweb)
 				implementation(libs.lithe.runtime.compose)
+				/** esbuild bundles the site script in place of webpack, at build time only. */
+				implementation(devNpm("esbuild", libs.versions.esbuild.get()))
 			}
 		}
 		jvmMain {
@@ -92,8 +221,62 @@ kotlin {
 			resources.srcDir("src/jsMain/resources/markdown")
 			dependencies {
 				implementation(libs.kobweb.api)
+				implementation(libs.kotlin.build.tools.api)
 				implementation(libs.lithe.compiler)
 			}
 		}
+	}
+}
+
+tasks.named("jvmJar") {
+	dependsOn(playgroundFiles)
+}
+
+/**
+ * Packing a compiled output into a local cache entry costs more than its incremental compile, and a compile restored from the cache has lost its
+ * incremental state, so the edit after an undo would compile the whole module again. CI keeps caching them, its build cache is restored between runs.
+ */
+if (!providers.environmentVariable("CI").isPresent) {
+	tasks.withType<KotlinCompilationTask<*>>().configureEach {
+		outputs.cacheIf("CI only") { false }
+	}
+}
+
+/** esbuild bundles the modules the Kotlin compiler links in place of webpack, its source maps point at the Kotlin files. */
+mapOf(
+	"Development" to listOf("--sourcemap=linked"),
+	"Production" to listOf("--legal-comments=none", "--minify", "--target=es2020"),
+).forEach { (mode, options) ->
+	val bundle = tasks.register<Exec>("bundle${mode}Site") {
+		group = "website"
+		description = "Bundles the ${mode.lowercase()} site script with esbuild, where `.kobweb/conf.yaml` reads it."
+
+		val linked = tasks.named<KotlinJsIrLink>("compile${mode}ExecutableKotlinJs").flatMap { it.destinationDirectory }
+		val nodeModules = rootProject.layout.buildDirectory.dir("js/node_modules").get()
+		val script = layout.buildDirectory.file("site-bundle/${mode.lowercase()}/website.js")
+
+		dependsOn(rootProject.tasks.named("kotlinNpmInstall"))
+		inputs.dir(linked).withPropertyName("linked")
+		inputs.property("esbuildVersion", libs.versions.esbuild.get())
+		outputs.dir(script.map { it.asFile.parentFile }).withPropertyName("bundle")
+
+		executable(rootProject.extensions.getByType<NodeJsEnvSpec>().executable.get())
+		args(nodeModules.file("esbuild/bin/esbuild").asFile.path, "--bundle", "--format=iife", "--log-level=warning")
+		args(options)
+		argumentProviders += CommandLineArgumentProvider {
+			listOf(linked.get().file("website.mjs").asFile.path, "--outfile=${script.get().asFile.path}")
+		}
+	}
+
+	/**
+	 * Kobweb's start and export tasks depend on the webpack task by name: it stays as an empty shell that pulls the bundle in, and the copy of the linked
+	 * modules into the npm workspace, made for webpack alone, is skipped with it.
+	 */
+	tasks.named("js${mode}ExecutableCompileSync") {
+		enabled = false
+	}
+	tasks.named("jsBrowser${mode}Webpack") {
+		enabled = false
+		dependsOn(bundle)
 	}
 }

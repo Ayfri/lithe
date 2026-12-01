@@ -10,6 +10,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class DocPage(val path: String, val title: String, val group: String) {
 	val href get() = "/docs/$path"
+
+	/** The raw Markdown of the page, a file of the site that `docsMarkdown` of `build.gradle.kts` writes: `/docs/index.md` for the introduction. */
+	val markdown get() = "/docs/${path.ifEmpty { "index" }}.md"
 	val file get() = if (path.isEmpty()) "index.md" else path.split('-').reduce { name, word -> name + word.replaceFirstChar { it.uppercase() } } + ".md"
 }
 
@@ -36,7 +39,8 @@ val docPages = listOf(
 	DocPage("sites/compose", "Compose", "Sites"),
 	DocPage("sites/kobweb", "Kobweb", "Sites"),
 	DocPage("tooling/editors", "Editors", "Tooling"),
-	DocPage("reference/errors", "Errors and warnings", "Reference"),
+	DocPage("reference/errors", "Compile errors and warnings", "Reference"),
+	DocPage("reference/build-errors", "Build, dev server and runtime errors", "Reference"),
 	DocPage("reference/generated-code", "Generated code", "Reference"),
 	DocPage("reference/runtime-api", "Runtime API", "Reference"),
 	DocPage("reference/performance", "Performance", "Reference"),
@@ -53,6 +57,14 @@ data class Problem(val start: Int, val end: Int, val line: Int, val column: Int,
 /** What the compiler wrote for the browser ([js]) and for static rendering ([jvm]), the scoped [css], and the [problems], all of them null on an error. */
 @Serializable
 data class CompileResponse(val js: String?, val jvm: String?, val css: String?, val problems: List<Problem>, val millis: Double)
+
+/**
+ * A build of the playground: [script] is the component linked with the Lithe runtime into one ES module that renders it into `#app`, [css] its scoped
+ * CSS, null without a style block. [problems] are those of the Lithe compiler, then of the Kotlin compiler placed in the `.lithe` file, and [script] is
+ * null when one is an error. [millis] is the time of the build on the server.
+ */
+@Serializable
+data class BuildResponse(val script: String?, val css: String?, val problems: List<Problem>, val millis: Double)
 
 /** A section of the documentation that matches a search: [excerpt] is a piece of its text around the first match. */
 @Serializable

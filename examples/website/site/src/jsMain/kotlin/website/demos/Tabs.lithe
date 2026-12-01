@@ -1,0 +1,45 @@
+<script kotlin>
+	prop val titles: List<String>
+	/** The panel, which receives the title of the current tab. */
+	prop val children: @Markup (String) -> Unit
+
+	var current by state(titles.first())
+</script>
+
+<div class="tabs">
+	<div class="list" role="group">
+		@for (title in titles, key = title) {
+			<button type="button" aria-pressed={current == title} @click={current = title}>{title}</button>
+		}
+	</div>
+	<div class="panel">
+		@children(current)
+	</div>
+</div>
+
+<style>
+	.list {
+		display: flex;
+		border-bottom: 1px solid var(--rule-strong);
+	}
+
+	button {
+		margin-bottom: -1px;
+		padding: 0.45rem 1rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: none;
+		font: 500 0.82rem var(--mono);
+		color: var(--ink-muted);
+		cursor: pointer;
+	}
+
+	button[aria-pressed="true"] {
+		border-bottom-color: var(--accent);
+		color: var(--ink);
+	}
+
+	.panel {
+		padding-top: 0.9rem;
+	}
+</style>

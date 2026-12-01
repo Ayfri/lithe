@@ -1,14 +1,21 @@
 # Kobweb
 
-A [Kobweb](https://github.com/varabyte/kobweb) site is a Gradle project on Compose HTML, so `Lithe { }`, `composeInto` and composable tags work in its
-pages, and its `.lithe` files can be pages of their own. This site is one: every page you read is a `.lithe` file or a Markdown file of a Kobweb site, on
-Kobweb 0.25.1, with a server for its API routes. `examples/kobweb` is a smaller one.
+A [Kobweb](https://github.com/varabyte/kobweb) site is a Gradle project on Compose HTML, and its `.lithe` files can be pages. This documentation site is one,
+on Kobweb 0.25.1, with a server for its API routes: every page you read is a `.lithe` file or a Markdown file of it.
+
+Since the project is on Compose HTML, `Lithe { }`, `composeInto` and composable tags work in its pages. `examples/kobweb` is a smaller site, with the
+complete build files.
 
 ## Setup
 
-The Gradle plugin `io.github.ayfri.lithe` adds the task `compileLithe`, which compiles the `.lithe` files of `src/jsMain/kotlin` to the Kotlin of the
-browser, which `jsMain` compiles with the rest, and their styles to `public/lithe.css`, which the pages link. The plugin and the libraries come from the
-local Maven repository, where `./kotlin publish mavenLocal` puts them. The plugin has no marker artifact, so `settings.gradle.kts` maps its id to its module:
+The Gradle plugin `io.github.ayfri.lithe` adds the task `compileLithe`. It compiles the `.lithe` files of `src/jsMain/kotlin` to the Kotlin of the browser,
+which `jsMain` compiles with the rest, and their styles to `public/lithe.css`, which the pages link. The plugin and the libraries come from the local Maven
+repository, where `./kotlin publish mavenLocal` puts them.
+
+### Settings
+
+The plugin has no marker artifact, so `settings.gradle.kts` maps its id to its module, `io.github.ayfri.lithe:gradle-plugin`. It also adds the local Maven
+repository, limited to the group of Lithe, for the plugin and for the libraries:
 
 ```kotlin
 // settings.gradle.kts
@@ -36,6 +43,10 @@ dependencyResolutionManagement {
 	}
 }
 ```
+
+### The site module
+
+The module applies the plugin, links the stylesheet that the task writes, and depends on the Lithe libraries:
 
 ```kotlin
 // site/build.gradle.kts
@@ -81,9 +92,18 @@ calls a component like any function: `Lithe { Counter(start = { 3 }) }`.
 
 A `.lithe` file in the package `<group>.pages`, or under it, is a page: the task writes the `@Page` function that Kobweb looks for, which mounts the
 component with `LithePage { }`. Kobweb owns the routes, so the route is the one of the file name and its folders, like a Kotlin file with a `@Page` function:
-`pages/Index.lithe` is `/`, `pages/Docs.lithe` is `/docs` and `pages/blog/Index.lithe` is `/blog/`. A name in camel case becomes a route in kebab case, as
-Kobweb does for its own pages and Markdown files: `pages/GettingStarted.lithe` is `/getting-started`. A hyphen in a file name isn't possible, because Kobweb
-reads the name as a Kotlin identifier. Leaving a page disposes its components, and coming back mounts new ones.
+
+| File | Route |
+|------|-------|
+| `pages/Index.lithe` | `/` |
+| `pages/Docs.lithe` | `/docs` |
+| `pages/blog/Index.lithe` | `/blog/` |
+| `pages/GettingStarted.lithe` | `/getting-started` |
+
+A name in camel case becomes a route in kebab case, as Kobweb does for its own pages and Markdown files. A hyphen in a file name isn't possible, because Kobweb
+reads the name as a Kotlin identifier.
+
+Leaving a page disposes its components, and coming back mounts new ones.
 
 ### Page options
 

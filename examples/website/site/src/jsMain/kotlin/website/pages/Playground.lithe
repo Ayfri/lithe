@@ -1,183 +1,613 @@
 <script kotlin>
+	import web.html.HTMLDivElement
+	import web.html.HTMLElement
+	import web.html.HTMLIFrameElement
 	import web.html.HTMLTextAreaElement
+	import web.keyboard.KeyboardEvent
+	import web.navigator.navigator
+	import web.pointer.PointerEvent
+	import web.storage.localStorage
+	import web.timers.setTimeout
 	import web.window.window
+	import website.buildSource
 	import website.compileSource
 	import website.components.Code
+	import website.components.Icon
+	import website.components.Loader
 	import website.highlight.highlight
+	import website.launch
+	import website.model.BuildResponse
+	import website.model.CompileResponse
 	import website.model.Problem
+	import website.pause
+	import website.percentEncode
 	import kotlin.io.encoding.Base64
+
+	/** Where the draft and the layout stay between visits. */
+	val DRAFT = "lithe-playground-draft"
+	val LAYOUT = "lithe-playground-layout"
 
 	var source by state(PRESETS.first().source)
 	var preset by state(PRESETS.first().name)
-	var tab by state("js")
+	var tab by state("preview")
+	var panel by state("problems")
+	var panelOpen by state(true)
+	var live by state(false)
+	var focus by state(false)
+	/** The share of the width the editor takes. */
+	var split by state(0.5)
+	var dragging by state(false)
+	var caret by state(0)
+	var shared by state(false)
+
+	var compiled by state<CompileResponse?>(null)
+	var compileFailure by state<String?>(null)
+
+	/** The last build, with the [source] it was made from, and how many ran, which reloads the preview even when the script is the same. */
+	var built by state<Pair<String, BuildResponse>?>(null)
+	var runs by state(0)
+	var building by state(false)
+	var buildFailure by state<String?>(null)
+	var html by state("")
+	var logs by state(listOf<ConsoleLine>())
+
 	var editor by ref<HTMLTextAreaElement>()
+	var scroller by ref<HTMLDivElement>()
+	var workspace by ref<HTMLDivElement>()
+	var frame by ref<HTMLIFrameElement>()
+
+	/** The draft is saved once [mount] has read the one of the last visit, which the first run of the effect would overwrite. */
+	var restored = false
 
 	/** The trailing line break keeps the last line of the `pre` as tall as the one of the text area. */
-	val highlighted by derived { highlight(source + "\n", "html", guides = false) }
+	val highlighted by derived { highlight(source + "\n", "html", guides = false, links = false) }
+	val lineCount by derived { source.count { it == '\n' } + 1 }
+	val line by derived { source.substring(0, caret.coerceAtMost(source.length)).count { it == '\n' } + 1 }
+	val column by derived { caret - source.lastIndexOf('\n', caret - 1) }
+	val edited by derived { PRESETS.firstOrNull { it.name == preset }?.source != source }
 
-	/** A snippet of the documentation arrives in the fragment of the URL, which its "Open in playground" link writes. */
-	mount {
-		val shared = window.location.hash.removePrefix("#")
-		if (shared.isNotEmpty()) runCatching { Base64.UrlSafe.decode(shared).decodeToString() }.onSuccess {
-			source = it
-			preset = ""
+	/** The problems of the build when it is the one of this text, which adds those of the Kotlin compiler, otherwise those of the Lithe compiler. */
+	val problems by derived { built?.takeIf { it.first == source }?.second?.problems ?: compiled?.problems.orEmpty() }
+	val errors by derived { problems.count { !it.warning } }
+	val badLines by derived { problems.filter { !it.warning }.mapTo(HashSet()) { it.line } }
+	val warnLines by derived { problems.filter { it.warning }.mapTo(HashSet()) { it.line } }
+
+	val script by derived { built?.second?.script }
+	val page by derived { script?.let { previewDocument(it, built?.second?.css) + "\n<!-- run $runs -->" } }
+	val download by derived { "data:text/plain;charset=utf-8," + percentEncode(source) }
+
+	fun run() {
+		if (building) return
+		val text = source
+		building = true
+		buildFailure = null
+		launch {
+			try {
+				val response = buildSource(text)
+				logs = emptyList()
+				html = ""
+				runs++
+				built = text to response
+				if (response.script == null) {
+					panel = "problems"
+					panelOpen = true
+				}
+			} catch (error: Throwable) {
+				buildFailure = error.message
+			}
+			building = false
+			if (live && source != text) run()
 		}
 	}
+
+	fun plural(count: Int, word: String) = if (count == 1) "1 $word" else "$count ${word}s"
 
 	fun choose(name: String) {
 		preset = name
 		source = PRESETS.first { it.name == name }.source
 	}
 
+	fun share() {
+		val url = "${window.location.origin}/playground#${Base64.UrlSafe.encode(source.encodeToByteArray())}"
+		navigator.clipboard.writeTextAsync(url)
+		shared = true
+		setTimeout({ shared = false }, 1600)
+	}
+
+	fun moveCaret() {
+		caret = editor?.selectionStart ?: 0
+	}
+
+	fun insert(text: String) {
+		insertText(text)
+		moveCaret()
+	}
+
+	/** Tab indents instead of leaving the editor, and a new line keeps the indent of the one before. */
+	fun key(event: KeyboardEvent) {
+		val area = editor ?: return
+		val modified = event.ctrlKey || event.metaKey || event.altKey
+		when {
+			event.key == "Tab" && !modified && !event.shiftKey -> {
+				event.preventDefault()
+				insert("\t")
+			}
+			event.key == "Enter" && !modified && !event.isComposing -> {
+				event.preventDefault()
+				val start = area.selectionStart
+				insert("\n" + area.value.substring(area.value.lastIndexOf('\n', start - 1) + 1, start).takeWhile { it == '\t' || it == ' ' })
+			}
+		}
+	}
+
 	fun show(problem: Problem) {
 		val area = editor ?: return
 		area.focus()
 		area.setSelectionRange(problem.start, problem.end.coerceAtLeast(problem.start + 1))
+		caret = problem.start
+		scroller?.let { it.scrollTop = (problem.line - 4) * area.scrollHeight.toDouble() / lineCount }
+	}
+
+	fun startDrag(event: PointerEvent) {
+		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+		dragging = true
+	}
+
+	fun drag(event: PointerEvent) {
+		val box = workspace?.getBoundingClientRect() ?: return
+		if (dragging) split = ((event.clientX - box.left) / box.width).coerceIn(0.2, 0.8)
+	}
+
+	fun nudge(event: KeyboardEvent) {
+		val step = when (event.key) {
+			"ArrowLeft" -> -0.05
+			"ArrowRight" -> 0.05
+			else -> return
+		}
+		event.preventDefault()
+		split = (split + step).coerceIn(0.2, 0.8)
+	}
+
+	/** Runs the build of [text] once the typing stopped on it, unless one runs or already built it. */
+	fun runWhenStill(text: String) {
+		if (source == text && !building && built?.first != text) run()
+	}
+
+	mount {
+		val shared = window.location.hash.removePrefix("#")
+		val text = if (shared.isNotEmpty()) runCatching { Base64.UrlSafe.decode(shared).decodeToString() }.getOrNull() else localStorage.getItem(DRAFT)
+		/** The draft takes over from the link, so a reload keeps the edits instead of loading the linked file again. */
+		if (shared.isNotEmpty()) removeHash()
+		if (text != null && text != source) {
+			source = text
+			preset = PRESETS.firstOrNull { it.source == text }?.name.orEmpty()
+		}
+		localStorage.getItem(LAYOUT)?.split(',')?.let { saved ->
+			split = saved[0].toDoubleOrNull()?.coerceIn(0.2, 0.8) ?: split
+			panelOpen = saved.getOrNull(1) != "closed"
+			live = saved.getOrNull(2) == "live"
+		}
+		restored = true
+	}
+
+	effect {
+		val text = source
+		if (restored) localStorage.setItem(DRAFT, text)
+		launch {
+			try {
+				compileSource(text) { source }?.let {
+					compiled = it
+					compileFailure = null
+				}
+			} catch (error: Throwable) {
+				compileFailure = error.message
+			}
+		}
+	}
+
+	effect {
+		val layout = "$split,${if (panelOpen) "open" else "closed"},${if (live) "live" else "manual"}"
+		if (restored) localStorage.setItem(LAYOUT, layout)
+	}
+
+	/** With live builds on, the file builds once the typing stops for a moment. */
+	effect {
+		val text = source
+		if (live) launch {
+			pause(900)
+			runWhenStill(text)
+		}
+	}
+
+	window.onkeydown {
+		when {
+			(it.ctrlKey || it.metaKey) && it.key == "Enter" -> {
+				it.preventDefault()
+				run()
+			}
+			it.key == "Escape" && focus -> focus = false
+		}
+	}
+
+	/**
+	 * The frame is sandboxed on an opaque origin, so its messages are told apart by their window. `===`, since `==` reads `equals` on the window of the
+	 * frame, which another origin can't.
+	 */
+	window.onmessage {
+		val message = frameMessage(it)
+		if (it.source === frame?.contentWindow) when (message.lithe) {
+			"console" -> logs = logs + ConsoleLine(message.level ?: "log", message.text)
+			"html" -> html = message.text
+		}
 	}
 </script>
 
 <head>
 	<title>Playground - Lithe</title>
-	<meta name="description" content="Write a .lithe component and read the Kotlin and the CSS the Lithe compiler writes for it, on the server of this site.">
+	<meta name="description" content="Write a .lithe component, run it in the browser and read the Kotlin, the JavaScript, the HTML and the CSS the Lithe and Kotlin compilers write for it.">
 </head>
 
-<section class="playground">
-	<header>
-		<div>
-			<p class="eyebrow">Playground</p>
-			<h1>What the compiler writes</h1>
-			<p class="about">
-				Write a component, and the Lithe compiler on the server of this site turns it into the Kotlin of the browser, the Kotlin of static rendering
-				and its CSS, or lists what is wrong with it. It checks the markup, the script and the style, not the Kotlin types, which the Kotlin compiler
-				of a build checks.
-			</p>
-		</div>
-		<nav class="presets" aria-label="Examples to start from">
-			@for (entry in PRESETS, key = entry.name) {
-				<button type="button" aria-pressed={entry.name == preset} @click={choose(entry.name)}>{entry.name}</button>
-			}
-		</nav>
-	</header>
+<section>
+	<div class={"ide", "focus" on focus, "dragging" on dragging} style={"--split" to "${split * 100}%"}>
+		<header class="titlebar">
+			<div class="group">
+				<h1>Playground</h1>
+				<span class="slash" aria-hidden="true">/</span>
+				<select class="file" aria-label="Example to start from" @change={choose(it.target.value)}>
+					@if (preset.isEmpty()) {
+						<option value="" selected>Shared file</option>
+					}
+					@for (entry in PRESETS, key = entry.name) {
+						<option value={entry.name} selected={entry.name == preset}>{entry.name}.lithe</option>
+					}
+				</select>
+				@if (edited && preset.isNotEmpty()) {
+					<span class="dot" title="Edited"></span>
+					<button type="button" class="tool" title="Go back to the example" @click={choose(preset)}><Icon name="rotate-ccw" /> Reset</button>
+				}
+			</div>
+			<div class="group">
+				<button type="button" class="run" title="Run (Ctrl+Enter)" disabled={building} @click={run()}>
+					@if (building) {
+						<span class="spinner" aria-hidden="true"></span> Building
+					} @else {
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg> Run
+						<kbd>Ctrl+Enter</kbd>
+					}
+				</button>
+				<button type="button" class={"tool", "on" on live} role="switch" aria-checked={live} @click={live = !live}
+					title={if (live) "Live: the file builds once you stop typing" else "Manual: only Run builds"}>Live</button>
+				<span class="separator" aria-hidden="true"></span>
+				<button type="button" class="tool" title="Copy a link to this file" @click={share()}><Icon name="share-2" /> {if (shared) "Link copied" else "Share"}</button>
+				<a class="tool" href={download} download="App.lithe" title="Download the file"><Icon name="download" /> Download</a>
+				<button type="button" class={"tool", "on" on focus} aria-pressed={focus} title={if (focus) "Leave focus mode (Escape)" else "Focus mode"}
+					@click={focus = !focus}><Icon name={if (focus) "minimize-2" else "maximize-2"} /> {if (focus) "Exit" else "Focus"}</button>
+				<button type="button" class="tool" popovertarget="about" title="How the playground runs"><Icon name="info" /> About</button>
+			</div>
+		</header>
 
-	<div class="panes">
-		<div class="editor">
-			<div class="layers">
-				<pre aria-hidden="true"><code>@html(highlighted)</code></pre>
-				<textarea aria-label="The .lithe file" spellcheck="false" autocapitalize="off" value={::source} @ref={editor}></textarea>
+		<div class="workspace" @ref={workspace}>
+			<div class="editor" @ref={scroller}>
+				<div class="gutter" aria-hidden="true">
+					@for (number in 1..lineCount, key = number) {
+						<span class={"bad" on (number in badLines), "warn" on (number in warnLines && number !in badLines), "current" on (number == line)}>{number}</span>
+					}
+				</div>
+				<div class="layers">
+					<pre aria-hidden="true"><code>@html(highlighted)</code></pre>
+					<textarea aria-label="App.lithe" spellcheck="false" autocapitalize="off" value={::source} @ref={editor} @keydown={::key}
+						@keyup={moveCaret()} @pointerup={moveCaret()}></textarea>
+				</div>
+			</div>
+
+			<div class="divider" role="separator" aria-orientation="vertical" aria-label="Resize the editor" aria-valuenow={(split * 100).toInt()} tabindex="0"
+				@pointerdown={::startDrag} @pointermove={::drag} @pointerup={dragging = false} @lostpointercapture={dragging = false} @keydown={::nudge}></div>
+
+			<div class="output">
+				<div class="tabs" role="tablist">
+					@for (entry in TABS, key = entry.first) {
+						<button type="button" role="tab" aria-selected={tab == entry.first} @click={tab = entry.first}>{entry.second}</button>
+					}
+				</div>
+				<div class="view">
+					@if (val doc = page) {
+						<iframe title="Preview of the component" sandbox="allow-scripts" srcdoc={doc} hidden={tab != "preview"} @ref={frame}></iframe>
+					}
+					@when (tab) {
+						"preview" -> {
+							@if (page == null) {
+								<div class="empty">
+									@if (building) {
+										<Loader label="Compiling and linking on the server" />
+									} @else if (built?.second?.script == null && built != null) {
+										<p>The build failed, the problems are listed below.</p>
+									} @else {
+										<p>Run the file to see it here, with its console below.</p>
+										<button type="button" class="run" @click={run()}>Run <kbd>Ctrl+Enter</kbd></button>
+									}
+								</div>
+							}
+						}
+						"html" -> {
+							@if (html.isEmpty()) {
+								<p class="empty">Run the file to read the HTML the browser builds from it.</p>
+							} @else {
+								<Code code={formatHtml(html)} language="xml" label="HTML of #app, as the browser builds it" />
+							}
+						}
+						"script" -> {
+							@if (val text = script) {
+								<Code code={text} language="javascript" label={"playground.mjs, ${text.length / 1024} KB before minifying"} />
+							} @else {
+								<p class="empty">Run the file to read the JavaScript the Kotlin compiler links, the runtime included, without the code it never calls.</p>
+							}
+						}
+						"js" -> { <Code code={compiled?.js ?: "// Nothing, the file has errors."} language="kotlin" label="Kotlin for the browser" /> }
+						"jvm" -> { <Code code={compiled?.jvm ?: "// Nothing, the file has errors."} language="kotlin" label="Kotlin for static rendering" /> }
+						else -> { <Code code={compiled?.css ?: "/* No style block. */"} language="css" label="Scoped CSS" /> }
+					}
+				</div>
 			</div>
 		</div>
 
-		<div class="output">
-			@await (val result = compileSource(source) { source }) {
-				@if (val compiled = result) {
-					<div class="tabs" role="tablist">
-						@for (entry in TABS, key = entry.first) {
-							<button type="button" role="tab" aria-selected={tab == entry.first} @click={tab = entry.first}>{entry.second}</button>
+		<div class={"panel", "open" on panelOpen}>
+			<div class="tabs" role="tablist">
+				<button type="button" role="tab" aria-selected={panelOpen && panel == "problems"} @click={panel = "problems"; panelOpen = true}>
+					Problems <span class={"count", "bad" on (errors > 0)}>{problems.size}</span>
+				</button>
+				<button type="button" role="tab" aria-selected={panelOpen && panel == "console"} @click={panel = "console"; panelOpen = true}>
+					Console <span class={"count", "bad" on logs.any { it.level == "error" }}>{logs.size}</span>
+				</button>
+				<button type="button" class="collapse" aria-expanded={panelOpen} title={if (panelOpen) "Hide the panel" else "Show the panel"}
+					@click={panelOpen = !panelOpen}>{if (panelOpen) "Hide" else "Show"}</button>
+			</div>
+			@if (panelOpen) {
+				@if (panel == "problems") {
+					<ul class="list">
+						@for (problem in problems, key = "${problem.start}:${problem.message}") {
+							<li>
+								<button type="button" class={"problem", "warning" on problem.warning} @click={show(problem)}>
+									<span class="where">{problem.line}:{problem.column}</span>
+									<span>{problem.message}</span>
+								</button>
+							</li>
+						} @else {
+							<li class="clean">No errors and no warnings.</li>
 						}
-						<button type="button" role="tab" aria-selected={tab == "problems"} @click={tab = "problems"}>
-							Problems <span class={"count", "bad" on compiled.problems.any { !it.warning }}>{compiled.problems.size}</span>
-						</button>
-						<span class="time">{compiled.millis} ms on the server</span>
-					</div>
-					@when (tab) {
-						"js" -> { <Code code={compiled.js ?: "// Nothing, the file has errors."} language="kotlin" label="Kotlin for the browser" /> }
-						"jvm" -> { <Code code={compiled.jvm ?: "// Nothing, the file has errors."} language="kotlin" label="Kotlin for static rendering" /> }
-						"css" -> { <Code code={compiled.css ?: "/* No style block. */"} language="css" label="Scoped CSS" /> }
-						else -> {
-							<ul class="problems">
-								@for (problem in compiled.problems, key = "${problem.start}:${problem.message}") {
-									<li>
-										<button type="button" class={"problem", "warning" on problem.warning} @click={show(problem)}>
-											<span class="where">{problem.line}:{problem.column}</span>
-											<span>{if (problem.warning) "warning: " else ""}{problem.message}</span>
-										</button>
-									</li>
-								} @else {
-									<li class="clean">No errors and no warnings.</li>
-								}
-							</ul>
+					</ul>
+				} @else {
+					<ul class="list console">
+						@for (entry in logs, key = entry) {
+							<li class={entry.level}>{entry.text}</li>
+						} @else {
+							<li class="quiet">What the component prints with <code>println</code> or <code>console</code> shows here.</li>
 						}
-					}
+					</ul>
 				}
-			} @catch (error) {
-				<p class="failed">The compiler didn't answer: {error.message}</p>
 			}
 		</div>
+
+		<footer class="status">
+			<span>Ln {line}, Col {column}</span>
+			@if (val failure = compileFailure ?: buildFailure) {
+				<span class="failed">{failure}</span>
+			} @else {
+				<span class={"bad" on (errors > 0)}>{plural(errors, "error")}, {plural(problems.size - errors, "warning")}</span>
+			}
+			@if (val result = compiled) {
+				<span>Lithe {result.millis} ms</span>
+			}
+			@if (val last = built) {
+				<span>Build {last.second.millis.toInt()} ms</span>
+			}
+			@if (val text = script) {
+				<span>{text.length / 1024} KB of JavaScript</span>
+			}
+			<span class="right">{if (live) "Live" else "Manual"}</span>
+		</footer>
+	</div>
+
+	<div id="about" class="about" popover>
+		<p>The file compiles on this site's server as you type. <strong>Run</strong> also builds it with Kotlin/JS and runs it in a sandboxed frame.</p>
+		<p>It stands alone: the runtime and the browser are there, other components and this site's API aren't. The HTML tab is what the browser builds,
+			since a server render would run anyone's code there.</p>
 	</div>
 </section>
 
 <style>
-	.playground {
-		max-width: 1500px;
-		margin: 0 auto;
-		padding: 2.2rem 1.5rem 3rem;
+	/* The editor fills the window under the site header, edge to edge like an IDE. */
+	.ide {
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr) auto auto;
+		height: max(34rem, calc(100dvh - 3.6rem - 1px));
+		background: var(--code-paper);
+		color: var(--code-ink);
+		color-scheme: dark;
+		overflow: hidden;
 	}
 
-	header {
+	.ide.focus {
+		position: fixed;
+		inset: 0;
+		z-index: 100;
+		height: auto;
+		border: 0;
+		border-radius: 0;
+	}
+
+	.ide.dragging {
+		cursor: col-resize;
+		user-select: none;
+	}
+
+	/* The frame would take the pointer events of a drag that crosses it. */
+	.ide.dragging iframe {
+		pointer-events: none;
+	}
+
+	.titlebar {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: end;
+		align-items: center;
 		justify-content: space-between;
-		gap: 1.5rem;
-		margin-bottom: 1.5rem;
+		gap: 0.5rem;
+		padding: 0.4rem 0.6rem;
+		border-bottom: 1px solid var(--code-rule);
+		background: var(--code-bar);
 	}
 
-	h1 {
-		margin: 0.4rem 0 0.5rem;
-		font-size: clamp(2rem, 4vw, 2.8rem);
-	}
-
-	.about {
-		max-width: 48rem;
-		margin: 0;
-		color: var(--ink-muted);
-	}
-
-	.presets {
+	.group {
 		display: flex;
-		flex-wrap: wrap;
+		align-items: center;
 		gap: 0.4rem;
 	}
 
-	.presets button,
-	.tabs button {
-		padding: 0.35rem 0.8rem;
-		border: 1px solid var(--rule);
-		border-radius: 999px;
+	h1 {
+		margin: 0 0.2rem 0 0.3rem;
+		font: 600 0.95rem var(--sans);
+		letter-spacing: 0;
+	}
+
+	.slash {
+		color: var(--code-line-number);
+	}
+
+	.file {
+		padding: 0.25rem 0.5rem;
+		border: 1px solid transparent;
+		border-radius: 6px;
 		background: none;
-		font-size: 0.88rem;
+		font: 0.85rem var(--mono);
 		cursor: pointer;
 	}
 
-	.presets button[aria-pressed="true"],
-	.tabs button[aria-selected="true"] {
+	.file:hover,
+	.file:focus-visible {
+		border-color: var(--code-rule);
+		background: var(--code-raised);
+	}
+
+	.dot {
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 50%;
+		background: var(--code-muted);
+	}
+
+	.tool,
+	.run {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.28rem 0.65rem;
+		border: 1px solid var(--code-rule);
+		border-radius: 6px;
+		background: none;
+		color: var(--code-ink);
+		font-size: 0.82rem;
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.tool:hover {
+		background: var(--code-raised);
+	}
+
+	.tool.on {
 		border-color: var(--accent);
-		background: var(--accent-soft);
 		color: var(--accent);
 	}
 
-	.panes {
+	.run {
+		border-color: transparent;
+		background: var(--grad);
+		color: var(--on-grad);
+		font-weight: 600;
+	}
+
+	.run:disabled {
+		opacity: 0.75;
+		cursor: progress;
+	}
+
+	.run svg {
+		width: 0.85rem;
+		height: 0.85rem;
+	}
+
+	/* The key hint sits on the filled Run button, so it takes the button's color instead of the muted outline of the site's keys. */
+	kbd {
+		min-width: 0;
+		padding: 0 0.3rem;
+		border: 0;
+		border-radius: 4px;
+		background: rgb(0 0 0 / 0.18);
+		color: inherit;
+		font: 0.72rem var(--mono);
+	}
+
+	.separator {
+		width: 1px;
+		height: 1.2rem;
+		background: var(--code-rule);
+	}
+
+	.spinner {
+		display: inline-block;
+		width: 0.8rem;
+		height: 0.8rem;
+		border: 2px solid currentColor;
+		border-right-color: transparent;
+		border-radius: 50%;
+		animation: spin 0.7s linear infinite;
+	}
+
+	@keyframes spin {
+		to {
+			rotate: 1turn;
+		}
+	}
+
+	.workspace {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		gap: 1.2rem;
-		align-items: start;
+		grid-template-columns: var(--split) 5px minmax(0, 1fr);
+		min-height: 0;
 	}
 
 	.editor {
-		position: relative;
-		height: 72vh;
-		min-height: 26rem;
-		border: 1px solid var(--code-rule);
-		border-radius: 0.6rem;
-		background: var(--code-paper);
-		color: var(--code-ink);
+		display: flex;
+		align-items: start;
+		min-width: 0;
 		overflow: auto;
 		scrollbar-width: thin;
-		color-scheme: dark;
 	}
 
-	.editor:focus-within {
-		border-color: var(--accent);
+	.gutter {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		display: flex;
+		flex-direction: column;
+		min-height: 100%;
+		padding: 1rem 0.6rem 1rem 0.9rem;
+		background: var(--code-paper);
+		color: var(--code-line-number);
+		font: 0.84rem/1.55 var(--mono);
+		text-align: right;
+		user-select: none;
+	}
+
+	.gutter .current {
+		color: var(--code-muted);
+	}
+
+	.gutter .bad {
+		color: #ff6b6b;
+		text-decoration: underline wavy;
+	}
+
+	.gutter .warn {
+		color: #ffcb6b;
 	}
 
 	/*
@@ -186,15 +616,15 @@
 	 */
 	.layers {
 		position: relative;
+		flex: 1;
 		width: max-content;
-		min-width: 100%;
 		min-height: 100%;
 	}
 
 	pre,
 	textarea {
 		margin: 0;
-		padding: 1rem 1.1rem;
+		padding: 1rem 1.1rem 1rem 0.4rem;
 		border: 0;
 		font: 0.84rem/1.55 var(--mono);
 		font-variant-ligatures: none;
@@ -228,82 +658,239 @@
 		color: transparent;
 	}
 
+	.divider {
+		background: var(--code-rule);
+		cursor: col-resize;
+		touch-action: none;
+	}
+
+	.divider:hover,
+	.divider:focus-visible,
+	.dragging .divider {
+		background: var(--accent);
+		outline: none;
+	}
+
 	.output {
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr);
 		min-width: 0;
 	}
 
 	.tabs {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.4rem;
+		gap: 0.1rem;
+		padding: 0 0.4rem;
+		border-bottom: 1px solid var(--code-rule);
+		background: var(--code-bar);
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.tabs button {
+		padding: 0.45rem 0.7rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: none;
+		color: var(--code-muted);
+		font-size: 0.8rem;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.tabs button:hover {
+		color: var(--code-ink);
+	}
+
+	.tabs button[aria-selected="true"] {
+		border-bottom-color: var(--accent);
+		color: var(--code-ink);
+	}
+
+	.view {
+		position: relative;
+		min-height: 0;
+		overflow: auto;
+		scrollbar-width: thin;
+	}
+
+	.view :global(.code) {
+		margin: 0;
+		border: 0;
+		border-radius: 0;
+		min-height: 100%;
+	}
+
+	iframe {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border: 0;
+		background: #fff;
+	}
+
+	.empty {
+		display: grid;
+		place-content: center;
+		justify-items: center;
+		gap: 0.8rem;
+		height: 100%;
+		margin: 0;
+		padding: 2rem;
+		color: var(--code-muted);
+		text-align: center;
+	}
+
+	.empty p {
+		margin: 0;
+	}
+
+	.panel {
+		display: grid;
+		grid-template-rows: auto;
+		border-top: 1px solid var(--code-rule);
+	}
+
+	.panel.open {
+		grid-template-rows: auto 11rem;
+	}
+
+	.panel .tabs {
+		border-bottom: 0;
+	}
+
+	.panel.open .tabs {
+		border-bottom: 1px solid var(--code-rule);
+	}
+
+	.collapse {
+		margin-left: auto;
 	}
 
 	.count {
 		margin-left: 0.25rem;
 		padding: 0 0.4rem;
 		border-radius: 999px;
-		background: var(--paper-sunk);
-		font: 0.78rem var(--mono);
+		background: var(--code-raised);
+		font: 0.72rem var(--mono);
 	}
 
 	.count.bad {
-		background: var(--bad);
-		color: var(--paper);
+		background: #ff6b6b;
+		color: #1a0f0f;
 	}
 
-	.time {
-		margin-left: auto;
-		font: 0.78rem var(--mono);
-		color: var(--ink-muted);
-	}
-
-	.problems {
-		margin: 1.2rem 0;
-		padding: 0;
+	.list {
+		margin: 0;
+		padding: 0.3rem 0;
 		list-style: none;
+		overflow: auto;
+		scrollbar-width: thin;
+		font: 0.8rem/1.5 var(--mono);
 	}
 
 	.problem {
 		display: flex;
 		gap: 0.8rem;
 		width: 100%;
-		padding: 0.6rem 0.8rem;
+		padding: 0.25rem 0.8rem;
 		border: 0;
-		border-left: 3px solid var(--bad);
-		background: var(--paper-raised);
+		border-left: 3px solid #ff6b6b;
+		background: none;
+		color: var(--code-ink);
+		font: inherit;
 		text-align: left;
 		cursor: pointer;
 	}
 
-	.problem.warning {
-		border-left-color: light-dark(#a35a00, #ffcb6b);
+	.problem:hover {
+		background: var(--code-raised);
 	}
 
-	li + li {
-		margin-top: 0.4rem;
+	.problem.warning {
+		border-left-color: #ffcb6b;
 	}
 
 	.where {
-		font-family: var(--mono);
-		color: var(--ink-muted);
+		min-width: 3.5rem;
+		color: var(--code-muted);
 	}
 
 	.clean {
-		color: var(--good);
+		padding: 0.25rem 0.8rem;
+		color: #8fd19e;
 	}
 
-	.failed {
-		color: var(--bad);
+	.console li {
+		padding: 0.15rem 0.8rem;
+		border-bottom: 1px solid var(--code-rule);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
 	}
 
-	@media (width < 960px) {
-		.panes {
+	.console .warn {
+		background: rgb(255 203 107 / 0.08);
+		color: #ffcb6b;
+	}
+
+	.console .error {
+		background: rgb(255 107 107 / 0.08);
+		color: #ff8a80;
+	}
+
+	.console .quiet {
+		border: 0;
+		color: var(--code-muted);
+		font-family: var(--sans);
+	}
+
+	.status {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 1.2rem;
+		padding: 0.2rem 0.8rem;
+		border-top: 1px solid var(--code-rule);
+		background: var(--code-bar);
+		color: var(--code-muted);
+		font: 0.72rem/1.6 var(--mono);
+	}
+
+	.status .bad,
+	.status .failed {
+		color: #ff8a80;
+	}
+
+	.right {
+		margin-left: auto;
+	}
+
+	/* A popover under the title bar, which the About button opens and any click outside closes. */
+	.about {
+		inset: 4.2rem 1rem auto auto;
+		width: min(26rem, calc(100vw - 2rem));
+		margin: 0;
+		padding: 0.4rem 1rem;
+		border: 1px solid var(--code-rule);
+		border-radius: var(--radius);
+		background: var(--code-raised);
+		color: var(--code-ink);
+		font-size: 0.86rem;
+		box-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.5);
+	}
+
+	@media (width < 900px) {
+		.workspace {
 			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
 		}
 
-		.editor {
-			height: 55vh;
+		.divider {
+			display: none;
+		}
+
+		.output {
+			border-top: 1px solid var(--code-rule);
 		}
 	}
 </style>

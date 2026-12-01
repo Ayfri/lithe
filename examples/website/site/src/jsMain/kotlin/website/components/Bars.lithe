@@ -11,7 +11,7 @@
 	<ul>
 		@for (bar in bars, key = bar.label) {
 			<li class={"ours" on bar.ours}>
-				<span class="label">{bar.label}</span>
+				<span class="label"><Framework name={bar.label} /></span>
 				<span class="track"><span class="fill" style={"width" to "${bar.value / longest * 100}%"}></span></span>
 				<span class="value">{bar.text}</span>
 			</li>
@@ -40,7 +40,7 @@
 
 	li {
 		display: grid;
-		grid-template-columns: 5.5rem 1fr 5.5rem;
+		grid-template-columns: 6.5rem 1fr 5.5rem;
 		align-items: center;
 		gap: 0.8rem;
 		font-size: 0.92rem;
@@ -62,7 +62,7 @@
 	}
 
 	.ours .fill {
-		background: var(--accent);
+		background: var(--grad);
 	}
 
 	.ours .label {

@@ -1,0 +1,76 @@
+<script kotlin>
+	val LIMIT = 120
+	val moods = listOf("Poor", "Fair", "Good", "Great", "Excellent")
+
+	var stars by state(4)
+	var comment by state("")
+	var sent by state(false)
+
+	val left by derived { LIMIT - comment.length }
+</script>
+
+<form class="demo" @submit={it.preventDefault(); sent = true}>
+	<div class="rate">
+		<Rating value={::stars} />
+		<span>{moods.getOrElse(stars - 1) { "Pick a rating" }}</span>
+	</div>
+	<textarea rows="3" maxlength={LIMIT} placeholder="What did you think?" aria-label="Comment" value={::comment}></textarea>
+	<div class="send">
+		<small class={"low" on (left < 20)}>{left} characters left</small>
+		<button type="submit" disabled={stars == 0}>Send</button>
+	</div>
+	@if (sent) {
+		<p>Thanks, {stars} out of 5 noted.</p>
+	}
+</form>
+
+<style>
+	.demo {
+		display: grid;
+		gap: 0.7rem;
+	}
+
+	.rate {
+		display: flex;
+		align-items: center;
+		gap: 0.8rem;
+		font: 0.82rem var(--mono);
+		color: var(--ink-muted);
+	}
+
+	textarea {
+		padding: 0.5rem 0.7rem;
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius);
+		background: var(--paper);
+		resize: vertical;
+	}
+
+	.send {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	small {
+		font: 0.78rem var(--mono);
+		color: var(--ink-muted);
+	}
+
+	.low {
+		color: var(--bad);
+	}
+
+	button {
+		padding: 0.45rem 1rem;
+		border: 0;
+		border-radius: var(--radius);
+		background: var(--grad);
+		color: var(--on-grad);
+		font-weight: 500;
+	}
+
+	button:disabled {
+		opacity: 0.4;
+	}
+</style>

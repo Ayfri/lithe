@@ -2,11 +2,40 @@
 	import js.array.asList
 	import js.array.iterator
 	import js.objects.unsafeJso
+	import web.dom.Element
 	import web.dom.document
+	import web.history.history
 	import web.intersection.IntersectionObserver
+	import web.location.location
+	import web.navigator.navigator
+	import web.timers.Timeout
+	import web.timers.clearTimeout
+	import web.timers.setTimeout
+	import web.pointer.PointerEvent
+	import web.window.window
 
 	var headings by state(emptyList<Heading>())
 	var current by state("")
+	var copied by state(false)
+	var scroll by window.scrollY()
+	var toastTimer: Timeout? = null
+
+	/** The track fills down to the current heading, which counts as read. */
+	val progress by derived { (headings.indexOfFirst { it.id == current } + 1) * 100.0 / headings.size }
+
+	/** The hash is set in place, so the page doesn't jump to the heading the reader is already looking at. */
+	fun copyLink(id: String) {
+		history.replaceState(null, "", "#$id")
+		navigator.clipboard.writeTextAsync(location.href)
+		toastTimer?.let { clearTimeout(it) }
+		copied = true
+		toastTimer = setTimeout({ copied = false }, 1600)
+	}
+
+	fun toTop(event: PointerEvent) {
+		event.preventDefault()
+		scroll = 0.0
+	}
 
 	/** The headings of the page Kobweb wrote from the Markdown, and the one the reader is at, the topmost in the upper third of the window. */
 	mount {
@@ -21,20 +50,35 @@
 		found.forEach(observer::observe)
 		onDispose { observer.disconnect() }
 	}
+
+	/** A click on a heading copies the link to it, unless it lands on a link written inside the heading. */
+	mount {
+		document.onclick {
+			val target = it.target as? Element
+			val heading = target?.closest(".prose h2[id], .prose h3[id]")
+			if (heading != null && target.closest("a") == null) copyLink("${heading.id}")
+		}
+	}
 </script>
 
 @if (headings.isNotEmpty()) {
 	<nav aria-labelledby="toc-title">
 		<p id="toc-title" class="title">On this page</p>
-		<ul>
-			@for (heading in headings, key = heading.id) {
-				<li class={"sub" on heading.nested}>
-					<a class={"current" on (heading.id == current)} href="#{heading.id}">{heading.text}</a>
-				</li>
-			}
-		</ul>
+		<div class="track">
+			<span class="fill" style={"height" to "${progress}%"} aria-hidden="true"></span>
+			<ul>
+				@for (heading in headings, key = heading.id) {
+					<li class={"sub" on heading.nested}>
+						<a class={"current" on (heading.id == current)} href="#{heading.id}">{heading.text}</a>
+					</li>
+				}
+			</ul>
+		</div>
+		<a class="top" href="#" @click={::toTop}><Icon name="arrow-up" /> Back to top</a>
 	</nav>
 }
+
+<p class={"toast", "show" on copied} role="status"><Icon name="link" /> Link copied</p>
 
 <style>
 	.title {
@@ -43,6 +87,30 @@
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
 		color: var(--ink-muted);
+	}
+
+	.track {
+		position: relative;
+		padding-left: 0.9rem;
+	}
+
+	.track::before,
+	.fill {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 1px;
+	}
+
+	.track::before {
+		content: "";
+		bottom: 0;
+		background: var(--rule);
+	}
+
+	.fill {
+		background: var(--grad);
+		transition: height 0.25s;
 	}
 
 	ul {
@@ -67,8 +135,50 @@
 		line-height: 1.35;
 	}
 
-	a:hover,
-	.current {
+	a:hover {
 		color: var(--accent);
+	}
+
+	.current {
+		color: var(--ink);
+		font-weight: 500;
+	}
+
+	.top {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		margin-top: 1rem;
+		font: 0.72rem var(--mono);
+	}
+
+	.toast {
+		position: fixed;
+		bottom: 1.5rem;
+		left: 50%;
+		z-index: 50;
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		translate: -50% 0;
+		margin: 0;
+		padding: 0.45rem 0.8rem;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
+		background: var(--paper-raised);
+		font: 0.8rem var(--mono);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.3s;
+	}
+
+	.show {
+		opacity: 1;
+	}
+
+	@media (width < 1180px) {
+		nav {
+			display: none;
+		}
 	}
 </style>

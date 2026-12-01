@@ -1,0 +1,39 @@
+<script kotlin>
+	prop var value: Int = 0
+	prop val max: Int = 5
+
+	var hover by state(0)
+	val lit by derived { if (hover > 0) hover else value }
+</script>
+
+<div class="rating" role="radiogroup" aria-label="Rating" @pointerleave={hover = 0}>
+	@for (star in 1..max, key = star) {
+		<button type="button" role="radio" aria-checked={value == star} aria-label="{star} of {max}" class={"on" on (star <= lit)}
+			@click={value = star} @pointerenter={hover = star}>★</button>
+	}
+</div>
+
+<style>
+	.rating {
+		display: inline-flex;
+	}
+
+	button {
+		padding: 0 0.1rem;
+		border: 0;
+		background: none;
+		font-size: 1.6rem;
+		line-height: 1.2;
+		color: var(--rule-strong);
+		cursor: pointer;
+		transition: color 0.1s, scale 0.1s;
+	}
+
+	button:active {
+		scale: 0.85;
+	}
+
+	.on {
+		color: var(--accent);
+	}
+</style>

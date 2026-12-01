@@ -2,72 +2,174 @@
 	import website.model.FigureTable
 
 	prop val table: FigureTable
+	/** False when the page already has the title of the section above the table. */
+	prop val titled: Boolean = true
+	/** Bars under the figures of a comparison. They stop reading once one build is a hundred times the others, as Compose is in the table operations. */
+	prop val bars: Boolean = true
+
+	/** A table with a Lithe column compares builds on each row, where less time, size or memory is better in every column: the best of the row is marked. */
+	val litheColumn by derived { table.columns.indexOf("Lithe") }
 </script>
 
 <figure>
-	<figcaption>{table.section}</figcaption>
-	<table>
-		<thead>
-			<tr>
-				@for (column in table.columns.withIndex(), key = column.index) {
-					<th>{column.value}</th>
-				}
-			</tr>
-		</thead>
-		<tbody>
-			@for (row in table.rows.withIndex(), key = row.index) {
+	<figcaption>
+		@if (titled) {
+			<span>{table.section}</span>
+		}
+		@if (litheColumn > 0) {
+			<small>lower is better</small>
+		}
+	</figcaption>
+	<div class="frame">
+		<table>
+			<thead>
 				<tr>
-					@for (cell in row.value.withIndex(), key = cell.index) {
-						<td class={"label" on (cell.index == 0)}>{cell.value}</td>
+					@for (column in table.columns.withIndex(), key = column.index) {
+						<th class={"ours" on (column.index == litheColumn)}><Framework name={column.value} /></th>
 					}
 				</tr>
-			}
-		</tbody>
-	</table>
+			</thead>
+			<tbody>
+				@for (row in table.rows.withIndex(), key = row.index) {
+					@val values = row.value.drop(1).map { number(it) }
+					@val best = values.min()
+					@val longest = values.max()
+					<tr>
+						<th scope="row">{row.value.first()}</th>
+						@for (cell in row.value.withIndex().drop(1), key = cell.index) {
+							@val value = values[cell.index - 1]
+							@val ahead = litheColumn > 0 && value == best && best < longest
+							<td class={"ours" on (cell.index == litheColumn), "best" on ahead} title={if (ahead) "Best of the row" else null}>
+								<span class="figure">{cell.value}</span>
+								@if (litheColumn > 0 && bars) {
+									<span class="bar" style={"width" to "${value / maxOf(longest, 0.001) * 100}%"}></span>
+								}
+							</td>
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
 </figure>
 
 <style>
 	figure {
 		margin: 0;
 		min-width: 0;
-		overflow-x: auto;
 	}
 
 	figcaption {
-		margin-bottom: 0.5rem;
-		font: 600 1.15rem var(--serif);
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 0.6rem;
+		font: 500 0.75rem var(--mono);
+	}
+
+	figcaption span::before {
+		content: "// ";
+		color: var(--ink-muted);
+	}
+
+	small {
+		margin-left: auto;
+		font-size: inherit;
+		color: var(--ink-muted);
+	}
+
+	.frame {
+		overflow-x: auto;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
+		scrollbar-width: thin;
 	}
 
 	table {
 		width: 100%;
-		border-collapse: collapse;
+		border-collapse: separate;
+		border-spacing: 0;
 		font-size: 0.86rem;
 	}
 
 	th,
 	td {
-		padding: 0.4rem 0.6rem;
+		padding: 0.7rem 1rem;
 		border-bottom: 1px solid var(--rule);
 		text-align: right;
 		white-space: nowrap;
 	}
 
-	th {
-		border-bottom-width: 2px;
-		font-weight: 600;
+	thead th {
+		border-bottom-color: var(--rule-strong);
+		background: var(--paper-raised);
+		font: 500 0.72rem/1.4 var(--mono);
+		color: var(--ink-muted);
 	}
 
-	th:first-child,
-	.label {
+	thead th.ours {
+		background: var(--grad) top / 100% 2px no-repeat, var(--paper-raised);
+		color: var(--ink);
+	}
+
+	th:first-child {
 		text-align: left;
+	}
+
+	tbody th {
+		min-width: 10rem;
+		font-weight: 500;
 		white-space: normal;
+	}
+
+	tbody tr:last-child :is(th, td) {
+		border-bottom: 0;
+	}
+
+	tbody tr:hover :is(th, td) {
+		background: var(--accent-soft);
 	}
 
 	td {
 		font-family: var(--mono);
+		font-variant-numeric: tabular-nums;
 	}
 
-	.label {
-		font-family: var(--sans);
+	td.ours {
+		background: color-mix(in srgb, var(--accent-soft) 60%, transparent);
+	}
+
+	.figure {
+		display: block;
+	}
+
+	.best .figure {
+		color: var(--accent);
+		font-weight: 500;
+	}
+
+	.best .figure::before {
+		content: "";
+		display: inline-block;
+		width: 0.38em;
+		height: 0.38em;
+		margin-right: 0.5em;
+		border-radius: 50%;
+		background: var(--accent);
+		vertical-align: 0.1em;
+	}
+
+	.bar {
+		display: block;
+		min-width: 2px;
+		height: 3px;
+		margin-top: 0.3rem;
+		border-radius: 2px;
+		background: var(--rule-strong);
+	}
+
+	.ours .bar {
+		background: var(--grad);
 	}
 </style>

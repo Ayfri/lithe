@@ -1,0 +1,34 @@
+<div class="demo">
+	<Tabs titles={listOf("Script", "Markup", "Style")}> { tab ->
+		@when (tab) {
+			"Script" -> {
+				<p>Kotlin that runs once: props, state, derived values and effects.</p>
+				<code @raw>val doubled by derived { count * 2 }</code>
+			}
+			"Markup" -> {
+				<p>HTML with Kotlin in braces, and blocks that start with an at sign.</p>
+				<code @raw>@for (item in items, key = item.id) { <li>{item.name}</li> }</code>
+			}
+			else -> {
+				<p>CSS scoped to the component, with Kotlin values that follow the state.</p>
+				<code @raw>.bar { width: ${progress}%; }</code>
+			}
+		}
+	} </Tabs>
+</div>
+
+<style>
+	p {
+		margin: 0 0 0.6rem;
+	}
+
+	code {
+		display: block;
+		padding: 0.5rem 0.8rem;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
+		background: var(--paper);
+		overflow-x: auto;
+		white-space: nowrap;
+	}
+</style>

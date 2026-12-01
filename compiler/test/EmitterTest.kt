@@ -18,6 +18,51 @@ class EmitterTest {
 
 	private fun errors(text: String) = compile(LitheSource("src/A.lithe", text.trimIndent())).checked.map { it.toString() }
 
+	/** Each block reads its names from the Kotlin it holds, so the text of every block may hold what Kotlin would read as a char, a string or a comment. */
+	@Test
+	fun textOfBlocksIsNotReadAsKotlin() {
+		val errors = errors(
+			"""
+			<script kotlin>
+				suspend fun load() = 1
+				val maybe: String? = null
+				val items = listOf(1)
+			</script>
+
+			@await (val n = load()) {
+				<p>{n}</p>
+			} @pending {
+				<p>Wait, it's coming</p>
+			} @catch (error) {
+				<p>It didn't load: {error.message}</p>
+			}
+			@if (val m = maybe) {
+				<p>{m} isn't "empty, see https://a.b</p>
+			} @else {
+				<p>Nothing's here /* yet</p>
+			}
+			@when (maybe) {
+				null -> { <p>Don't, see https://a.b</p> }
+				else -> { <p>It's {maybe}</p> }
+			}
+			@for (item in items) {
+				<p>Item's {item}</p>
+			}
+			@fun line(text: String) {
+				<p>{text} won't break, see https://a.b</p>
+			}
+			@line("a")
+			@try {
+				<p>It's fine</p>
+			} @catch { error ->
+				<p>It isn't: {error.message}</p>
+			}
+			<a>How it's measured</a>
+			""",
+		)
+		assertEquals(emptyList(), errors)
+	}
+
 	@Test
 	fun propsBecomeAccessorsAndBindablePropsAlsoTakeACallback() {
 		val js = compiled(

@@ -38,30 +38,34 @@ The page holds an island between two comments, with the props its parent gave, s
 <!--lithe:ui.Counter {"id":"a","start":2}-->...<!--/lithe-->
 ```
 
-- A `String`, a number, a `Boolean` and a `List` of those are read as they are, which costs nothing in the client.
-- Any other type goes through [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization): a class or an enum marked `@Serializable`, and lists,
-  sets, maps and nullables of those and of the primitives. The module that declares the class enables the plugin, with `$kotlin.serialization.json` among
-  its dependencies:
+| Prop type | How it crosses | Cost |
+|-----------|----------------|------|
+| A `String`, a number, a `Boolean` or a `List` of those | Read as it is. | Nothing in the client. |
+| A class or an enum marked `@Serializable`, and lists, sets, maps and nullables of those and of the primitives | [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization). | About 43 KB more in the client. |
+| A generic class | `serializer<T>()`, which looks the serializer up when the page runs. | About 75 KB more. |
+| A function, markup with parameters or a rest prop | It can't cross. | The component that gives one needs the browser itself, and the island is that component then. |
 
-  ```yaml
-  dependencies:
-    - $kotlin.serialization.json
+When one of the last kind reaches the build anyway (a function in a variable, not a lambda), the render fails and names the prop.
 
-  settings:
-    kotlin:
-      serialization: enabled
-  ```
+The module that declares a `@Serializable` class enables the plugin, with `$kotlin.serialization.json` among its dependencies:
 
-  The server writes the JSON with the library, and the client reads it with the serializers of the plugin and a decoder of Lithe, without the JSON of the
-  library. That adds about 43 KB to the client of a page (78 KB measured on `examples/features/islands`, 35 KB with plain props only), so plain props are
-  the cheap way. A generic class goes through `serializer<T>()`, which looks the serializer up when the page runs and adds about 75 KB more. A sealed or
-  open class isn't read, and a `Long` above 2^53 loses its low digits, since the page parses the JSON into JavaScript numbers.
-- Markup without parameters (`@Markup () -> Unit`, the children included) stays HTML of the page: the server writes it where the island renders it, or in a
-  `<template>` after the island when it doesn't, and the browser takes it from there, so the code of the parent never reaches the client. It never changes,
-  since the parent doesn't run in the browser. When the markup renders an island itself, the component that gives it needs the browser, since islands
-  don't nest.
-- A function, markup with parameters or a rest prop can't cross. A component that gives one to an island needs the browser itself, and the island is that
-  component then. When one reaches the build anyway (a function in a variable, not a lambda), the render fails and names the prop.
+```yaml
+dependencies:
+  - $kotlin.serialization.json
+
+settings:
+  kotlin:
+    serialization: enabled
+```
+
+The server writes the JSON with the library, and the client reads it with the serializers of the plugin and a decoder of Lithe, without the JSON of the
+library. That adds about 43 KB to the client of a page (78 KB measured on `examples/features/islands`, 35 KB with plain props only), so plain props are the
+cheap way.
+
+Markup without parameters (`@Markup () -> Unit`, the children included) doesn't cross as JSON: it stays HTML of the page. The server writes it where
+the island renders it, or in a `<template>` after the island when it doesn't, and the browser takes it from there, so the code of the parent never reaches the
+client. It never changes, since the parent doesn't run in the browser. When the markup renders an island itself, the component that gives it needs the
+browser, since islands don't nest.
 
 ## Sharing state
 
@@ -70,6 +74,8 @@ variable of a `.kt` file, which both read.
 
 ## Limits
 
+- A sealed or open class isn't read as a prop of an island, because it needs a class discriminator.
+- A `Long` above 2^53 loses its low digits as a prop of an island, since the page parses the JSON into JavaScript numbers.
 - Telling that a component follows a state through a method isn't possible, because the compiler doesn't know the type of a value: a component reads a state
   of a `.kt` file by naming it or by calling a top-level function that reads it, directly or through others. A method of a class that reads one isn't seen,
   so a component that only calls it stays rendered at build time.

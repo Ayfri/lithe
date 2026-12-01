@@ -1,8 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="520" viewBox="0 0 720 520" role="img" aria-label="JavaScript of each example, Brotli">
 <style>
-	svg { --surface: #ffffff; --text: #191919; --muted: #666666; --axis: #c2c2c2; --lithe: #257de0; --svelte: #f47230; --compose: #00b894; }
+	svg { --surface: #ffffff; --text: #191919; --muted: #666666; --axis: #c2c2c2; --lithe: #257de0; --svelte: #f47230; --solid: #a855d6; --compose: #00b894; }
+	.top { fill: #8a9094; } .front { fill: #3a3f42; } .side { fill: #16191b; }
+	.island-top { fill: #8ff3e0; } .island-front { fill: #2ee6c5; } .island-side { fill: #2b98c9; }
 	@media (prefers-color-scheme: dark) {
-		svg { --surface: #191919; --text: #efefef; --muted: #9c9c9c; --axis: #474747; --lithe: #338ced; --svelte: #e76624; --compose: #00a888; }
+		svg { --surface: #191919; --text: #efefef; --muted: #9c9c9c; --axis: #474747; --lithe: #338ced; --svelte: #e76624; --solid: #b36be0; --compose: #00a888; }
+		.top { fill: #ececea; } .front { fill: #b4b8ba; } .side { fill: #5d6164; }
 	}
 	text { font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text); }
 	.title { font-weight: 600; font-size: 14px; }

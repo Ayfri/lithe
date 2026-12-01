@@ -2,61 +2,113 @@
 	import website.components.DemoCard
 	import website.demos.Boundary
 	import website.demos.Counter
+	import website.demos.DocSearch
+	import website.demos.Draw
+	import website.demos.Feedback
 	import website.demos.PageValues
+	import website.demos.Parts
 	import website.demos.Shuffle
+	import website.demos.Signup
 	import website.demos.Stopwatch
 	import website.demos.Swatch
 	import website.demos.Temperature
 	import website.demos.Tips
 	import website.demos.Todos
+
+	val topics = listOf("State", "Bindings", "Lists", "Components", "Async", "Events", "Styles")
+
+	var topic by state("")
 </script>
 
 <head>
 	<title>Examples - Lithe</title>
-	<meta name="description" content="Live Lithe components next to their source: state, bindings, keyed lists, effects, loading data, error boundaries and styles.">
+	<meta name="description" content="Live Lithe components next to their source: state, bindings, forms, keyed lists, effects, loading data, children, SVG, error boundaries and styles.">
+	<meta property="og:title" content="Lithe examples, running live">
+	<meta property="og:description" content="Live Lithe components next to their source: state, bindings, forms, keyed lists, effects, loading data, children, SVG, error boundaries and styles.">
 </head>
 
 <section class="page">
 	<header>
 		<p class="eyebrow">Examples</p>
 		<h1>Small components, running</h1>
-		<p>Each one is a <code>.lithe</code> file of this site, shown as it is. Open its source, or paste it into the <a href="/playground">playground</a> to see what it compiles to.</p>
+		<p>Each one is a <code>.lithe</code> file of this site, shown as it is. Paste one into the <a href="/playground">playground</a> to see what it compiles to.</p>
 	</header>
+
+	<div class="filter" role="radiogroup" aria-label="Filter by topic">
+		<label class={"chip", "on" on (topic.isEmpty())}><input class="visually-hidden" type="radio" name="topic" value="" group={::topic}>All</label>
+		@for (name in topics, key = name) {
+			<label class={"chip", "on" on (topic == name)}><input class="visually-hidden" type="radio" name="topic" value={name} group={::topic}>{name}</label>
+		}
+	</div>
 
 	<div class="grid">
 		<DemoCard title="Counter" source="Counter" about="A prop with a default, a state, a value derived from it and a block that shows past ten clicks."
+			kinds={listOf("State", "Components")} filter={topic}
 			topics={listOf("Props" to "/docs/components/files#props", "State" to "/docs/components/state#state", "@if" to "/docs/components/control-flow#if-and-else")}>
 			<Counter />
 		</DemoCard>
 		<DemoCard title="Temperature" source="Temperature" about="Two inputs and a slider bound to one state, one of them converting what is typed."
+			kinds={listOf("Bindings")} filter={topic}
 			topics={listOf("Bindings" to "/docs/components/bindings", "Events" to "/docs/components/events#events")}>
 			<Temperature />
 		</DemoCard>
 		<DemoCard title="Tasks" source="Todos" about="A keyed list with an empty state, a checkbox bound to the state of each task and a filter bound to a radio group."
+			kinds={listOf("Lists", "Bindings")} filter={topic}
 			topics={listOf("@for" to "/docs/components/control-flow#lists", "Bindings" to "/docs/components/bindings")}>
 			<Todos />
 		</DemoCard>
+		<DemoCard title="Sign-up form" source="Signup" about="Text, select, checkbox group and checkbox bound to the fields of one class, with errors that follow them and a button that waits for a valid form."
+			kinds={listOf("Bindings", "State")} filter={topic}
+			topics={listOf("Bindings" to "/docs/components/bindings#what-can-be-bound", "Derived" to "/docs/components/state#derived-values")}>
+			<Signup />
+		</DemoCard>
+		<DemoCard title="Search the docs" source="DocSearch" about="A search box bound to a query, whose results come from an API route of this site while a Loader waits, and ask again as you type."
+			kinds={listOf("Async", "Lists")} filter={topic}
+			topics={listOf("@await" to "/docs/components/async#loading-values", "apiData" to "/docs/sites/kobweb#data-of-api-routes")}>
+			<DocSearch />
+		</DemoCard>
+		<DemoCard title="Loading data" source="Tips" about="An @await on an API route of this site, which the export of the page holds already, and asks again for each click."
+			kinds={listOf("Async")} filter={topic}
+			topics={listOf("@await" to "/docs/components/async#loading-values", "apiData" to "/docs/sites/kobweb#data-of-api-routes")}>
+			<Tips />
+		</DemoCard>
+		<DemoCard title="Tabs from children" source="Parts" helpers={listOf("Tabs")} about="A Tabs component that hands the current title to the panel its parent writes between its tags."
+			kinds={listOf("Components")} filter={topic}
+			topics={listOf("Children" to "/docs/components/children#passing-children", "Rendering" to "/docs/components/children#rendering-children")}>
+			<Parts />
+		</DemoCard>
+		<DemoCard title="Rating input" source="Feedback" helpers={listOf("Rating")} about="A Rating component with a bindable prop: the form binds its value like it would an input."
+			kinds={listOf("Components", "Bindings")} filter={topic}
+			topics={listOf("Bindable props" to "/docs/components/files#bindable-props", "Bindings" to "/docs/components/bindings#components")}>
+			<Feedback />
+		</DemoCard>
+		<DemoCard title="Drawing with state" source="Draw" about="An SVG whose dots are a keyed list and whose line is derived from them: click to add a point, click a point to remove it."
+			kinds={listOf("Events", "Lists")} filter={topic}
+			topics={listOf("SVG" to "/docs/components/markup#svg-and-mathml", "Events" to "/docs/components/events#events", "@for" to "/docs/components/control-flow#lists")}>
+			<Draw />
+		</DemoCard>
 		<DemoCard title="Stopwatch" source="Stopwatch" about="An effect that starts an interval while the watch runs, and cleans it up when it stops or leaves."
+			kinds={listOf("State", "Events")} filter={topic}
 			topics={listOf("Effects" to "/docs/components/state#effects", "untracked" to "/docs/components/state#effects")}>
 			<Stopwatch />
 		</DemoCard>
 		<DemoCard title="Moving rows" source="Shuffle" about="Rows that move keep their nodes: type in a field while the list shuffles, the text and the focus stay."
+			kinds={listOf("Lists")} filter={topic}
 			topics={listOf("Keys" to "/docs/components/control-flow#lists")}>
 			<Shuffle />
 		</DemoCard>
-		<DemoCard title="Loading data" source="Tips" about="An @await on an API route of this site, which the export of the page holds already, and asks again for each click."
-			topics={listOf("@await" to "/docs/components/async#loading-values", "apiData" to "/docs/sites/kobweb#data-of-api-routes")}>
-			<Tips />
-		</DemoCard>
-		<DemoCard title="Error boundary" source="Boundary" about="A gauge that throws past 100: the boundary shows its fallback in its place, and retries on demand."
+		<DemoCard title="Error boundary" source="Boundary" helpers={listOf("Gauge")} about="A gauge that throws past 100: the boundary shows its fallback in its place, and retries on demand."
+			kinds={listOf("Async", "Components")} filter={topic}
 			topics={listOf("@try" to "/docs/components/async#error-boundaries")}>
 			<Boundary />
 		</DemoCard>
 		<DemoCard title="Styles from Kotlin" source="Swatch" about="Kotlin values in the style block, which become CSS custom properties the runtime updates."
+			kinds={listOf("Styles", "Bindings")} filter={topic}
 			topics={listOf("Styles" to "/docs/components/styles#kotlin-values-in-css")}>
 			<Swatch />
 		</DemoCard>
 		<DemoCard title="Page values" source="PageValues" about="The size and the scroll of the window as values that follow the page, and a listener of the window."
+			kinds={listOf("Events")} filter={topic}
 			topics={listOf("Page values" to "/docs/components/events#window-document-and-body")}>
 			<PageValues />
 		</DemoCard>
@@ -64,10 +116,41 @@
 </section>
 
 <style>
+	.filter {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-bottom: 2rem;
+	}
+
+	.chip {
+		padding: 0.25rem 0.8rem;
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius);
+		font: 0.8rem/1.6 var(--mono);
+		color: var(--ink-muted);
+		cursor: pointer;
+		transition: border-color 0.15s, color 0.15s;
+	}
+
+	.chip:hover {
+		color: var(--ink);
+	}
+
+	.chip:has(:focus-visible) {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	.on {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
+
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 31rem), 1fr));
-		gap: 3.5rem 3rem;
-		margin-top: 3rem;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 33rem), 1fr));
+		gap: 1.5rem;
 	}
 </style>

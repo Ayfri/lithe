@@ -41,7 +41,7 @@ The page is rendered in the JVM of the build, so what a component prints while i
 
 ## Compiler errors
 
-The Lithe compiler reports its own errors and warnings with the file, line and column, see [Errors and warnings](/docs/reference/errors). The errors of the
+The Lithe compiler reports its own errors and warnings with the file, line and column, see [Compile errors and warnings](/docs/reference/errors). The errors of the
 Kotlin compiler name the generated files. With `--source-maps`, they point at the `.lithe` file, like the ones of the Lithe compiler:
 
 ```text
@@ -80,4 +80,4 @@ renders.
 | Static rendering failed: | The app threw while rendering, the stack trace follows. |
 | Compose compiler plugin not found: `jar`. Build `app` once with the toolchain so it downloads the plugin. | A module uses Compose and was never built. |
 
-[Errors and warnings](/docs/reference/errors#site-build) lists the others.
+[Build, dev server and runtime errors](/docs/reference/build-errors#site-build) lists the others.

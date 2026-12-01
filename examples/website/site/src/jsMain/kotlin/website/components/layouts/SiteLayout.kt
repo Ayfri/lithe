@@ -9,12 +9,13 @@ import com.varabyte.kobweb.navigation.Router
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.jetbrains.compose.web.dom.A
+import org.jetbrains.compose.web.dom.B
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Footer
 import org.jetbrains.compose.web.dom.Header
-import org.jetbrains.compose.web.dom.Img
 import org.jetbrains.compose.web.dom.Main
 import org.jetbrains.compose.web.dom.Nav
+import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import org.w3c.dom.Element
@@ -23,6 +24,8 @@ import org.w3c.dom.events.Event
 import org.w3c.dom.events.MouseEvent
 import org.w3c.dom.url.URL
 import website.components.HeaderTools
+import website.components.Logo
+import website.components.LucideIcon
 
 private class Section(val href: String, val label: String, val prefix: String = href)
 
@@ -50,8 +53,8 @@ fun SiteLayout(ctx: PageContext, content: @Composable () -> Unit) {
 	Header({ classes("site-header") }) {
 		Div({ classes("bar") }) {
 			Anchor("/", attrs = { classes("brand"); attr("aria-label", "Lithe, home") }) {
-				Img("/favicon.svg", alt = "")
-				Text("Lithe")
+				Logo({ classes("mark") })
+				Text("lithe")
 			}
 			Nav({ classes("site-nav"); attr("aria-label", "Site") }) {
 				for (section in sections) Anchor(section.href, attrs = {
@@ -64,15 +67,37 @@ fun SiteLayout(ctx: PageContext, content: @Composable () -> Unit) {
 	Main({ classes("site-main") }) { content() }
 	Footer({ classes("site-footer") }) {
 		Div({ classes("bar") }) {
-			Span { Text("Lithe is experimental and licensed under the Apache License 2.0. This site is a Kobweb site whose pages are .lithe files.") }
-			Nav({ attr("aria-label", "Footer") }) {
-				Anchor("/docs/getting-started") { Text("Getting started") }
-				Anchor("/docs/reference/errors") { Text("Errors") }
-				A("https://github.com/Ayfri/lithe") { Text("GitHub") }
+			Div({ classes("about") }) {
+				Anchor("/", attrs = { classes("brand"); attr("aria-label", "Lithe, home") }) {
+					Logo({ classes("mark") })
+					Text("lithe")
+				}
+				P { Text("Kotlin components, rendered to HTML at build time. Still experimental, licensed under Apache 2.0.") }
+				P({ classes("credit") }) {
+					Text("Built with ")
+					Span({ classes("love"); attr("role", "img"); attr("aria-label", "love") }) { LucideIcon("heart") }
+					Text(" by ")
+					A("https://ayfri.com") { Text("Ayfri") }
+				}
+			}
+			for ((title, links) in footerLinks) Nav({ attr("aria-label", title) }) {
+				B { Text(title) }
+				for ((label, href) in links) A(href) { Text(label) }
 			}
 		}
 	}
 }
+
+private val footerLinks = listOf(
+	"Learn" to listOf("Getting started" to "/docs/getting-started", "How it works" to "/docs/how-it-works", "Examples" to "/examples"),
+	"Reference" to listOf("Compile errors and warnings" to "/docs/reference/errors", "Runtime API" to "/docs/reference/runtime-api", "Performance" to "/performance"),
+	"Project" to listOf(
+		"GitHub" to "https://github.com/Ayfri/lithe",
+		"This site's sources" to "https://github.com/Ayfri/lithe/tree/main/examples/website",
+		"Playground" to "/playground",
+		"Legal notice" to "/legal-notice",
+	),
+)
 
 /** Moves to the link [event] clicked through [router] when it is a plain left click on a page of the site that isn't a file or a jump within the page. */
 private fun followLink(event: MouseEvent, router: Router) {

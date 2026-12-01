@@ -53,9 +53,16 @@ These are bound on an element:
 - The server writes `checked` for the ones the state holds, and `selected` for the options of a `<select>` whose `value` the state holds. An option without
   a `value` attribute isn't matched. A select whose options change later keeps the pick of the browser until the state changes.
 - What the user typed or checked in a server rendered control before the page hydrated is written to the state instead of being replaced.
-- A binding owns the event that writes it back, so a bound `value` and `@input` can't be on the same element, and neither can `checked` and `@change`, a
-  bound `<select>` and `@change`, or `open` and `@toggle`. A listener on a parent element, which the event reaches as it bubbles, is the place for code that
-  runs on each change.
+- A binding owns the event that writes it back, so these pairs can't share an element:
+
+  | Bound attribute | Can't share the element with |
+  |-----------------|------------------------------|
+  | `value` | `@input` |
+  | `checked` | `@change` |
+  | a bound `<select>` | `@change` |
+  | `open` | `@toggle` |
+
+  A listener on a parent element, which the event reaches as it bubbles, is the place for code that runs on each change.
 
 ## What can be bound
 
@@ -63,8 +70,7 @@ Only what the markup can follow is bound:
 
 - `::name` is a `prop var`, or a `var` by `state`, `derived` or a [scroll position](/docs/components/events#page-values), of the script or of the top level
   of a `.kt` file.
-- `receiver::name` is such a `var` of a class or an `object`. The compiler has to see which one from the receiver: an `object`, or a prop, a loop variable,
-  a `@val` or a script `val` declared with its type or built by calling the class (`val form = Form()`).
+- `receiver::name` is such a `var` of a class or an `object`, whose type the compiler has to see from the receiver.
 
 ```html
 <script kotlin>
@@ -78,6 +84,8 @@ Only what the markup can follow is bound:
 <input value={form::name}>
 <p>Hello {form.name}</p>
 ```
+
+The receiver is an `object`, or a prop, a loop variable, a `@val` or a script `val` declared with its type or built by calling the class, as `form` is.
 
 An element that gets any other reference as one of those attributes is a compile error. A component receives it as the value it is, so `sortBy={User::name}`
 passes the reference.

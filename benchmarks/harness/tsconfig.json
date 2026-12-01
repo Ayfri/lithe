@@ -7,7 +7,9 @@
 		"noEmit": true,
 		"skipLibCheck": true,
 		"allowImportingTsExtensions": true,
-		"types": ["bun"]
+		"jsx": "preserve",
+		"jsxImportSource": "@solidjs/web",
+		"types": ["bun", "vite/client"]
 	},
-	"include": ["*.ts"]
+	"include": ["*.ts", "solid/**/*.ts", "solid/**/*.tsx"]
 }

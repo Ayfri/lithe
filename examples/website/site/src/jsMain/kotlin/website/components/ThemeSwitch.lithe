@@ -24,7 +24,7 @@
 	@for (option in THEMES, key = option.value) {
 		<label title={option.label}>
 			<input type="radio" name="theme" value={option.value} group={::theme}>
-			<svg viewBox="0 0 24 24" aria-hidden="true"><path d={option.icon} /></svg>
+			<Icon name={option.icon} />
 			<span class="visually-hidden">{option.label}</span>
 		</label>
 	}
@@ -64,13 +64,8 @@
 		pointer-events: none;
 	}
 
-	svg {
+	label :global(.icon) {
 		width: 15px;
 		height: 15px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 </style>

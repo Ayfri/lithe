@@ -1,0 +1,5 @@
+<script kotlin>
+	prop val name: String
+</script>
+
+<span class="icon-host">@html(brand(name))</span>

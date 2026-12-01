@@ -2,15 +2,15 @@
 	"cpu": "AMD Ryzen 5 3600 6-Core Processor",
 	"threads": 12,
 	"memory": "32 GB",
-	"date": "2026-11-28",
+	"date": "2026-11-30",
 	"browser": "Chrome/158.0.8127.89",
 	"network": "slow4g",
 	"builds": [
 		{
 			"build": "lithe",
-			"raw": 55522,
-			"gzip": 19045,
-			"brotli": 16885,
+			"raw": 57528,
+			"gzip": 19729,
+			"brotli": 17482,
 			"css": 212,
 			"html": 749
 		},
@@ -21,6 +21,14 @@
 			"brotli": 22001,
 			"css": 220,
 			"html": 702
+		},
+		{
+			"build": "solid",
+			"raw": 57826,
+			"gzip": 22483,
+			"brotli": 20507,
+			"css": 167,
+			"html": 957
 		},
 		{
 			"build": "compose",
@@ -36,21 +44,21 @@
 			"build": "lithe",
 			"throttle": 1,
 			"script": {
-				"median": 6.6,
-				"min": 6.4,
-				"max": 10,
+				"median": 7.2,
+				"min": 6.5,
+				"max": 10.4,
 				"samples": 20
 			},
 			"ready": {
-				"median": 458.4,
-				"min": 440.1,
-				"max": 469.3,
+				"median": 458.7,
+				"min": 421.7,
+				"max": 472.1,
 				"samples": 20
 			},
 			"click": {
-				"median": 1.2,
+				"median": 1.3,
 				"min": 1.1,
-				"max": 2.2,
+				"max": 2.1,
 				"samples": 20
 			}
 		},
@@ -58,21 +66,43 @@
 			"build": "svelte",
 			"throttle": 1,
 			"script": {
-				"median": 7.1,
-				"min": 6.5,
-				"max": 9.9,
+				"median": 7.3,
+				"min": 6.8,
+				"max": 9.1,
 				"samples": 20
 			},
 			"ready": {
-				"median": 482.5,
-				"min": 472.9,
-				"max": 502.4,
+				"median": 478.7,
+				"min": 469.5,
+				"max": 489,
 				"samples": 20
 			},
 			"click": {
-				"median": 1.4,
-				"min": 1.2,
-				"max": 2.1,
+				"median": 1.5,
+				"min": 1.3,
+				"max": 2,
+				"samples": 20
+			}
+		},
+		{
+			"build": "solid",
+			"throttle": 1,
+			"script": {
+				"median": 7.3,
+				"min": 6.7,
+				"max": 10.2,
+				"samples": 20
+			},
+			"ready": {
+				"median": 476,
+				"min": 462.4,
+				"max": 487.4,
+				"samples": 20
+			},
+			"click": {
+				"median": 1.3,
+				"min": 1,
+				"max": 1.9,
 				"samples": 20
 			}
 		},
@@ -80,21 +110,21 @@
 			"build": "compose",
 			"throttle": 1,
 			"script": {
-				"median": 30.9,
-				"min": 30.1,
-				"max": 37.9,
+				"median": 33.7,
+				"min": 32.1,
+				"max": 37.1,
 				"samples": 20
 			},
 			"ready": {
-				"median": 1001.6,
-				"min": 987.2,
-				"max": 1026.1,
+				"median": 1003.9,
+				"min": 988.8,
+				"max": 1013.8,
 				"samples": 20
 			},
 			"click": {
-				"median": 9.5,
-				"min": 8,
-				"max": 12.7,
+				"median": 11.4,
+				"min": 8.5,
+				"max": 15.2,
 				"samples": 20
 			}
 		},
@@ -102,21 +132,21 @@
 			"build": "lithe",
 			"throttle": 4,
 			"script": {
-				"median": 41,
-				"min": 37.4,
-				"max": 51.7,
+				"median": 42.1,
+				"min": 38.7,
+				"max": 50.8,
 				"samples": 20
 			},
 			"ready": {
-				"median": 547.2,
-				"min": 532.3,
-				"max": 595.2,
+				"median": 556.3,
+				"min": 542.5,
+				"max": 785.8,
 				"samples": 20
 			},
 			"click": {
-				"median": 9.7,
-				"min": 8.4,
-				"max": 13.1,
+				"median": 11,
+				"min": 8.5,
+				"max": 14.4,
 				"samples": 20
 			}
 		},
@@ -124,21 +154,43 @@
 			"build": "svelte",
 			"throttle": 4,
 			"script": {
-				"median": 41.3,
-				"min": 37.5,
-				"max": 53.4,
+				"median": 40.8,
+				"min": 38.2,
+				"max": 64.3,
 				"samples": 20
 			},
 			"ready": {
-				"median": 550.8,
-				"min": 521.2,
-				"max": 604.5,
+				"median": 557.3,
+				"min": 530.7,
+				"max": 603.4,
 				"samples": 20
 			},
 			"click": {
-				"median": 11.5,
-				"min": 9.6,
-				"max": 14.2,
+				"median": 11.8,
+				"min": 10.1,
+				"max": 15.8,
+				"samples": 20
+			}
+		},
+		{
+			"build": "solid",
+			"throttle": 4,
+			"script": {
+				"median": 42.2,
+				"min": 37.1,
+				"max": 49.7,
+				"samples": 20
+			},
+			"ready": {
+				"median": 553.7,
+				"min": 521.3,
+				"max": 601.1,
+				"samples": 20
+			},
+			"click": {
+				"median": 9.7,
+				"min": 8.3,
+				"max": 13.8,
 				"samples": 20
 			}
 		},
@@ -146,21 +198,21 @@
 			"build": "compose",
 			"throttle": 4,
 			"script": {
-				"median": 193.2,
-				"min": 175.1,
-				"max": 238.2,
+				"median": 181.2,
+				"min": 171.4,
+				"max": 271.6,
 				"samples": 20
 			},
 			"ready": {
-				"median": 1186,
-				"min": 1163,
-				"max": 1224.7,
+				"median": 1174.1,
+				"min": 1152.9,
+				"max": 1264.8,
 				"samples": 20
 			},
 			"click": {
-				"median": 62.3,
-				"min": 56.3,
-				"max": 78.5,
+				"median": 61.6,
+				"min": 55.7,
+				"max": 83.3,
 				"samples": 20
 			}
 		}

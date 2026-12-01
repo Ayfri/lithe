@@ -1,5 +1,6 @@
 modules:
   - benchmarks/table
+  - benchmarks/table-compose
   - builder
   - cli
   - compiler

@@ -1,0 +1,101 @@
+<script kotlin>
+	/** One measure of the builds, Lithe's value in large and every build on a meter, lower being better. */
+	prop val label: String
+	prop val bars: List<Bar>
+
+	val ours by derived { bars.firstOrNull { it.ours } }
+	val longest by derived { bars.maxOfOrNull { it.value }?.takeIf { it > 0 } ?: 1.0 }
+	val best by derived { bars.minByOrNull { it.value } }
+</script>
+
+<figure class="readout">
+	<figcaption>{label}</figcaption>
+	@if (val lithe = ours) {
+		<p class="value">{lithe.text.substringBefore(' ')}<small>{lithe.text.substringAfter(' ', "")}</small></p>
+	}
+	<ul>
+		@for (bar in bars, key = bar.label) {
+			<li class={"ours" on bar.ours}>
+				<span><Framework name={bar.label} /></span>
+				<span class="track"><span class="fill" style={"width" to "${bar.value / longest * 100}%"}></span></span>
+				<span class="text">{bar.text}</span>
+			</li>
+		}
+	</ul>
+	<!-- Said plainly when another build wins, so the figures read as measures and not as a pitch. -->
+	@if (val leader = best) {
+		<p class="note">{if (leader.ours) "Lowest of the four." else "${leader.label} is ahead here."}</p>
+	}
+</figure>
+
+<style>
+	.readout {
+		margin: 0;
+	}
+
+	figcaption {
+		font: 0.75rem var(--mono);
+		color: var(--ink-muted);
+	}
+
+	.value {
+		margin: 0.6rem 0 1rem;
+		font: 500 2.4rem/1 var(--mono);
+		letter-spacing: -0.03em;
+	}
+
+	small {
+		margin-left: 0.3rem;
+		font-size: 0.42em;
+		color: var(--ink-muted);
+		letter-spacing: 0;
+	}
+
+	ul {
+		display: grid;
+		gap: 0.35rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		display: grid;
+		grid-template-columns: 5.4rem 1fr 4.6rem;
+		align-items: center;
+		gap: 0.6rem;
+		font: 0.75rem var(--mono);
+		color: var(--ink-muted);
+	}
+
+	.ours {
+		color: var(--ink);
+	}
+
+	.track {
+		height: 3px;
+		background: var(--rule);
+	}
+
+	.fill {
+		display: block;
+		height: 100%;
+		background: var(--rule-strong);
+		transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.ours .fill {
+		background: var(--grad);
+	}
+
+	.text {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.note {
+		margin: 0.8rem 0 0;
+		font-size: 0.82rem;
+		color: var(--ink-muted);
+	}
+</style>

@@ -1,6 +1,7 @@
 <script kotlin>
 	import website.compileSource
 	import website.components.Code
+	import website.components.Loader
 
 	/** The `.lithe` file to show, which the compiler of the server compiles as the page loads. */
 	prop val source: String
@@ -27,7 +28,7 @@
 				}
 			}
 		} @pending {
-			<p class="waiting">Compiling on the server…</p>
+			<Loader label="Compiling on the server" />
 		} @catch (error) {
 			<p class="waiting">The compiler didn't answer: {error.message}</p>
 		}
@@ -39,25 +40,33 @@
 		margin: 1.4rem 0 2rem;
 	}
 
+	/* Tabs on a hairline right above the code, like the tabs of an editor. */
 	.tabs {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem;
+		border-bottom: 1px solid var(--rule);
 	}
 
 	button {
-		padding: 0.3rem 0.8rem;
-		border: 1px solid var(--rule);
-		border-radius: 999px;
+		padding: 0.5rem 0.9rem;
+		border: 0;
 		background: none;
-		font-size: 0.86rem;
+		font: 0.76rem var(--mono);
+		color: var(--ink-muted);
 		cursor: pointer;
 	}
 
+	button:hover {
+		color: var(--ink);
+	}
+
 	button[aria-selected="true"] {
-		border-color: var(--accent);
-		background: var(--accent-soft);
-		color: var(--accent);
+		color: var(--ink);
+		background: var(--grad) bottom / 100% 2px no-repeat;
+	}
+
+	.compiled :global(.code) {
+		margin-top: 0.6rem;
 	}
 
 	.waiting {

@@ -2,9 +2,7 @@
 	import io.github.ayfri.lithe.kobweb.apiData
 	import website.components.Bars
 	import website.components.FigureTableView
-	import website.components.cell
 	import website.components.clientSize
-	import website.components.number
 	import website.components.pageLoad
 	import website.components.table
 	import website.model.Figures
@@ -16,7 +14,9 @@
 
 <head>
 	<title>Performance - Lithe</title>
-	<meta name="description" content="What a Lithe client weighs and how fast it hydrates, against Svelte and a Compose runtime, with the method behind each figure.">
+	<meta name="description" content="What a Lithe client weighs and how fast it hydrates, against Svelte, Solid and a Compose runtime, with the method behind each figure.">
+	<meta property="og:title" content="Lithe performance, measured">
+	<meta property="og:description" content="What a Lithe client weighs and how fast it hydrates, against Svelte, Solid and a Compose runtime, with the method behind each figure.">
 </head>
 
 <section class="page">
@@ -35,7 +35,7 @@
 		<section class="block">
 			<div class="text">
 				<h2>Client size</h2>
-				<p>The JavaScript of the <code>todo</code> page: Lithe, the same page written with Svelte, and a reference build on a runtime made with Compose.</p>
+				<p>The JavaScript of the <code>todo</code> page: Lithe, the same page written with Svelte and with Solid, and a reference build on a runtime made with Compose.</p>
 				<div class="choice" role="radiogroup" aria-label="Compression">
 					@for (option in listOf("Raw", "gzip", "Brotli"), key = option) {
 						<label><input type="radio" name="compression" value={option} group={::compression}> {option}</label>
@@ -71,33 +71,11 @@
 				<div class="text">
 					<h2>Table operations</h2>
 					<p>
-						The operations of js-framework-benchmark on a pre-rendered table, against the same page written with Svelte. A shorter bar is less time, or
-						less memory for the heap, and the side ahead on each row is marked.
+						The operations of js-framework-benchmark on a table pre-rendered with 1,000 rows, against the same page written with Svelte, Solid and Compose. Less is
+						better on every row, time or memory for the heap, and the best value of each row has a dot.
 					</p>
 				</div>
-				<table class="duel">
-					<thead>
-						<tr><th>Operation</th><th>Lithe</th><th>Svelte</th></tr>
-					</thead>
-					<tbody>
-						@for (row in operations.rows, key = row.first()) {
-							@val lithe = number(operations.cell(row, "Lithe"))
-							@val svelte = number(operations.cell(row, "Svelte"))
-							@val longest = maxOf(lithe, svelte, 0.001)
-							<tr>
-								<th scope="row">{row.first()}</th>
-								<td class={"ahead" on (lithe < svelte)}>
-									<span class="bar ours" style={"width" to "${lithe / longest * 100}%"}></span>
-									<span class="figure">{operations.cell(row, "Lithe")}</span>
-								</td>
-								<td class={"ahead" on (svelte < lithe)}>
-									<span class="bar" style={"width" to "${svelte / longest * 100}%"}></span>
-									<span class="figure">{operations.cell(row, "Svelte")}</span>
-								</td>
-							</tr>
-						}
-					</tbody>
-				</table>
+				<FigureTableView table={operations} titled={false} bars={false} />
 			</section>
 		}
 
@@ -180,53 +158,6 @@
 	.choice input {
 		position: absolute;
 		opacity: 0;
-	}
-
-	.duel {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 0.92rem;
-	}
-
-	.duel th,
-	.duel td {
-		padding: 0.45rem 0.6rem;
-		border-bottom: 1px solid var(--rule);
-		text-align: left;
-	}
-
-	.duel td {
-		width: 36%;
-		position: relative;
-	}
-
-	.bar {
-		display: block;
-		height: 0.7rem;
-		border-radius: 3px;
-		background: var(--rule-strong);
-	}
-
-	.bar.ours {
-		background: var(--accent);
-	}
-
-	.figure {
-		display: block;
-		margin-top: 0.2rem;
-		font: 0.8rem var(--mono);
-		color: var(--ink-muted);
-	}
-
-	.ahead .figure {
-		color: var(--ink);
-		font-weight: 600;
-	}
-
-	.ahead .figure::after {
-		content: " ahead";
-		font-weight: 400;
-		color: var(--good);
 	}
 
 	.tables {
