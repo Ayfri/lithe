@@ -1,6 +1,7 @@
 import org.jetbrains.changelog.Changelog
 import org.jetbrains.changelog.markdownToHTML
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
@@ -92,7 +93,8 @@ val packageServer by tasks.registering(Exec::class) {
 	outputs.file(serverJar)
 }
 
-tasks.prepareSandbox {
+/** The sandbox of the IDE that runs the plugin, and the one of its tests, get the same files. */
+tasks.withType<PrepareSandboxTask>().configureEach {
 	dependsOn(packageServer)
 	/** Next to the jars of the plugin and not in them: the server jar holds its own libraries, which would clash with the ones of the IDE on its class path. */
 	from(serverJar) {

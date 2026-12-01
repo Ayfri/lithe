@@ -7,16 +7,18 @@ import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspIntegrationProvider
 import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
+import java.net.URI
 import java.nio.file.Path
 import kotlin.io.path.Path
 
 private const val EXTENSION = "lithe"
 
 /**
- * The folder the plugin is installed in, where `build.gradle.kts` puts the server and the grammar: the parent of `lib/`, which holds the jar of this class.
- * The plugin manager gives it too, but only through an internal API, which the Marketplace refuses.
+ * The folder the plugin is installed in, where `build.gradle.kts` puts the server and the grammar: the parent of `lib/`, which holds the jar of the icon of
+ * the plugin. The plugin manager gives it too, but only through an internal API, which the Marketplace refuses, and the class loader of a plugin gives its
+ * classes no code source to ask.
  */
-internal val pluginPath: Path = Path.of(LitheLspIntegrationProvider::class.java.protectionDomain.codeSource.location.toURI()).parent.parent
+internal val pluginPath: Path = Path.of(URI(LitheLspIntegrationProvider::class.java.classLoader.getResource("META-INF/pluginIcon.svg")!!.path.substringBefore("!/"))).parent.parent
 
 /** Starts the language server of `.lithe` files for the project of the first one that opens. */
 internal class LitheLspIntegrationProvider : LspIntegrationProvider {
