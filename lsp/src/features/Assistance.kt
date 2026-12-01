@@ -71,7 +71,7 @@ fun Router.assistance(session: Session) {
 
 	request<CompletionItem, CompletionItem>("completionItem/resolve") { item ->
 		val documentation = item.data?.let(documented::getOrNull)?.takeIf { it.label == item.label }?.documentation?.invoke()
-		if (documentation == null) item else item.copy(documentation = MarkupContent(documentation))
+		if (documentation == null) item else item.copy(documentation = session.client.markdown(documentation))
 	}
 
 	request<RangeParams, List<InlayHint>>("textDocument/inlayHint") { params ->
@@ -96,7 +96,7 @@ fun Router.assistance(session: Session) {
 	request<PositionParams, SignatureHelp?>("textDocument/signatureHelp") { params ->
 		session.at(params) { file, offset ->
 			signature(file.index, file.project, offset)?.let { found ->
-				val information = SignatureInformation(found.label, found.parameters.map(::ParameterInformation), MarkupContent(found.documentation), found.active)
+				val information = SignatureInformation(found.label, found.parameters.map(::ParameterInformation), session.client.markdown(found.documentation), found.active)
 				SignatureHelp(listOf(information), activeSignature = 0, activeParameter = found.active)
 			}
 		}
@@ -105,7 +105,7 @@ fun Router.assistance(session: Session) {
 	request<PositionParams, Hover?>("textDocument/hover") { params ->
 		session.at(params) { file, offset ->
 			hover(file.index, file.project, offset, session.documentation) { session.usages(it) }
-				?.let { Hover(MarkupContent(it.markdown), file.positions.range(it.span)) }
+				?.let { Hover(session.client.markdown(it.markdown), file.positions.range(it.span)) }
 		}
 	}
 }

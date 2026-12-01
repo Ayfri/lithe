@@ -19,7 +19,7 @@ await $`bun build src/extension.ts --target=node --format=cjs --external=vscode 
 const staging = await mkdtemp(join(tmpdir(), "lithe-vsix-"));
 try {
 	const files: [from: string, to: string][] = [
-		...["package.json", "README.md", "CHANGELOG.md", "icon.png", "language-configuration.json", "syntaxes/lithe.tmLanguage.json", "dist/extension.js"].map((file): [string, string] => [join(extension, file), file]),
+		...["package.json", "README.md", "CHANGELOG.md", "icon.png", "language-configuration.json", "syntaxes/lithe.tmLanguage.json", "syntaxes/lithe-script.tmLanguage.json", "dist/extension.js"].map((file): [string, string] => [join(extension, file), file]),
 		[join(repository, "LICENSE"), "LICENSE"],
 		[join(repository, "build", "tasks", "_lsp_executableJarJvm", "lsp-jvm-executable.jar"), "server/lithe-lsp.jar"],
 	];

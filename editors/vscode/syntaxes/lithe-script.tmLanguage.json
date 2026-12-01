@@ -1,0 +1,11 @@
+{
+	"name": "Lithe script",
+	"scopeName": "source.lithe.script",
+	"comment": "The Kotlin code blocks of a hover: the Kotlin grammar of the editor with what the grammar of Lithe adds to the Kotlin of a component, since a hover colors a block with its TextMate grammar and nothing else.",
+	"patterns": [{ "include": "source.kotlin" }],
+	"injections": {
+		"L:source.lithe.script -comment -string": {
+			"patterns": [{ "include": "source.lithe#kotlin-overlay" }]
+		}
+	}
+}

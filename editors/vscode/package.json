@@ -56,6 +56,12 @@
 					".lithe"
 				],
 				"configuration": "./language-configuration.json"
+			},
+			{
+				"id": "lithe-script",
+				"aliases": [
+					"Lithe script"
+				]
 			}
 		],
 		"grammars": [
@@ -69,6 +75,11 @@
 					"source.css": "css",
 					"source.css.scss": "scss"
 				}
+			},
+			{
+				"language": "lithe-script",
+				"scopeName": "source.lithe.script",
+				"path": "./syntaxes/lithe-script.tmLanguage.json"
 			}
 		],
 		"semanticTokenTypes": [

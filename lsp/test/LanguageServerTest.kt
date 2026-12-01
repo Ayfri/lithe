@@ -711,6 +711,18 @@ class LanguageServerTest {
 		assertEquals(1, raw("Content-Length: x\r\n\r\n{}".encodeToByteArray()).first)
 	}
 
+	/** An editor that colors Kotlin code blocks better with a language of its own names it, and the others keep `kotlin`. */
+	@Test
+	fun theCodeBlocksOfAHoverUseTheLanguageTheEditorAsksFor() {
+		val text = "<script kotlin>\n\tvar count by state(0)\n</script>\n\n<p>{count}</p>"
+		fun hover(initialize: JsonObjectBuilder.() -> Unit) =
+			session(open(app, text), at(1, "textDocument/hover", app, 4, 5), initialize = initialize).result(1).jsonObject.getValue("contents").jsonObject.getValue("value").jsonPrimitive.content
+		assertContains(hover {}, "```kotlin\nvar count by state(0)")
+		val colored = hover { putJsonObject("initializationOptions") { put("codeLanguage", "lithe-script") } }
+		assertContains(colored, "```lithe-script\nvar count by state(0)")
+		assertTrue("```kotlin" !in colored, colored)
+	}
+
 	@Test
 	fun aStackOverflowInAHandlerIsAnInternalError() {
 		val text = "<script kotlin>\n\tval name: String = load()\n\tname.isBlank()\n</script>"

@@ -62,6 +62,15 @@ class Client(private val capabilities: JsonElement?, val name: String, private v
 	/** The command of the editor that lists places, which a code lens runs. */
 	val referencesCommand = (options as? JsonObject)?.get("referencesCommand")?.jsonPrimitive?.contentOrNull
 
+	/**
+	 * The language the editor colors the Kotlin code blocks of a hover with, when it has one that colors them better than `kotlin`: the VS Code extension
+	 * declares a grammar of its own, which adds to a Kotlin grammar what that one leaves out.
+	 */
+	val codeLanguage = (options as? JsonObject)?.get("codeLanguage")?.jsonPrimitive?.contentOrNull
+
+	/** [text] with its Kotlin code blocks in the language the editor colors them with. */
+	fun markdown(text: String) = MarkupContent(if (codeLanguage == null) text else text.replace("```kotlin\n", "```$codeLanguage\n"))
+
 	/** Where an installation of a JetBrains IDE is, whose documentation hovers show. */
 	val ideHome = (options as? JsonObject)?.get("ideHome")?.jsonPrimitive?.contentOrNull
 }

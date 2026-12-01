@@ -4,6 +4,8 @@ import {
 	type ExtensionContext,
 	Hover,
 	InlayHint,
+	MarkdownString,
+	type MarkedString,
 	InlayHintKind,
 	Location as VsLocation,
 	type LocationLink,
@@ -31,6 +33,24 @@ const SHOW_REFERENCES = "lithe.showReferences";
 
 /** The command that stops the server and starts it again. */
 const RESTART = "lithe.restartServer";
+
+/**
+ * The language of `package.json` that colors the Kotlin code blocks of a hover: the Kotlin grammar of the editor with what the grammar of Lithe adds. A
+ * hover colors a block with its TextMate grammar only, so the semantic tokens that color the file don't reach it.
+ */
+const CODE_LANGUAGE = "lithe-script";
+
+/** A part of a hover of the Kotlin language server, with its Kotlin code blocks in [CODE_LANGUAGE] like the ones of the Lithe server. */
+function recolor(content: MarkdownString | MarkedString): MarkdownString | MarkedString {
+	const kotlin = "```kotlin\n";
+	if (typeof content === "string") return content.replaceAll(kotlin, `\`\`\`${CODE_LANGUAGE}\n`);
+	if ("language" in content) return content.language === "kotlin" ? { language: CODE_LANGUAGE, value: content.value } : content;
+	return Object.assign(new MarkdownString(content.value.replaceAll(kotlin, `\`\`\`${CODE_LANGUAGE}\n`)), {
+		isTrusted: content.isTrusted,
+		supportHtml: content.supportHtml,
+		baseUri: content.baseUri,
+	});
+}
 
 export async function activate(context: ExtensionContext): Promise<void> {
 	context.subscriptions.push(
@@ -78,15 +98,18 @@ async function start(context: ExtensionContext): Promise<void> {
 	const server: ServerOptions = { command: java.command, args: ["-jar", jar], transport: TransportKind.stdio };
 	client = new LanguageClient("lithe", "Lithe", server, {
 		documentSelector: [{ scheme: "file", language: "lithe" }],
-		/** `componentTokens`: the `component` token type of the package.json, which colors tags like the classes of the theme. */
-		initializationOptions: { referencesCommand: SHOW_REFERENCES, componentTokens: true },
+		/**
+		 * `componentTokens`: the `component` token type of the package.json, which colors tags like the classes of the theme. `codeLanguage`: the language
+		 * the server writes the Kotlin code blocks of its hovers in.
+		 */
+		initializationOptions: { referencesCommand: SHOW_REFERENCES, componentTokens: true, codeLanguage: CODE_LANGUAGE },
 		/** What the Lithe server can't tell about Kotlin, the Kotlin language server of the editor tells, on the Kotlin the file compiles to. */
 		middleware: {
 			/** Both tell something: Lithe what the name is for the page, Kotlin its type. The ranges Kotlin gives are the ones of its file. */
 			async provideHover(document, position, token, next) {
 				const [own, kotlin] = await Promise.all([next(document, position, token), askKotlin<Hover[]>("vscode.executeHoverProvider", document, position)]);
 				if (!kotlin?.length) return own;
-				return new Hover([...(own?.contents ?? []), ...kotlin.flatMap((hover) => hover.contents)], own?.range);
+				return new Hover([...(own?.contents ?? []), ...kotlin.flatMap((hover) => hover.contents).map(recolor)], own?.range);
 			},
 			async provideDefinition(document, position, token, next) {
 				const own = await next(document, position, token);

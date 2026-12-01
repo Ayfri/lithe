@@ -61,6 +61,11 @@ when an installed extension provides a Kotlin grammar.
 Components get the semantic token type `component`, which color themes paint like classes (`support.class.component.lithe`), as they do for the components
 of Vue and Svelte. Other editors get `class` for them, and IntelliJ IDEA `function`.
 
+A hover colors its code blocks with a TextMate grammar only, so the semantic tokens that color the file don't reach them. The extension declares the language
+`lithe-script`, the Kotlin grammar of the editor with what the grammar of Lithe adds to it: calls, types, constants, parameters and the `it` of a lambda,
+infix functions, and keywords only where they act as keywords. The server writes its code blocks in that language for an editor that asks for it, and the
+Kotlin language server's hovers are moved to it too. Other editors get `kotlin`.
+
 The uses of what the page follows, state, derived values and props, get a background. `lithe.reactiveBackground` in `workbench.colorCustomizations`
 changes its color, `#2B2B2B` in dark themes.
 

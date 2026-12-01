@@ -27,17 +27,25 @@ const STUBS: Record<string, object> = {
 };
 
 let grammar: IGrammar;
+let script: IGrammar;
 
 beforeAll(async () => {
 	const wasm = readFileSync(join(import.meta.dir, "..", "node_modules", "vscode-oniguruma", "release", "onig.wasm"));
 	await loadWASM(wasm.buffer as ArrayBuffer);
-	const lithe = readFileSync(join(import.meta.dir, "..", "syntaxes", "lithe.tmLanguage.json"), "utf8");
+	const files: Record<string, string> = {
+		"source.lithe": "lithe.tmLanguage.json",
+		"source.lithe.script": "lithe-script.tmLanguage.json",
+	};
 	const registry = new Registry({
 		onigLib: Promise.resolve({ createOnigScanner, createOnigString }),
-		loadGrammar: async (scope) =>
-			scope === "source.lithe" ? parseRawGrammar(lithe, "lithe.tmLanguage.json") : scope in STUBS ? parseRawGrammar(JSON.stringify(STUBS[scope]), `${scope}.json`) : null,
+		loadGrammar: async (scope) => {
+			const file = files[scope];
+			if (file) return parseRawGrammar(readFileSync(join(import.meta.dir, "..", "syntaxes", file), "utf8"), file);
+			return scope in STUBS ? parseRawGrammar(JSON.stringify(STUBS[scope]), `${scope}.json`) : null;
+		},
 	});
 	grammar = (await registry.loadGrammar("source.lithe"))!;
+	script = (await registry.loadGrammar("source.lithe.script"))!;
 });
 
 /** The scopes of each token of [source], in the order they appear, with the offset where it starts. */
@@ -145,4 +153,16 @@ test("a component takes rest props and single quoted values with Kotlin in brace
 	expect(scopesOf(source, "*rows")).toContain("entity.other.attribute-name.html");
 	expect(scopesOf(source, "count")).toContain("meta.embedded.expression.lithe");
 	expect(scopesOf(source, "x ")).toContain("string.quoted.single.html");
+});
+
+test("a code block of a hover has the Kotlin grammar and what Lithe adds to it", () => {
+	const line = "var total by derived { items.map { it.price } } // data";
+	const { tokens: found } = script.tokenizeLine(line, INITIAL);
+	const scopesAt = (text: string) => found.find((token) => token.startIndex <= line.indexOf(text) && token.endIndex > line.indexOf(text))!.scopes.join(" ");
+	expect(scopesAt("var")).toContain("storage.type.kotlin");
+	expect(scopesAt("derived")).toContain("entity.name.function.call.lithe");
+	expect(scopesAt("map")).toContain("entity.name.function.call.lithe");
+	expect(scopesAt("it.price")).toContain("variable.parameter.it.lithe");
+	/** A comment keeps its text, whatever it names. */
+	expect(scopesAt("data")).not.toContain("storage.modifier");
 });
