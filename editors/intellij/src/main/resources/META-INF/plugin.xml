@@ -23,6 +23,7 @@
 		<liveTemplateContext contextId="LITHE" implementation="io.github.ayfri.lithe.intellij.LitheTemplateContext"/>
 		<defaultLiveTemplates file="liveTemplates/Lithe"/>
 		<colorSettingsPage implementation="io.github.ayfri.lithe.intellij.LitheColorSettingsPage"/>
+		<gotoDeclarationHandler implementation="io.github.ayfri.lithe.intellij.KotlinGotoDeclarationHandler"/>
 		<textmate.bundleProvider implementation="io.github.ayfri.lithe.intellij.LitheTextMateBundleProvider"/>
 	</extensions>
 

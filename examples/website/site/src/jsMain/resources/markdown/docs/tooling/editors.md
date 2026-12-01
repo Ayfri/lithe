@@ -154,6 +154,13 @@ shows:
 
 A file of a module of the Kotlin toolchain gets none of it, since the Kotlin a toolchain build generates is in no source set a Kotlin server reads.
 
+IntelliJ IDEA analyzes the same Kotlin itself, after a Gradle sync: the Gradle plugin registers the folder it writes the Kotlin to as a source directory. The
+plugin asks the server where the Kotlin of a position is, and goes to the declaration the IDE resolves there (a standard library or dependency function, or a
+declaration of the project), next to what Lithe finds. A symbol the component declares itself keeps the definition of Lithe. The documentation of that Kotlin on
+hover isn't possible, because the IDE builds it through internal API of its Kotlin plugin, which a plugin of the Marketplace can't use. The inferred types, the
+errors and the completion of the Kotlin are not shown yet. The file the server writes is read by the IDE through its file watcher, so the first go to declaration
+after an edit can still resolve in the text before it.
+
 ## Rename
 
 A rename is refused when the new name isn't an identifier, when it would change what another name stands for, and for what Lithe doesn't see whole: a
