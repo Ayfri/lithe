@@ -9,6 +9,7 @@
 - Errors, completion, hover, definitions, rename, inlay hints, quick fixes, code lenses, structure view and folding for `.lithe` files, from the Lithe language server.
 - Syntax highlighting of the markup, the `<script kotlin>` block and the styles.
 - Colors of their own for a component in a tag and for the uses of what the page follows, which get a background, in **Settings | Editor | Color Scheme | Lithe**.
+- Live templates for what a component writes (`prop`, `state`, `derived`, `effect`, `mount`, `script`, `style`) and for the blocks (`@if`, `@for`, `@when`, `@await`, `@try`, `@fun`).
 - A settings page, **Settings | Languages & Frameworks | Lithe**, for the JDK and the jar of the language server, which the status bar item of the server links to.
 - **New | Lithe Component** creates a component file from a template, and checks that its name starts with an uppercase letter.
 - Errors of the plugin can be reported from the IDE, which opens a GitHub issue filled in with the error.

@@ -1,0 +1,59 @@
+<templateSet group="Lithe">
+  <template name="prop" value="prop val $NAME$: $TYPE$ = $DEFAULT$$END$" description="A prop of the component" toReformat="false" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;name&quot;" alwaysStopAt="true" />
+    <variable name="TYPE" expression="" defaultValue="&quot;String&quot;" alwaysStopAt="true" />
+    <variable name="DEFAULT" expression="" defaultValue="&quot;&quot;" alwaysStopAt="true" />
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="state" value="var $NAME$ by state($INITIAL$)$END$" description="A state the page follows" toReformat="false" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;count&quot;" alwaysStopAt="true" />
+    <variable name="INITIAL" expression="" defaultValue="&quot;0&quot;" alwaysStopAt="true" />
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="derived" value="val $NAME$ by derived { $EXPRESSION$ }$END$" description="A value computed from what the page follows" toReformat="false" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;doubled&quot;" alwaysStopAt="true" />
+    <variable name="EXPRESSION" expression="" defaultValue="&quot;&quot;" alwaysStopAt="true" />
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="effect" value="effect {&#10;&#9;$END$&#10;}" description="A block that runs again when what it reads changes" toReformat="false" toShortenFQNames="false">
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="mount" value="mount {&#10;&#9;$END$&#10;}" description="A block that runs once in the browser" toReformat="false" toShortenFQNames="false">
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="@if" value="@if ($CONDITION$) {&#10;&#9;$END$&#10;}" description="@if block" toReformat="false" toShortenFQNames="false">
+    <variable name="CONDITION" expression="" defaultValue="&quot;condition&quot;" alwaysStopAt="true" />
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="@for" value="@for ($ITEM$ in $ITEMS$, key = $ITEM$.$KEY$) {&#10;&#9;$END$&#10;}" description="@for block with its key" toReformat="false" toShortenFQNames="false">
+    <variable name="ITEM" expression="" defaultValue="&quot;item&quot;" alwaysStopAt="true" />
+    <variable name="ITEMS" expression="" defaultValue="&quot;items&quot;" alwaysStopAt="true" />
+    <variable name="KEY" expression="" defaultValue="&quot;id&quot;" alwaysStopAt="true" />
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="@when" value="@when ($SUBJECT$) {&#10;&#9;$BRANCH$ -&gt; $END$&#10;}" description="@when block" toReformat="false" toShortenFQNames="false">
+    <variable name="SUBJECT" expression="" defaultValue="&quot;value&quot;" alwaysStopAt="true" />
+    <variable name="BRANCH" expression="" defaultValue="&quot;else&quot;" alwaysStopAt="true" />
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="@await" value="@await (val $NAME$ = $LOAD$) {&#10;&#9;$END$&#10;}" description="@await block" toReformat="false" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;value&quot;" alwaysStopAt="true" />
+    <variable name="LOAD" expression="" defaultValue="&quot;load()&quot;" alwaysStopAt="true" />
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="@try" value="@try {&#10;&#9;$END$&#10;} @catch { error, retry -&gt;&#10;&#9;&#10;}" description="@try block with its @catch" toReformat="false" toShortenFQNames="false">
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="@fun" value="@fun $NAME$($PARAMETERS$) {&#10;&#9;$END$&#10;}" description="A piece of markup of the component" toReformat="false" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;name&quot;" alwaysStopAt="true" />
+    <variable name="PARAMETERS" expression="" defaultValue="&quot;&quot;" alwaysStopAt="true" />
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="script" value="&lt;script kotlin&gt;&#10;&#9;$END$&#10;&lt;/script&gt;" description="The script of the component" toReformat="false" toShortenFQNames="false">
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+  <template name="style" value="&lt;style&gt;&#10;&#9;$SELECTOR$ { $END$ }&#10;&lt;/style&gt;" description="The styles of the component" toReformat="false" toShortenFQNames="false">
+    <variable name="SELECTOR" expression="" defaultValue="&quot;.name&quot;" alwaysStopAt="true" />
+    <context><option name="LITHE" value="true" /></context>
+  </template>
+</templateSet>
