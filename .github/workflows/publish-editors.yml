@@ -1,0 +1,117 @@
+name: Publish editors
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Where to publish'
+        type: choice
+        default: all
+        options:
+          - all
+          - visual-studio-marketplace
+          - open-vsx
+          - jetbrains-marketplace
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  vscode:
+    if: inputs.target != 'jetbrains-marketplace'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: editors/vscode
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: 25
+
+      - uses: oven-sh/setup-bun@v2
+
+      # Committing from Windows can drop the executable bit.
+      - name: Grant execute permission for the Kotlin toolchain
+        working-directory: .
+        run: chmod +x ./kotlin
+
+      - name: Install the dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test
+        run: bun run check && bun test
+
+      # Packages the language server of the repository with the extension: `lithe.vsix`.
+      - name: Package
+        run: bun run package
+
+      # The Marketplace refuses a version that is already published, so `version` of `package.json` goes up before a release.
+      - name: Publish to the Visual Studio Marketplace
+        if: inputs.target == 'all' || inputs.target == 'visual-studio-marketplace'
+        run: bunx @vscode/vsce publish --packagePath lithe.vsix
+        env:
+          VSCE_PAT: ${{ secrets.VS_MARKETPLACE_TOKEN }}
+
+      # The namespace of the publisher has to exist on Open VSX first: `bunx ovsx create-namespace ayfri -p <token>`.
+      - name: Publish to Open VSX
+        if: inputs.target == 'all' || inputs.target == 'open-vsx'
+        run: bunx ovsx publish lithe.vsix
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+
+  jetbrains:
+    if: inputs.target == 'all' || inputs.target == 'jetbrains-marketplace'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 60
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: editors/intellij
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: 25
+
+      - name: Grant execute permission for the Kotlin toolchain and Gradle
+        working-directory: .
+        run: chmod +x ./kotlin editors/intellij/gradlew
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Verify the plugin against the recommended IDEs
+        run: ./gradlew verifyPlugin
+
+      # The Marketplace refuses a version that is already published, so `pluginVersion` of `gradle.properties` goes up before a release. The first upload of a
+      # plugin is checked by JetBrains by hand, and signing is optional until then.
+      - name: Publish to the JetBrains Marketplace
+        run: ./gradlew publishPlugin
+        env:
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+          CERTIFICATE_CHAIN: ${{ secrets.CERTIFICATE_CHAIN }}
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          PRIVATE_KEY_PASSWORD: ${{ secrets.PRIVATE_KEY_PASSWORD }}
