@@ -31,7 +31,7 @@
 			</p>
 			<div class="actions">
 				<a class="button primary" href="/docs/getting-started">Get started <Icon name="arrow-right" /></a>
-				<a class="button" href="/playground"><Icon name="play" /> Try the playground</a>
+				<button class="button" type="button" disabled title="Coming soon"><Icon name="play" /> Try the playground (soon)</button>
 				<a class="button" href="https://github.com/Ayfri/lithe">GitHub</a>
 			</div>
 			<p class="note">Still experimental, and not on Maven Central yet: clone the repo to try it.</p>

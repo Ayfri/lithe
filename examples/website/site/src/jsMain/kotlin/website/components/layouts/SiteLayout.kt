@@ -27,12 +27,12 @@ import website.components.HeaderTools
 import website.components.Logo
 import website.components.LucideIcon
 
-private class Section(val href: String, val label: String, val prefix: String = href)
+private class Section(val href: String, val label: String, val prefix: String = href, val soon: Boolean = false)
 
 private val sections = listOf(
 	Section("/docs/", "Docs", "/docs"),
 	Section("/examples", "Examples"),
-	Section("/playground", "Playground"),
+	Section("/playground", "Playground", soon = true),
 	Section("/performance", "Performance"),
 )
 
@@ -57,7 +57,10 @@ fun SiteLayout(ctx: PageContext, content: @Composable () -> Unit) {
 				Text("lithe")
 			}
 			Nav({ classes("site-nav"); attr("aria-label", "Site") }) {
-				for (section in sections) Anchor(section.href, attrs = {
+				for (section in sections) if (section.soon) Span({ classes("soon"); attr("aria-disabled", "true"); attr("title", "Coming soon") }) {
+						Text(section.label)
+						Span({ classes("badge") }) { Text("Soon") }
+					} else Anchor(section.href, attrs = {
 					if (path.startsWith(section.prefix)) attr("aria-current", "page")
 				}) { Text(section.label) }
 			}
@@ -82,7 +85,9 @@ fun SiteLayout(ctx: PageContext, content: @Composable () -> Unit) {
 			}
 			for ((title, links) in footerLinks) Nav({ attr("aria-label", title) }) {
 				B { Text(title) }
-				for ((label, href) in links) A(href) { Text(label) }
+				for ((label, href) in links) if (href == "/playground") Span({ classes("soon"); attr("aria-disabled", "true"); attr("title", "Coming soon") }) {
+						Text("$label (soon)")
+					} else A(href) { Text(label) }
 			}
 		}
 	}

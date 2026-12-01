@@ -57,8 +57,8 @@
 <figure class="code" data-kind={kind}>
 	<figcaption>
 		<span class="name">{name}</span>
-		@if (val href = playground) {
-			<a class="action play" href={href}>Open in playground</a>
+		@if (playground != null) {
+			<button class="action play" type="button" disabled title="Coming soon">Open in playground <span class="soon">Soon</span></button>
 		}
 		<button class={"action", "copy", "done" on copied} type="button" @click={copy()}>{if (copied) "Copied" else "Copy"}</button>
 	</figcaption>
@@ -164,6 +164,22 @@
 	.action:focus-visible {
 		background: var(--code-raised);
 		color: #fff;
+	}
+
+	.action:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+		background: transparent;
+		color: var(--code-muted);
+	}
+
+	.soon {
+		padding: 0.05rem 0.4rem;
+		border: 1px solid currentColor;
+		border-radius: 999px;
+		font-size: 0.62rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
 	}
 
 	.play::before {
