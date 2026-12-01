@@ -17,8 +17,15 @@
 		<additionalTextAttributes scheme="Islands Dark" file="colorSchemes/LitheDark.xml"/>
 		<additionalTextAttributes scheme="Darcula" file="colorSchemes/LitheDark.xml"/>
 		<additionalTextAttributes scheme="Darcula Contrast" file="colorSchemes/LitheDark.xml"/>
+		<internalFileTemplate name="Lithe Component"/>
 		<errorHandler implementation="io.github.ayfri.lithe.intellij.LitheErrorReportSubmitter"/>
 		<colorSettingsPage implementation="io.github.ayfri.lithe.intellij.LitheColorSettingsPage"/>
 		<textmate.bundleProvider implementation="io.github.ayfri.lithe.intellij.LitheTextMateBundleProvider"/>
 	</extensions>
+
+	<actions>
+		<action id="Lithe.NewComponent" class="io.github.ayfri.lithe.intellij.NewLitheComponentAction" text="Lithe Component" description="Create a Lithe component" icon="/icons/lithe.svg">
+			<add-to-group group-id="NewGroup" anchor="before" relative-to-action="NewFile"/>
+		</action>
+	</actions>
 </idea-plugin>
