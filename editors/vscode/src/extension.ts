@@ -99,10 +99,10 @@ async function start(context: ExtensionContext): Promise<void> {
 	client = new LanguageClient("lithe", "Lithe", server, {
 		documentSelector: [{ scheme: "file", language: "lithe" }],
 		/**
-		 * `componentTokens`: the `component` token type of the package.json, which colors tags like the classes of the theme. `codeLanguage`: the language
-		 * the server writes the Kotlin code blocks of its hovers in.
+		 * `componentTokens`: the `component` token type of the package.json, which colors tags like the classes of the theme. `codeLanguage` and
+		 * `markupLanguage`: the languages the server writes the Kotlin and the markup code blocks of its hovers in.
 		 */
-		initializationOptions: { referencesCommand: SHOW_REFERENCES, componentTokens: true, codeLanguage: CODE_LANGUAGE },
+		initializationOptions: { referencesCommand: SHOW_REFERENCES, componentTokens: true, codeLanguage: CODE_LANGUAGE, markupLanguage: "lithe" },
 		/** What the Lithe server can't tell about Kotlin, the Kotlin language server of the editor tells, on the Kotlin the file compiles to. */
 		middleware: {
 			/** Both tell something: Lithe what the name is for the page, Kotlin its type. The ranges Kotlin gives are the ones of its file. */

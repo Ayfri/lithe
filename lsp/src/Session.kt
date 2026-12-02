@@ -68,8 +68,17 @@ class Client(private val capabilities: JsonElement?, val name: String, private v
 	 */
 	val codeLanguage = (options as? JsonObject)?.get("codeLanguage")?.jsonPrimitive?.contentOrNull
 
-	/** [text] with its Kotlin code blocks in the language the editor colors them with. */
-	fun markdown(text: String) = MarkupContent(if (codeLanguage == null) text else text.replace("```kotlin\n", "```$codeLanguage\n"))
+	/**
+	 * The language the editor colors the markup code blocks of a hover with, the one of `.lithe` files, where `html` colors neither the `@` blocks nor the
+	 * Kotlin of `{ }`. Without it they stay `html`, which an editor that doesn't know Lithe still colors.
+	 */
+	val markupLanguage = (options as? JsonObject)?.get("markupLanguage")?.jsonPrimitive?.contentOrNull
+
+	/** [text] with its Kotlin and markup code blocks in the languages the editor colors them with. */
+	fun markdown(text: String) = MarkupContent(
+		text.let { if (codeLanguage == null) it else it.replace("```kotlin\n", "```$codeLanguage\n") }
+			.let { if (markupLanguage == null) it else it.replace("```html\n", "```$markupLanguage\n") }
+	)
 
 	/** Where an installation of a JetBrains IDE is, whose documentation hovers show. */
 	val ideHome = (options as? JsonObject)?.get("ideHome")?.jsonPrimitive?.contentOrNull
