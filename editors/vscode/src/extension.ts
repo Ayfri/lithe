@@ -21,7 +21,7 @@ import {
 	window,
 	workspace,
 } from "vscode";
-import { LanguageClient, type Location, type Position, type ServerOptions, TransportKind } from "vscode-languageclient/node";
+import { type Hover as ProtocolHover, LanguageClient, type Location, type Position, type ServerOptions, TransportKind } from "vscode-languageclient/node";
 import { findJava, MINIMUM_JAVA } from "./java";
 import { BLOCK_VALUE, declaredType, INFERRED } from "./kotlin";
 import { reactiveUses } from "./reactive";
@@ -105,10 +105,13 @@ async function start(context: ExtensionContext): Promise<void> {
 		initializationOptions: { referencesCommand: SHOW_REFERENCES, componentTokens: true, codeLanguage: CODE_LANGUAGE, markupLanguage: "lithe" },
 		/** What the Lithe server can't tell about Kotlin, the Kotlin language server of the editor tells, on the Kotlin the file compiles to. */
 		middleware: {
-			/** Both tell something: Lithe what the name is for the page, Kotlin its type. The ranges Kotlin gives are the ones of its file. */
+			/**
+			 * Both tell something: Lithe what the name is for the page, Kotlin its type and the declaration it resolves. Where Kotlin answers, the hover of
+			 * Lithe leaves out its guesses about the standard library (`lithe/hover`), which Kotlin settles. The ranges Kotlin gives are the ones of its file.
+			 */
 			async provideHover(document, position, token, next) {
-				const [own, kotlin] = await Promise.all([next(document, position, token), askKotlin<Hover[]>("vscode.executeHoverProvider", document, position)]);
-				if (!kotlin?.length) return own;
+				const [own, kotlin] = await Promise.all([litheHover(document, position), askKotlin<Hover[]>("vscode.executeHoverProvider", document, position)]);
+				if (!kotlin?.length) return next(document, position, token);
 				return new Hover([...(own?.contents ?? []), ...kotlin.flatMap((hover) => hover.contents).map(recolor)], own?.range);
 			},
 			async provideDefinition(document, position, token, next) {
@@ -136,6 +139,18 @@ async function askKotlin<T>(command: string, document: TextDocument, position: V
 	});
 	if (!target) return undefined;
 	return commands.executeCommand<T>(command, Uri.parse(target.uri), new VsPosition(target.position.line, target.position.character));
+}
+
+/** The hover of the Lithe server for an editor that has the Kotlin of the place from elsewhere, see `lithe/hover` of the server. */
+async function litheHover(document: TextDocument, position: VsPosition): Promise<Hover | undefined> {
+	const current = client;
+	if (!current) return undefined;
+	const hover = await current.sendRequest<ProtocolHover | null>("lithe/hover", {
+		textDocument: { uri: document.uri.toString() },
+		position: current.code2ProtocolConverter.asPosition(position),
+		kotlin: true,
+	});
+	return hover ? current.protocol2CodeConverter.asHover(hover) : undefined;
 }
 
 /** Where the Kotlin of a place of a `.lithe` file is, see `lithe/kotlinPosition` of the server. */

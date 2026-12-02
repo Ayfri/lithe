@@ -147,7 +147,8 @@ In a Gradle project that compiles its `.lithe` files with the [Gradle plugin](/d
 Kotlin of a `.lithe` file: the [Kotlin extension of JetBrains](https://github.com/Kotlin/kotlin-lsp), which imports the Gradle project. The extension then
 shows:
 
-- The hover of Kotlin after the one of Lithe, with the type of what is under the cursor.
+- The hover of Kotlin after the one of Lithe, with the type of what is under the cursor. Lithe then leaves out its guesses about the standard library,
+  whose declaration Kotlin knows for sure, and keeps what Kotlin doesn't tell: what a name is for the page, its uses, and MDN for a browser API.
 - The definition Kotlin finds, when Lithe finds none.
 - The type Kotlin infers for a `val ... by derived { }`, a `var ... by state(...)`, or a value that `@if`, `@when` or `@await` declares, when Lithe gives no
   hint for it, as an inlay hint.
