@@ -27,7 +27,6 @@ or `dir` stand for what the code holds.
 | `url` doesn't match the checksum of esbuild `version` | The download is corrupt or tampered with. |
 | No `file` in the archive | The esbuild package doesn't hold the binary. |
 | esbuild `version` isn't pinned for the architecture `name` | The machine has an unsupported processor. |
-| The linked module has polyfills the build doesn't know: `names` | The link holds a polyfill the build doesn't know, and a needed one is never dropped silently. |
 
 ## Dev server
 

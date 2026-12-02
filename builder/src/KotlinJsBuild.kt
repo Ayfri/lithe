@@ -1,8 +1,9 @@
-@file:OptIn(ExperimentalBuildToolsApi::class, ExperimentalCompilerArgument::class)
+@file:OptIn(ExperimentalBuildToolsApi::class, ExperimentalCompilerArgument::class, DelicateBuildToolsApi::class)
 
 package io.github.ayfri.lithe.builder
 
 import io.github.ayfri.lithe.workspace.KotlinModule
+import org.jetbrains.kotlin.buildtools.api.DelicateBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.arguments.CommonCompilerArguments
 import org.jetbrains.kotlin.buildtools.api.arguments.CommonJsAndWasmArguments
@@ -24,7 +25,7 @@ import java.nio.file.Path
  * [release] build links the whole program to one file without the dead code, minifies it with [Esbuild], and reuses every step of the shared cache whose
  * inputs are unchanged.
  *
- * The toolchain does neither: it starts a new JVM for every build and links one file per source file, which the compiler 2.4.21 emits with broken relative
+ * The toolchain does neither: it starts a new JVM for every build and links one file per source file, which the compiler 2.5.0 emits with broken relative
  * imports for the Compose runtime, so the output of a module that uses Compose does not load in a browser.
  */
 class KotlinJsBuild(
@@ -39,11 +40,8 @@ class KotlinJsBuild(
 	var generated = emptyMap<KotlinModule, List<Path>>()
 
 	private val klibs = work.resolve("klib")
-	/**
-	 * The incremental cache of the compiler 2.4.21 doesn't notice a change of `-Xes-long-as-bigint`, and linking over one made without it would mix the two
-	 * kinds of `Long`, so the folder is named after it.
-	 */
-	private val linkCache = work.resolve("cache-bigint")
+	/** Named after the target, which sets what a `Long` is, so a cache made for another one is never linked over. */
+	private val linkCache = work.resolve("cache-es2020")
 
 	/** The linked app: what the server serves, or after a successful [release] build its folder in the shared cache. */
 	var output: Path = work.resolve("out")
@@ -115,7 +113,7 @@ class KotlinJsBuild(
 		/** The destination is a directory: the klib is written to it as `<module>.klib`. */
 		val arguments = js.jsKlibCompilationOperationBuilder(module.sources("js") + generated[module].orEmpty(), destination)
 		/** Raw strings first: applying them after the typed arguments replaced the module name. */
-		arguments.compilerArguments.applyArgumentStrings(module.multiplatformArguments)
+		arguments.compilerArguments.applyCommandLineArguments(module.multiplatformArguments)
 		arguments.compilerArguments[CommonJsAndWasmArguments.X_IR_MODULE_NAME] = module.name
 		arguments.compilerArguments[CommonJsAndWasmArguments.IR_OUTPUT_NAME] = module.name
 		arguments.compilerArguments[CommonJsAndWasmArguments.LIBRARIES] = upstream + libraries
@@ -130,10 +128,11 @@ class KotlinJsBuild(
 		arguments.compilerArguments[CommonJsAndWasmArguments.IR_OUTPUT_NAME] = outputName
 		arguments.compilerArguments[CommonJsAndWasmArguments.LIBRARIES] = klibs.dropLast(1) + libraries
 		arguments.compilerArguments[JsCompilerLinkingArguments.MODULE_KIND] = JsModuleKind.ES
-		arguments.compilerArguments[JsCompilerLinkingArguments.TARGET] = JsEcmaVersion.ES2015
+		/** In both builds, so a `Long` is the same value in each: from ES2020 it is a `bigint`, without the classes that emulate 64-bit integers. */
+		arguments.compilerArguments[JsCompilerLinkingArguments.TARGET] = JsEcmaVersion.ES2020
 		arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.MAIN] = JsMainCallMode.CALL
-		/** In both builds, so a `Long` is the same value in each. It drops the classes that emulate 64-bit integers. */
-		arguments.compilerArguments[JsCompilerLinkingArguments.X_ES_LONG_AS_BIGINT] = true
+		/** Every Baseline browser has what the compiler fills in, and esbuild can't tell a polyfill from code with an effect, so it would keep them. */
+		arguments.compilerArguments[JsCompilerLinkingArguments.X_GENERATE_POLYFILLS] = false
 		if (release) {
 			arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.X_IR_DCE] = true
 			arguments.compilerArguments[JsCompilerLinkingArguments.X_IR_MINIMIZED_MEMBER_NAMES] = true
