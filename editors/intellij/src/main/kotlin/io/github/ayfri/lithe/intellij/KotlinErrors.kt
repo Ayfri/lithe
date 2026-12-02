@@ -7,10 +7,10 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
-import org.jetbrains.kotlin.psi.KtImportDirective
 import org.jetbrains.kotlin.analysis.api.diagnostics.KaSeverity
 import org.jetbrains.kotlin.analysis.api.diagnostics.diagnostics
 import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.psi.KtImportDirective
 
 /** The package of the runtime, which the Kotlin of every component imports. */
 private const val RUNTIME = "io.github.ayfri.lithe."

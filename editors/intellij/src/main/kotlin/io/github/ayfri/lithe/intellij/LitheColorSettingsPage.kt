@@ -16,7 +16,6 @@ internal class LitheColorSettingsPage : ColorSettingsPage {
 		AttributesDescriptor("Component", LitheColors.COMPONENT),
 		AttributesDescriptor("State and derived value", LitheColors.REACTIVE_VARIABLE),
 		AttributesDescriptor("Prop", LitheColors.REACTIVE_PROPERTY),
-		AttributesDescriptor("Parameter the page follows", LitheColors.REACTIVE_PARAMETER),
 	)
 
 	override fun getColorDescriptors(): Array<ColorDescriptor> = ColorDescriptor.EMPTY_ARRAY
@@ -36,6 +35,5 @@ internal class LitheColorSettingsPage : ColorSettingsPage {
 		"component" to LitheColors.COMPONENT,
 		"value" to LitheColors.REACTIVE_VARIABLE,
 		"prop" to LitheColors.REACTIVE_PROPERTY,
-		"parameter" to LitheColors.REACTIVE_PARAMETER,
 	)
 }

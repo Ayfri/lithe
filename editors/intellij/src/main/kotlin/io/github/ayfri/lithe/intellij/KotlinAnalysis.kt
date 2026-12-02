@@ -1,10 +1,10 @@
 package io.github.ayfri.lithe.intellij
 
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspClientManager
-import com.intellij.openapi.project.Project
 import org.eclipse.lsp4j.Hover
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.TextDocumentIdentifier
@@ -34,6 +34,9 @@ internal interface LitheServer : LanguageServer {
 	@JsonRequest("lithe/hover")
 	fun litheHover(params: LitheHoverParams): CompletableFuture<Hover?>
 }
+
+/** The client of the server of Lithe in [project], null until a `.lithe` file opens. */
+internal fun litheClient(project: Project): LspClient? = LspClientManager.getInstance(project).getClients(LitheLspIntegrationProvider::class.java).firstOrNull()
 
 /** Where a position of the `.lithe` file is in its generated Kotlin and back, as offsets of the two texts. */
 internal class KotlinMapping(val code: String, private val copies: List<KotlinCopy>) {
@@ -70,7 +73,7 @@ internal class KotlinMapping(val code: String, private val copies: List<KotlinCo
  * server isn't running or the file doesn't compile.
  */
 internal fun kotlinMap(project: Project, file: VirtualFile, text: String): KotlinMapping? {
-	val client = LspClientManager.getInstance(project).getClients(LitheLspIntegrationProvider::class.java).firstOrNull() ?: return null
+	val client = litheClient(project) ?: return null
 	val params = KotlinMapParams(client.getDocumentIdentifier(file), text)
 	val map = client.sendRequestSync(LspClient.DEFAULT_REQUEST_TIMEOUT_MS) { (it as LitheServer).kotlinMap(params) } ?: return null
 	return KotlinMapping(map.code, map.copies)

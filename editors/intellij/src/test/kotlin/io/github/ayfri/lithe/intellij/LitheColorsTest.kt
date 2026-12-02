@@ -37,7 +37,6 @@ class LitheColorsTest {
 		assertSame(LitheColors.REACTIVE_VARIABLE, tokens.getTextAttributesKey("variable", listOf("reactive")))
 		assertSame(LitheColors.REACTIVE_VARIABLE, tokens.getTextAttributesKey("variable", listOf("declaration", "reactive")))
 		assertSame(LitheColors.REACTIVE_PROPERTY, tokens.getTextAttributesKey("property", listOf("reactive")))
-		assertSame(LitheColors.REACTIVE_PARAMETER, tokens.getTextAttributesKey("parameter", listOf("reactive")))
 		assertNotSame(LitheColors.REACTIVE_VARIABLE, tokens.getTextAttributesKey("variable", emptyList()))
 	}
 
@@ -51,7 +50,7 @@ class LitheColorsTest {
 	@Test
 	fun everySchemeColorsTheBackgroundOfWhatThePageFollows() {
 		val schemes = EditorColorsManager.getInstance()
-		val keys: List<TextAttributesKey> = listOf(LitheColors.REACTIVE_VARIABLE, LitheColors.REACTIVE_PROPERTY, LitheColors.REACTIVE_PARAMETER)
+		val keys: List<TextAttributesKey> = listOf(LitheColors.REACTIVE_VARIABLE, LitheColors.REACTIVE_PROPERTY)
 		for (name in listOf("Default", "Darcula")) {
 			val scheme = schemes.getScheme(name)!!
 			for (key in keys) assertNotNull(scheme.getAttributes(key).backgroundColor, "$name: ${key.externalName}")

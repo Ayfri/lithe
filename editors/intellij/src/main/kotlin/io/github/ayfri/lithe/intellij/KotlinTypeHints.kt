@@ -9,19 +9,14 @@ import com.intellij.codeInsight.hints.declarative.OwnBypassCollector
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.platform.lsp.api.LspClient
-import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import org.eclipse.lsp4j.InlayHintParams
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.Range
 import org.jetbrains.kotlin.analysis.api.expressions.returnType
-import org.jetbrains.kotlin.analysis.api.renderer.render
-import org.jetbrains.kotlin.analysis.api.renderer.types.impl.KaTypeRendererForSource
 import org.jetbrains.kotlin.analysis.api.session.analyze
-import org.jetbrains.kotlin.analysis.api.types.KaErrorType
 import org.jetbrains.kotlin.psi.KtDeclarationWithReturnType
-import org.jetbrains.kotlin.types.Variance
 
 /** A declaration of the script whose type Kotlin infers: `val doubled by derived { }`, `var items by state(load())`. */
 private val INFERRED = Regex("\\b(?:val|var)\\s+([A-Za-z_]\\w*)\\s+by\\s+(?:derived|state)\\b")
@@ -37,17 +32,19 @@ internal class KotlinTypeHints : InlayHintsProvider {
 	override fun createCollector(file: PsiFile, editor: Editor): InlayHintsCollector? = if (file.virtualFile?.extension == "lithe") Collector else null
 
 	private object Collector : OwnBypassCollector {
+		/** The names are found first, so a file that declares none sends no request to the server. */
 		override fun collectHintsForFile(file: PsiFile, sink: InlayTreeSink) {
 			val document = file.viewProvider.document ?: return
-			val snapshot = kotlinSnapshot(file) ?: return
 			val text = document.charsSequence
+			val names = (INFERRED.findAll(text) + BLOCK_VALUE.findAll(text)).map { it.groups[1]!!.range }.toList()
+			if (names.isEmpty()) return
+			val snapshot = kotlinSnapshot(file) ?: return
 			val hinted = serverHints(file, document)
-			for (name in (INFERRED.findAll(text) + BLOCK_VALUE.findAll(text)).map { it.groups[1]!!.range }) {
+			for (name in names) {
 				if (name.last + 1 in hinted) continue
 				val declaration = snapshot.file.findElementAt(snapshot.mapping.generated(name.first) ?: continue)
 					?.let { PsiTreeUtil.getParentOfType(it, KtDeclarationWithReturnType::class.java) } ?: continue
-				/** An error type renders as the name it was looked up by (`getValue`), which is no type to show. */
-				val type = analyze(declaration) { declaration.returnType.takeUnless { it is KaErrorType }?.render(KaTypeRendererForSource.WITH_SHORT_NAMES, Variance.INVARIANT) } ?: continue
+				val type = analyze(declaration) { shownType(declaration.returnType) } ?: continue
 				sink.addPresentation(InlineInlayPosition(name.last + 1, relatedToPrevious = true), hintFormat = HintFormat.default) { text(": $type") }
 			}
 		}
@@ -56,7 +53,7 @@ internal class KotlinTypeHints : InlayHintsProvider {
 
 /** The offsets where the server gives an inlay hint, which the hints of the protocol show already. */
 private fun serverHints(file: PsiFile, document: Document): Set<Int> {
-	val client = LspClientManager.getInstance(file.project).getClients(LitheLspIntegrationProvider::class.java).firstOrNull() ?: return emptySet()
+	val client = litheClient(file.project) ?: return emptySet()
 	val end = document.lineCount - 1
 	val params = InlayHintParams(client.getDocumentIdentifier(file.virtualFile), Range(Position(0, 0), Position(end, document.getLineEndOffset(end) - document.getLineStartOffset(end))))
 	val hints = client.sendRequestSync(LspClient.DEFAULT_REQUEST_TIMEOUT_MS) { it.textDocumentService.inlayHint(params) } ?: return emptySet()

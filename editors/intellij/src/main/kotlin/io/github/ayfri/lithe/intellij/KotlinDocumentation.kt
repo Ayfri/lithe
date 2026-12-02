@@ -1,7 +1,7 @@
 package io.github.ayfri.lithe.intellij
 
-import com.intellij.codeInsight.navigation.actions.GotoDeclarationHandler
 import com.intellij.application.options.CodeStyle
+import com.intellij.codeInsight.navigation.actions.GotoDeclarationHandler
 import com.intellij.lang.Language
 import com.intellij.lang.documentation.DocumentationMarkup
 import com.intellij.markdown.utils.doc.DocMarkdownToHtmlConverter
@@ -11,41 +11,38 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.markup.TextAttributes
-import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
-import com.intellij.testFramework.LightVirtualFile
 import com.intellij.openapi.editor.richcopy.HtmlSyntaxInfoUtil
+import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.TextRange
 import com.intellij.platform.backend.documentation.DocumentationLinkHandler
 import com.intellij.platform.backend.documentation.DocumentationResult
-import com.intellij.platform.backend.documentation.LinkResolveResult
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.platform.backend.documentation.DocumentationTargetProvider
+import com.intellij.platform.backend.documentation.LinkResolveResult
 import com.intellij.platform.backend.presentation.TargetPresentation
 import com.intellij.platform.lsp.api.LspClient
-import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.pom.Navigatable
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SyntaxTraverser
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.LightVirtualFile
 import org.eclipse.lsp4j.Position
-import com.intellij.psi.PsiNameIdentifierOwner
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.expressions.returnType
-import org.jetbrains.kotlin.psi.KtDeclarationWithReturnType
-import org.jetbrains.kotlin.analysis.api.renderer.render
-import org.jetbrains.kotlin.analysis.api.renderer.types.impl.KaTypeRendererForSource
 import org.jetbrains.kotlin.analysis.api.session.analyze
-import org.jetbrains.kotlin.analysis.api.types.KaErrorType
 import org.jetbrains.kotlin.idea.highlighter.KotlinHighlightingColors
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtAnnotated
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClassOrObject
+import org.jetbrains.kotlin.psi.KtDeclarationWithReturnType
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
@@ -55,7 +52,6 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtTypeParameter
 import org.jetbrains.kotlin.psi.KtUserType
-import org.jetbrains.kotlin.types.Variance
 import kotlin.math.abs
 
 /** The suffix of the Kotlin files of the components, which hover and go to declaration never answer with: the server covers the `.lithe` file itself. */
@@ -65,8 +61,7 @@ private const val GENERATED = ".lithe.kt"
  * What the Kotlin plugin resolves the Kotlin at [offset] of a `.lithe` file to, or null where there is none or where the component declares it itself. A
  * declaration of another component is in its own generated file, which the server covers too.
  */
-internal fun kotlinTarget(file: PsiFile, offset: Int): PsiElement? {
-	val snapshot = kotlinSnapshot(file) ?: return null
+internal fun kotlinTarget(file: PsiFile, snapshot: KotlinSnapshot, offset: Int): PsiElement? {
 	val resolved = snapshot.file.findReferenceAt(generatedName(file, snapshot, offset) ?: return null)?.resolve() ?: return null
 	return resolved.takeUnless { it.containingFile?.name?.endsWith(GENERATED) == true }
 }
@@ -79,7 +74,7 @@ private val NAME = Regex("[A-Za-z_]\\w*")
  */
 private fun generatedName(file: PsiFile, snapshot: KotlinSnapshot, offset: Int): Int? {
 	val text = file.viewProvider.document?.charsSequence ?: return null
-	val name = NAME.findAll(text, maxOf(0, offset - 64)).firstOrNull { offset in it.range.first..it.range.last + 1 }?.value ?: return null
+	val name = NAME.findAll(text, maxOf(0, offset - 64)).takeWhile { it.range.first <= offset }.firstOrNull { offset <= it.range.last + 1 }?.value ?: return null
 	val at = snapshot.mapping.generated(offset) ?: return null
 	val code = snapshot.mapping.code
 	return NAME.findAll(code, maxOf(0, at - 64)).takeWhile { it.range.first <= at + 8 }
@@ -90,17 +85,15 @@ private fun generatedName(file: PsiFile, snapshot: KotlinSnapshot, offset: Int):
  * The name at [offset] and its type, for what has no declaration to show elsewhere: a value the component declares, whose name gives the type of the declaration
  * (`val label by derived { }` is a `String`, not the `Unit` of its statement), or an expression such as the implicit `it` of a lambda.
  */
-private fun kotlinType(file: PsiFile, offset: Int): Pair<String, String>? {
-	val snapshot = kotlinSnapshot(file) ?: return null
+private fun kotlinType(file: PsiFile, snapshot: KotlinSnapshot, offset: Int): Pair<String, String>? {
 	val leaf = snapshot.file.findElementAt(generatedName(file, snapshot, offset) ?: return null) ?: return null
 	/** The name of a function, declared or called, has no type of its own: its return type would read as the type of a value (`add: Unit`). */
 	if (leaf.parent is KtNamedFunction || (leaf.parent?.parent as? KtCallExpression)?.calleeExpression == leaf.parent) return null
 	val declaration = (leaf.parent as? KtDeclarationWithReturnType)?.takeIf { (it as? PsiNameIdentifierOwner)?.nameIdentifier == leaf }
 	val expression = PsiTreeUtil.getParentOfType(leaf, KtExpression::class.java, false)
-	/** An error type renders as the name it was looked up by, which is no type to show. */
 	val type = when {
-		declaration != null -> analyze(declaration) { declaration.returnType.takeUnless { it is KaErrorType }?.render(KaTypeRendererForSource.WITH_SHORT_NAMES, Variance.INVARIANT) }
-		expression != null -> analyze(expression) { expression.expressionType?.takeUnless { it is KaErrorType }?.render(KaTypeRendererForSource.WITH_SHORT_NAMES, Variance.INVARIANT) }
+		declaration != null -> analyze(declaration) { shownType(declaration.returnType) }
+		expression != null -> analyze(expression) { shownType(expression.expressionType) }
 		else -> null
 	} ?: return null
 	return leaf.text to type
@@ -110,13 +103,13 @@ private fun kotlinType(file: PsiFile, offset: Int): Pair<String, String>? {
 private fun serverHover(file: PsiFile, offset: Int): Pair<String, String>? {
 	val virtual = file.virtualFile ?: return null
 	val document = file.viewProvider.document ?: return null
-	val client = LspClientManager.getInstance(file.project).getClients(LitheLspIntegrationProvider::class.java).firstOrNull() ?: return null
+	val client = litheClient(file.project) ?: return null
 	val line = document.getLineNumber(offset)
 	val params = LitheHoverParams(client.getDocumentIdentifier(virtual), Position(line, offset - document.getLineStartOffset(line)))
 	val hover = client.sendRequestSync(LspClient.DEFAULT_REQUEST_TIMEOUT_MS) { (it as LitheServer).litheHover(params) } ?: return null
 	val markdown = hover.contents?.right?.value?.takeIf { it.isNotBlank() } ?: return null
 	val name = hover.range?.let { range ->
-		document.text.substring(document.getLineStartOffset(range.start.line) + range.start.character, document.getLineStartOffset(range.end.line) + range.end.character)
+		document.getText(TextRange(document.getLineStartOffset(range.start.line) + range.start.character, document.getLineStartOffset(range.end.line) + range.end.character))
 	}
 	return name.orEmpty() to markdown
 }
@@ -126,8 +119,10 @@ private fun serverHover(file: PsiFile, offset: Int): Pair<String, String>? {
  * Registered in `lithe-kotlin.xml`, since it needs the Kotlin plugin.
  */
 internal class KotlinGotoDeclarationHandler : GotoDeclarationHandler {
-	override fun getGotoDeclarationTargets(sourceElement: PsiElement?, offset: Int, editor: Editor): Array<PsiElement>? =
-		sourceElement?.containingFile?.let { kotlinTarget(it, offset) }?.let { arrayOf(it) }
+	override fun getGotoDeclarationTargets(sourceElement: PsiElement?, offset: Int, editor: Editor): Array<PsiElement>? {
+		val file = sourceElement?.containingFile ?: return null
+		return kotlinTarget(file, kotlinSnapshot(file) ?: return null, offset)?.let { arrayOf(it) }
+	}
 }
 
 /**
@@ -143,12 +138,14 @@ internal class KotlinDocumentationProvider : DocumentationTargetProvider {
 	override fun documentationTargets(file: PsiFile, offset: Int): List<DocumentationTarget> {
 		if (file.virtualFile?.extension != "lithe") return emptyList()
 		val server = serverHover(file, offset)
-		val declaration = kotlinTarget(file, offset)
-		val type = if (declaration != null) null else kotlinType(file, offset)?.takeUnless { (name) -> server?.second?.contains("$name: ") == true }
+		/** Taken once: for a file that doesn't compile, no snapshot is kept, and each call would ask the server again. */
+		val snapshot = kotlinSnapshot(file)
+		val declaration = snapshot?.let { kotlinTarget(file, it, offset) }
+		val type = if (declaration != null) null else snapshot?.let { kotlinType(file, it, offset) }?.takeUnless { (name) -> server?.second?.contains("$name: ") == true }
 		val name = (declaration as? PsiNamedElement)?.name ?: server?.first ?: type?.first ?: return emptyList()
 		/** Written as a declaration, which parses as Kotlin: `todo: Todo` alone has no type to color or link. */
 		val markdown = listOfNotNull(type?.let { (name, type) -> "```kotlin\nval $name: $type\n```" }, server?.second).joinToString("\n\n")
-		return listOf(LitheHoverTarget(file.project, name, declaration, markdown, kotlinSnapshot(file)?.file))
+		return listOf(LitheHoverTarget(file.project, name, declaration, markdown, snapshot?.file))
 	}
 }
 
@@ -175,6 +172,8 @@ private fun resolvedType(name: String, context: PsiElement): PsiElement? {
 	val type = fragment.getContentElement()?.typeElement as? KtUserType ?: return null
 	return type.referenceExpression?.references?.firstNotNullOfOrNull { it.resolve() }
 }
+
+private val SOURCE_EXTENSIONS = setOf("kt", "java")
 
 /**
  * A page of the hover: the [declaration] Kotlin resolves, whose signature links its types where it is declared, then the [markdown] of the server, whose Kotlin
@@ -323,8 +322,6 @@ private fun leafKey(leaf: PsiElement, typeParameters: Set<String?>): TextAttribu
 		else -> null
 	}
 }
-
-private val SOURCE_EXTENSIONS = setOf("kt", "java")
 
 /** A `[name]` link of KDoc, which the Markdown of the IDE would leave as text with its brackets: a link with a target (`[text](url)`) stays one. */
 private val KDOC_LINK = Regex("\\[([^\\[\\]]+)](?![(\\[])")

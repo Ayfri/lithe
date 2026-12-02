@@ -29,7 +29,7 @@ internal class LitheLspIntegrationProvider : LspIntegrationProvider {
 	}
 
 	/** The item of the status bar links to the settings of the plugin. */
-	override fun createWidgetItem(client: LspClient, currentFile: VirtualFile?) = LspClientWidgetItem(client, currentFile, LitheFileType.icon, LitheConfigurable::class.java)
+	override fun createWidgetItem(lspClient: LspClient, currentFile: VirtualFile?) = LspClientWidgetItem(lspClient, currentFile, LitheFileType.icon, LitheConfigurable::class.java)
 }
 
 internal class LitheLspClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(project, "Lithe") {

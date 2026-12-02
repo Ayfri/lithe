@@ -3,13 +3,19 @@ package io.github.ayfri.lithe.intellij
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiFile
+import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.platform.projectStructure.KotlinModuleDependentsProvider
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModuleProvider
 import org.jetbrains.kotlin.analysis.api.projectStructure.contextModule
+import org.jetbrains.kotlin.analysis.api.renderer.render
+import org.jetbrains.kotlin.analysis.api.renderer.types.impl.KaTypeRendererForSource
+import org.jetbrains.kotlin.analysis.api.types.KaErrorType
+import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.platform.isJs
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtPsiFactory
+import org.jetbrains.kotlin.types.Variance
 
 /**
  * The Kotlin a `.lithe` file compiles to, as a file of the Kotlin plugin that lives in memory, with the module of the `.lithe` file as its context. The Kotlin
@@ -48,3 +54,8 @@ internal fun kotlinSnapshot(lithe: PsiFile, text: String? = null): KotlinSnapsho
 private fun jsModule(module: KaModule): KaModule =
 	if (module.targetPlatform.isJs()) module
 	else KotlinModuleDependentsProvider.getInstance(module.project).getRefinementDependents(module).firstOrNull { it.targetPlatform.isJs() } ?: module
+
+/** [type] as the code would write it, null for an error type, which renders as the name it was looked up by (`getValue`) and is no type to show. */
+context(_: KaSession)
+internal fun shownType(type: KaType?): String? =
+	type?.takeUnless { it is KaErrorType }?.render(KaTypeRendererForSource.WITH_SHORT_NAMES, Variance.INVARIANT)

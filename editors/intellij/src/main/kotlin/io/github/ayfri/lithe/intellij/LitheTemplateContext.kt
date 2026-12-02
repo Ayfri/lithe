@@ -8,5 +8,5 @@ import com.intellij.codeInsight.template.TemplateContextType
  * context can't tell it from another file of that type by anything but its name.
  */
 internal class LitheTemplateContext : TemplateContextType("Lithe") {
-	override fun isInContext(context: TemplateActionContext) = context.file.virtualFile?.extension == "lithe" || context.file.name.endsWith(".lithe")
+	override fun isInContext(context: TemplateActionContext) = context.file.name.endsWith(".lithe")
 }

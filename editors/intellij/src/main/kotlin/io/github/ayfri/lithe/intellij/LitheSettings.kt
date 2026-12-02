@@ -30,9 +30,9 @@ internal class LitheSettings : SimplePersistentStateComponent<LitheSettings.Valu
 	}
 
 	/** The `java` of the JDK of the settings, or the one of the runtime of the IDE, which is newer than the 17 the server asks. */
-	fun java(): Path = state.javaHome.orEmpty().takeIf { it.isNotBlank() }?.let { Path(it, "bin", javaFile()) } ?: ideJava()
+	fun java(): Path = state.javaHome?.takeIf(String::isNotBlank)?.let { Path(it, "bin", javaFile()) } ?: ideJava()
 
-	fun serverJar(): Path = state.serverJar.orEmpty().takeIf { it.isNotBlank() }?.let(::Path) ?: pluginPath.resolve("server/lithe-lsp.jar")
+	fun serverJar(): Path = state.serverJar?.takeIf(String::isNotBlank)?.let(::Path) ?: pluginPath.resolve("server/lithe-lsp.jar")
 
 	companion object {
 		fun getInstance(): LitheSettings = ApplicationManager.getApplication().getService(LitheSettings::class.java)

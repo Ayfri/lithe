@@ -1,30 +1,32 @@
 package io.github.ayfri.lithe.intellij
 
 import com.intellij.execution.RunContentExecutor
-import com.intellij.execution.process.ProcessEvent
-import com.intellij.execution.process.ProcessListener
-import com.intellij.ide.trustedProjects.TrustedProjects
-import com.intellij.openapi.Disposable
-import com.intellij.openapi.components.Service
-import com.intellij.openapi.components.service
-import java.util.concurrent.ConcurrentHashMap
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.filters.RegexpFilter
 import com.intellij.execution.filters.UrlFilter
 import com.intellij.execution.process.KillableProcessHandler
+import com.intellij.execution.process.ProcessEvent
 import com.intellij.execution.process.ProcessHandler
+import com.intellij.execution.process.ProcessListener
+import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.SystemInfo
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.exists
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isDirectory
 import kotlin.io.path.readText
+
+private val WRAPPER = if (SystemInfo.isWindows) "kotlin.bat" else "kotlin"
 
 /**
  * What it takes to serve [module], a folder with a `module.yaml`, with the dev server of the Kotlin toolchain project at [root]. That server is a module of the
@@ -33,7 +35,7 @@ import kotlin.io.path.readText
  */
 internal class DevServerCommand(val root: Path, val module: Path) {
 	fun commandLine() = GeneralCommandLine(
-		root.resolve(if (SystemInfo.isWindows) "kotlin.bat" else "kotlin").toString(),
+		root.resolve(WRAPPER).toString(),
 		"run", "-m", "devserver", "--", "--module", root.relativize(module).invariantSeparatorsPathString, "--project", root.toString(),
 	).withWorkDirectory(root.toFile())
 }
@@ -43,9 +45,8 @@ private val DEVSERVER_MODULE = Regex("^\\s*-\\s*devserver\\s*$", RegexOption.MUL
 /** The command that serves the module of [file], or null for a file outside a module, or in a project whose toolchain has no dev server. */
 internal fun devServerCommand(file: Path): DevServerCommand? {
 	val module = generateSequence(if (file.isDirectory()) file else file.parent) { it.parent }.firstOrNull { it.resolve("module.yaml").exists() } ?: return null
-	val wrapper = if (SystemInfo.isWindows) "kotlin.bat" else "kotlin"
 	val root = generateSequence(module.parent) { it.parent }
-		.firstOrNull { it.resolve(wrapper).exists() && it.resolve("project.yaml").exists() && DEVSERVER_MODULE.containsMatchIn(it.resolve("project.yaml").readText()) }
+		.firstOrNull { it.resolve(WRAPPER).exists() && it.resolve("project.yaml").exists() && DEVSERVER_MODULE.containsMatchIn(it.resolve("project.yaml").readText()) }
 		?: return null
 	return DevServerCommand(root, module)
 }
@@ -73,8 +74,11 @@ internal class DevServers : Disposable {
 	}
 }
 
-/** **Tools | Run Lithe Dev Server**: serves the module of the open file in the Run window, where the address and the files of the errors are links. */
-internal class RunDevServerAction : AnAction("Run Lithe Dev Server", "Serve the module of the open file and rebuild it on every save", LitheFileType.icon), DumbAware {
+/**
+ * **Tools | Run Lithe Dev Server**: serves the module of the open file in the Run window, where the address and the files of the errors are links. Its text and
+ * icon are in `plugin.xml`.
+ */
+internal class RunDevServerAction : AnAction(), DumbAware {
 	override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
 	private fun command(event: AnActionEvent) = event.getData(CommonDataKeys.VIRTUAL_FILE)?.takeIf { it.isInLocalFileSystem }?.toNioPath()?.let(::devServerCommand)

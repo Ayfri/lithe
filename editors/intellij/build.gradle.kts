@@ -55,7 +55,7 @@ kotlin {
 }
 
 intellijPlatform {
-	/** The plugin has no settings page to index. */
+	/** Indexing starts an IDE on every build for the two fields of the settings page, which the search of the settings finds by the title of the page. */
 	buildSearchableOptions = false
 
 	pluginConfiguration {

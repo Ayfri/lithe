@@ -28,7 +28,6 @@ object LitheColors {
 	val PARAMETER = TextAttributesKey.createTextAttributesKey("KOTLIN_PARAMETER", DefaultLanguageHighlighterColors.PARAMETER)
 	val REACTIVE_VARIABLE = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_VARIABLE", DefaultLanguageHighlighterColors.LOCAL_VARIABLE)
 	val REACTIVE_PROPERTY = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_PROPERTY", DefaultLanguageHighlighterColors.INSTANCE_FIELD)
-	val REACTIVE_PARAMETER = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_PARAMETER", DefaultLanguageHighlighterColors.PARAMETER)
 }
 
 /** The token type of the server for a component, which the VS Code extension declares the same way, and its modifier for what the page follows. */
@@ -43,11 +42,8 @@ internal class LitheSemanticTokens : LspSemanticTokensSupport() {
 
 	override fun getTextAttributesKey(tokenType: String, modifiers: List<String>): TextAttributesKey? = when {
 		tokenType == COMPONENT -> LitheColors.COMPONENT
-		REACTIVE in modifiers -> when (tokenType) {
-			"property" -> LitheColors.REACTIVE_PROPERTY
-			"parameter" -> LitheColors.REACTIVE_PARAMETER
-			else -> LitheColors.REACTIVE_VARIABLE
-		}
+		/** The server marks a prop and a `by state()` or `by derived { }` declaration, never a parameter. */
+		REACTIVE in modifiers -> if (tokenType == "property") LitheColors.REACTIVE_PROPERTY else LitheColors.REACTIVE_VARIABLE
 		tokenType == "parameter" -> LitheColors.PARAMETER
 		else -> super.getTextAttributesKey(tokenType, modifiers)
 	}

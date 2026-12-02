@@ -14,8 +14,8 @@ internal fun isComponentName(name: String) = COMPONENT_NAME.matches(name)
 
 private val COMPONENT_NAME = Regex("[A-Z][A-Za-z0-9_]*")
 
-/** **New | Lithe Component**: a file of the template `Lithe Component` in the folder, named by the user. */
-internal class NewLitheComponentAction : CreateFileFromTemplateAction("Lithe Component", "Create a Lithe component", LitheFileType.icon), DumbAware {
+/** **New | Lithe Component**: a file of the template `Lithe Component` in the folder, named by the user. Its text and icon are in `plugin.xml`. */
+internal class NewLitheComponentAction : CreateFileFromTemplateAction(), DumbAware {
 	override fun buildDialog(project: Project, directory: PsiDirectory, builder: CreateFileFromTemplateDialog.Builder) {
 		builder.setTitle("New Lithe Component").setValidator(object : InputValidatorEx {
 			override fun checkInput(inputString: String) = isComponentName(inputString)
