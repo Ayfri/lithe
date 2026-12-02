@@ -65,12 +65,22 @@ internal class DomElementScope(val element: Element, private val tag: String, va
 
 internal val ElementScope.element get() = (this as DomElementScope).element
 
-/** Like [ElementScope.on], the listener receives the event: `onEvent<MouseEvent>("click") { event -> }`. */
+/**
+ * Like [ElementScope.on], the listener receives the event, which is typed by [E]: `onEvent<MouseEvent>("click") { event -> x = event.clientX }`.
+ * It assigns the `on<type>` property of the element, so a second call for the same type replaces the first one.
+ *
+ * @param type the name of the event, `"click"` for `onclick`.
+ */
 fun <E : Event> ElementScope.onEvent(type: String, listener: (E) -> Unit) {
 	element.asDynamic()["on$type"] = listener
 }
 
-/** [onEvent] for an event elements have no `on<type>` property for, a custom one or `focusout`. The listener stays as long as the element. */
+/**
+ * [onEvent] for an event elements have no `on<type>` property for, a custom one or `focusout`. The listener stays as long as the element, and several can
+ * listen to the same type: `addListener<FocusEvent>("focusout") { event -> save() }`.
+ *
+ * @param type the name of the event, as it is dispatched.
+ */
 fun <E : Event> ElementScope.addListener(type: String, listener: (E) -> Unit) {
 	element.asDynamic().addEventListener(type, listener)
 }

@@ -1,8 +1,24 @@
 package io.github.ayfri.lithe
 
 /**
- * Where components render: the DOM in the browser, an HTML string on the JVM. Components receive it as a context parameter and call the functions below,
- * which build nodes in document order. Dynamic values are lambdas, which the browser runs again when the state they read changes.
+ * Where components render: the DOM in the browser, an HTML string on the JVM. Components receive it as a context parameter, `context(_: Ui)`, and call the
+ * functions below ([Element], [Text], [Choose] and the others), which build nodes in document order. Dynamic values are lambdas, which the browser runs
+ * again when the state they read changes.
+ *
+ * A `.lithe` file compiles to such a function, and a component written by hand in Kotlin looks the same:
+ *
+ * ```kotlin
+ * context(_: Ui)
+ * fun Counter() {
+ * 	var count by state(0)
+ * 	Element("button", { attr("type", "button"); on("click") { count++ } }) {
+ * 		Text("Count: ")
+ * 		Text { count.toString() }
+ * 	}
+ * }
+ * ```
+ *
+ * See [Building nodes](https://lithe.ayfri.com/docs/reference/runtime-api#building-nodes).
  */
 abstract class Ui internal constructor() {
 	internal abstract fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit)
@@ -26,15 +42,29 @@ abstract class Ui internal constructor() {
 	internal open fun islandSlot(name: String, content: (() -> Unit)?): (() -> Unit)? = content
 }
 
-/** The attributes and listeners of one element. */
+/**
+ * The attributes and listeners of one element, which the `attrs` block of [Element] receives:
+ * `Element("a", { attr("href", "/docs"); attr("class") { if (active) "on" else "" } })`.
+ *
+ * See [Attributes and listeners](https://lithe.ayfri.com/docs/reference/runtime-api#attributes-and-listeners).
+ */
 abstract class ElementScope internal constructor() {
 	/**
 	 * An attribute that never changes: the server HTML has it already, so the browser only writes it on an element it creates. `null` removes it and `""`
 	 * renders it bare (`<button disabled>`).
+	 *
+	 * @param name the attribute name.
+	 * @param value the attribute value.
 	 */
 	abstract fun attr(name: String, value: String?)
 
-	/** An attribute that follows the state its value reads. */
+	/**
+	 * An attribute that follows the state its value reads: the browser writes it again when that state changes. On `<input>`, `value` and `checked` also write
+	 * the property, which is what the control shows once the user touched it, and so does `selected` on `<option>`.
+	 *
+	 * @param name the attribute name.
+	 * @param value gives the attribute value, `null` removes the attribute.
+	 */
 	abstract fun attr(name: String, value: () -> String?)
 
 	/**
@@ -43,10 +73,24 @@ abstract class ElementScope internal constructor() {
 	 */
 	abstract fun attributes(values: () -> Map<String, String?>)
 
-	/** A listener of a standard DOM event (`"click"`), absent from the server output. */
+	/**
+	 * A listener of a standard DOM event (`"click"`), absent from the server output. It assigns the `on<type>` property of the element, so a second call for
+	 * the same type replaces the first one. `onEvent` gives the listener the event in the browser code.
+	 *
+	 * @param type the name of the event, `"click"` for `onclick`.
+	 */
 	abstract fun on(type: String, listener: () -> Unit)
 }
 
+/**
+ * One element of the tag [tag]: [attrs] sets its attributes and listeners, [content] builds its children.
+ *
+ * ```kotlin
+ * Element("button", { attr("type", "button"); on("click") { count++ } }) { Text("Add") }
+ * ```
+ *
+ * @param tag the name of the element, `"button"`. Use [tagName] for a name that comes from data.
+ */
 context(ui: Ui)
 fun Element(tag: String, attrs: ElementScope.() -> Unit = {}, content: () -> Unit = {}) = ui.element(tag, attrs, content)
 
@@ -94,9 +138,11 @@ fun <M : (() -> Unit)?> IslandSlot(name: String, markup: (() -> M)?): (() -> M)?
 context(ui: Ui)
 fun RawElement(tag: String, attrs: ElementScope.() -> Unit = {}, html: () -> String) = ui.rawElement(tag, attrs, html)
 
+/** A text node that never changes, written escaped. */
 context(ui: Ui)
 fun Text(value: String) = ui.text(value)
 
+/** A text node that follows the state [value] reads: `Text { count.toString() }`. */
 context(ui: Ui)
 fun Text(value: () -> String) = ui.text(value)
 
@@ -127,6 +173,8 @@ fun <T> Each(items: () -> List<T>, key: ((T) -> Any?)? = null, content: (() -> T
  * [content], and [catch] in its place when building or updating it throws: it gets the error as an accessor and a function that builds [content] again.
  * An error that nothing in [content] handles is the only kind it takes, so an event handler that throws isn't one. Static rendering takes what
  * [content] throws while it renders, and the function to try again does nothing there. The default [catch] shows nothing.
+ *
+ * It is what `@try { } @catch { error, retry -> }` compiles to, see [Error boundaries](https://lithe.ayfri.com/docs/components/async#error-boundaries).
  */
 context(ui: Ui)
 fun Try(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit = { _, _ -> }) = ui.tryBlock(content, catch)
@@ -135,6 +183,9 @@ fun Try(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit = { _,
  * [content] with the value [load] returns, which it reads through an accessor, [pending] while it loads and [catch] when it throws. The browser calls
  * [load] again when what it read before its first suspension changes, and shows [pending] meanwhile, or keeps the content when there is none. Static
  * rendering waits for it, and throws what it throws when there is no [catch].
+ *
+ * It is what `@await (val value = load()) { } @pending { } @catch (e) { }` compiles to, see
+ * [Loading values](https://lithe.ayfri.com/docs/components/async#loading-values).
  */
 context(ui: Ui)
 fun <T> Await(

@@ -10,16 +10,46 @@ import web.events.Event
 import web.events.EventTarget
 import web.window.Window
 
-/** `val width by window.innerWidth()`: the width of the window, which the component follows. Static rendering takes it as 0. */
+/**
+ * `val width by window.innerWidth()`: the width of the window in pixels, which the component follows. Static rendering takes it as 0, and the page takes the
+ * real value once the component is in it. Without the `()`, `window.innerWidth` reads it once.
+ *
+ * Like every page value, it works in the script of a component, `mount`, `effect` and `@mount`, and throws elsewhere.
+ *
+ * ```html
+ * <script kotlin>
+ * 	import web.window.window
+ *
+ * 	val width by window.innerWidth()
+ * </script>
+ *
+ * <p>{width} px wide</p>
+ * ```
+ *
+ * See [Page values](https://lithe.ayfri.com/docs/components/events#page-values).
+ */
 fun Window.innerWidth(): Signal<Int> = followed(0, "resize") { innerWidth }
 
-/** `val height by window.innerHeight()`, like [innerWidth]. */
+/** `val height by window.innerHeight()`: the height of the window in pixels, like [innerWidth]. */
 fun Window.innerHeight(): Signal<Int> = followed(0, "resize") { innerHeight }
 
-/** `var x by window.scrollX()`: the horizontal position of the page, writing it scrolls there. Static rendering takes it as 0. */
+/**
+ * `var x by window.scrollX()`: the horizontal position of the page, which the component follows. Writing it scrolls the page there, except on its first run,
+ * because the browser restores the position on reload. Static rendering takes it as 0.0. `{::x}` binds it.
+ *
+ * ```html
+ * <script kotlin>
+ * 	var scroll by window.scrollY()
+ * </script>
+ *
+ * <button @click={scroll = 0.0}>Back to top, from {scroll}</button>
+ * ```
+ *
+ * See [Page values](https://lithe.ayfri.com/docs/components/events#page-values).
+ */
 fun Window.scrollX(): State<Double> = scrolled({ scrollX }) { scrollTo(it, scrollY) }
 
-/** `var y by window.scrollY()`, like [scrollX]. */
+/** `var y by window.scrollY()`: the vertical position of the page, like [scrollX]. */
 fun Window.scrollY(): State<Double> = scrolled({ scrollY }) { scrollTo(scrollX, it) }
 
 private fun Window.scrolled(position: Window.() -> Double, scroll: Window.(Double) -> Unit): State<Double> {

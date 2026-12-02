@@ -17,6 +17,24 @@ import web.xhr.XMLHttpRequest
  * While `kobweb export` writes the page, the JSON is also written in its head, and the first load of that HTML reads it from there: a static site, which
  * has no server, shows the data of the export. A later call asks the server again. The request is not `window.api` of Kobweb 0.25.1, whose `RequestInit`
  * gives `cache` as `null` with Kotlin 2.4, which `fetch` refuses.
+ *
+ * ```html
+ * <script kotlin>
+ * 	import io.github.ayfri.lithe.kobweb.apiData
+ * </script>
+ *
+ * @await (val quote = apiData<Map<String, String>>("quote")) {
+ * 	<blockquote>{quote.getValue("text")}</blockquote>
+ * } @pending {
+ * 	<p>Loading</p>
+ * }
+ * ```
+ *
+ * See [Data of API routes](https://lithe.ayfri.com/docs/sites/kobweb#data-of-api-routes).
+ *
+ * @param T the type the JSON decodes to.
+ * @param route the name of the `@Api` route, `"quote"` for `/api/quote`.
+ * @throws IllegalStateException when the route doesn't answer with a success status.
  */
 suspend inline fun <reified T> apiData(route: String): T = apiData(route, serializer())
 

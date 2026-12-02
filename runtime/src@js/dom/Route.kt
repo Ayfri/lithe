@@ -27,13 +27,24 @@ import web.window.window
 
 /**
  * Where the page is, as a router package tells it: [path] is what the routes match, [listen] calls [change] after each move and gives back what stops
- * it, and [go] moves to [to]. A package becomes the routing of a component with `window.route(source)`.
+ * it, and [go] moves to [to]. A package becomes the routing of a component with `window.route(source)`, which follows it like it follows the browser.
+ * [BrowserRoute] is the one of the browser.
+ *
+ * See [A router of your own](https://lithe.ayfri.com/docs/sites/routing#a-router-of-your-own).
  */
 interface RouteSource {
+	/** The path of the current page, which the routes of the component match. */
 	fun path(): String
 
+	/** Starts calling [change] after each move of the page, and returns the function that stops it. */
 	fun listen(change: () -> Unit): () -> Unit
 
+	/**
+	 * Moves to [to].
+	 *
+	 * @param to the path to go to.
+	 * @param replace whether the move takes the place of the current entry of the history instead of adding one.
+	 */
 	fun go(to: String, replace: Boolean)
 }
 
@@ -77,7 +88,30 @@ object BrowserRoute : RouteSource {
 
 /**
  * `var path by window.route()`: the path of the page, which the component follows. Writing it moves to that path. Static rendering takes it as `/`, and the
- * browser gives the real one once the page is hydrated. A router package is the [source] of a component that passes it.
+ * browser gives the real one once the page is hydrated, so a component that reads it needs the browser. A router package is the [source] of a component that
+ * passes it.
+ *
+ * It works in the script of a component, `mount`, `effect` and `@mount`, like the other page values, and throws elsewhere.
+ *
+ * ```html
+ * <script kotlin>
+ * 	import io.github.ayfri.lithe.matchRoute
+ * 	import web.window.window
+ *
+ * 	var path by window.route()
+ * </script>
+ *
+ * <a href="/">Home</a> <a href="/blog/hello">Post</a>
+ * @if (val post = matchRoute("/blog/:slug", path)) {
+ * 	<h1>Post {post["slug"]}</h1>
+ * } @else {
+ * 	<h1>Home</h1>
+ * }
+ * ```
+ *
+ * See [Routing](https://lithe.ayfri.com/docs/sites/routing) and [Page values](https://lithe.ayfri.com/docs/components/events#page-values).
+ *
+ * @param source where the page is, the browser by default.
  */
 fun Window.route(source: RouteSource = BrowserRoute): State<String> {
 	val value = state("/")
@@ -96,6 +130,19 @@ fun Window.route(source: RouteSource = BrowserRoute): State<String> {
  * Moves to [to], keeping the page loaded where the browser has the Navigation API, and loading it otherwise. [state] is kept with the entry of the history,
  * the browser copies it with `structuredClone`: a `String`, a `Boolean`, an `Int` or a `Double` come back as they were, and a Kotlin class, list or function
  * doesn't, since the copy keeps the fields and not the type. Read it back with [navigationState].
+ *
+ * Links need no code, the Navigation API turns them into moves that keep the page loaded while a component follows `window.route()`. This is for a move from
+ * a handler.
+ *
+ * ```kotlin
+ * navigate("/blog/hello", replace = true, state = 3)
+ * ```
+ *
+ * See [Moving](https://lithe.ayfri.com/docs/sites/routing#moving).
+ *
+ * @param to the path to go to.
+ * @param replace whether the move takes the place of the current entry of the history instead of adding one.
+ * @param state what the entry of the history keeps, read back by [navigationState].
  */
 fun navigate(to: String, replace: Boolean = false, state: Any? = null) {
 	if (!hasNavigation()) {
@@ -109,5 +156,8 @@ fun navigate(to: String, replace: Boolean = false, state: Any? = null) {
 	})
 }
 
-/** The state the current entry of the history was given by [navigate], a copy of it, or null when it has none: `navigationState<Int>()`. */
+/**
+ * The state the current entry of the history was given by [navigate], a copy of it, or null when it has none: `navigationState<Int>()`. [T] is an
+ * unchecked cast, so it has to be the type the copy comes back as, see [navigate].
+ */
 fun <T> navigationState(): T? = if (hasNavigation()) navigation.currentEntry?.getState().unsafeCast<T?>() else null

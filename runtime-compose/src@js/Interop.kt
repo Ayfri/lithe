@@ -13,7 +13,20 @@ import web.dom.Element
 
 /**
  * A Lithe component inside a composition, in a `div` of its own: `Lithe { Counter() }`. It mounts with the `div` and is disposed with it. [content] is the
- * one of the first composition and Compose state isn't followed, so what changes inside comes from Lithe state.
+ * one of the first composition and Compose state isn't followed, so what changes inside comes from Lithe state: values cross back through callbacks,
+ * `key(value) { Lithe { } }`, which mounts a new component, or a Lithe `state` that the composable writes.
+ *
+ * ```kotlin
+ * @Composable
+ * fun Page() {
+ * 	Lithe({ classes("card") }) { Counter() }
+ * }
+ * ```
+ *
+ * See [Compose](https://lithe.ayfri.com/docs/sites/compose#both-directions).
+ *
+ * @param attrs the attributes of the `div` that holds the component.
+ * @param content the component to mount.
  */
 @Composable
 fun Lithe(attrs: (AttrsScope<HTMLDivElement>.() -> Unit)? = null, content: context(Ui) () -> Unit) {
@@ -28,7 +41,22 @@ fun Lithe(attrs: (AttrsScope<HTMLDivElement>.() -> Unit)? = null, content: conte
 
 /**
  * Composes [content] into [element] until the Lithe block that calls it is disposed, which is where it must be called:
- * `<div @mount={ composeInto(it) { Chart() } }></div>`.
+ * `<div @mount={ composeInto(it) { Chart() } }></div>`. The composition goes with the element, since `onDispose` of the block disposes it.
+ *
+ * It works inside a component, a `mount`, an `effect` or a `@mount` block, and throws elsewhere.
+ *
+ * ```html
+ * <script kotlin>
+ * 	import io.github.ayfri.lithe.compose.composeInto
+ * </script>
+ *
+ * <div @mount={ composeInto(it) { widgets.Counter { Badge() } } }></div>
+ * ```
+ *
+ * See [Compose](https://lithe.ayfri.com/docs/sites/compose#both-directions).
+ *
+ * @param element the element the composition renders into.
+ * @param content the composable content.
  */
 fun composeInto(element: Element, content: @Composable DOMScope<org.w3c.dom.Element>.() -> Unit) {
 	val composition = renderComposable(element.unsafeCast<org.w3c.dom.Element>(), content = content)

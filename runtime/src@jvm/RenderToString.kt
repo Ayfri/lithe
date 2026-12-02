@@ -1,6 +1,9 @@
 package io.github.ayfri.lithe
 
-/** A rendered page: the [body] that `hydrate` adopts, and the elements of its `<head>` blocks, [head], for the head of the page. */
+/**
+ * A rendered page, which [renderPage] returns: the [body] that `hydrate` adopts, and the elements of its `<head>` blocks, [head], for the head of the page.
+ * [removeReplaced] takes out of a page template the head elements that [head] sets too, so a title is never there twice.
+ */
 class RenderedPage internal constructor(val body: String, val head: String, private val keys: Set<String>) {
 	/** The HTML [template] of the page without the elements of its head that [head] replaces. */
 	fun removeReplaced(template: String): String {
@@ -21,6 +24,21 @@ class RenderedPage internal constructor(val body: String, val head: String, priv
 /**
  * Renders [content] to the HTML the browser parses back into the DOM that `hydrate` adopts. The output has no whitespace or listeners, and no hydration
  * marker except for the components of [islands], keyed by name, which `hydrateIslands` adopts one by one. Concurrent renders are independent.
+ *
+ * Nothing subscribes to anything while it runs: every value is computed once with the state it reads at that moment, and `mount`, `effect` and listeners
+ * don't run.
+ *
+ * ```kotlin
+ * val page = renderPage { Counter() }
+ * page.body // the HTML of the page
+ * page.head // the elements of its `<head>` blocks, one per line
+ * ```
+ *
+ * See [Rendering and hydration](https://lithe.ayfri.com/docs/sites/hydration#at-build-time).
+ *
+ * @param islands the components a page hydrates alone, by the name written in their marker.
+ * @param content the page to render.
+ * @return the body, and the elements of the `<head>` blocks.
  */
 fun renderPage(islands: Map<String, (IslandProps) -> Unit> = emptyMap(), content: context(Ui) () -> Unit): RenderedPage {
 	val context = reactive
@@ -37,7 +55,7 @@ fun renderPage(islands: Map<String, (IslandProps) -> Unit> = emptyMap(), content
 	}
 }
 
-/** The body of [renderPage], for content without `<head>` block. */
+/** The [RenderedPage.body] of [renderPage], for content without a `<head>` block: `renderToString { Counter() }`. */
 fun renderToString(content: context(Ui) () -> Unit): String = renderPage(content = content).body
 
 /** An element with its indentation and line break, which leave with it. */

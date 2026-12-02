@@ -62,14 +62,27 @@ internal class Link(val source: Signal<*>, val target: Reaction) {
 	var nextObserver: Link? = null
 }
 
-/** A value that effects and derived values subscribe to by reading it. */
+/**
+ * A reactive value that the markup, `effect` blocks and `derived` blocks follow by reading it: whatever read it runs again when it changes.
+ *
+ * [State] and [Derived] are the two kinds a component declares, and page values such as `window.innerWidth()` give one too. A signal is read through a
+ * `by` delegate, `val width by window.innerWidth()`, or as [value]. A read outside of the markup and of every block follows nothing.
+ *
+ * See [State and effects](https://lithe.ayfri.com/docs/components/state).
+ *
+ * @param T the type of the value.
+ */
 sealed class Signal<T> {
 	internal var firstObserver: Link? = null
 		private set
 	private var lastObserver: Link? = null
+
+	/** The current value. Reading it inside the markup, an `effect` or a `derived` block follows it. */
 	abstract val value: T
 
 	/**
+	 * Reads [value], which is what `val x by signal` calls.
+	 *
 	 * This operator and the other delegate operators of the runtime are inline: Kotlin/JS builds a property object for every access, which then stays
 	 * apart from the call that reads or writes the value, where a site build removes it.
 	 */
@@ -125,8 +138,26 @@ sealed class Signal<T> {
 	internal open fun release() {}
 }
 
-/** A reactive variable, `var count by state(0)`. Writing a value equal to the current one changes nothing. */
+/**
+ * A reactive variable, `var count by state(0)`: the markup, [derived] blocks and effects that read it update when it changes. It is declared with [state].
+ *
+ * Writing a value equal (`==`) to the current one changes nothing, so a list changes by assigning a new one: `items = items + item`. Writes are batched,
+ * all the writes of one handler update the page once.
+ *
+ * ```html
+ * <script kotlin>
+ * 	var count by state(0)
+ * </script>
+ *
+ * <button @click={count++}>Clicked {count} times</button>
+ * ```
+ *
+ * See [State](https://lithe.ayfri.com/docs/components/state#state) and [when things run](https://lithe.ayfri.com/docs/components/state#when-things-run).
+ *
+ * @param T the type of the value.
+ */
 class State<T> internal constructor(private var current: T) : Signal<T>() {
+	/** The current value. Writing one that differs from it runs again what read it. */
 	override var value: T
 		get() {
 			subscribe()
@@ -145,8 +176,29 @@ class State<T> internal constructor(private var current: T) : Signal<T>() {
 }
 
 /**
- * A value computed from others, `val doubled by derived { count * 2 }`. Its readers only run again when the result differs. A write replaces the value
- * until one of the values the computation read changes: `var selected by derived { items.first() }` goes back to the first item when the items change.
+ * A value computed from others, `val doubled by derived { count * 2 }`. It follows whatever its block reads, directly or through a function, and its
+ * readers only run again when the result differs. The block computes when something reads the value and one of its sources really changed.
+ * It is declared with [derived].
+ *
+ * A plain `val` is computed once, when the component is created. Use a derived value for what reads state or a prop.
+ *
+ * A `var` by `derived` can be written and binds like state. A write replaces the value until one of the values the computation read changes:
+ * `var selected by derived { items.first() }` goes back to the first item when the items change.
+ *
+ * A computation that throws throws to whatever reads the value, and runs again once one of its sources changes.
+ *
+ * ```html
+ * <script kotlin>
+ * 	var count by state(0)
+ * 	val doubled by derived { count * 2 }
+ * </script>
+ *
+ * <p>{count} doubled is {doubled}</p>
+ * ```
+ *
+ * See [Derived values](https://lithe.ayfri.com/docs/components/state#derived-values).
+ *
+ * @param T the type of the value.
  */
 class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>() {
 	/** What follows the sources, apart because the links of the graph are internal and a public class can't implement [Reaction] without showing them. */
@@ -597,7 +649,19 @@ internal fun afterRender(block: () -> Unit) {
 	requestFlush()
 }
 
-/** Runs [block] without following what it reads: in an `effect`, a change of those values doesn't run it again. */
+/**
+ * Runs [block] and returns its result without following what it reads: in an `effect`, a change of those values doesn't run it again.
+ *
+ * ```kotlin
+ * effect {
+ * 	val text = query // the effect runs again when `query` changes
+ * 	val limit = untracked { pageSize } // and not when `pageSize` does
+ * 	results = search(text, limit)
+ * }
+ * ```
+ *
+ * See [Effects](https://lithe.ayfri.com/docs/components/state#effects).
+ */
 fun <T> untracked(block: () -> T): T {
 	val context = reactive
 	val previous = context.tracking
@@ -610,8 +674,20 @@ fun <T> untracked(block: () -> T): T {
 }
 
 /**
- * Runs [cleanup] when what is running goes: a component or a `mount` block when it leaves the page, an `effect` also before its next run, a `@mount`
- * block with its element.
+ * Registers [cleanup], which runs when what is running goes: a component or a `mount` block when it leaves the page, an `effect` also before its next run,
+ * a `@mount` block with its element. Cleanups run in the order they were registered, and a failing one doesn't stop the others.
+ *
+ * ```kotlin
+ * mount {
+ * 	val observer = ResizeObserver { entries, _ -> width = entries[0].contentRect.width.toInt() }
+ * 	observer.observe(document.body)
+ * 	onDispose { observer.disconnect() }
+ * }
+ * ```
+ *
+ * See [Effects](https://lithe.ayfri.com/docs/components/state#effects).
+ *
+ * @throws IllegalStateException outside of those, in an event handler for instance, where nothing would ever run [cleanup].
  */
 fun onDispose(cleanup: () -> Unit) {
 	checkNotNull(reactive.owner) {

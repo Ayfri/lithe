@@ -4,6 +4,24 @@ package io.github.ayfri.lithe
  * What a parent gives the `*prop val attributes: Attributes<E>` of a component: the attributes and listeners it has no prop for, [E] being the element
  * they are for. As a map it computes each value when read, so what reads it follows the state the values read. `{*attributes}` writes it on an element and
  * calls [listen].
+ *
+ * ```html
+ * <script kotlin>
+ * 	import web.html.HTMLButtonElement
+ *
+ * 	prop val label: String
+ * 	*prop val attributes: Attributes<HTMLButtonElement>
+ * </script>
+ *
+ * <button class="action" {*attributes}>{label}</button>
+ * ```
+ *
+ * The parent is checked against the element, `<Button label="Save" disabled={saving} data-kind="primary" @click={save()} />` is valid and `href` isn't.
+ * Values aren't typed: `true` makes a bare attribute, `false` or `null` leaves it out.
+ *
+ * See [Rest prop](https://lithe.ayfri.com/docs/components/files#rest-prop).
+ *
+ * @param E the type of the element the attributes are for, such as `HTMLButtonElement`.
  */
 class Attributes<out E>(
 	private val reads: Map<String, () -> String?> = emptyMap(),
@@ -19,6 +37,16 @@ class Attributes<out E>(
 	fun listen(element: ElementScope) = element.listeners()
 }
 
+/**
+ * This string when [condition] holds and a blank one otherwise, for the conditional entries of a list of values: `class={"btn", "active" on active}`
+ * drops the blank entry, so the attribute never holds a stray space.
+ *
+ * ```html
+ * <button class={"btn", variant, "active" on active, "disabled" on !enabled}>Save</button>
+ * ```
+ *
+ * See [Lists of values](https://lithe.ayfri.com/docs/components/markup#lists-of-values).
+ */
 infix fun String.on(condition: Boolean): String = if (condition) this else ""
 
 /**

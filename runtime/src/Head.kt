@@ -1,8 +1,18 @@
 package io.github.ayfri.lithe
 
 /**
- * The content of a `<head>` of a component, elements of the head of the document. A component runs its blocks before its markup, so when several set the same element
- * the latest block wins: the most deeply nested component, or the last rendered of two that don't contain each other.
+ * The content of a `<head>` of a component: elements of the head of the document, such as the title, meta tags and the canonical link. Values that read
+ * state update in the browser when it changes. A component runs its blocks before its markup, so when several set the same element the latest block wins:
+ * the most deeply nested component, or the last rendered of two that don't contain each other.
+ *
+ * ```html
+ * <head>
+ * 	<title>{post.title} - Blog</title>
+ * 	<meta name="description" content={post.summary}>
+ * </head>
+ * ```
+ *
+ * See [Head and SEO](https://lithe.ayfri.com/docs/components/head) and [Which one wins](https://lithe.ayfri.com/docs/components/head#which-one-wins).
  */
 context(ui: Ui)
 fun Head(content: context(Ui) () -> Unit) = ui.head(content)
