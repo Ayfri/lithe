@@ -75,9 +75,51 @@ Each color of a style block, including those inside `light-dark()`, gets a swatc
 
 ## IntelliJ IDEA
 
-The plugin in `editors/intellij` starts the server and brings the grammar, so nothing has to be configured. It needs an IDE with the language server API:
-IntelliJ IDEA 2026.3 or newer, or another JetBrains IDE of that version, but not the open source builds of IntelliJ IDEA or Android Studio. It builds with
-Gradle, since the Kotlin toolchain can't build an IntelliJ plugin, with a JDK 17 or newer in `JAVA_HOME`:
+The Lithe plugin starts the language server and brings the grammar, so nothing has to be configured. It needs IntelliJ IDEA 2026.3 or newer, or another
+JetBrains IDE of that version, for its language server API: the open source builds of IntelliJ IDEA and Android Studio don't have it.
+
+### Getting started
+
+1. Install **Lithe** from **Settings | Plugins | Marketplace** ([its page](https://plugins.jetbrains.com/plugin/36669-lithe)).
+2. Open a project with `.lithe` files: a module of the Kotlin toolchain, or a Gradle project with the [Gradle plugin](/docs/sites/kobweb) once it is synced.
+   The server starts with the first `.lithe` file you open, on the runtime of the IDE, so no JDK has to be set up. Its item in the status bar shows that it runs.
+3. Create a component with **New | Lithe Component** on a folder. Its name is the name of the component, so it starts with an uppercase letter.
+4. Write it with the live templates (**Ctrl+J**): `prop`, `state`, `derived`, `effect`, `mount`, `script` and `style`, and the blocks `@if`, `@for`, `@when`,
+   `@await`, `@try` and `@fun`.
+
+Everything in [Features](#features) then works in the file. Where the IDE has the Kotlin plugin, as IntelliJ IDEA does, the plugin also hands the Kotlin of
+the script and of the markup to it: go to declaration into the standard library and your `.kt` files, one hover page with the Kotlin declaration and what
+Lithe tells about it, the types Kotlin infers, and the Kotlin errors, see [Kotlin in a Gradle project](#kotlin-in-a-gradle-project).
+
+If a component shows errors on its components, `{...}` values and `@` blocks, `*.lithe` is a pattern of the HTML file type: remove it in
+**Settings | Editor | File Types**, since IntelliJ IDEA then reads the file as HTML.
+
+### Settings
+
+**Settings | Languages & Frameworks | Lithe** names another JDK or another server jar, like `lithe.javaHome` and `lithe.server.jar` do in VS Code, and the
+language server item of the status bar links to it. The server runs on the runtime of the IDE otherwise, which is newer than Java 17, and reads its
+documentation from the installation of the IDE.
+
+**Tools | Run Lithe Dev Server** serves the module of the open file in the Run window, with links to the address of the server and to the files of the build
+errors. It needs a project of the Kotlin toolchain that lists the [dev server](/docs/sites/dev-server), like the repository of Lithe.
+
+### Colors
+
+The plugin colors the tokens of the server with the colors of the IDE, and with colors of its own for what those can't say: a component in a tag takes the
+color of a Compose component call (the IDE's Compose plugin, so it follows the scheme), and the uses of what the page follows get a background, as they do in
+VS Code. **Settings | Editor | Color Scheme | Lithe** changes them. A value the page follows has the default text color, since a color scheme can't add a
+background to the color of another attribute. The grammar is the one of the VS Code extension.
+
+### Without the plugin
+
+An IDE with the language server API takes the server from **Settings | Languages & Frameworks | Language Servers** (see
+[Language servers](https://www.jetbrains.com/help/idea/language-servers.html)): the `java` executable of a JDK 17 or newer, the arguments
+`-jar "<path to a copy of the executable jar>" --stdio` and the pattern `*.lithe`. The jar is the one `bun run server` writes for VS Code,
+`editors/vscode/server/lithe-lsp.jar`, and the grammar colors come from adding the `editors/vscode` folder in **Settings | Editor | TextMate Bundles**.
+
+### Build from source
+
+The plugin in `editors/intellij` builds with Gradle, since the Kotlin toolchain can't build an IntelliJ plugin, with a JDK 17 or newer in `JAVA_HOME`:
 
 ```shell
 cd editors/intellij
@@ -85,25 +127,6 @@ cd editors/intellij
 ```
 
 Then pick `build/distributions/lithe-intellij-0.1.0.zip` in **Settings | Plugins | Install Plugin from Disk...**.
-
-The server runs on the runtime of the IDE, which is newer than Java 17, so no JDK has to be found, and it reads its documentation from the installation of the
-IDE. **Settings | Languages & Frameworks | Lithe** names another JDK or another server jar, like `lithe.javaHome` and `lithe.server.jar` do in VS Code, and
-the language server item of the status bar links to it.
-
-**New | Lithe Component** creates a component file, the live templates write the declarations and the blocks of a component, and **Tools | Run
-Lithe Dev Server** serves the module of the open file in the Run window, with links to the address of the server and to the files of the build errors. The
-last one needs a project of the Kotlin toolchain that lists the [dev server](/docs/sites/dev-server), like the repository of Lithe. The grammar is the one of the VS Code extension. `*.lithe` must not be a pattern of the HTML file type (**Settings | Editor | File Types**), because
-IntelliJ IDEA then reads a component as HTML and reports its components, `{...}` values and `@` blocks as errors.
-
-Without the plugin, an IDE with the language server API takes the server from **Settings | Languages & Frameworks | Language Servers** (see
-[Language servers](https://www.jetbrains.com/help/idea/language-servers.html)): the `java` executable of a JDK 17 or newer, the arguments
-`-jar "<path to a copy of the executable jar>" --stdio` and the pattern `*.lithe`. The jar is the one `bun run server` writes for VS Code,
-`editors/vscode/server/lithe-lsp.jar`, and the grammar colors come from adding the `editors/vscode` folder in **Settings | Editor | TextMate Bundles**.
-
-The plugin colors the tokens of the server with the colors of the IDE, and with colors of its own for what those can't say: a component in a tag takes the
-color of a Compose component call (the IDE's Compose plugin, so it follows the scheme), and the uses of what the page follows get a background, as they do in VS Code. **Settings | Editor | Color Scheme | Lithe** changes them. A
-value the page follows has the default text color, since a color scheme can't add a background to the color of another attribute. The code of a hover is
-colored by the Kotlin lexer of the IDE and nothing more.
 
 ## Quick fixes
 
