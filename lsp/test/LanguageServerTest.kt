@@ -479,6 +479,27 @@ class LanguageServerTest {
 		assertEquals(listOf("library String.isBlank", "library Document.title", "library println"), listOf("isBlank", "title", "println").map { at(it, kotlin = false) })
 	}
 
+	/** A component calls the components it imports and the ones of its package: in a module of the toolchain, the Kotlin the IDE analyzes declares them. */
+	@Test
+	fun theKotlinOfAFileOfTheToolchainDeclaresTheComponentsItCalls() {
+		write("app/module.yaml", "product: js/app\n")
+		write("app/src/ui/Card.lithe", "<script kotlin>\n\timport model.Todo\n\n\tprop val title: String\n\tprop val todo: Todo? = null\n</script>\n\n<h2>{title}</h2>\n")
+		val text = "<script kotlin>\n\timport ui.Card\n\n\tvar count by state(0)\n</script>\n\n<Card title=\"Tasks\" />\n<p>{count}</p>\n"
+		val app = write("app/src/App.lithe", text)
+		val map = session(open(app), request(1, "lithe/kotlinMap") { putJsonObject("textDocument") { put("uri", app.toUri().toString()) } }).result(1).jsonObject
+		val code = map.getValue("code").jsonPrimitive.content
+		assertTrue("context(_: Ui)\nfun Card(" in code, code)
+		assertTrue("import model.Todo" in code, code)
+		/** The import of the component would be unresolved: the call reaches the declaration of the file. */
+		assertTrue("import ui.Card" !in code, code)
+		/** Every place still holds the text it comes from, after the imports moved it down. */
+		val lines = code.lines()
+		for (copy in map.getValue("copies").jsonArray.map { it.jsonObject }) {
+			val (line, column, length, offset) = listOf("line", "column", "length", "offset").map { copy.int(it) }
+			assertEquals(text.substring(offset, offset + length), lines[line].substring(column, column + length))
+		}
+	}
+
 	/** The hover of a style class shows its whole rule, which a `${...}` of Kotlin inside doesn't end. */
 	@Test
 	fun theHoverOfAStyleClassShowsItsWholeRule() {

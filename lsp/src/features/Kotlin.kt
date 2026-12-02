@@ -51,7 +51,54 @@ internal fun kotlinMap(file: Analyzed): KotlinMap? {
 	val options = file.options
 	val mapped = CompileOptions(options.constants, options.module, options.states, options.comments, sourceMaps = true, options.components)
 	val component = compile(file.source, mapped).component ?: return null
-	return KotlinMap(component.js, (component.jsMap ?: return null).segments().map { KotlinCopy(it.line, it.column, it.length, it.offset) })
+	val copies = (component.jsMap ?: return null).segments().map { KotlinCopy(it.line, it.column, it.length, it.offset) }
+	if (file.module?.gradle != false) return KotlinMap(component.js, copies)
+	return withCalledComponents(file, component.js, copies)
+}
+
+/**
+ * [code] with the components [file] calls declared in it, for a module of the Kotlin toolchain, whose generated Kotlin is in no source folder the IDE reads:
+ * without them, every component used is an unresolved reference, and so is everything in its children. Each is the header of its function with an empty
+ * body, at the end, in the package of the file, with the imports its types need after the ones of the file: the places of the map below them move down. The
+ * import of a component of another package is a blank line, whose places leave the map: it would name what the IDE can't see, and the call reaches the
+ * declaration of the file without it. A Gradle module needs none of this, its build writes the Kotlin to a source folder.
+ */
+private fun withCalledComponents(file: Analyzed, code: String, copies: List<KotlinCopy>): KotlinMap {
+	val written = code.lines()
+	val own = written.filterTo(HashSet()) { it.startsWith("import ") }
+	val imported = own.mapTo(HashSet()) { it.removePrefix("import ").trim() }
+	val called = file.project.components.filter { other ->
+		other.file.key != file.file.key && (other.qualifiedName in imported || other.source.packageName == file.source.packageName)
+	}
+	val componentImports = called.mapTo(HashSet()) { "import ${it.qualifiedName}" }
+	val blank = written.indices.filterTo(HashSet()) { written[it].trim() in componentImports }
+	val lines = written.mapIndexed { index, line -> if (index in blank) "" else line }
+	val kept = copies.filter { it.line !in blank }
+	val options = file.options
+	val compiled = called.mapNotNull { compile(it.source, CompileOptions(options.constants, options.module, options.states, options.comments, components = options.components)).component?.js?.let { js -> it.name to js } }
+	val imports = compiled.flatMap { (_, js) -> js.lines().filter { it.startsWith("import ") && it !in own } }.distinct()
+	val stubs = compiled.mapNotNull { (name, js) -> header(js, name)?.let { "$it {}" } }
+	if (stubs.isEmpty()) return KotlinMap(code, copies)
+	val after = written.indexOfLast { it.startsWith("import ") }.let { if (it >= 0) it + 1 else written.indexOfFirst { line -> line.startsWith("package ") } + 1 }
+	val shifted = kept.map { if (it.line >= after) KotlinCopy(it.line + imports.size, it.column, it.length, it.offset) else it }
+	val text = (lines.subList(0, after) + imports + lines.subList(after, lines.size)).joinToString("\n") + stubs.joinToString("\n\n", prefix = "\n\n", postfix = "\n")
+	return KotlinMap(text, shifted)
+}
+
+/** The header of the function [name] of the Kotlin [js] of a component, its context included, up to the parenthesis that closes its parameters. */
+private fun header(js: String, name: String): String? {
+	val function = js.indexOf("\nfun $name(").takeIf { it >= 0 } ?: return null
+	val start = js.lastIndexOf("\ncontext(", function).takeIf { it >= 0 && js.substring(it + 1, function).lines().size == 1 }?.plus(1) ?: (function + 1)
+	var depth = 0
+	val open = js.indexOf('(', function + "\nfun $name".length)
+	val close = (open..<js.length).firstOrNull { index ->
+		when (js[index]) {
+			'(' -> depth++
+			')' -> depth--
+		}
+		depth == 0
+	} ?: return null
+	return js.substring(start, close + 1)
 }
 
 /** The Kotlin of a file as written to [target], with where each of its places comes from. */
