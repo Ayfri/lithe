@@ -135,6 +135,8 @@ class KotlinJsBuild(
 		arguments.compilerArguments[JsCompilerLinkingArguments.X_GENERATE_POLYFILLS] = false
 		if (release) {
 			arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.X_IR_DCE] = true
+			/** Experimental in 2.5.0. It drops the stores to fields nothing reads and the unused globals they keep: `todo` is 269 bytes smaller with Brotli. */
+			arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.X_ENABLE_ADVANCED_OPTIMIZATIONS] = true
 			arguments.compilerArguments[JsCompilerLinkingArguments.X_IR_MINIMIZED_MEMBER_NAMES] = true
 			arguments.compilerArguments[JsCompilerLinkingArguments.X_IR_GENERATE_INLINE_ANONYMOUS_FUNCTIONS] = true
 		} else {
