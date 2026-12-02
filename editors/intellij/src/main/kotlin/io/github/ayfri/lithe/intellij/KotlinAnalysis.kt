@@ -18,8 +18,16 @@ internal class KotlinCopy(val line: Int, val column: Int, val length: Int, val o
 /** The answer of `lithe/kotlinMap`: the Kotlin a `.lithe` file compiles to and where each of its places comes from. */
 internal class KotlinMap(val code: String, val copies: List<KotlinCopy>)
 
-/** [text] is the file as the editor has it, or with a placeholder where a name is being typed, so the answer never depends on what the server was told last. */
-internal class KotlinMapParams(val textDocument: TextDocumentIdentifier, val text: String)
+/**
+ * [text] is the file as the editor has it, or with a placeholder where a name is being typed, so the answer never depends on what the server was told last.
+ * [components] is false: [ComponentDeclarations] declares the components of the module, which the server would declare in the file a second time.
+ */
+internal class KotlinMapParams(val textDocument: TextDocumentIdentifier, val text: String, val components: Boolean = false)
+
+internal class DocumentParams(val textDocument: TextDocumentIdentifier)
+
+/** The header of the component [name] of the file at [uri], as a Kotlin file of the package [packageName], see `lithe/componentStubs`. */
+internal class ComponentStub(val uri: String, val packageName: String, val name: String, val code: String)
 
 /** [kotlin]: the editor resolves the Kotlin itself, so the server leaves out its guesses about the libraries. */
 internal class LitheHoverParams(val textDocument: TextDocumentIdentifier, val position: Position, val kotlin: Boolean = true)
@@ -29,6 +37,10 @@ internal interface LitheServer : LanguageServer {
 	/** The Kotlin of a `.lithe` file in any module and its source map, null for a file that doesn't compile. */
 	@JsonRequest("lithe/kotlinMap")
 	fun kotlinMap(params: KotlinMapParams): CompletableFuture<KotlinMap?>
+
+	/** The headers of the components of the project of a file, empty for a Gradle module, see [ComponentStubs]. */
+	@JsonRequest("lithe/componentStubs")
+	fun componentStubs(params: DocumentParams): CompletableFuture<List<ComponentStub>>
 
 	/** The hover of `textDocument/hover` for an editor that resolves the Kotlin itself. */
 	@JsonRequest("lithe/hover")

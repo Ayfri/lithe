@@ -4,6 +4,7 @@ import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.ExternalAnnotator
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.components.service
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
@@ -29,9 +30,11 @@ internal class KotlinErrors : ExternalAnnotator<PsiFile, List<KotlinError>>() {
 	/**
 	 * Off the event thread, which the request to the server needs. Where an import of the runtime of Lithe, which every component has, doesn't resolve, the IDE
 	 * doesn't know the dependencies of the module yet (before an import or a sync, or outside a module), so every name would be an error: none is shown.
+	 * Nor before the server first tells the components of the module, which would all be unresolved.
 	 */
 	override fun doAnnotate(file: PsiFile): List<KotlinError> {
 		val snapshot = kotlinSnapshot(file) ?: return emptyList()
+		if (!file.project.service<ComponentStubs>().ready) return emptyList()
 		return runReadActionBlocking {
 			analyze(snapshot.file) {
 				val errors = snapshot.file.diagnostics().filter { it.severity == KaSeverity.ERROR }.toList()

@@ -1,6 +1,7 @@
 package io.github.ayfri.lithe.intellij
 
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
@@ -50,7 +51,11 @@ internal fun kotlinSnapshot(lithe: PsiFile, text: String? = null): KotlinSnapsho
 		file.contextModule = platformModule(lithe, TargetPlatform::isJs)
 		KotlinSnapshot(stamp, mapping, file)
 	}
-	if (text == null) document.putUserData(SNAPSHOT, snapshot)
+	if (text == null) {
+		document.putUserData(SNAPSHOT, snapshot)
+		/** A change of the file can change its header, which the other components see. */
+		lithe.project.service<ComponentStubs>().changed(virtual)
+	}
 	return snapshot
 }
 

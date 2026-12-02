@@ -49,8 +49,16 @@ kotlin {
 		apiVersion = KotlinVersion.KOTLIN_2_4
 		/** Without it, every class that implements a platform interface gets forwarding stubs, which the Plugin Verifier reads as uses of deprecated or experimental API. */
 		jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
-		/** The Analysis API of the Kotlin plugin marks what a plugin may use, with no promise that it stays: the Plugin Verifier tells when it moves. */
-		optIn.addAll("org.jetbrains.kotlin.analysis.api.KaExperimentalApi", "org.jetbrains.kotlin.analysis.api.KaIdeApi", "org.jetbrains.kotlin.analysis.api.KaPlatformInterface")
+		/**
+		 * The Analysis API of the Kotlin plugin marks what a plugin may use, with no promise that it stays: the Plugin Verifier tells when it moves.
+		 * `KaSpiExtensionPoint` is the resolve extension that declares the components of a module of the Kotlin toolchain.
+		 */
+		optIn.addAll(
+			"org.jetbrains.kotlin.analysis.api.KaExperimentalApi",
+			"org.jetbrains.kotlin.analysis.api.KaIdeApi",
+			"org.jetbrains.kotlin.analysis.api.KaPlatformInterface",
+			"org.jetbrains.kotlin.analysis.api.KaSpiExtensionPoint",
+		)
 	}
 }
 

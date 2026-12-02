@@ -2,6 +2,7 @@
 	<!-- What needs the Kotlin plugin, loaded only where the IDE has it. -->
 	<extensions defaultExtensionNs="org.jetbrains.kotlin">
 		<supportsKotlinPluginMode supportsK2="true"/>
+		<kaResolveExtensionProvider implementation="io.github.ayfri.lithe.intellij.ComponentDeclarations"/>
 	</extensions>
 
 	<!-- The editor of a `.lithe` file is a TextMate one, so the language of these is `textmate` and each checks the extension. -->
