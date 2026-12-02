@@ -806,6 +806,34 @@ class LanguageServerTest {
 	}
 
 	@Test
+	fun theKotlinMapGivesTheKotlinAndWhereItsPlacesComeFromInAnyModule() {
+		val text = "<script kotlin>\n\tvar count by state(0)\n\tval parity by derived { count % 2 }\n</script>\n\n<p>{parity}</p>\n"
+		val counter = write("app/src/Counter.lithe", text)
+		val edited = text.replace("{parity}", "{parity.toString()}")
+		val sent = session(
+			open(counter),
+			request(1, "lithe/kotlinMap") { putJsonObject("textDocument") { put("uri", counter.toUri().toString()) } },
+			request(2, "lithe/kotlinMap") {
+				putJsonObject("textDocument") { put("uri", counter.toUri().toString()) }
+				put("text", edited)
+			},
+		)
+		/** Each copy is the same text in the source and in the Kotlin: the offsets of the one and the line and column of the other. */
+		fun copies(id: Int, source: String): List<String> {
+			val map = sent.result(id).jsonObject
+			val lines = map.getValue("code").jsonPrimitive.content.lines()
+			return map.getValue("copies").jsonArray.map { it.jsonObject }.map { copy ->
+				val written = source.substring(copy.int("offset"), copy.int("offset") + copy.int("length")).lines().first()
+				assertEquals(written, lines[copy.int("line")].drop(copy.int("column")).take(written.length))
+				written
+			}
+		}
+		/** A file of a module of the Kotlin toolchain is mapped too, which hover, errors and completion need there. */
+		assertTrue("count % 2" in copies(1, text).joinToString("\n"))
+		assertTrue("parity.toString()" in copies(2, edited).joinToString("\n"))
+	}
+
+	@Test
 	fun theExamplesHaveNoError() {
 		val modules = Files.walk(Path.of("..", "examples"), 3).use { files -> files.filter { it.name == "module.yaml" }.map { it.parent.toAbsolutePath().normalize() }.toList() }
 		assertTrue(modules.size > 15)

@@ -1,13 +1,16 @@
 package io.github.ayfri.lithe.lsp.features
 
 import io.github.ayfri.lithe.compiler.CompileOptions
+import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.SourceMap
 import io.github.ayfri.lithe.compiler.compile
+import io.github.ayfri.lithe.compiler.editor.EditorFile
 import io.github.ayfri.lithe.lsp.Analyzed
 import io.github.ayfri.lithe.lsp.Position
 import io.github.ayfri.lithe.lsp.PositionParams
 import io.github.ayfri.lithe.lsp.Router
 import io.github.ayfri.lithe.lsp.Session
+import io.github.ayfri.lithe.lsp.TextDocumentIdentifier
 import kotlinx.serialization.Serializable
 import java.nio.file.Files
 import java.nio.file.Path
@@ -25,6 +28,30 @@ fun Router.kotlin(session: Session) {
 	request<PositionParams, KotlinPosition?>("lithe/kotlinPosition") { params ->
 		session.at(params) { file, offset -> kotlinPosition(file, offset) }
 	}
+	request<KotlinMapParams, KotlinMap?>("lithe/kotlinMap") { params ->
+		val file = session.analyze(params.textDocument.uri)
+		kotlinMap(params.text?.let { Analyzed(EditorFile(file.file.key, LitheSource(file.source.id, it)), file.options, file.project, file.module) } ?: file)
+	}
+}
+
+@Serializable data class KotlinMapParams(val textDocument: TextDocumentIdentifier, val text: String? = null)
+
+/** The 0-based [line] and [column] of the generated Kotlin where [length] characters of the `.lithe` file from [offset] on are copied. */
+@Serializable data class KotlinCopy(val line: Int, val column: Int, val length: Int, val offset: Int)
+
+/** The Kotlin a component compiles to for the browser and where each of its places comes from, in any module, since an editor that analyzes it keeps it in memory. */
+@Serializable data class KotlinMap(val code: String, val copies: List<KotlinCopy>)
+
+/**
+ * `lithe/kotlinMap`: the Kotlin of a `.lithe` file and the copies of the source in it, so an editor with a Kotlin analysis maps positions both ways without
+ * asking again. With `text`, the file as the editor would have it, which completion uses to put a placeholder name where a member is being typed. Null for a
+ * file that doesn't compile.
+ */
+internal fun kotlinMap(file: Analyzed): KotlinMap? {
+	val options = file.options
+	val mapped = CompileOptions(options.constants, options.module, options.states, options.comments, sourceMaps = true, options.components)
+	val component = compile(file.source, mapped).component ?: return null
+	return KotlinMap(component.js, (component.jsMap ?: return null).segments().map { KotlinCopy(it.line, it.column, it.length, it.offset) })
 }
 
 /** The Kotlin of a file as written to [target], with where each of its places comes from. */

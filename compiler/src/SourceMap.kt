@@ -23,6 +23,12 @@ class SourceMap internal constructor(private val source: LitheSource, private va
 	/** The [length] characters from [column] on are the source ones from [offset] on. */
 	internal class Copy(val column: Int, val offset: Int, var length: Int = 0)
 
+	/** The [length] characters from the 0-based [column] of the 0-based [line] of the generated file are the source ones from [offset] on. */
+	class Segment(val line: Int, val column: Int, val length: Int, val offset: Int)
+
+	/** Every copy of the source in the generated file, which an editor maps its positions with without asking again. */
+	fun segments(): List<Segment> = lines.flatMapIndexed { index, line -> line.copies.map { Segment(index, it.column, it.length, it.offset) } }
+
 	/** The place of the source behind the 1-based [line] and [column] of the generated file. */
 	fun position(line: Int, column: Int): Position {
 		val generated = lines.getOrNull(line - 1) ?: return source.position(0)
