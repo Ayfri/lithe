@@ -1,6 +1,15 @@
 name: Publish editors
 
+# A push to main that raises `version` of `editors/vscode/package.json` or `pluginVersion` of `editors/intellij/gradle.properties` publishes that editor:
+# the `versions` job compares each version with the ones of its marketplace, which refuses a version it has. A run by hand publishes to the chosen target.
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'editors/vscode/package.json'
+      - 'editors/intellij/gradle.properties'
+
   workflow_dispatch:
     inputs:
       target:
@@ -20,9 +29,52 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  JETBRAINS_PLUGIN_ID: 36669
+
 jobs:
+  versions:
+    if: github.event_name == 'push'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    outputs:
+      vscode: ${{ steps.vscode.outputs.new }}
+      jetbrains: ${{ steps.jetbrains.outputs.new }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Is the version of the VS Code extension new
+        id: vscode
+        run: |
+          version=$(jq -r .version editors/vscode/package.json)
+          published=$(bunx @vscode/vsce show Ayfri.lithe --json | jq -r '.versions[].version')
+          if grep -qxF "$version" <<< "$published"; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+          echo "VS Code $version, published: $(echo $published | tr '\n' ' ')"
+
+      # The token sees the versions JetBrains still reviews, which the public API leaves out.
+      - name: Is the version of the IntelliJ plugin new
+        id: jetbrains
+        env:
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: |
+          version=$(grep '^pluginVersion=' editors/intellij/gradle.properties | cut -d= -f2)
+          published=$(curl -sf -H "Authorization: Bearer $PUBLISH_TOKEN" "https://plugins.jetbrains.com/api/plugins/$JETBRAINS_PLUGIN_ID/updates?size=100" | jq -r '.[].version')
+          if grep -qxF "$version" <<< "$published"; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+          echo "IntelliJ $version, published: $(echo $published | tr '\n' ' ')"
+
   vscode:
-    if: inputs.target != 'jetbrains-marketplace'
+    needs: versions
+    if: >-
+      always() && (
+        (github.event_name == 'push' && needs.versions.outputs.vscode == 'true') ||
+        (github.event_name == 'workflow_dispatch' && inputs.target != 'jetbrains-marketplace')
+      )
 
     runs-on: ubuntu-latest
 
@@ -32,6 +84,9 @@ jobs:
       run:
         shell: bash
         working-directory: editors/vscode
+
+    env:
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
 
     steps:
       - uses: actions/checkout@v7
@@ -59,22 +114,25 @@ jobs:
       - name: Package
         run: bun run package
 
-      # The Marketplace refuses a version that is already published, so `version` of `package.json` goes up before a release.
       - name: Publish to the Visual Studio Marketplace
-        if: inputs.target == 'all' || inputs.target == 'visual-studio-marketplace'
+        if: github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'visual-studio-marketplace'
         run: bunx @vscode/vsce publish --packagePath lithe.vsix
         env:
           VSCE_PAT: ${{ secrets.VS_MARKETPLACE_TOKEN }}
 
-      # The namespace of the publisher has to exist on Open VSX first, named as `publisher` of `package.json`: `bunx ovsx create-namespace Ayfri -p <token>`.
+      # Only once the `OVSX_PAT` secret exists. The namespace has to exist on Open VSX first, named as `publisher` of `package.json`:
+      # `bunx ovsx create-namespace Ayfri -p <token>`.
       - name: Publish to Open VSX
-        if: inputs.target == 'all' || inputs.target == 'open-vsx'
+        if: env.OVSX_PAT != '' && (github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'open-vsx')
         run: bunx ovsx publish lithe.vsix
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
 
   jetbrains:
-    if: inputs.target == 'all' || inputs.target == 'jetbrains-marketplace'
+    needs: versions
+    if: >-
+      always() && (
+        (github.event_name == 'push' && needs.versions.outputs.jetbrains == 'true') ||
+        (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'jetbrains-marketplace'))
+      )
 
     runs-on: ubuntu-latest
 
@@ -106,9 +164,8 @@ jobs:
       - name: Verify the plugin against the recommended IDEs
         run: ./gradlew verifyPlugin
 
-      # The Marketplace refuses a version that is already published, so `pluginVersion` of `gradle.properties` goes up before a release. `publishPlugin` only
-      # uploads a new version: the first one goes through the "Add new plugin" form of the Marketplace (`build/distributions/lithe-intellij-<version>.zip`),
-      # which JetBrains then reviews by hand.
+      # `publishPlugin` only uploads a new version of a plugin the Marketplace has: the first one went through its "Add new plugin" form, and JetBrains
+      # reviews each version by hand. The signing pair is the one of the Kore Assistant plugin, whose certificate the Marketplace takes though expired.
       - name: Publish to the JetBrains Marketplace
         run: ./gradlew publishPlugin
         env:
