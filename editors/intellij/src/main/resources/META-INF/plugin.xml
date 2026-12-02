@@ -26,6 +26,7 @@
 		<defaultLiveTemplates file="liveTemplates/Lithe"/>
 		<colorSettingsPage implementation="io.github.ayfri.lithe.intellij.LitheColorSettingsPage"/>
 		<textmate.bundleProvider implementation="io.github.ayfri.lithe.intellij.LitheTextMateBundleProvider"/>
+		<indexPatternBuilder order="last" implementation="io.github.ayfri.lithe.intellij.LitheTodoPatterns"/>
 	</extensions>
 
 	<actions>
