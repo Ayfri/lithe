@@ -363,4 +363,30 @@ class EditorIndexTest {
 		)
 		assertEquals(listOf("1 carte-légende -> 4"), found.uses())
 	}
+
+	@Test
+	fun everyNameOfAMarkupExpressionIsAToken() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				val box = Box()
+				val label by state("")
+			</script>
+
+			<p title="{box.propriété}" @click={box.run(label)}>{box.name} {box?.propriété.length}</p>
+			@if (box.ready && box.propriété.isNotEmpty()) {
+				{label.trim()}
+			}
+			@for (item in box.items, key = item.id) {
+				<li>{item.titre}</li>
+			}
+			""",
+		)
+		val members = found.tokens.filter { it.type == TokenType.Property || it.type == TokenType.Method }
+			.map { found.file.content.substring(it.span.start, it.span.end) }
+		assertEquals(
+			listOf("propriété", "run", "name", "propriété", "length", "ready", "propriété", "isNotEmpty", "trim", "items", "id", "titre"),
+			members,
+		)
+	}
 }
