@@ -10,6 +10,7 @@ import io.github.ayfri.lithe.compiler.editor.FileIndex
 import io.github.ayfri.lithe.compiler.editor.KotlinFile
 import io.github.ayfri.lithe.compiler.editor.Project
 import io.github.ayfri.lithe.compiler.editor.SymbolId
+import io.github.ayfri.lithe.lsp.features.generatedKotlin
 import io.github.ayfri.lithe.compiler.editor.index
 import io.github.ayfri.lithe.compiler.editor.scriptDeclarations
 import io.github.ayfri.lithe.workspace.KotlinModule
@@ -44,6 +45,8 @@ class Analyzed(val file: EditorFile, val options: CompileOptions, val project: P
 	val compiled by lazy { compile(source, options) }
 	/** Every lens of the file looks its declaration up here. */
 	val declarations by lazy { scriptDeclarations(index) }
+	/** The Kotlin the file compiles to in a Gradle project, which an editor asks about on every hover. */
+	val kotlin by lazy { generatedKotlin(this) }
 }
 
 /**
