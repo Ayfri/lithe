@@ -5,6 +5,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.openapi.project.Project
+import org.eclipse.lsp4j.Hover
+import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.jsonrpc.services.JsonRequest
 import org.eclipse.lsp4j.services.LanguageServer
@@ -19,11 +21,18 @@ internal class KotlinMap(val code: String, val copies: List<KotlinCopy>)
 /** [text] is the file as the editor has it, or with a placeholder where a name is being typed, so the answer never depends on what the server was told last. */
 internal class KotlinMapParams(val textDocument: TextDocumentIdentifier, val text: String)
 
-/** The server of Lithe, which answers a request the language server protocol has no name for. */
+/** [kotlin]: the editor resolves the Kotlin itself, so the server leaves out its guesses about the libraries. */
+internal class LitheHoverParams(val textDocument: TextDocumentIdentifier, val position: Position, val kotlin: Boolean = true)
+
+/** The server of Lithe, which answers requests the language server protocol has no name for. */
 internal interface LitheServer : LanguageServer {
 	/** The Kotlin of a `.lithe` file in any module and its source map, null for a file that doesn't compile. */
 	@JsonRequest("lithe/kotlinMap")
 	fun kotlinMap(params: KotlinMapParams): CompletableFuture<KotlinMap?>
+
+	/** The hover of `textDocument/hover` for an editor that resolves the Kotlin itself. */
+	@JsonRequest("lithe/hover")
+	fun litheHover(params: LitheHoverParams): CompletableFuture<Hover?>
 }
 
 /** Where a position of the `.lithe` file is in its generated Kotlin and back, as offsets of the two texts. */

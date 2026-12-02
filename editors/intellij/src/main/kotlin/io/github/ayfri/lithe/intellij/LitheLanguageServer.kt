@@ -46,8 +46,16 @@ internal class LitheLspClientDescriptor(project: Project) : ProjectWideLspClient
 		return GeneralCommandLine(settings.java().toString(), "-jar", settings.serverJar().toString(), "--stdio")
 	}
 
-	/** `componentTokens`: the server gives a component in a tag its own token type, [LitheColors.COMPONENT], instead of the one of a function. */
-	override fun createInitializationOptions() = mapOf("ideHome" to PathManager.getHomePath(), "componentTokens" to true)
+	/**
+	 * `componentTokens`: the server gives a component in a tag its own token type, [LitheColors.COMPONENT], instead of the one of a function.
+	 * `markupLanguage`: the server writes its markup code blocks as `lithe`, which the hover of the plugin colors with the grammar of `.lithe` files (see
+	 * [highlightedLithe]). Without the Kotlin plugin, the hover of the protocol shows them, which only knows `html`.
+	 */
+	override fun createInitializationOptions() = buildMap {
+		put("ideHome", PathManager.getHomePath())
+		put("componentTokens", true)
+		if (hasKotlinPlugin()) put("markupLanguage", "lithe")
+	}
 
 	/** The interface that names `lithe/kotlinMap`, see [kotlinSnapshot]. */
 	override val lsp4jServerClass get() = LitheServer::class.java

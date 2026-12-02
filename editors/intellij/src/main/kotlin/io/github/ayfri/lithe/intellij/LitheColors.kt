@@ -1,8 +1,12 @@
 package io.github.ayfri.lithe.intellij
 
+import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
+import com.intellij.openapi.extensions.PluginId
 import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.api.customization.LspHoverDisabled
+import com.intellij.platform.lsp.api.customization.LspHoverSupport
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
 
 /**
@@ -45,4 +49,10 @@ internal class LitheSemanticTokens : LspSemanticTokensSupport() {
 
 internal class LitheCustomization : LspCustomization() {
 	override val semanticTokensCustomizer = LitheSemanticTokens()
+
+	/** Where the Kotlin plugin is, [KotlinDocumentationProvider] shows the hover of the server on the same page as the Kotlin, so this one would be a second. */
+	override val hoverCustomizer = if (hasKotlinPlugin()) LspHoverDisabled else LspHoverSupport()
 }
+
+/** Whether the Kotlin plugin is there, which `lithe-kotlin.xml` needs: the Kotlin analysis and the hover of the plugin. */
+internal fun hasKotlinPlugin() = PluginManagerCore.isLoaded(PluginId.getId("org.jetbrains.kotlin"))

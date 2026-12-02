@@ -7,5 +7,6 @@
 	<extensions defaultExtensionNs="com.intellij">
 		<gotoDeclarationHandler implementation="io.github.ayfri.lithe.intellij.KotlinGotoDeclarationHandler"/>
 		<platform.backend.documentation.targetProvider implementation="io.github.ayfri.lithe.intellij.KotlinDocumentationProvider"/>
+		<platform.backend.documentation.linkHandler implementation="io.github.ayfri.lithe.intellij.KotlinTypeLinks"/>
 	</extensions>
 </idea-plugin>

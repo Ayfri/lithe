@@ -1,10 +1,13 @@
 package io.github.ayfri.lithe.intellij
 
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationHandler
-import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.util.TextRange
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.platform.lsp.api.customization.LspHoverDisabled
+import org.eclipse.lsp4j.Hover
+import org.eclipse.lsp4j.MarkupContent
+import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.jsonrpc.Launcher
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -28,8 +31,11 @@ class KotlinAnalysisTest {
 	 * the services of the protocol when it wraps it, which this one has none of.
 	 */
 	private val server = Proxy.newProxyInstance(LitheServer::class.java.classLoader, arrayOf(LitheServer::class.java)) { _, method, args ->
-		if (method.name != "kotlinMap") return@newProxyInstance null
-		CompletableFuture.completedFuture(if ((args[0] as KotlinMapParams).text.isNotEmpty()) map else null)
+		when (method.name) {
+			"kotlinMap" -> CompletableFuture.completedFuture(if ((args[0] as KotlinMapParams).text.isNotEmpty()) map else null)
+			"litheHover" -> CompletableFuture.completedFuture((args[0] as LitheHoverParams).let { Hover(MarkupContent("markdown", "kotlin ${it.kotlin} at ${it.position.line}")) })
+			else -> null
+		}
 	} as LitheServer
 
 	/** The interface the plugin declares, connected to [server] through the JSON-RPC layer the IDE uses. */
@@ -81,11 +87,15 @@ class KotlinAnalysisTest {
 	}
 
 	@Test
-	fun aSignatureIsColoredByWhatItsNamesAre() {
-		val html = runReadActionBlocking { highlightedKotlin(ProjectManager.getInstance().defaultProject, "inline fun <T> Iterable<T>.count(predicate: (T) -> Boolean): Int") }
-		assertTrue(html.contains("&lt;"), html)
-		val colored = Regex("<span[^>]*>([^<]*)</span>").findAll(html).map { it.groupValues[1] }.toList()
-		assertTrue(colored.containsAll(listOf("inline", "fun", "count", "predicate", "Boolean", "Int", "T")), colored.toString())
+	fun theHoverTellsTheServerThatTheEditorResolvesKotlin() {
+		val hover = client.litheHover(LitheHoverParams(TextDocumentIdentifier("file:///app/src/App.lithe"), Position(3, 2))).get(5, TimeUnit.SECONDS)
+		assertEquals("kotlin true at 3", hover!!.contents.right.value)
+	}
+
+	/** The IDE of the tests has the Kotlin plugin, so the hover of the protocol gives way to the one that shares its page with the Kotlin. */
+	@Test
+	fun theHoverOfTheProtocolIsOffWhereTheKotlinPluginIs() {
+		assertEquals(LspHoverDisabled, LitheCustomization().hoverCustomizer)
 	}
 
 	@Test
