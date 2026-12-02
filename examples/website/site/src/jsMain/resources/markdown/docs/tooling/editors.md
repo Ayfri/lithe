@@ -157,12 +157,22 @@ A file of a module of the Kotlin toolchain gets none of it, since the Kotlin a t
 
 IntelliJ IDEA analyzes the same Kotlin itself, in any module with a Kotlin plugin, a Gradle project as well as a module of the Kotlin toolchain. The plugin asks
 the server (`lithe/kotlinMap`) for the Kotlin of the file as the editor has it, with where each of its places comes from, and gives it to the Kotlin plugin as a
-file in memory with the module of the `.lithe` file as its context. The Kotlin plugin resolves it with the dependencies of that module, so nothing waits for a
-build, a sync or a file watcher, and the text it analyzes is the one of the editor. The plugin goes to the declaration the IDE resolves there (a standard library or
-dependency function, or a declaration of the project), next to what Lithe finds. A symbol the component declares itself keeps the definition of Lithe. The hover
-shows the highlighted signature and the doc comment of that Kotlin, or the type of what has no declaration, such as the `it` of a lambda. The plugin reads the
-signature and the comment from the declaration itself: the documentation the IDE builds for its own Kotlin files goes through internal API that a plugin of the
-Marketplace can't use. The inferred types, the errors and the completion of the Kotlin are not shown yet.
+file in memory, in the JS part of the module of the `.lithe` file, since that Kotlin is the one of the browser. The Kotlin plugin resolves it with the
+dependencies of that module, so nothing waits for a build or a file watcher, and the text it analyzes is the one of the editor. On that Kotlin, the plugin
+shows:
+
+- Go to declaration of what the IDE resolves (a standard library or dependency function, or a declaration of the project), next to what Lithe finds. A symbol
+  the component declares itself keeps the definition of Lithe.
+- One hover page: the colored signature and the doc comment of the declaration Kotlin resolves, with its sections (`@param`, `@return`, `@sample`), then what
+  Lithe tells (MDN for a browser API, the uses). For what the component declares, the text of Lithe with the type Kotlin infers. The page of the Kotlin plugin
+  itself isn't reachable: its target is internal to the Kotlin plugin, and the documentation the IDE builds for Kotlin goes through internal API, which a plugin
+  of the Marketplace can't use.
+- The type Kotlin infers for a `derived` or `state` declaration and for a value that `@if`, `@when` or `@await` declares, as an inlay hint, where Lithe gives
+  none.
+- The errors Kotlin finds at the places of the file, without the warnings and without what the compiler writes itself. Before the IDE knows the dependencies of
+  the module (before an import or a sync), the runtime of Lithe doesn't resolve and no error shows, rather than one on every name.
+
+The completion of the Kotlin isn't shown yet. Without the Kotlin plugin (WebStorm), the hover is the one of the server.
 
 ## Rename
 
