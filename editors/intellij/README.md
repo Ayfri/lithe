@@ -22,7 +22,7 @@ The Kotlin toolchain of the repository can't build an IntelliJ plugin, so this i
 ```shell
 ./gradlew buildPlugin    # build/distributions/lithe-intellij-<version>.zip
 ./gradlew verifyPlugin   # the Plugin Verifier, -PverifierIde=<installation folder> checks an IDE that is installed
-./gradlew runIde         # an IDE with the plugin
+./gradlew runIde         # an IDE with the plugin, -PideProject=<folder> and -PideFile=<file> open a project and a file of it
 ```
 
 `buildPlugin` runs `kotlin package -m lsp -f executable-jar` and puts the server jar in `server/` of the plugin, and copies the grammar of `../vscode` into

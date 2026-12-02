@@ -101,6 +101,22 @@ tasks.test {
 	useJUnitPlatform()
 }
 
+/**
+ * `-PideProject=<folder>` opens that project in the sandbox IDE, and `-PideFile=<file>` a file of it. The project is trusted and the first start asks
+ * nothing (tips, data sharing consent), so a script can drive the window.
+ */
+tasks.runIde {
+	providers.gradleProperty("ideProject").orNull?.let { args(it) }
+	providers.gradleProperty("ideFile").orNull?.let { args(it) }
+	jvmArgs(
+		"-Didea.trust.all.projects=true",
+		"-Dide.show.tips.on.startup.default.value=false",
+		"-Djb.consents.confirmation.enabled=false",
+		"-Djb.privacy.policy.text=<!--999.999-->",
+		"-Didea.initially.ask.config=never",
+	)
+}
+
 /** The sandbox of the IDE that runs the plugin, and the one of its tests, get the same files. */
 tasks.withType<PrepareSandboxTask>().configureEach {
 	dependsOn(packageServer)
