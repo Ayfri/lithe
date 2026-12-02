@@ -1,7 +1,6 @@
 <idea-plugin>
 	<!-- What needs the Kotlin plugin, loaded only where the IDE has it. -->
 	<extensions defaultExtensionNs="org.jetbrains.kotlin">
-		<supportsKotlinPluginMode supportsK2="true"/>
 		<kaResolveExtensionProvider implementation="io.github.ayfri.lithe.intellij.ComponentDeclarations"/>
 	</extensions>
 

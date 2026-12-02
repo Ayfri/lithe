@@ -9,6 +9,11 @@
 	<!-- The Kotlin of a script is analyzed with the Kotlin plugin, which an IDE without it (WebStorm) doesn't have: hover, go to declaration, types, errors and completion of that Kotlin. -->
 	<depends optional="true" config-file="lithe-kotlin.xml">org.jetbrains.kotlin</depends>
 
+	<!-- Here and not in `lithe-kotlin.xml`: the Plugin Verifier reads the K2 support of a plugin in its main file only. -->
+	<extensions defaultExtensionNs="org.jetbrains.kotlin">
+		<supportsKotlinPluginMode supportsK2="true"/>
+	</extensions>
+
 	<extensions defaultExtensionNs="com.intellij">
 		<platform.lsp.integrationProvider implementation="io.github.ayfri.lithe.intellij.LitheLspIntegrationProvider"/>
 		<fileType name="Lithe" implementationClass="io.github.ayfri.lithe.intellij.LitheFileType" fieldName="INSTANCE" extensions="lithe"/>
