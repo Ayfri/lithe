@@ -417,10 +417,9 @@ internal fun documentation(declaration: Declaration): String {
 
 		else -> {
 			comment = commentBefore(content, declaration.full.start)
+			/** A function shows its signature, wherever it is declared: its body is no help to read in a hover. */
 			val code = if (declaration.full == declaration.name) describe(declaration)
-			else if (declaration.kind == SymbolKind.Function && !declaration.file.source.path.endsWith(".lithe")) signature(
-				declaration
-			)
+			else if (declaration.kind == SymbolKind.Function) signature(declaration)
 			else content.substring(declaration.full.start, declaration.full.end).lines().let { lines ->
 				val shown = if (lines.size > 8) lines.take(8) + "…" else lines
 				shown.joinToString("\n").replace("\n\t", "\n")
