@@ -249,7 +249,8 @@ class LanguageServerTest {
 		val labels = (imported.result(1) as JsonArray).map { it.jsonObject.label() }
 		assertTrue(labels.containsAll(listOf("label", "disabled", "@click", "class")), "$labels")
 		assertTrue("href" !in labels)
-		assertTrue("prop val label: String\\n*prop val attributes: Attributes<HTMLButtonElement>" in imported.result(2).toString())
+		val hovered = imported.result(2).toString()
+		assertTrue("prop val label: String\\n*prop val attributes: Attributes<HTMLButtonElement>" in hovered, hovered)
 		/** The component is colored, the `<p>` and `<img>` tags are left to the grammar of the editor. */
 		val project = Project(listOf(Component(LitheSource("src/ui/Button.lithe", BUTTON))))
 		val colored = tokens(index(EditorFile("app", LitheSource("src/App.lithe", APP)), project))

@@ -384,12 +384,19 @@ internal fun documentation(declaration: Declaration): String {
 	val body = when (declaration.kind) {
 		SymbolKind.Component -> {
 			val component = Component(declaration.file)
-			comment = commentBefore(content, content.indexOf("<script").takeIf { it >= 0 } ?: 0)
+			val described = commentBefore(content, content.indexOf("<script").takeIf { it >= 0 } ?: 0)
 				?: Regex("^\\s*<!--((?:(?!-->)[\\s\\S])*)-->").find(content)?.groupValues?.get(1)?.trim()
-			/** The props as they are written, whose keywords give a hover more to color than a signature. */
-			val props = component.props.joinToString("\n") { content.substring(it.span.start, it.span.end).trim() }
-			val shown = if (props.isEmpty()) "" else "```kotlin\n$props\n```\n"
-			"${shown}Component `${component.qualifiedName}`"
+			comment = null
+			/** The props as they are written, each under its own doc comment, like the parameters of a signature, whose types an editor can link. */
+			val props = component.props.joinToString("\n") { prop ->
+				val written = content.substring(prop.span.start, prop.span.end).trim()
+				commentBefore(content, prop.span.start)?.let { "/** ${it.replace("\n", " ")} */\n$written" } ?: written
+			}
+			listOfNotNull(
+				if (props.isEmpty()) null else "```kotlin\n$props\n```",
+				described,
+				"Component `${component.qualifiedName}`, see [component files]($DOCS/components/files#props)",
+			).joinToString("\n\n")
 		}
 
 		SymbolKind.StyleClass -> {
