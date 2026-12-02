@@ -1,7 +1,9 @@
 # Editors
 
 The language server for `.lithe` files speaks the [Language Server Protocol](https://microsoft.github.io/language-server-protocol/), so VS Code, IntelliJ
-IDEA and any other editor with an LSP client run the same server. It needs **Java 17 or newer**.
+IDEA and any other editor with an LSP client run the same server. It needs **Java 17 or newer**. The
+[VS Code extension](https://marketplace.visualstudio.com/items?itemName=Ayfri.lithe) and the
+[IntelliJ plugin](https://plugins.jetbrains.com/plugin/36669-lithe) bring it along: see [VS Code](#vs-code) and [IntelliJ IDEA](#intellij-idea).
 
 ![A .lithe file in VS Code: the script with the types of its state values as inlay hints, usage counts and links to the generated code above the declarations, and a background on the uses of state and derived values](/docs/editors/overview.webp)
 
@@ -34,7 +36,30 @@ Completion in a tag offers the props of the component with their types, and the 
 
 ## VS Code
 
-The extension in `editors/vscode` starts the server and declares the `.lithe` language. It builds with [Bun](https://bun.com):
+The Lithe extension starts the server and declares the `.lithe` language.
+
+### Install
+
+1. Install **Lithe** from the Extensions view, or from [its Marketplace page](https://marketplace.visualstudio.com/items?itemName=Ayfri.lithe):
+   `code --install-extension Ayfri.lithe`.
+2. Open a folder with `.lithe` files. The server starts with the first one you open, on a JDK 17 or newer it finds itself, see `lithe.javaHome` below.
+3. Install an extension with a Kotlin grammar for the colors of the Kotlin of a script, see [Colors](#colors). In a Gradle project, the
+   [Kotlin extension of JetBrains](https://github.com/Kotlin/kotlin-lsp) adds the hover and the types of Kotlin, see
+   [Kotlin in a Gradle project](#kotlin-in-a-gradle-project).
+
+### Extension settings
+
+| Setting            | Effect                                                                                  |
+|--------------------|-----------------------------------------------------------------------------------------|
+| `lithe.javaHome`   | The JDK 17 or newer that runs the server. Empty uses the first of `JAVA_HOME`, `java` of the `PATH`, the JDK of the Java extension and the JDKs installed on the machine that is 17 or newer. |
+| `lithe.server.jar` | Another server jar than the one in the extension.                                        |
+
+The command `Lithe: Restart Language Server` stops the server and starts it again, reading these settings again, so a changed `lithe.javaHome` or a new
+server jar applies without reloading the window. It also starts the server when none could start, for example once a JDK is installed.
+
+### Build the extension
+
+The extension in `editors/vscode` builds with [Bun](https://bun.com):
 
 ```shell
 cd editors/vscode
@@ -44,14 +69,6 @@ bun run build
 ```
 
 Then run `Developer: Install Extension from Location...` from the command palette and pick `editors/vscode`.
-
-| Setting            | Effect                                                                                  |
-|--------------------|-----------------------------------------------------------------------------------------|
-| `lithe.javaHome`   | The JDK 17 or newer that runs the server. Empty uses the first of `JAVA_HOME`, `java` of the `PATH`, the JDK of the Java extension and the JDKs installed on the machine that is 17 or newer. |
-| `lithe.server.jar` | Another server jar than the one in the extension.                                        |
-
-The command `Lithe: Restart Language Server` stops the server and starts it again, reading these settings again, so a changed `lithe.javaHome` or a new
-server jar applies without reloading the window. It also starts the server when none could start, for example once a JDK is installed.
 
 ### Colors
 
@@ -94,7 +111,7 @@ Lithe tells about it, the types Kotlin infers, and the Kotlin errors, see [Kotli
 If a component shows errors on its components, `{...}` values and `@` blocks, `*.lithe` is a pattern of the HTML file type: remove it in
 **Settings | Editor | File Types**, since IntelliJ IDEA then reads the file as HTML.
 
-### Settings
+### Plugin settings
 
 **Settings | Languages & Frameworks | Lithe** names another JDK or another server jar, like `lithe.javaHome` and `lithe.server.jar` do in VS Code, and the
 language server item of the status bar links to it. The server runs on the runtime of the IDE otherwise, which is newer than Java 17, and reads its
@@ -103,7 +120,7 @@ documentation from the installation of the IDE.
 **Tools | Run Lithe Dev Server** serves the module of the open file in the Run window, with links to the address of the server and to the files of the build
 errors. It needs a project of the Kotlin toolchain that lists the [dev server](/docs/sites/dev-server), like the repository of Lithe.
 
-### Colors
+### Colors in IntelliJ IDEA
 
 The plugin colors the tokens of the server with the colors of the IDE, and with colors of its own for what those can't say: a component in a tag takes the
 color of a Compose component call (the IDE's Compose plugin, so it follows the scheme), and the uses of what the page follows get a background, as they do in
@@ -117,7 +134,7 @@ An IDE with the language server API takes the server from **Settings | Languages
 `-jar "<path to a copy of the executable jar>" --stdio` and the pattern `*.lithe`. The jar is the one `bun run server` writes for VS Code,
 `editors/vscode/server/lithe-lsp.jar`, and the grammar colors come from adding the `editors/vscode` folder in **Settings | Editor | TextMate Bundles**.
 
-### Build from source
+### Build the plugin
 
 The plugin in `editors/intellij` builds with Gradle, since the Kotlin toolchain can't build an IntelliJ plugin, with a JDK 17 or newer in `JAVA_HOME`:
 

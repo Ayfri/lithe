@@ -100,4 +100,5 @@ it in the local Maven repository, which the examples read first:
 ## Editors
 
 The language server for `.lithe` files gives you errors as you type, completion, hover, rename and more, in VS Code and IntelliJ IDEA. [Editors](/docs/tooling/editors)
-shows how to set it up. In IntelliJ IDEA, the Lithe plugin of the Marketplace does it all, see [its getting started](/docs/tooling/editors#getting-started).
+shows how to set it up: install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=Ayfri.lithe) or the
+[IntelliJ plugin](https://plugins.jetbrains.com/plugin/36669-lithe), which bring the server along.
