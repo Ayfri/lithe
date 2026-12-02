@@ -108,6 +108,12 @@ Everything in [Features](#features) then works in the file. Where the IDE has th
 the script and of the markup to it: go to declaration into the standard library and your `.kt` files, one hover page with the Kotlin declaration and what
 Lithe tells about it, the types Kotlin infers, and the Kotlin errors, see [Kotlin in a Gradle project](#kotlin-in-a-gradle-project).
 
+![A .lithe file in IntelliJ IDEA: the links to the generated code and the usage counts above the declarations of the script, the types Kotlin infers as inlay hints, a background on the uses of state and derived values, and the imported components in their own color](/docs/editors/intellij-overview.webp)
+
+The documentation of a component lists its props with their types and defaults:
+
+![The Quick Documentation of a TodoItem component in IntelliJ IDEA, with its props and how often it is used](/docs/editors/intellij-hover-component.webp)
+
 If a component shows errors on its components, `{...}` values and `@` blocks, `*.lithe` is a pattern of the HTML file type: remove it in
 **Settings | Editor | File Types**, since IntelliJ IDEA then reads the file as HTML.
 
@@ -210,11 +216,13 @@ plugin shows:
   itself isn't reachable: its target is internal to the Kotlin plugin, and the documentation the IDE builds for Kotlin goes through internal API, which a plugin
   of the Marketplace can't use.
 - The type Kotlin infers for a `derived` or `state` declaration and for a value that `@if`, `@when` or `@await` declares, as an inlay hint, where Lithe gives
-  none.
+  none. It shows while the type hints of Kotlin are on, **Settings | Editor | Inlay Hints | Types | Kotlin**, which a new IDE has off.
 - The errors Kotlin finds at the places of the file, without the warnings and without what the compiler writes itself. Before the IDE knows the dependencies of
   the module (before an import or a sync), the runtime of Lithe doesn't resolve and no error shows, rather than one on every name.
 - The Kotlin a lens opens (**Generated Kotlin/JS**, **Generated Kotlin/JVM**), read-only and analyzed in the module of the file on that platform, so the Kotlin
   plugin colors and resolves it.
+
+![The Quick Documentation of filter in a .lithe file in IntelliJ IDEA: the colored signature of Iterable.filter, its doc comment and its samples](/docs/editors/intellij-hover-kotlin.webp)
 
 The completion of the Kotlin isn't shown yet. Without the Kotlin plugin (WebStorm), the hover is the one of the server.
 
