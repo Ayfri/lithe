@@ -402,7 +402,16 @@ internal fun documentation(declaration: Declaration): String {
 		SymbolKind.StyleClass -> {
 			comment = null
 			val start = content.lastIndexOf('\n', declaration.name.start) + 1
-			val end = content.indexOf('}', declaration.name.end).let { if (it < 0) content.length else it + 1 }
+			/** The rule ends at the brace that closes its own, past the ones of a `${...}` of Kotlin inside it. */
+			var depth = 0
+			val opening = content.indexOf('{', declaration.name.end).takeIf { it >= 0 } ?: content.length
+			val end = (opening..<content.length).firstOrNull { index ->
+				when (content[index]) {
+					'{' -> depth++
+					'}' -> depth--
+				}
+				depth == 0
+			}?.plus(1) ?: content.length
 			"```css\n${content.substring(start, end).trimIndent()}\n```\n${KINDS[declaration.kind]}"
 		}
 

@@ -479,6 +479,16 @@ class LanguageServerTest {
 		assertEquals(listOf("library String.isBlank", "library Document.title", "library println"), listOf("isBlank", "title", "println").map { at(it, kotlin = false) })
 	}
 
+	/** The hover of a style class shows its whole rule, which a `${...}` of Kotlin inside doesn't end. */
+	@Test
+	fun theHoverOfAStyleClassShowsItsWholeRule() {
+		val source = "<script kotlin>\n\tvar step by state(1)\n</script>\n\n<div class=\"stepper\"></div>\n\n<style>\n\t.stepper { display: flex; gap: \${step * 4}px; }\n</style>\n"
+		val file = EditorFile("App", LitheSource("src/App.lithe", source))
+		val project = Project(listOf(Component(file)))
+		val hovered = hover(index(file, project), project, source.indexOf("stepper") + 2)?.markdown.orEmpty()
+		assertTrue(".stepper { display: flex; gap: \${step * 4}px; }\n```" in hovered, hovered)
+	}
+
 	/** A declaration of a `.kt` file is one the editor that resolves Kotlin shows itself, so the hover only tells its uses, and a declaration of the file stays. */
 	@Test
 	fun anEditorThatResolvesKotlinOnlyGetsTheUsesOfADeclarationOfAKotlinFile() {
