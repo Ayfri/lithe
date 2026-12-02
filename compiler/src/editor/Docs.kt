@@ -2,37 +2,103 @@ package io.github.ayfri.lithe.compiler.editor
 
 import io.github.ayfri.lithe.compiler.HTML_ELEMENTS
 
-/** The `@` blocks of the markup: the snippet that writes each, and what it does. */
-internal enum class Block(val word: String, val snippet: String, val usage: String, val description: String) {
-	If("if", "if (\$0) { }", "@if (condition) { } @else if (other) { } @else { }", "Shows the content of the first condition that holds."),
-	Else("else", "else { \$0 }", "@else { }", "The content of an `@if` when no condition holds, or of a `@for` while it has no item."),
+/** The site whose documentation the hovers link to. */
+internal const val DOCS = "https://lithe.ayfri.com/docs"
+
+/** The Markdown of a block or a directive: an [example] of it in use, its [description], and the page of the documentation that tells the rest. */
+private fun documented(example: String, description: String, page: String) = "```html\n$example\n```\n$description\n\n[Documentation]($DOCS/$page)"
+
+/**
+ * The `@` blocks of the markup: the snippet that writes each, its [usage] on one line for a completion list, and its [markdown] for a hover or the
+ * documentation of a completion.
+ */
+internal enum class Block(val word: String, val snippet: String, val usage: String, description: String, example: String, page: String) {
+	If(
+		"if", "if (\$0) { }", "@if (condition) { } @else if (other) { } @else { }",
+		"Shows the content of the first condition that holds. `@if (val name = value)` shows when the value isn't `null`, and names it inside.",
+		"@if (user != null) {\n\t<p>Hi {user.name}</p>\n} @else if (val avatar = guest.avatar) {\n\t<img src={avatar} alt=\"\">\n} @else {\n\t<a href=\"/login\">Log in</a>\n}",
+		"components/control-flow#if-and-else",
+	),
+	Else(
+		"else", "else { \$0 }", "@else { }", "The content of an `@if` when no condition holds, or of a `@for` while it has no item.",
+		"@for (item in items, key = item.id) {\n\t<li>{item.name}</li>\n} @else {\n\t<li>Nothing yet</li>\n}", "components/control-flow#if-and-else",
+	),
 	For(
 		"for", "for (\$0 in items, key = ) { }", "@for (item in items, key = item.id) { }",
-		"One copy of the content per item. With a `key`, an item keeps its nodes when it moves.",
+		"One copy of the content per item, for what a Kotlin `for` loops over. With a `key`, an item keeps its nodes and its state when it moves.",
+		"@for ((index, item) in items.withIndex(), key = item.id) {\n\t<li>{index + 1}. {item.name}</li>\n}", "components/control-flow#lists",
 	),
-	When("when", "when (\$0) { }", "@when (subject) { condition -> { } }", "The content of the first branch that matches, with the conditions of a Kotlin `when`."),
-	Key("key", "key(\$0) { }", "@key(value) { }", "Builds the content again from scratch each time the value changes."),
+	When(
+		"when", "when (\$0) { }", "@when (subject) { condition -> { } }", "The content of the first branch that matches, with the conditions of a Kotlin `when`.",
+		"@when (status) {\n\tStatus.Loading -> { <p>Loading...</p> }\n\tis Status.Failed -> { <p>{status.reason}</p> }\n\telse -> { <p>Done</p> }\n}",
+		"components/control-flow#when",
+	),
+	Key(
+		"key", "key(\$0) { }", "@key(value) { }", "Builds the content again from scratch each time the value changes: new elements, new state, effects that start over.",
+		"@key (user.id) {\n\t<ProfileForm {user} />\n}", "components/control-flow#key",
+	),
 	Await(
 		"await", "await (\$0) { } @pending { } @catch (e) { }", "@await (val data = load()) { } @pending { } @catch (e) { }",
-		"The content once a suspending value is there.",
+		"The content once a value that `suspend` functions load is there. `@pending` shows while it loads and `@catch` when it throws, both optional.",
+		"@await (val user = loadUser(id)) {\n\t<p>{user.name}</p>\n} @pending {\n\t<p>Loading...</p>\n} @catch (e) {\n\t<p>Error: {e.message}</p>\n}",
+		"components/async#loading-values",
 	),
-	Pending("pending", "pending { \$0 }", "@pending { }", "What an `@await` shows while its value loads."),
+	Pending(
+		"pending", "pending { \$0 }", "@pending { }", "What an `@await` shows while its value loads.",
+		"@await (val user = loadUser(id)) {\n\t<p>{user.name}</p>\n} @pending {\n\t<p>Loading...</p>\n}", "components/async#loading-values",
+	),
 	Try(
 		"try", "try { \$0 } @catch { error, retry -> }", "@try { } @catch { error, retry -> }",
 		"The content, and what shows in its place when building or updating it throws, nothing without a `@catch`. `retry()` builds the content again.",
+		"@try {\n\t<Chart {data} />\n} @catch { error, retry ->\n\t<p>The chart failed: {error.message}</p>\n\t<button @click={retry()}>Try again</button>\n}",
+		"components/async#error-boundaries",
 	),
-	Catch("catch", "catch (e) { \$0 }", "@catch (e) { }", "What an `@await` shows when loading throws, or with `@try`, `@catch { error, retry -> }`: what shows when the content throws."),
-	Val("val", "val \$0 = ", "@val name = value", "A value of the markup, usable after it in the same block."),
-	Fun("fun", "fun \$0() { }", "@fun name(value: Type) { }", "Local markup, rendered with `@name(...)` anywhere in its block."),
-	Html("html", "html(\$0)", "@html(markup)", "The only child of an element: writes a string as HTML, unescaped."),
-	Raw("raw", "raw { \$0 }", "@raw { }", "Text written as it is, where `{` and `@` mean nothing."),
+	Catch(
+		"catch", "catch (e) { \$0 }", "@catch (e) { }",
+		"What an `@await` shows when loading throws. After a `@try`, `@catch { error, retry -> }` is what shows when the content throws.",
+		"@try {\n\t<Chart {data} />\n} @catch { error, retry ->\n\t<button @click={retry()}>Try again</button>\n}", "components/async#error-boundaries",
+	),
+	Val(
+		"val", "val \$0 = ", "@val name = value", "A value of the markup, usable after it in the same block and the blocks inside it. It follows what it reads.",
+		"@for (line in lines, key = line.id) {\n\t@val total = line.price * line.quantity\n\t<li>{line.name}: {total}</li>\n}", "components/control-flow#local-values",
+	),
+	Fun(
+		"fun", "fun \$0() { }", "@fun name(value: Type) { }", "Local markup that takes parameters, rendered with `@name(...)` anywhere in its block.",
+		"@fun price(amount: Int, currency: String = \"EUR\") {\n\t<span class=\"price\">{amount} {currency}</span>\n}\n\n<p>Total: @price(total)</p>",
+		"components/control-flow#local-markup",
+	),
+	Html(
+		"html", "html(\$0)", "@html(markup)", "The only child of an element: writes a string as HTML, unescaped. Lithe sanitizes nothing, so never give it untrusted input.",
+		"<article>@html(post.renderedMarkdown)</article>", "components/markup#raw-html",
+	),
+	Raw(
+		"raw", "raw { \$0 }", "@raw { }", "Text written as it is, where `{` and `@` mean nothing. On an element, the `@raw` attribute does the same for its content.",
+		"@raw {\n\tfun greet() { println(\"@hello\") }\n}\n\n<pre @raw>val map = mapOf(\"a\" to 1).filter { it.value > 0 }</pre>", "components/markup#literal-text",
+	),
+	;
+
+	val markdown = documented(example, description, page)
 }
 
-/** The attributes of an element that Lithe reads itself. */
-internal enum class Directive(val word: String, val snippet: String, val description: String) {
-	Ref("@ref", "@ref={\$0}", "Writes the element into a variable once it is built, and `null` once it leaves."),
-	Mount("@mount", "@mount={ \$0 }", "Runs once the element is in the page, with the element as `it`."),
-	Raw("@raw", "@raw", "The content of the element is text, where `{` and `@` mean nothing."),
+/** The attributes of an element that Lithe reads itself, and their [markdown]. */
+internal enum class Directive(val word: String, val snippet: String, description: String, example: String, page: String) {
+	Ref(
+		"@ref", "@ref={\$0}", "Writes the element into a `ref` variable once it is built, and `null` once it leaves. It is `null` during a static render.",
+		"<script kotlin>\n\tvar canvas by ref<HTMLCanvasElement>()\n\tmount { canvas?.getContext(\"2d\") }\n</script>\n\n<canvas @ref={canvas}></canvas>",
+		"components/events#element-references",
+	),
+	Mount(
+		"@mount", "@mount={ \$0 }", "Runs once the element is in the page, in the browser only, with the element as `it`. `onDispose { }` inside runs when it leaves.",
+		"<div @mount={ element ->\n\telement.setAttribute(\"data-ready\", \"yes\")\n\tonDispose { element.removeAttribute(\"data-ready\") }\n}></div>",
+		"components/events#element-references",
+	),
+	Raw(
+		"@raw", "@raw", "The content of the element is text, where `{` and `@` mean nothing.", "<pre @raw>val map = mapOf(\"a\" to 1)</pre>",
+		"components/markup#literal-text",
+	),
+	;
+
+	val markdown = documented(example, description, page)
 }
 
 /** The attributes of an `<input>` that only exist as bindings, which bind a state: `group={::plan}`. */

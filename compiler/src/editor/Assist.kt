@@ -58,7 +58,7 @@ fun complete(
 				context.replace,
 				it.snippet,
 				it.usage,
-				documentation = { it.description })
+				documentation = { it.markdown })
 		} + renderable(index, project, offset).map {
 			Suggestion(
 				"@${it.text}",
@@ -234,9 +234,9 @@ private fun attributes(
 		)
 	}
 
-	fun MutableList<Suggestion>.events(element: String) {
+	fun MutableList<Suggestion>.events(element: String, tag: String?) {
 		for (name in DomTypes.events) {
-			suggest("@$name", SuggestionKind.Event, "@$name={\$0}", DomTypes.event(name)) { event(name, element, web) }
+			suggest("@$name", SuggestionKind.Event, "@$name={\$0}", DomTypes.event(name)) { event(name, element, tag, web) }
 		}
 	}
 
@@ -271,7 +271,7 @@ private fun attributes(
 					)
 				}
 			}
-			events(rest.element)
+			events(rest.element, rest.tags.singleOrNull())
 		} else if (context.tag.first().isLowerCase()) {
 			for ((key, description) in BLOCK_ATTRIBUTES) {
 				val (tag, name) = key.split(' ')
@@ -298,8 +298,8 @@ private fun attributes(
 				directive.word,
 				SuggestionKind.Block,
 				directive.snippet
-			) { directive.description }
-			events(DomTypes.element(context.tag))
+			) { directive.markdown }
+			events(DomTypes.element(context.tag), context.tag)
 		}
 	}
 }
@@ -449,9 +449,11 @@ private fun attribute(name: String, tag: String?, web: WebDocumentation): String
 	return web.attribute(tag.takeUnless { global }, name)?.markdown(title) ?: attributeDocumentation(name, tag, global)
 }
 
-private fun event(name: String, element: String, web: WebDocumentation): String {
-	val title = "`@$name`: `${DomTypes.event(name)}` on `$element`"
-	return web.event(name)?.markdown(title) ?: "$title\n\n${eventDocumentation(name)}"
+/** The event [name] of the tag [tag], or of an element of the type [element] when no single tag is known: the type its handler gets as `it`, then MDN. */
+private fun event(name: String, element: String, tag: String?, web: WebDocumentation): String {
+	val target = tag?.let { "`<$it>`" } ?: "the element (`${element.substringAfterLast('.')}`)"
+	val title = "The `$name` event of $target, whose handler gets `it: ${DomTypes.event(name).substringAfterLast('.')}`."
+	return (web.event(name)?.markdown(title) ?: "$title\n\n${eventDocumentation(name)}") + "\n\n[Events in Lithe]($DOCS/components/events#events)"
 }
 
 private fun restDocumentation(rest: RestProp, name: String, component: Component, web: WebDocumentation) =
@@ -516,10 +518,8 @@ fun hover(
 	val previous = content.getOrNull(word.start - 1)
 	if (previous == '@') {
 		val span = Span(word.start - 1, word.end)
-		Block.entries.firstOrNull { it.word == name }
-			?.let { return Hover(span, "```html\n${it.usage}\n```\n${it.description}") }
-		Directive.entries.firstOrNull { it.word == "@$name" }
-			?.let { return Hover(span, "`${it.word}`: ${it.description}") }
+		Block.entries.firstOrNull { it.word == name }?.let { return Hover(span, it.markdown) }
+		Directive.entries.firstOrNull { it.word == "@$name" }?.let { return Hover(span, it.markdown) }
 	}
 	if (previous == '<' || previous == '/' && content.getOrNull(word.start - 2) == '<') {
 		lithesBlock(source, name, word)?.let { return Hover(word, it) }
@@ -530,7 +530,8 @@ fun hover(
 	val rest = component?.props?.firstOrNull { it.rest }?.let(::restProp)
 	if (previous == '@' && name in DomTypes.events) {
 		val element = rest?.element ?: if (component == null) DomTypes.element(open.name) else return null
-		return Hover(Span(word.start - 1, word.end), event(name, element, web))
+		val tag = if (component == null) open.name else rest?.tags?.singleOrNull()
+		return Hover(Span(word.start - 1, word.end), event(name, element, tag, web))
 	}
 	if (component != null) return rest?.takeIf { it.takes(name) }
 		?.let { Hover(word, restDocumentation(it, name, component, web)) }
