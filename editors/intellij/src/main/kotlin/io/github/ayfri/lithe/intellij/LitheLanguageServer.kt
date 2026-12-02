@@ -57,6 +57,21 @@ internal class LitheLspClientDescriptor(project: Project) : ProjectWideLspClient
 		if (hasKotlinPlugin()) put("markupLanguage", "lithe")
 	}
 
+	/** The component whose lens of generated Kotlin was clicked last, set by [LitheCustomization]. */
+	@Volatile
+	var generatedFrom: VirtualFile? = null
+
+	/**
+	 * The server writes the generated Kotlin a lens opens to the temporary folder, outside every module, where the Kotlin plugin only colors it by its lexer.
+	 * It opens instead as a copy in memory analyzed in the module of the component, see [generatedKotlin].
+	 */
+	override fun findFileByUri(fileUri: String): VirtualFile? {
+		val file = super.findFileByUri(fileUri) ?: return null
+		val component = generatedFrom
+		if (component == null || file.extension != "kt" || "/lithe/generated/" !in file.path || !hasKotlinPlugin()) return file
+		return generatedKotlin(project, file, component)
+	}
+
 	/** The interface that names `lithe/kotlinMap`, see [kotlinSnapshot]. */
 	override val lsp4jServerClass get() = LitheServer::class.java
 

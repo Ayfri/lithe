@@ -1,8 +1,12 @@
 package io.github.ayfri.lithe.intellij
 
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiManager
+import com.intellij.testFramework.LightVirtualFile
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.platform.projectStructure.KotlinModuleDependentsProvider
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
@@ -12,10 +16,14 @@ import org.jetbrains.kotlin.analysis.api.renderer.render
 import org.jetbrains.kotlin.analysis.api.renderer.types.impl.KaTypeRendererForSource
 import org.jetbrains.kotlin.analysis.api.types.KaErrorType
 import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.idea.KotlinFileType
+import org.jetbrains.kotlin.platform.TargetPlatform
 import org.jetbrains.kotlin.platform.isJs
+import org.jetbrains.kotlin.platform.jvm.isJvm
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.types.Variance
+import kotlin.io.path.readText
 
 /**
  * The Kotlin a `.lithe` file compiles to, as a file of the Kotlin plugin that lives in memory, with the module of the `.lithe` file as its context. The Kotlin
@@ -39,7 +47,7 @@ internal fun kotlinSnapshot(lithe: PsiFile, text: String? = null): KotlinSnapsho
 	val mapping = kotlinMap(lithe.project, virtual, text ?: document.text) ?: return null
 	val snapshot = runReadActionBlocking {
 		val file = KtPsiFactory(lithe.project, markGenerated = false).createFile("${virtual.nameWithoutExtension}.lithe.kt", mapping.code)
-		file.contextModule = jsModule(KaModuleProvider.getInstance(lithe.project).module(lithe, null))
+		file.contextModule = platformModule(lithe, TargetPlatform::isJs)
 		KotlinSnapshot(stamp, mapping, file)
 	}
 	if (text == null) document.putUserData(SNAPSHOT, snapshot)
@@ -47,13 +55,28 @@ internal fun kotlinSnapshot(lithe: PsiFile, text: String? = null): KotlinSnapsho
 }
 
 /**
- * The module the Kotlin of the browser resolves in: [module] when it is a JS one, such as `jsMain`, or the JS module that refines it. A `.lithe` file of a
- * module of the Kotlin toolchain with `jvm` and `js` is in the common part of the module, which lacks the dependencies of the browser (`kotlin-browser`), so
- * the DOM types of the generated Kotlin wouldn't resolve there.
+ * The module the Kotlin of [lithe] resolves in on the platform [on] tells: the module of the file when it is one of that platform, such as `jsMain`, or the
+ * module of that platform that refines it. A `.lithe` file of a module of the Kotlin toolchain with `jvm` and `js` is in the common part of the module, which
+ * lacks the dependencies of each platform (`kotlin-browser` for JS), so the DOM types of the generated Kotlin wouldn't resolve there.
  */
-private fun jsModule(module: KaModule): KaModule =
-	if (module.targetPlatform.isJs()) module
-	else KotlinModuleDependentsProvider.getInstance(module.project).getRefinementDependents(module).firstOrNull { it.targetPlatform.isJs() } ?: module
+private fun platformModule(lithe: PsiFile, on: (TargetPlatform) -> Boolean): KaModule {
+	val module = KaModuleProvider.getInstance(lithe.project).module(lithe, null)
+	return if (on(module.targetPlatform)) module
+	else KotlinModuleDependentsProvider.getInstance(module.project).getRefinementDependents(module).firstOrNull { on(it.targetPlatform) } ?: module
+}
+
+/**
+ * The Kotlin the server wrote to [written] for a lens of [component], as a read-only file in memory analyzed in the module of the component on its platform
+ * (`Counter.js.kt`, `Counter.jvm.kt`), so the Kotlin plugin colors it by meaning. Read from disk, since the VFS can still hold what the server wrote before.
+ */
+internal fun generatedKotlin(project: Project, written: VirtualFile, component: VirtualFile): VirtualFile = runReadActionBlocking {
+	val copy = LightVirtualFile(written.name, KotlinFileType.INSTANCE, written.toNioPath().readText()).apply { isWritable = false }
+	val manager = PsiManager.getInstance(project)
+	val lithe = manager.findFile(component)
+	val file = manager.findFile(copy) as? KtFile
+	if (lithe != null && file != null) file.contextModule = platformModule(lithe, if (written.name.endsWith(".jvm.kt")) TargetPlatform::isJvm else TargetPlatform::isJs)
+	copy
+}
 
 /** [type] as the code would write it, null for an error type, which renders as the name it was looked up by (`getValue`) and is no type to show. */
 context(_: KaSession)

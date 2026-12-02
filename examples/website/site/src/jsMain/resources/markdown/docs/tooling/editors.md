@@ -171,6 +171,9 @@ shows:
   none.
 - The errors Kotlin finds at the places of the file, without the warnings and without what the compiler writes itself. Before the IDE knows the dependencies of
   the module (before an import or a sync), the runtime of Lithe doesn't resolve and no error shows, rather than one on every name.
+- The Kotlin a lens opens (**Generated Kotlin/JS**, **Generated Kotlin/JVM**), read-only and analyzed in the module of the file on that platform, so the Kotlin
+  plugin colors and resolves it. In a module of the Kotlin toolchain, the imports of the other components don't resolve there, since their Kotlin is in no
+  source folder the IDE reads.
 
 The completion of the Kotlin isn't shown yet. Without the Kotlin plugin (WebStorm), the hover is the one of the server.
 

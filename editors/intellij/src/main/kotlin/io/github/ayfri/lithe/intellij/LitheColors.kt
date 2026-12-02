@@ -4,10 +4,15 @@ import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.extensions.PluginId
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.LspClient
+import com.intellij.platform.lsp.api.customization.LspCodeLensSupport
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspHoverDisabled
 import com.intellij.platform.lsp.api.customization.LspHoverSupport
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
+import org.eclipse.lsp4j.Command
+import java.awt.event.MouseEvent
 
 /**
  * The colors of the tokens the server sends that the standard ones can't say: a component in a tag, and a value the page follows. The first falls back to the
@@ -49,8 +54,19 @@ internal class LitheSemanticTokens : LspSemanticTokensSupport() {
 	}
 }
 
+/** The command of the lenses that open what the compiler makes of a component, see [LitheLspClientDescriptor.findFileByUri]. */
+private const val SHOW_GENERATED = "lithe.server.showGenerated"
+
 internal class LitheCustomization : LspCustomization() {
 	override val semanticTokensCustomizer = LitheSemanticTokens()
+
+	/** Tells the descriptor which component the generated Kotlin the server is about to open comes from. */
+	override val codeLensCustomizer = object : LspCodeLensSupport() {
+		override fun codeLensClicked(lspClient: LspClient, contextFile: VirtualFile, command: Command, mouseEvent: MouseEvent?) {
+			if (command.command == SHOW_GENERATED) (lspClient.descriptor as LitheLspClientDescriptor).generatedFrom = contextFile
+			super.codeLensClicked(lspClient, contextFile, command, mouseEvent)
+		}
+	}
 
 	/** Where the Kotlin plugin is, [KotlinDocumentationProvider] shows the hover of the server on the same page as the Kotlin, so this one would be a second. */
 	override val hoverCustomizer = if (hasKotlinPlugin()) LspHoverDisabled else LspHoverSupport()
