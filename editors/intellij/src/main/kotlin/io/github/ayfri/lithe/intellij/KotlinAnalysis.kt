@@ -55,8 +55,7 @@ internal fun kotlinTarget(file: PsiFile, offset: Int): PsiElement? {
 }
 
 /**
- * Go to the declaration of the Kotlin symbol at the caret, next to the one the server finds in the file. The documentation of that symbol isn't shown on hover:
- * the IDE builds it from its Kotlin plugin through `psiDocumentationTargets`, which is internal API, and K2 has no public documentation provider to ask.
+ * Go to the declaration of the Kotlin symbol at the caret, next to the one the server finds in the file. Its documentation is [KotlinDocumentationProvider].
  */
 internal class KotlinGotoDeclarationHandler : GotoDeclarationHandler {
 	override fun getGotoDeclarationTargets(sourceElement: PsiElement?, offset: Int, editor: Editor): Array<PsiElement>? =

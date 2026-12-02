@@ -156,10 +156,10 @@ A file of a module of the Kotlin toolchain gets none of it, since the Kotlin a t
 
 IntelliJ IDEA analyzes the same Kotlin itself, after a Gradle sync: the Gradle plugin registers the folder it writes the Kotlin to as a source directory. The
 plugin asks the server where the Kotlin of a position is, and goes to the declaration the IDE resolves there (a standard library or dependency function, or a
-declaration of the project), next to what Lithe finds. A symbol the component declares itself keeps the definition of Lithe. The documentation of that Kotlin on
-hover isn't possible, because the IDE builds it through internal API of its Kotlin plugin, which a plugin of the Marketplace can't use. The inferred types, the
-errors and the completion of the Kotlin are not shown yet. The file the server writes is read by the IDE through its file watcher, so the first go to declaration
-after an edit can still resolve in the text before it.
+declaration of the project), next to what Lithe finds. A symbol the component declares itself keeps the definition of Lithe. The hover shows the signature and the
+doc comment of that Kotlin, which the plugin reads from the declaration itself: the documentation the IDE builds for its own Kotlin files goes through internal API
+that a plugin of the Marketplace can't use. The inferred types, the errors and the completion of the Kotlin are not shown yet. The file the server writes is read
+by the IDE through its file watcher, so the first go to declaration or hover after an edit can still resolve in the text before it.
 
 ## Rename
 
