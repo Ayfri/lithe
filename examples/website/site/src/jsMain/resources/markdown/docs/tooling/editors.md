@@ -154,12 +154,14 @@ shows:
 
 A file of a module of the Kotlin toolchain gets none of it, since the Kotlin a toolchain build generates is in no source set a Kotlin server reads.
 
-IntelliJ IDEA analyzes the same Kotlin itself, after a Gradle sync: the Gradle plugin registers the folder it writes the Kotlin to as a source directory. The
-plugin asks the server where the Kotlin of a position is, and goes to the declaration the IDE resolves there (a standard library or dependency function, or a
-declaration of the project), next to what Lithe finds. A symbol the component declares itself keeps the definition of Lithe. The hover shows the signature and the
-doc comment of that Kotlin, which the plugin reads from the declaration itself: the documentation the IDE builds for its own Kotlin files goes through internal API
-that a plugin of the Marketplace can't use. The inferred types, the errors and the completion of the Kotlin are not shown yet. The file the server writes is read
-by the IDE through its file watcher, so the first go to declaration or hover after an edit can still resolve in the text before it.
+IntelliJ IDEA analyzes the same Kotlin itself, in any module with a Kotlin plugin, a Gradle project as well as a module of the Kotlin toolchain. The plugin asks
+the server (`lithe/kotlinMap`) for the Kotlin of the file as the editor has it, with where each of its places comes from, and gives it to the Kotlin plugin as a
+file in memory with the module of the `.lithe` file as its context. The Kotlin plugin resolves it with the dependencies of that module, so nothing waits for a
+build, a sync or a file watcher, and the text it analyzes is the one of the editor. The plugin goes to the declaration the IDE resolves there (a standard library or
+dependency function, or a declaration of the project), next to what Lithe finds. A symbol the component declares itself keeps the definition of Lithe. The hover
+shows the highlighted signature and the doc comment of that Kotlin, or the type of what has no declaration, such as the `it` of a lambda. The plugin reads the
+signature and the comment from the declaration itself: the documentation the IDE builds for its own Kotlin files goes through internal API that a plugin of the
+Marketplace can't use. The inferred types, the errors and the completion of the Kotlin are not shown yet.
 
 ## Rename
 

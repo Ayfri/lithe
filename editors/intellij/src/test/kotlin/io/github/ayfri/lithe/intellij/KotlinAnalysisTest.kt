@@ -1,11 +1,11 @@
 package io.github.ayfri.lithe.intellij
 
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationHandler
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.project.ProjectManager
+import com.intellij.openapi.util.TextRange
 import com.intellij.testFramework.junit5.TestApplication
-import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.TextDocumentIdentifier
-import org.eclipse.lsp4j.TextDocumentPositionParams
 import org.eclipse.lsp4j.jsonrpc.Launcher
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -20,14 +20,16 @@ import java.util.concurrent.TimeUnit
 
 @TestApplication
 class KotlinAnalysisTest {
+	/** `val a = 1` of the source, at offset 10, is copied at column 4 of the second Kotlin line. */
+	private val map = KotlinMap("package app\n    val a = 1\n", listOf(KotlinCopy(line = 1, column = 4, length = 9, offset = 10)))
+
 	/**
-	 * The server side of the request, which answers as the server of Lithe does for a position in a script (line 3) and for one in markup. lsp4j also asks the
-	 * object for the services of the protocol when it wraps it, which this one has none of.
+	 * The server side of the request, which answers as the server of Lithe does for a file that compiles and for one that doesn't. lsp4j also asks the object for
+	 * the services of the protocol when it wraps it, which this one has none of.
 	 */
 	private val server = Proxy.newProxyInstance(LitheServer::class.java.classLoader, arrayOf(LitheServer::class.java)) { _, method, args ->
-		if (method.name != "kotlinPosition") return@newProxyInstance null
-		val line = (args[0] as TextDocumentPositionParams).position.line
-		CompletableFuture.completedFuture(if (line == 3) KotlinPosition("file:///app/build/generated/lithe/kotlin/App.lithe.kt", Position(10, 4)) else null)
+		if (method.name != "kotlinMap") return@newProxyInstance null
+		CompletableFuture.completedFuture(if ((args[0] as KotlinMapParams).text.isNotEmpty()) map else null)
 	} as LitheServer
 
 	/** The interface the plugin declares, connected to [server] through the JSON-RPC layer the IDE uses. */
@@ -39,19 +41,51 @@ class KotlinAnalysisTest {
 		Launcher.createLauncher(Any(), LitheServer::class.java, PipedInputStream(toClient), toServer, executor, null).also { it.startListening() }.remoteProxy
 	}
 
-	private fun ask(line: Int) = client.kotlinPosition(TextDocumentPositionParams(TextDocumentIdentifier("file:///app/src/App.lithe"), Position(line, 2))).get(5, TimeUnit.SECONDS)
+	private fun ask(text: String) = client.kotlinMap(KotlinMapParams(TextDocumentIdentifier("file:///app/src/App.lithe"), text)).get(5, TimeUnit.SECONDS)
 
 	@Test
-	fun theKotlinPositionIsRequestedByTheNameOfTheServer() {
-		val answer = ask(3)!!
-		assertEquals("file:///app/build/generated/lithe/kotlin/App.lithe.kt", answer.uri)
-		assertEquals(10, answer.position.line)
-		assertEquals(4, answer.position.character)
+	fun theKotlinMapIsRequestedByTheNameOfTheServer() {
+		val answer = ask("<script kotlin></script>")!!
+		assertEquals(map.code, answer.code)
+		assertEquals(1, answer.copies.size)
+		assertEquals(4, answer.copies.single().column)
+		assertEquals(10, answer.copies.single().offset)
 	}
 
 	@Test
-	fun markupHasNoKotlinPosition() {
-		assertNull(ask(0))
+	fun aFileThatDoesNotCompileHasNoKotlin() {
+		assertNull(ask(""))
+	}
+
+	@Test
+	fun aPositionMapsToTheKotlinAndBack() {
+		val mapping = KotlinMapping(map.code, map.copies)
+		val generated = mapping.generated(14)!!
+		assertEquals("package app\n".length + 4 + 4, generated)
+		assertEquals(14, mapping.source(generated))
+	}
+
+	@Test
+	fun markupAndKotlinOfTheCompilerHaveNoCounterpart() {
+		val mapping = KotlinMapping(map.code, map.copies)
+		assertNull(mapping.generated(2))
+		assertNull(mapping.source(3))
+	}
+
+	@Test
+	fun aRangeMapsBackOnlyWhenBothEndsAreCopied() {
+		val mapping = KotlinMapping(map.code, map.copies)
+		val start = "package app\n".length + 4
+		assertEquals(TextRange(10, 19), mapping.source(TextRange(start, start + 9)))
+		assertNull(mapping.source(TextRange(0, start + 9)))
+	}
+
+	@Test
+	fun aSignatureIsColoredByWhatItsNamesAre() {
+		val html = runReadActionBlocking { highlightedKotlin(ProjectManager.getInstance().defaultProject, "inline fun <T> Iterable<T>.count(predicate: (T) -> Boolean): Int") }
+		assertTrue(html.contains("&lt;"), html)
+		val colored = Regex("<span[^>]*>([^<]*)</span>").findAll(html).map { it.groupValues[1] }.toList()
+		assertTrue(colored.containsAll(listOf("inline", "fun", "count", "predicate", "Boolean", "Int", "T")), colored.toString())
 	}
 
 	@Test

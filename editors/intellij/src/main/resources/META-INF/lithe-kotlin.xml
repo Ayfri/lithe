@@ -1,0 +1,11 @@
+<idea-plugin>
+	<!-- What needs the Kotlin plugin, loaded only where the IDE has it. -->
+	<extensions defaultExtensionNs="org.jetbrains.kotlin">
+		<supportsKotlinPluginMode supportsK2="true"/>
+	</extensions>
+
+	<extensions defaultExtensionNs="com.intellij">
+		<gotoDeclarationHandler implementation="io.github.ayfri.lithe.intellij.KotlinGotoDeclarationHandler"/>
+		<platform.backend.documentation.targetProvider implementation="io.github.ayfri.lithe.intellij.KotlinDocumentationProvider"/>
+	</extensions>
+</idea-plugin>

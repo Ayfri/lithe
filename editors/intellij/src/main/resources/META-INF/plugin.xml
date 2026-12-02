@@ -6,6 +6,8 @@
 	<depends>com.intellij.modules.platform</depends>
 	<depends>com.intellij.modules.lsp</depends>
 	<depends>org.jetbrains.plugins.textmate</depends>
+	<!-- The Kotlin of a script is analyzed with the Kotlin plugin, which an IDE without it (WebStorm) doesn't have: hover, go to declaration, types, errors and completion of that Kotlin. -->
+	<depends optional="true" config-file="lithe-kotlin.xml">org.jetbrains.kotlin</depends>
 
 	<extensions defaultExtensionNs="com.intellij">
 		<platform.lsp.integrationProvider implementation="io.github.ayfri.lithe.intellij.LitheLspIntegrationProvider"/>
@@ -23,8 +25,6 @@
 		<liveTemplateContext contextId="LITHE" implementation="io.github.ayfri.lithe.intellij.LitheTemplateContext"/>
 		<defaultLiveTemplates file="liveTemplates/Lithe"/>
 		<colorSettingsPage implementation="io.github.ayfri.lithe.intellij.LitheColorSettingsPage"/>
-		<gotoDeclarationHandler implementation="io.github.ayfri.lithe.intellij.KotlinGotoDeclarationHandler"/>
-		<platform.backend.documentation.targetProvider implementation="io.github.ayfri.lithe.intellij.KotlinDocumentationProvider"/>
 		<textmate.bundleProvider implementation="io.github.ayfri.lithe.intellij.LitheTextMateBundleProvider"/>
 	</extensions>
 

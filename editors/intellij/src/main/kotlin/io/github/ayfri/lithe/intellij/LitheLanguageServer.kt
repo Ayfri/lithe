@@ -49,7 +49,7 @@ internal class LitheLspClientDescriptor(project: Project) : ProjectWideLspClient
 	/** `componentTokens`: the server gives a component in a tag its own token type, [LitheColors.COMPONENT], instead of the one of a function. */
 	override fun createInitializationOptions() = mapOf("ideHome" to PathManager.getHomePath(), "componentTokens" to true)
 
-	/** The interface that names `lithe/kotlinPosition`, see [kotlinTarget]. */
+	/** The interface that names `lithe/kotlinMap`, see [kotlinSnapshot]. */
 	override val lsp4jServerClass get() = LitheServer::class.java
 
 	override val lspCustomization = LitheCustomization()

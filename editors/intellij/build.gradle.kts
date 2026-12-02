@@ -27,11 +27,19 @@ dependencies {
 	intellijPlatform {
 		intellijIdea(providers.gradleProperty("platformVersion"))
 		bundledPlugin("org.jetbrains.plugins.textmate")
+		/** Optional at run time, see `lithe-kotlin.xml`: the Kotlin analysis of a script is there where the IDE has the Kotlin plugin. */
+		bundledPlugin("org.jetbrains.kotlin")
 		testFramework(TestFrameworkType.Platform)
 		testFramework(TestFrameworkType.JUnit5)
+		/** The Starter launches an IDE with the plugin installed and the Driver drives it, for the tests of `src/testUi` (`./gradlew testUi`). */
+		testFramework(TestFrameworkType.Starter, configurationName = "testUiImplementation")
 	}
 	testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+	"testUiImplementation"("org.junit.jupiter:junit-jupiter:6.1.3")
+	"testUiRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+	/** The Starter brings JUnit Vintage along, which needs JUnit 4 on the class path to start. */
+	"testUiRuntimeOnly"("junit:junit:4.13.2")
 }
 
 /** The IDE 2026.3 runs on Java 25 and bundles Kotlin 2.4, whose standard library is the one the plugin runs on. */
@@ -41,6 +49,8 @@ kotlin {
 		apiVersion = KotlinVersion.KOTLIN_2_4
 		/** Without it, every class that implements a platform interface gets forwarding stubs, which the Plugin Verifier reads as uses of deprecated or experimental API. */
 		jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
+		/** The Analysis API of the Kotlin plugin marks what a plugin may use, with no promise that it stays: the Plugin Verifier tells when it moves. */
+		optIn.addAll("org.jetbrains.kotlin.analysis.api.KaExperimentalApi", "org.jetbrains.kotlin.analysis.api.KaIdeApi", "org.jetbrains.kotlin.analysis.api.KaPlatformInterface")
 	}
 }
 
@@ -115,6 +125,11 @@ tasks.runIde {
 		"-Djb.privacy.policy.text=<!--999.999-->",
 		"-Didea.initially.ask.config=never",
 	)
+}
+
+/** The Starter unpacks the IDE with 7-Zip, whose path `-Dide.starter.7z.path=<7z.exe>` gives: a property of the Gradle command line reaches the tests through this. */
+tasks.named<Test>("testUi") {
+	System.getProperties().stringPropertyNames().filter { it.startsWith("ide.starter.") }.forEach { systemProperty(it, System.getProperty(it)) }
 }
 
 /** The sandbox of the IDE that runs the plugin, and the one of its tests, get the same files. */

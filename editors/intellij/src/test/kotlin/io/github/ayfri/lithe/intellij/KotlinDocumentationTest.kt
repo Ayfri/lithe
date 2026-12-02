@@ -22,4 +22,11 @@ class KotlinDocumentationTest {
 	fun aDeclarationWithoutABodyIsItsFirstLine() {
 		assertEquals("val name: String", signatureOf("val name: String\nval other: Int"))
 	}
+
+	@Test
+	fun aKDocLinkIsCodeAndATagStartsALine() {
+		assertEquals("Returns the number of elements matching [predicate].".replace("[predicate]", "<code>predicate</code>"), kdocHtml("Returns the number of elements matching [predicate]."))
+		assertEquals("Loads it.<br><b>@param</b> key the <code>Key</code> &lt;T&gt;<br><b>@return</b> the value", kdocHtml("Loads it.\n@param key the [Key] <T>\n@return the value"))
+		assertEquals("a<br><br>b", kdocHtml("a\n\nb"))
+	}
 }

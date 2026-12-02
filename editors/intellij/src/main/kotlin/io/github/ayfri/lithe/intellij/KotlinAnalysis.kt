@@ -1,63 +1,68 @@
 package io.github.ayfri.lithe.intellij
 
-import com.intellij.codeInsight.navigation.actions.GotoDeclarationHandler
-import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspClientManager
-import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiManager
-import org.eclipse.lsp4j.Position
-import org.eclipse.lsp4j.TextDocumentPositionParams
+import com.intellij.openapi.project.Project
+import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.jsonrpc.services.JsonRequest
 import org.eclipse.lsp4j.services.LanguageServer
-import java.net.URI
-import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 
-/** The answer of `lithe/kotlinPosition`: the file the Kotlin of a `.lithe` file is written to, and the place of a position of the `.lithe` file in it. */
-internal class KotlinPosition(val uri: String, val position: Position)
+/** [length] characters of the `.lithe` file from [offset] on are copied to the generated Kotlin at the 0-based [line] and [column]. */
+internal class KotlinCopy(val line: Int, val column: Int, val length: Int, val offset: Int)
+
+/** The answer of `lithe/kotlinMap`: the Kotlin a `.lithe` file compiles to and where each of its places comes from. */
+internal class KotlinMap(val code: String, val copies: List<KotlinCopy>)
+
+/** [text] is the file as the editor has it, or with a placeholder where a name is being typed, so the answer never depends on what the server was told last. */
+internal class KotlinMapParams(val textDocument: TextDocumentIdentifier, val text: String)
 
 /** The server of Lithe, which answers a request the language server protocol has no name for. */
 internal interface LitheServer : LanguageServer {
-	/** The place of the Kotlin a position of a `.lithe` file compiles to, null where it holds no Kotlin, like markup, or in a project that isn't a Gradle one. */
-	@JsonRequest("lithe/kotlinPosition")
-	fun kotlinPosition(params: TextDocumentPositionParams): CompletableFuture<KotlinPosition?>
+	/** The Kotlin of a `.lithe` file in any module and its source map, null for a file that doesn't compile. */
+	@JsonRequest("lithe/kotlinMap")
+	fun kotlinMap(params: KotlinMapParams): CompletableFuture<KotlinMap?>
 }
 
-/** The suffix of the Kotlin files the Gradle plugin writes for the components, which this analysis never answers with: the server covers the `.lithe` file itself. */
-private const val GENERATED = ".lithe.kt"
+/** Where a position of the `.lithe` file is in its generated Kotlin and back, as offsets of the two texts. */
+internal class KotlinMapping(val code: String, private val copies: List<KotlinCopy>) {
+	private val lineStarts = buildList {
+		add(0)
+		code.forEachIndexed { index, char -> if (char == '\n') add(index + 1) }
+	}
 
-/**
- * What the Kotlin of the IDE resolves the Kotlin at [offset] of a `.lithe` file to, or null where there is none or where it is declared by the component itself.
- *
- * The server maps [offset] to the Kotlin the component compiles to, in the folder the Gradle plugin registers as a source directory, so the IDE analyzes it
- * with the project, the same as the Kotlin of the project that calls the component. The server writes that file with the text of the editor, and the IDE reads
- * the change through its file watcher: the refresh asked here is asynchronous, since it can't run under the read lock of a provider, so the first answer after a
- * change can still come from the file before it.
- */
-internal fun kotlinTarget(file: PsiFile, offset: Int): PsiElement? {
-	val source = file.virtualFile?.takeIf { it.extension == "lithe" } ?: return null
-	val document = file.viewProvider.document ?: return null
-	val line = document.getLineNumber(offset)
-	val client = LspClientManager.getInstance(file.project).getClients(LitheLspIntegrationProvider::class.java).firstOrNull() ?: return null
-	val params = TextDocumentPositionParams(client.getDocumentIdentifier(source), Position(line, offset - document.getLineStartOffset(line)))
-	val target = client.sendRequestSync(LspClient.DEFAULT_REQUEST_TIMEOUT_MS) { (it as LitheServer).kotlinPosition(params) } ?: return null
-	val path = Path.of(URI(target.uri))
-	val generated = LocalFileSystem.getInstance().also { it.refreshNioFiles(listOf(path), true, false, null) }.findFileByNioFile(path) ?: return null
-	val text = FileDocumentManager.getInstance().getDocument(generated) ?: return null
-	val place = target.position.takeIf { it.line < text.lineCount } ?: return null
-	val at = (text.getLineStartOffset(place.line) + place.character).coerceAtMost(text.getLineEndOffset(place.line))
-	val resolved = PsiManager.getInstance(file.project).findFile(generated)?.findReferenceAt(at)?.resolve() ?: return null
-	return resolved.takeUnless { it.containingFile?.name?.endsWith(GENERATED) == true }
+	/** The offset in the Kotlin of the source at [offset], null where it holds no Kotlin, like markup. A piece copied several times gives its first copy. */
+	fun generated(offset: Int): Int? {
+		val copy = copies.firstOrNull { offset >= it.offset && offset <= it.offset + it.length } ?: return null
+		return lineStarts[copy.line] + copy.column + offset - copy.offset
+	}
+
+	/** The offset in the `.lithe` file of the Kotlin at [generated], null for Kotlin the compiler wrote itself. */
+	fun source(generated: Int): Int? {
+		val line = lineStarts.binarySearch(generated).let { if (it >= 0) it else -it - 2 }
+		val column = generated - lineStarts[line]
+		val copy = copies.lastOrNull { it.line == line && column >= it.column && column <= it.column + it.length } ?: return null
+		return copy.offset + column - copy.column
+	}
+
+	/** The range of the `.lithe` file that [generated] is copied from, null when either end is Kotlin the compiler wrote itself. */
+	fun source(generated: TextRange): TextRange? {
+		val start = source(generated.startOffset) ?: return null
+		val end = source(generated.endOffset) ?: return null
+		return TextRange(start, maxOf(start, end))
+	}
 }
 
 /**
- * Go to the declaration of the Kotlin symbol at the caret, next to the one the server finds in the file. Its documentation is [KotlinDocumentationProvider].
+ * Asks the server for the Kotlin of [file], which holds [text]. The file isn't read from disk by the IDE: it is analyzed in memory, in the module of the `.lithe`
+ * file, so a module of the Kotlin toolchain gets the same analysis as a Gradle project and nothing waits for a build, a sync or a file watcher. Null where the
+ * server isn't running or the file doesn't compile.
  */
-internal class KotlinGotoDeclarationHandler : GotoDeclarationHandler {
-	override fun getGotoDeclarationTargets(sourceElement: PsiElement?, offset: Int, editor: Editor): Array<PsiElement>? =
-		sourceElement?.containingFile?.let { kotlinTarget(it, offset) }?.let { arrayOf(it) }
+internal fun kotlinMap(project: Project, file: VirtualFile, text: String): KotlinMapping? {
+	val client = LspClientManager.getInstance(project).getClients(LitheLspIntegrationProvider::class.java).firstOrNull() ?: return null
+	val params = KotlinMapParams(client.getDocumentIdentifier(file), text)
+	val map = client.sendRequestSync(LspClient.DEFAULT_REQUEST_TIMEOUT_MS) { (it as LitheServer).kotlinMap(params) } ?: return null
+	return KotlinMapping(map.code, map.copies)
 }
