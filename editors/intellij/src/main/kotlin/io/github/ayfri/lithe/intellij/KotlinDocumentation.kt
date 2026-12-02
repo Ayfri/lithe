@@ -48,6 +48,7 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
+import org.jetbrains.kotlin.psi.KtPrimaryConstructor
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtTypeParameter
@@ -140,7 +141,8 @@ internal class KotlinDocumentationProvider : DocumentationTargetProvider {
 		val server = serverHover(file, offset)
 		/** Taken once: for a file that doesn't compile, no snapshot is kept, and each call would ask the server again. */
 		val snapshot = kotlinSnapshot(file)
-		val declaration = snapshot?.let { kotlinTarget(file, it, offset) }
+		/** A call of a class resolves to its primary constructor, whose text is only its parameters: the page is the one of the class, as in a `.kt` file. */
+		val declaration = snapshot?.let { kotlinTarget(file, it, offset) }?.let { if (it is KtPrimaryConstructor) it.getContainingClassOrObject() else it }
 		val type = if (declaration != null) null else snapshot?.let { kotlinType(file, it, offset) }?.takeUnless { (name) -> server?.second?.contains("$name: ") == true }
 		val name = (declaration as? PsiNamedElement)?.name ?: server?.first ?: type?.first ?: return emptyList()
 		/** Written as a declaration, which parses as Kotlin: `todo: Todo` alone has no type to color or link. */
