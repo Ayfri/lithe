@@ -6,6 +6,7 @@ import io.github.ayfri.lithe.compiler.SourceMap
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.editor.EditorFile
 import io.github.ayfri.lithe.lsp.Analyzed
+import io.github.ayfri.lithe.lsp.DocumentParams
 import io.github.ayfri.lithe.lsp.Position
 import io.github.ayfri.lithe.lsp.PositionParams
 import io.github.ayfri.lithe.lsp.Router
@@ -30,11 +31,37 @@ fun Router.kotlin(session: Session) {
 	}
 	request<KotlinMapParams, KotlinMap?>("lithe/kotlinMap") { params ->
 		val file = session.analyze(params.textDocument.uri)
-		kotlinMap(params.text?.let { Analyzed(EditorFile(file.file.key, LitheSource(file.source.id, it)), file.options, file.project, file.module) } ?: file)
+		kotlinMap(params.text?.let { Analyzed(EditorFile(file.file.key, LitheSource(file.source.id, it)), file.options, file.project, file.module) } ?: file, params.components)
+	}
+	request<DocumentParams, List<ComponentStub>>("lithe/componentStubs") { params ->
+		componentStubs(session, session.analyze(params.textDocument.uri))
 	}
 }
 
-@Serializable data class KotlinMapParams(val textDocument: TextDocumentIdentifier, val text: String? = null)
+/** [components]: false for an editor that declares the components of the module itself, from `lithe/componentStubs`. */
+@Serializable data class KotlinMapParams(val textDocument: TextDocumentIdentifier, val text: String? = null, val components: Boolean = true)
+
+/** The header of the component [name] of the file at [uri], as a Kotlin file of its package with the imports its types need. */
+@Serializable data class ComponentStub(val uri: String, val packageName: String, val name: String, val code: String)
+
+/**
+ * `lithe/componentStubs`: the header of each component of the project of a file of a module of the Kotlin toolchain, for an editor that declares them to its
+ * Kotlin analysis itself, so a component resolves from any file of the module, its imports included. Empty for a Gradle module, whose build writes the Kotlin
+ * to a source folder the editor reads.
+ */
+internal fun componentStubs(session: Session, file: Analyzed): List<ComponentStub> {
+	if (file.module?.gradle != false) return emptyList()
+	return file.project.components.mapNotNull { component ->
+		val js = browserKotlin(component.source, file.options) ?: return@mapNotNull null
+		val header = header(js, component.name) ?: return@mapNotNull null
+		val head = js.lines().filter { it.startsWith("package ") || it.startsWith("import ") }
+		ComponentStub(session.uri(component.file), component.source.packageName, component.name, (head + "" + "$header {}").joinToString("\n", postfix = "\n"))
+	}
+}
+
+/** The Kotlin [source] compiles to for the browser with the options of the file that asks, without source maps, null when it doesn't compile. */
+private fun browserKotlin(source: LitheSource, options: CompileOptions): String? =
+	compile(source, CompileOptions(options.constants, options.module, options.states, options.comments, components = options.components)).component?.js
 
 /** The 0-based [line] and [column] of the generated Kotlin where [length] characters of the `.lithe` file from [offset] on are copied. */
 @Serializable data class KotlinCopy(val line: Int, val column: Int, val length: Int, val offset: Int)
@@ -44,15 +71,15 @@ fun Router.kotlin(session: Session) {
 
 /**
  * `lithe/kotlinMap`: the Kotlin of a `.lithe` file and the copies of the source in it, so an editor with a Kotlin analysis maps positions both ways without
- * asking again. With `text`, the file as the editor would have it, which completion uses to put a placeholder name where a member is being typed. Null for a
- * file that doesn't compile.
+ * asking again. With `text`, the file as the editor would have it, which completion uses to put a placeholder name where a member is being typed. Without
+ * [components], the components it calls aren't declared in it, see [withCalledComponents]. Null for a file that doesn't compile.
  */
-internal fun kotlinMap(file: Analyzed): KotlinMap? {
+internal fun kotlinMap(file: Analyzed, components: Boolean = true): KotlinMap? {
 	val options = file.options
 	val mapped = CompileOptions(options.constants, options.module, options.states, options.comments, sourceMaps = true, options.components)
 	val component = compile(file.source, mapped).component ?: return null
 	val copies = (component.jsMap ?: return null).segments().map { KotlinCopy(it.line, it.column, it.length, it.offset) }
-	if (file.module?.gradle != false) return KotlinMap(component.js, copies)
+	if (file.module?.gradle != false || !components) return KotlinMap(component.js, copies)
 	return withCalledComponents(file, component.js, copies)
 }
 
@@ -74,8 +101,7 @@ private fun withCalledComponents(file: Analyzed, code: String, copies: List<Kotl
 	val blank = written.indices.filterTo(HashSet()) { written[it].trim() in componentImports }
 	val lines = written.mapIndexed { index, line -> if (index in blank) "" else line }
 	val kept = copies.filter { it.line !in blank }
-	val options = file.options
-	val compiled = called.mapNotNull { compile(it.source, CompileOptions(options.constants, options.module, options.states, options.comments, components = options.components)).component?.js?.let { js -> it.name to js } }
+	val compiled = called.mapNotNull { browserKotlin(it.source, file.options)?.let { js -> it.name to js } }
 	val imports = compiled.flatMap { (_, js) -> js.lines().filter { it.startsWith("import ") && it !in own } }.distinct()
 	val stubs = compiled.mapNotNull { (name, js) -> header(js, name)?.let { "$it {}" } }
 	if (stubs.isEmpty()) return KotlinMap(code, copies)

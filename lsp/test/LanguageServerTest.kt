@@ -500,6 +500,38 @@ class LanguageServerTest {
 		}
 	}
 
+	/** An editor that declares the components itself gets the header of each one in its package, and the Kotlin of a file as it compiles, imports included. */
+	@Test
+	fun anEditorDeclaresTheComponentsOfAModuleOfTheToolchainItself() {
+		write("app/module.yaml", "product: js/app\n")
+		val card = write("app/src/ui/Card.lithe", "<script kotlin>\n\timport model.Todo\n\n\tprop val title: String\n\tprop val todo: Todo? = null\n</script>\n\n<h2>{title}</h2>\n")
+		val app = write("app/src/App.lithe", "<script kotlin>\n\timport ui.Card\n</script>\n\n<Card title=\"Tasks\" />\n")
+		val messages = session(
+			open(app),
+			request(1, "lithe/componentStubs") { putJsonObject("textDocument") { put("uri", app.toUri().toString()) } },
+			request(2, "lithe/kotlinMap") {
+				putJsonObject("textDocument") { put("uri", app.toUri().toString()) }
+				put("components", false)
+			},
+		)
+		val stubs = messages.result(1).jsonArray.map { it.jsonObject }.associateBy { it.getValue("name").jsonPrimitive.content }
+		val stub = stubs.getValue("Card")
+		assertEquals(card.toUri().toString(), stub.getValue("uri").jsonPrimitive.content)
+		assertEquals("ui", stub.getValue("packageName").jsonPrimitive.content)
+		val code = stub.getValue("code").jsonPrimitive.content
+		assertTrue(code.startsWith("package ui\n") && "import model.Todo" in code && "fun Card(" in code && code.trimEnd().endsWith(") {}"), code)
+		assertTrue("import ui.Card" in messages.result(2).jsonObject.getValue("code").jsonPrimitive.content)
+	}
+
+	/** A Gradle module has the Kotlin of its components in a source folder, so an editor declares none of them. */
+	@Test
+	fun aGradleModuleHasNoComponentStubs() {
+		write("site/build.gradle.kts", "plugins { id(\"io.github.ayfri.lithe\") }\n")
+		val app = write("site/src/jsMain/kotlin/App.lithe", "<p>Hi</p>\n")
+		val messages = session(open(app), request(1, "lithe/componentStubs") { putJsonObject("textDocument") { put("uri", app.toUri().toString()) } })
+		assertEquals(0, messages.result(1).jsonArray.size)
+	}
+
 	/** The hover of a style class shows its whole rule, which a `${...}` of Kotlin inside doesn't end. */
 	@Test
 	fun theHoverOfAStyleClassShowsItsWholeRule() {
