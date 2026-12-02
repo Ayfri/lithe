@@ -6,5 +6,5 @@ apply:
 dependencies:
   - ../compiler
   - ../workspace: exported
-  - org.jetbrains.kotlin:kotlin-build-tools-api:2.4.21
-  - org.jetbrains.kotlin:kotlin-build-tools-impl:2.4.21: runtime-only
+  - org.jetbrains.kotlin:kotlin-build-tools-api:2.5.0
+  - org.jetbrains.kotlin:kotlin-build-tools-impl:2.5.0: runtime-only

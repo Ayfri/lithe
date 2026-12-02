@@ -11,7 +11,7 @@
 	<a href="https://central.sonatype.com/namespace/io.github.ayfri.lithe">
 		<img src="https://img.shields.io/maven-central/v/io.github.ayfri.lithe/runtime?style=flat-square&logo=apachemaven&label=maven%20central" alt="Maven Central">
 	</a>
-	<img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.4">
+	<img src="https://img.shields.io/badge/Kotlin-2.5-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.5">
 	<img src="https://img.shields.io/badge/Kotlin%2FJS-Baseline%202025-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="Kotlin/JS, Baseline 2025">
 	<img src="https://img.shields.io/badge/status-experimental-orange?style=flat-square" alt="Experimental">
 </p>

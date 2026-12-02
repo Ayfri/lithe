@@ -10,7 +10,7 @@ apply:
 dependencies:
   - ../compiler: exported
   - dev.gradleplugins:gradle-api:8.11.1: compile-only
-  - org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21: compile-only
+  - org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0: compile-only
 
 repositories:
   - id: mavenLocal

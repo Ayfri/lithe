@@ -1,6 +1,9 @@
 settings:
   kotlin:
-    version: 2.4.21
+    version: 2.5.0
+  # The Compose runtime of the modules that enable Compose, the one `runtime-compose` mounts into.
+  compose:
+    version: 1.13.0
   # The coordinates of the modules that enable their publication, and what Maven Central asks of every artifact: sources, signatures and the POM metadata.
   # `kotlin publish mavenCentral` uploads and waits for the validation of the Central Portal, then stops: the release itself is confirmed in its web page.
   publishing:
