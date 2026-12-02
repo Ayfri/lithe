@@ -6,6 +6,7 @@ import com.intellij.lang.Language
 import com.intellij.lang.documentation.DocumentationMarkup
 import com.intellij.markdown.utils.doc.DocMarkdownToHtmlConverter
 import com.intellij.model.Pointer
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.TextAttributesKey
@@ -250,7 +251,9 @@ internal fun highlightedLithe(project: Project, code: String): String {
 		while (true) {
 			val token = lexer.tokenType ?: break
 			val text = code.substring(lexer.tokenStart, lexer.tokenEnd).escaped()
-			val attributes = highlighter.getTokenHighlights(token).mapNotNull(scheme::getAttributes).fold(TextAttributes(), TextAttributes::merge)
+			/** A parameter of the grammar gets the color the editor gives the one of the server, see [LitheColors.PARAMETER]. */
+			val keys = highlighter.getTokenHighlights(token).map { if (it == DefaultLanguageHighlighterColors.PARAMETER) LitheColors.PARAMETER else it }
+			val attributes = keys.mapNotNull(scheme::getAttributes).fold(TextAttributes(), TextAttributes::merge)
 			if (attributes.isEmpty) append(text) else HtmlSyntaxInfoUtil.appendStyledSpan(this, attributes, text, 1f)
 			lexer.advance()
 		}

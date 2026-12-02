@@ -21,6 +21,11 @@ object LitheColors {
 	 */
 	val COMPOSABLE_CALL = TextAttributesKey.createTextAttributesKey("IntelliJComposableCallTextAttributes", DefaultLanguageHighlighterColors.FUNCTION_CALL)
 	val COMPONENT = TextAttributesKey.createTextAttributesKey("LITHE_COMPONENT", COMPOSABLE_CALL)
+	/**
+	 * The key of the Kotlin plugin for a parameter, by its name the same way: the generic one of the IDE, which a token of the protocol and a scope of TextMate
+	 * get, has no color in most schemes, where a Kotlin parameter has one. A parameter of a lambda of the script and the `key` of a `@for` take it.
+	 */
+	val PARAMETER = TextAttributesKey.createTextAttributesKey("KOTLIN_PARAMETER", DefaultLanguageHighlighterColors.PARAMETER)
 	val REACTIVE_VARIABLE = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_VARIABLE", DefaultLanguageHighlighterColors.LOCAL_VARIABLE)
 	val REACTIVE_PROPERTY = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_PROPERTY", DefaultLanguageHighlighterColors.INSTANCE_FIELD)
 	val REACTIVE_PARAMETER = TextAttributesKey.createTextAttributesKey("LITHE_REACTIVE_PARAMETER", DefaultLanguageHighlighterColors.PARAMETER)
@@ -43,6 +48,7 @@ internal class LitheSemanticTokens : LspSemanticTokensSupport() {
 			"parameter" -> LitheColors.REACTIVE_PARAMETER
 			else -> LitheColors.REACTIVE_VARIABLE
 		}
+		tokenType == "parameter" -> LitheColors.PARAMETER
 		else -> super.getTextAttributesKey(tokenType, modifiers)
 	}
 }
