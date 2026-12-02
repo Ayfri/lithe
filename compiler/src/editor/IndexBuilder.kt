@@ -24,7 +24,7 @@ internal class IndexBuilder(val file: EditorFile, val project: Project) {
 	fun hoist(scope: ScopeNames, name: Span, kind: SymbolKind, from: Int): SymbolId {
 		val text = file.content.substring(name.start, name.end).trim('`')
 		val id = SymbolId.Declared(file.key, name.start)
-		declarations.getOrPut(id) { Declaration(id, text, kind, file, name, name) }
+		val _ = declarations.getOrPut(id) { Declaration(id, text, kind, file, name, name) }
 		name(scope, text, id, from)
 		return id
 	}

@@ -61,7 +61,7 @@ class SourceMapTest {
 				assertEquals(expected(name), position(name, output, map), "$name in\n$output")
 			}
 		}
-		assertEquals(expected("nope"), position("nope", component.js, component.jsMap!!))
+		assertEquals(expected("nope"), position("nope", component.js, component.jsMap))
 	}
 
 	@Test
