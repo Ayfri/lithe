@@ -461,6 +461,37 @@ class LanguageServerTest {
 		assertEquals(listOf("String.isBlank", "List.first", "Document.title", "null.size", "PointerEvent.clientX"), found)
 	}
 
+	/** An editor that resolves the Kotlin itself gets no guess about the standard library from the hover, only the MDN page of a browser member. */
+	@Test
+	fun anEditorThatResolvesKotlinOnlyGetsTheBrowserDocumentation() {
+		val source = "<script kotlin>\n\timport web.dom.document\n\n\tval name: String = load()\n\tname.isBlank()\n\tdocument.title\n\tprintln(name)\n</script>"
+		val file = EditorFile("App", LitheSource("src/App.lithe", source))
+		val project = Project(listOf(Component(file)))
+		val web = object : WebDocumentation {
+			override fun member(receiver: String?, name: String) = "library $receiver.$name"
+			override fun browserMember(receiver: String, name: String) = "MDN $receiver.$name".takeIf { receiver == "Document" }
+			override fun library(name: String) = "library $name"
+		}
+		val index = index(file, project)
+		fun at(word: String, kotlin: Boolean) = hover(index, project, source.indexOf(word) + 1, web, kotlin)?.markdown
+		assertEquals(listOf(null, "MDN Document.title", null), listOf("isBlank", "title", "println").map { at(it, kotlin = true) })
+		assertEquals(listOf("library String.isBlank", "library Document.title", "library println"), listOf("isBlank", "title", "println").map { at(it, kotlin = false) })
+	}
+
+	/** A declaration of a `.kt` file is one the editor that resolves Kotlin shows itself, so the hover only tells its uses, and a declaration of the file stays. */
+	@Test
+	fun anEditorThatResolvesKotlinOnlyGetsTheUsesOfADeclarationOfAKotlinFile() {
+		val helpers = EditorFile("Helpers.kt", LitheSource("Helpers.kt", "package app\n\n/** Says hi. */\nfun greet(name: String) = \"Hi \$name\"\n"))
+		val source = "<script kotlin>\n\timport app.greet\n\n\tvar name by state(\"a\")\n\tgreet(name)\n</script>"
+		val file = EditorFile("App", LitheSource("src/App.lithe", source))
+		val project = Project(listOf(Component(file)), listOf(helpers))
+		val index = index(file, project)
+		fun at(word: String, kotlin: Boolean) = hover(index, project, source.lastIndexOf(word) + 1, kotlin = kotlin) { "used" }?.markdown.orEmpty()
+		assertEquals("used", at("greet", kotlin = true))
+		assertTrue("Says hi." in at("greet", kotlin = false), at("greet", kotlin = false))
+		assertTrue("var name" in at("name", kotlin = true), at("name", kotlin = true))
+	}
+
 	/** Without a JetBrains IDE, the standard library a build downloaded documents and completes the members of a value whose type the file tells. */
 	@Test
 	fun theMembersOfAValueOfAKnownTypeAreDescribedAndCompletedWithoutAnIde() {

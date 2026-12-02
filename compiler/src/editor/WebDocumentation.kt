@@ -40,6 +40,9 @@ interface WebDocumentation {
 	/** The Markdown about the member [name] read on a value of the type [receiver], null when the file doesn't tell that type. */
 	fun member(receiver: String?, name: String): String? = null
 
+	/** The MDN page of the member [name] of the browser interface [receiver], which no Kotlin library carries: theirs only link to it. */
+	fun browserMember(receiver: String, name: String): String? = null
+
 	/** The members and extensions a value of the type [receiver] takes, the ones of the type itself first. */
 	fun members(receiver: String): List<LibraryMember> = emptyList()
 

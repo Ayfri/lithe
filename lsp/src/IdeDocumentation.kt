@@ -72,12 +72,11 @@ class IdeDocumentation private constructor(private val jar: Path, private val li
 		return found.markdown("`$simple`, browser API")
 	}
 
-	override fun member(receiver: String?, name: String): String? {
-		if (receiver != null && browser(receiver) != null) {
-			return browserTypes(receiver).firstNotNullOfOrNull { type -> browser("$type.$name")?.markdown("`$type.$name`, browser API") }
-		}
-		return library?.member(receiver, name)
-	}
+	override fun member(receiver: String?, name: String): String? =
+		if (receiver != null && browser(receiver) != null) browserMember(receiver, name) else library?.member(receiver, name)
+
+	override fun browserMember(receiver: String, name: String) =
+		browserTypes(receiver).firstNotNullOfOrNull { type -> browser("$type.$name")?.markdown("`$type.$name`, browser API") }
 
 	override fun members(receiver: String) = library?.members(receiver).orEmpty()
 

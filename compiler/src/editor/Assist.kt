@@ -483,12 +483,16 @@ private fun implicitParameter(index: FileIndex, offset: Int): Hover? {
 	return Hover(Span(word.range.first, word.range.last + 1), described)
 }
 
-/** The declaration of the name at [offset], or what the HTML, the CSS and the blocks there are. [usages] tells how a declaration is used. */
+/**
+ * The declaration of the name at [offset], or what the HTML, the CSS and the blocks there are. [usages] tells how a declaration is used. With [kotlin], the
+ * editor resolves the Kotlin of the file itself and shows the documentation of its libraries, so the guesses about them are left out and only MDN remains.
+ */
 fun hover(
 	index: FileIndex,
 	project: Project,
 	offset: Int,
 	web: WebDocumentation = WebDocumentation.None,
+	kotlin: Boolean = false,
 	usages: (Declaration) -> String? = { null },
 ): Hover? {
 	val source = index.file.source
@@ -498,20 +502,15 @@ fun hover(
 		val declaration = index.declaration(occurrence.symbol, project) ?: return null
 		val target = declaration.target?.let { index.declaration(it, project) } ?: declaration
 		val library = if (target.kind != SymbolKind.Import) null else imported(source, target.text)?.let { path ->
-			RuntimeDocs.markdown(target.text, listOf(path)) ?: web.library(path)
+			if (kotlin) path.takeIf { it.startsWith("web.") }?.let(web::library) else RuntimeDocs.markdown(target.text, listOf(path)) ?: web.library(path)
 		}
-		return Hover(
-			occurrence.span,
-			listOfNotNull(library ?: documentation(target), usages(target)).joinToString("\n\n")
-		)
+		/** The editor shows a declaration of a `.kt` file from what it resolves, so only its uses are left to tell. */
+		val described = if (kotlin && !target.file.source.path.endsWith(".lithe")) library else library ?: documentation(target)
+		return Hover(occurrence.span, listOfNotNull(described, usages(target)).joinToString("\n\n"))
 	}
 	implicitParameter(index, offset)?.let { return it }
-	if (rawBlocks(content).any { offset in it }) return cssHover(source, offset, web) ?: libraryHover(
-		index,
-		offset,
-		web
-	)
-	libraryHover(index, offset, web)?.let { return it }
+	if (rawBlocks(content).any { offset in it }) return cssHover(source, offset, web) ?: libraryHover(index, offset, web, kotlin)
+	libraryHover(index, offset, web, kotlin)?.let { return it }
 	val word = wordAt(content, offset) ?: return null
 	val name = content.substring(word.start, word.end)
 	val previous = content.getOrNull(word.start - 1)
@@ -546,8 +545,11 @@ fun hover(
 internal fun imported(source: LitheSource, name: String): String? =
 	source.tree.imports.firstOrNull { it.simpleName == name }?.path
 
-/** A name of the Kotlin of the file that nothing of the build declares, or a member of a value, which a library may declare. */
-private fun libraryHover(index: FileIndex, offset: Int, web: WebDocumentation): Hover? {
+/**
+ * A name of the Kotlin of the file that nothing of the build declares, or a member of a value, which a library may declare. With [kotlin], only the MDN page
+ * of a member of a browser interface: the editor documents the rest from what it resolves.
+ */
+private fun libraryHover(index: FileIndex, offset: Int, web: WebDocumentation, kotlin: Boolean): Hover? {
 	val code =
 		index.tokens.firstOrNull { offset >= it.span.start && offset <= it.span.end && it.type in LIBRARY_TOKENS }
 			?: return null
@@ -555,7 +557,9 @@ private fun libraryHover(index: FileIndex, offset: Int, web: WebDocumentation): 
 	val name = content.substring(code.span.start, code.span.end)
 	val before = content.substring(0, code.span.start).trimEnd()
 	val member = before.endsWith('.') && !before.endsWith("..")
-	val found = if (!member) {
+	val found = if (kotlin) {
+		if (member) receiverType(index, code.span.start)?.let { web.browserMember(it, name) } else null
+	} else if (!member) {
 		/** A name the build declares is its own, and the runtime documents the others it exports. */
 		(if (declaredByProject(index, name)) null else RuntimeDocs.markdown(name, index.file.source.tree.imports.map { it.path })) ?: web.library(name)
 	} else if (name == "route") RuntimeDocs.markdown(name, emptyList()) else {

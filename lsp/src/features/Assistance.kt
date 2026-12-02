@@ -2,6 +2,7 @@ package io.github.ayfri.lithe.lsp.features
 
 import io.github.ayfri.lithe.compiler.Span
 import io.github.ayfri.lithe.compiler.editor.Declaration
+import io.github.ayfri.lithe.compiler.editor.EditorFile
 import io.github.ayfri.lithe.compiler.editor.HintKind
 import io.github.ayfri.lithe.compiler.editor.Suggestion
 import io.github.ayfri.lithe.compiler.editor.hints
@@ -18,11 +19,14 @@ import io.github.ayfri.lithe.compiler.editor.hover
 import io.github.ayfri.lithe.lsp.CompletionItem
 import io.github.ayfri.lithe.lsp.Hover
 import io.github.ayfri.lithe.lsp.MarkupContent
+import io.github.ayfri.lithe.lsp.Position
 import io.github.ayfri.lithe.lsp.PositionParams
 import io.github.ayfri.lithe.lsp.Positions
 import io.github.ayfri.lithe.lsp.Router
 import io.github.ayfri.lithe.lsp.Session
+import io.github.ayfri.lithe.lsp.TextDocumentIdentifier
 import io.github.ayfri.lithe.lsp.TextEdit
+import kotlinx.serialization.Serializable
 
 /** What belongs to the file and the workspace comes before what every file has. */
 private val OWN = setOf(
@@ -102,13 +106,27 @@ fun Router.assistance(session: Session) {
 		}
 	}
 
-	request<PositionParams, Hover?>("textDocument/hover") { params ->
-		session.at(params) { file, offset ->
-			hover(file.index, file.project, offset, session.documentation) { session.usages(it) }
-				?.let { Hover(session.client.markdown(it.markdown), file.positions.range(it.span)) }
-		}
-	}
+	request<PositionParams, Hover?>("textDocument/hover") { params -> session.hover(params, kotlin = false) }
+
+	/** The hover of an editor that resolves the Kotlin of the file itself, see [LitheHoverParams]. */
+	request<LitheHoverParams, Hover?>("lithe/hover") { params -> session.hover(PositionParams(params.textDocument, params.position), params.kotlin) }
 }
+
+/**
+ * [kotlin]: the editor resolves the Kotlin of the file and shows the documentation of what it finds, so the hover leaves out the guesses about the standard
+ * library and the runtime, which only the type of a value can settle, and keeps what Kotlin doesn't tell: what a name is for the page, its uses and MDN.
+ */
+@Serializable data class LitheHoverParams(val textDocument: TextDocumentIdentifier, val position: Position, val kotlin: Boolean = false)
+
+private fun Session.hover(params: PositionParams, kotlin: Boolean) = at(params) { file, offset ->
+	hover(file.index, file.project, offset, documentation, kotlin) { declaration ->
+		listOfNotNull(usages(declaration), declaredIn(declaration, file.file)).joinToString("\n\n")
+	}?.let { Hover(client.markdown(it.markdown), file.positions.range(it.span)) }
+}
+
+/** A link to the file of [declaration] when it isn't [current], which an editor opens: a component, or a declaration of a `.kt` file. */
+private fun Session.declaredIn(declaration: Declaration, current: EditorFile) =
+	if (declaration.file.key == current.key) null else "Declared in [${declaration.file.source.path}](${uri(declaration.file)})"
 
 /** How often the workspace uses [declaration], and in how many files. */
 private fun Session.usages(declaration: Declaration): String {
