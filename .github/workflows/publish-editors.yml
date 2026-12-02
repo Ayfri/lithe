@@ -66,7 +66,7 @@ jobs:
         env:
           VSCE_PAT: ${{ secrets.VS_MARKETPLACE_TOKEN }}
 
-      # The namespace of the publisher has to exist on Open VSX first: `bunx ovsx create-namespace ayfri -p <token>`.
+      # The namespace of the publisher has to exist on Open VSX first, named as `publisher` of `package.json`: `bunx ovsx create-namespace Ayfri -p <token>`.
       - name: Publish to Open VSX
         if: inputs.target == 'all' || inputs.target == 'open-vsx'
         run: bunx ovsx publish lithe.vsix
@@ -106,8 +106,9 @@ jobs:
       - name: Verify the plugin against the recommended IDEs
         run: ./gradlew verifyPlugin
 
-      # The Marketplace refuses a version that is already published, so `pluginVersion` of `gradle.properties` goes up before a release. The first upload of a
-      # plugin is checked by JetBrains by hand, and signing is optional until then.
+      # The Marketplace refuses a version that is already published, so `pluginVersion` of `gradle.properties` goes up before a release. `publishPlugin` only
+      # uploads a new version: the first one goes through the "Add new plugin" form of the Marketplace (`build/distributions/lithe-intellij-<version>.zip`),
+      # which JetBrains then reviews by hand.
       - name: Publish to the JetBrains Marketplace
         run: ./gradlew publishPlugin
         env:
