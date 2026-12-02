@@ -88,7 +88,7 @@ changelog {
 val repository = layout.projectDirectory.dir("../..")
 val serverJar = repository.file("build/tasks/_lsp_executableJarJvm/lsp-jvm-executable.jar")
 
-val packageServer by tasks.registering(Exec::class) {
+val packageServer = tasks.register<Exec>("packageServer") {
 	workingDir = repository.asFile
 	val wrapper = if (System.getProperty("os.name").startsWith("Windows")) listOf("cmd", "/c", "kotlin.bat") else listOf("./kotlin")
 	commandLine(wrapper + listOf("package", "-m", "lsp", "-f", "executable-jar"))
