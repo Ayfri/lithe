@@ -108,12 +108,9 @@ function chart(label: string, panels: Panel[]): string {
 	].join("\n");
 }
 
-type Load = {
-	builds: { build: Series; brotli: number }[];
-	rows: { build: Series; throttle: number; script: Summary; ready: Summary; click: Summary }[];
-};
+type Load = { rows: { build: Series; throttle: number; script: Summary; ready: Summary; click: Summary }[] };
 type Table = { operations: ({ name: string } & Record<Series, number[]>)[] };
-type Sizes = { examples: { example: string; js: { brotli: number } | null }[] };
+type Sizes = { examples: { example: string; js: { brotli: number } | null }[]; todo: { build: Series; js: { brotli: number } }[] };
 
 const result = <T>(name: string) => Bun.file(join(import.meta.dirname, "results", `${name}.json`)).json() as Promise<T>;
 const write = (name: string, svg: string) => Bun.write(join(import.meta.dirname, "..", "..", "examples", "website", "site", "src", "jsMain", "resources", "public", "docs", "charts", `${name}.svg`), svg);
@@ -131,7 +128,7 @@ await write(
 	"todo-size",
 	chart("JavaScript of the todo page, Brotli", [{
 		title: "JavaScript of the todo page, compressed with Brotli",
-		rows: localhost.builds.map(({ build, brotli }) => ({ label: SERIES[build], bars: [{ series: build, value: brotli, text: kilobytes(brotli) }] })),
+		rows: sizes.todo.map(({ build, js }) => ({ label: SERIES[build], bars: [{ series: build, value: js.brotli, text: kilobytes(js.brotli) }] })),
 	}]),
 );
 
@@ -311,8 +308,7 @@ function page(x: number, y: number, width: number, blocks: { name: string; kind:
 	return parts;
 }
 
-/** The client of `todo` as the chart of its size draws it, not the one of `sizes.json`, which was measured two days earlier. */
-const todoScript = localhost.builds.find((build) => build.build === "lithe")!.brotli;
+const todoScript = sizes.todo.find(({ build }) => build === "lithe")!.js.brotli;
 
 const COLUMN = 216;
 const STEP = COLUMN + 20;

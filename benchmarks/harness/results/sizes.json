@@ -2,14 +2,14 @@
 	"cpu": "AMD Ryzen 5 3600 6-Core Processor",
 	"threads": 12,
 	"memory": "32 GB",
-	"date": "2026-11-28",
+	"date": "2026-12-03",
 	"examples": [
 		{
 			"example": "await",
 			"js": {
-				"raw": 46635,
-				"gzip": 15964,
-				"brotli": 14116
+				"raw": 36323,
+				"gzip": 12586,
+				"brotli": 11091
 			},
 			"css": null,
 			"html": {
@@ -21,23 +21,23 @@
 		{
 			"example": "bindings",
 			"js": {
-				"raw": 40909,
-				"gzip": 14100,
-				"brotli": 12521
+				"raw": 45029,
+				"gzip": 15119,
+				"brotli": 13309
 			},
 			"css": null,
 			"html": {
-				"raw": 1129,
-				"gzip": 543,
-				"brotli": 408
+				"raw": 2509,
+				"gzip": 938,
+				"brotli": 735
 			}
 		},
 		{
 			"example": "blocks",
 			"js": {
-				"raw": 50160,
-				"gzip": 17229,
-				"brotli": 15246
+				"raw": 52244,
+				"gzip": 17810,
+				"brotli": 15732
 			},
 			"css": null,
 			"html": {
@@ -47,11 +47,25 @@
 			}
 		},
 		{
+			"example": "boundaries",
+			"js": {
+				"raw": 22316,
+				"gzip": 7918,
+				"brotli": 7007
+			},
+			"css": null,
+			"html": {
+				"raw": 444,
+				"gzip": 278,
+				"brotli": 180
+			}
+		},
+		{
 			"example": "components",
 			"js": {
-				"raw": 49545,
-				"gzip": 16855,
-				"brotli": 15019
+				"raw": 49503,
+				"gzip": 17004,
+				"brotli": 15086
 			},
 			"css": {
 				"raw": 34,
@@ -67,9 +81,9 @@
 		{
 			"example": "compose",
 			"js": {
-				"raw": 516845,
-				"gzip": 162107,
-				"brotli": 129124
+				"raw": 501460,
+				"gzip": 158759,
+				"brotli": 128072
 			},
 			"css": null,
 			"html": {
@@ -79,11 +93,25 @@
 			}
 		},
 		{
+			"example": "composeislands",
+			"js": {
+				"raw": 497885,
+				"gzip": 157842,
+				"brotli": 127279
+			},
+			"css": null,
+			"html": {
+				"raw": 500,
+				"gzip": 319,
+				"brotli": 220
+			}
+		},
+		{
 			"example": "effects",
 			"js": {
-				"raw": 19863,
-				"gzip": 7198,
-				"brotli": 6406
+				"raw": 21345,
+				"gzip": 7611,
+				"brotli": 6763
 			},
 			"css": null,
 			"html": {
@@ -95,23 +123,23 @@
 		{
 			"example": "events",
 			"js": {
-				"raw": 21445,
-				"gzip": 7639,
-				"brotli": 6760
+				"raw": 25092,
+				"gzip": 8788,
+				"brotli": 7746
 			},
 			"css": null,
 			"html": {
-				"raw": 747,
-				"gzip": 410,
-				"brotli": 275
+				"raw": 823,
+				"gzip": 427,
+				"brotli": 287
 			}
 		},
 		{
 			"example": "flow",
 			"js": {
-				"raw": 54937,
-				"gzip": 18957,
-				"brotli": 16785
+				"raw": 57250,
+				"gzip": 19754,
+				"brotli": 17439
 			},
 			"css": null,
 			"html": {
@@ -123,9 +151,9 @@
 		{
 			"example": "head",
 			"js": {
-				"raw": 39404,
-				"gzip": 13668,
-				"brotli": 12069
+				"raw": 29275,
+				"gzip": 10347,
+				"brotli": 9072
 			},
 			"css": null,
 			"html": {
@@ -135,25 +163,39 @@
 			}
 		},
 		{
-			"example": "lists",
+			"example": "islands",
 			"js": {
-				"raw": 53636,
-				"gzip": 18689,
-				"brotli": 16562
+				"raw": 78721,
+				"gzip": 25676,
+				"brotli": 22423
 			},
 			"css": null,
 			"html": {
-				"raw": 1134,
-				"gzip": 520,
-				"brotli": 365
+				"raw": 1688,
+				"gzip": 763,
+				"brotli": 581
+			}
+		},
+		{
+			"example": "lists",
+			"js": {
+				"raw": 47963,
+				"gzip": 17022,
+				"brotli": 15035
+			},
+			"css": null,
+			"html": {
+				"raw": 1264,
+				"gzip": 587,
+				"brotli": 407
 			}
 		},
 		{
 			"example": "markup",
 			"js": {
-				"raw": 17291,
-				"gzip": 6494,
-				"brotli": 5817
+				"raw": 19869,
+				"gzip": 7297,
+				"brotli": 6514
 			},
 			"css": null,
 			"html": {
@@ -163,11 +205,25 @@
 			}
 		},
 		{
+			"example": "routes",
+			"js": {
+				"raw": 52156,
+				"gzip": 18221,
+				"brotli": 16019
+			},
+			"css": null,
+			"html": {
+				"raw": 490,
+				"gzip": 300,
+				"brotli": 204
+			}
+		},
+		{
 			"example": "shared",
 			"js": {
-				"raw": 20580,
-				"gzip": 7197,
-				"brotli": 6388
+				"raw": 22734,
+				"gzip": 7838,
+				"brotli": 6950
 			},
 			"css": null,
 			"html": {
@@ -179,9 +235,9 @@
 		{
 			"example": "state",
 			"js": {
-				"raw": 20419,
-				"gzip": 7189,
-				"brotli": 6411
+				"raw": 22954,
+				"gzip": 7990,
+				"brotli": 7074
 			},
 			"css": null,
 			"html": {
@@ -207,9 +263,9 @@
 		{
 			"example": "styles",
 			"js": {
-				"raw": 35050,
-				"gzip": 12257,
-				"brotli": 10913
+				"raw": 36589,
+				"gzip": 12692,
+				"brotli": 11264
 			},
 			"css": {
 				"raw": 519,
@@ -225,9 +281,9 @@
 		{
 			"example": "svg",
 			"js": {
-				"raw": 39311,
-				"gzip": 13844,
-				"brotli": 12270
+				"raw": 34000,
+				"gzip": 12178,
+				"brotli": 10801
 			},
 			"css": null,
 			"html": {
@@ -239,9 +295,9 @@
 		{
 			"example": "tags",
 			"js": {
-				"raw": 18938,
-				"gzip": 6942,
-				"brotli": 6186
+				"raw": 21149,
+				"gzip": 7621,
+				"brotli": 6771
 			},
 			"css": {
 				"raw": 35,
@@ -257,9 +313,9 @@
 		{
 			"example": "templates",
 			"js": {
-				"raw": 46194,
-				"gzip": 15879,
-				"brotli": 14095
+				"raw": 38886,
+				"gzip": 13569,
+				"brotli": 12041
 			},
 			"css": null,
 			"html": {
@@ -271,9 +327,9 @@
 		{
 			"example": "todo",
 			"js": {
-				"raw": 55522,
-				"gzip": 19047,
-				"brotli": 16879
+				"raw": 55894,
+				"gzip": 19252,
+				"brotli": 16996
 			},
 			"css": {
 				"raw": 454,
@@ -289,9 +345,9 @@
 		{
 			"example": "tasks",
 			"js": {
-				"raw": 108059,
-				"gzip": 35689,
-				"brotli": 30956
+				"raw": 112199,
+				"gzip": 36987,
+				"brotli": 32045
 			},
 			"css": {
 				"raw": 9516,
@@ -302,6 +358,80 @@
 				"raw": 3281,
 				"gzip": 1120,
 				"brotli": 823
+			}
+		}
+	],
+	"todo": [
+		{
+			"build": "lithe",
+			"js": {
+				"raw": 55894,
+				"gzip": 19252,
+				"brotli": 16996
+			},
+			"css": {
+				"raw": 454,
+				"gzip": 291,
+				"brotli": 212
+			},
+			"html": {
+				"raw": 2236,
+				"gzip": 1039,
+				"brotli": 749
+			}
+		},
+		{
+			"build": "svelte",
+			"js": {
+				"raw": 58568,
+				"gzip": 22843,
+				"brotli": 20700
+			},
+			"css": {
+				"raw": 497,
+				"gzip": 299,
+				"brotli": 220
+			},
+			"html": {
+				"raw": 2155,
+				"gzip": 959,
+				"brotli": 702
+			}
+		},
+		{
+			"build": "solid",
+			"js": {
+				"raw": 57826,
+				"gzip": 22483,
+				"brotli": 20507
+			},
+			"css": {
+				"raw": 334,
+				"gzip": 251,
+				"brotli": 167
+			},
+			"html": {
+				"raw": 2451,
+				"gzip": 1229,
+				"brotli": 957
+			}
+		},
+		{
+			"build": "compose",
+			"js": {
+				"raw": 476515,
+				"gzip": 149369,
+				"brotli": 119700
+			},
+			"css": {
+				"raw": 454,
+				"gzip": 291,
+				"brotli": 212
+			},
+			"html": {
+				"raw": 2566,
+				"gzip": 1063,
+				"brotli": 766
 			}
 		}
 	]
