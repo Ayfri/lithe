@@ -31,7 +31,7 @@ binding, where Svelte groups the updates of a row.
 - An island is the outermost component that needs the browser, so islands don't nest. A function, markup with parameters or a rest prop can't cross to one:
   the component that gives it needs the browser itself, see [Static pages and islands](/docs/sites/islands).
 - Props reach an island as JSON. A `String`, a number, a `Boolean` and lists of those cost nothing. Any other type brings kotlinx.serialization, about
-  **43 KB** more in the client.
+  **46 KB** more in the client, **13 KB** with Brotli (2026-12-03).
 - A state that an island changes isn't seen by a component rendered at build time. Two islands share one through a variable of a `.kt` file.
 - Hydration needs the HTML to parse back to the tree that was rendered: a `<table>` holds its rows through a `<tbody>`, and code that replaces the first or
   last element of a list item breaks the list.
@@ -160,7 +160,9 @@ measured on 2026-11-28, and the client of `todo` weighs 2,006 bytes more on the 
 - The link drops the stores to fields nothing reads, with the unused values they keep: **269 bytes** less with Brotli on the `todo` client (2026-12-03).
 - The link writes no polyfill, since every Baseline browser has what it would fill in. The build removes the property objects Kotlin/JS builds for `by` variables,
   and it shortens the members Kotlin renames. That is the 2.0 KB raw (0.6 KB with Brotli) between esbuild alone and the site build.
-- esbuild is chosen over SWC for its speed, for about 2 KB of difference in output size. The speed gap isn't measured here.
+- esbuild is chosen over SWC for its lighter download and its speed. SWC alone gives a smaller output with Brotli, **15.3 KB** against 17.0 KB on `todo` and
+  29.0 KB against 32.0 KB on `tasks`, but its command line tool for Windows is a 23.7 MB download against 4.8 MB, and in one process it takes 74 ms on
+  `tasks` against 42 ms for the esbuild process (medians of 15, 2026-12-03).
 
 **What it costs you**
 
@@ -199,7 +201,7 @@ first answer after a start takes 349 ms.
 Every figure above is on [Performance](/docs/reference/performance), with the machine, the versions, the number of samples and the ranges: one machine,
 Chrome only and headless, medians that move by 10 to 20% between sessions. Its Limits list what the figures don't say, among them that the sizes of the
 table pages can't be compared and that the Compose pages aren't a fair match. A figure here that isn't on that page comes from the side by side run made when
-the choice was taken, and is dated. What isn't measured: Kotlin/JS against Wasm, esbuild against SWC for speed, the build time of a static page on its own,
-and any browser other than Chrome.
+the choice was taken, and is dated. What isn't measured: Kotlin/JS against Wasm, the build time of a static page on its own, and any browser other than
+Chrome.
 
 The charts are drawn by `benchmarks/harness/charts.ts` from the files of `benchmarks/harness/results`.
