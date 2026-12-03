@@ -12,6 +12,7 @@ import io.github.ayfri.lithe.lsp.PositionParams
 import io.github.ayfri.lithe.lsp.Router
 import io.github.ayfri.lithe.lsp.Session
 import io.github.ayfri.lithe.lsp.TextDocumentIdentifier
+import io.github.ayfri.lithe.workspace.KotlinModule
 import kotlinx.serialization.Serializable
 import java.nio.file.Files
 import java.nio.file.Path
@@ -146,7 +147,7 @@ internal fun generatedKotlin(file: Analyzed): GeneratedKotlin? {
 	val mapped = CompileOptions(options.constants, options.module, options.states, options.comments, sourceMaps = true, options.components)
 	val component = compile(file.source, mapped).component ?: return null
 	val source = file.source
-	val target = generatedFile(module.dir, source.packageName, source.componentName)
+	val target = generatedFile(module, source.packageName, source.componentName)
 	/** The Gradle plugin writes the same file with its own options, so the text of the editor goes to disk whenever it differs. */
 	if (!Files.isRegularFile(target) || Files.readString(target) != component.js) {
 		Files.createDirectories(target.parent)
@@ -161,6 +162,7 @@ internal fun kotlinPosition(file: Analyzed, offset: Int): KotlinPosition? {
 	return KotlinPosition(kotlin.written().toUri().toString(), Position(place.line - 1, place.column - 1))
 }
 
-/** The file the Gradle plugin writes the Kotlin of a component to, see `CompileLithe`. */
-private fun generatedFile(project: Path, packageName: String, component: String): Path =
-	project.resolve("build/generated/lithe/kotlin").resolve(packageName.replace('.', '/')).resolve("$component.lithe.kt")
+/** The file the Gradle plugin writes the browser Kotlin of a component to, see `CompileLithe` and `CompileLitheServer`. */
+private fun generatedFile(module: KotlinModule, packageName: String, component: String): Path =
+	module.dir.resolve(if (module.server) "build/generated/lithe/server/js" else "build/generated/lithe/kotlin")
+		.resolve(packageName.replace('.', '/')).resolve("$component.lithe.kt")

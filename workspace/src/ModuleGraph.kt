@@ -14,8 +14,16 @@ class KotlinModule(val dir: Path, val dependencies: List<KotlinModule>) {
 	val gradle = !Files.isRegularFile(dir.resolve("module.yaml"))
 	private val yaml = if (gradle) "" else Files.readString(dir.resolve("module.yaml"))
 
-	/** Where the `.lithe` files are, whose path below gives their package: `src`, or `src/jsMain/kotlin` in a Gradle project. */
-	val litheRoot: Path = dir.resolve(if (gradle) "src/jsMain/kotlin" else "src")
+	/**
+	 * A Gradle project whose components render on a server: the Gradle plugin compiles the `.lithe` files of its `src/commonMain/kotlin` for the JVM and
+	 * the browser, and writes the Kotlin of the browser to `build/generated/lithe/server/js`.
+	 */
+	val server = gradle && dir.resolve("src/commonMain/kotlin").let { common ->
+		Files.isDirectory(common) && Files.walk(common).use { files -> files.anyMatch { it.extension == "lithe" } }
+	}
+
+	/** Where the `.lithe` files are, whose path below gives their package: `src`, or in a Gradle project `src/jsMain/kotlin`, `src/commonMain/kotlin` for a [server]. */
+	val litheRoot: Path = dir.resolve(if (!gradle) "src" else if (server) "src/commonMain/kotlin" else "src/jsMain/kotlin")
 
 	/** A `kmp/` product keeps its shared code in `src` and platform code in `src@js` or `src@jvm`, any other product compiles `src` and `src@js` as one. */
 	private val multiplatform = "kmp/" in yaml
