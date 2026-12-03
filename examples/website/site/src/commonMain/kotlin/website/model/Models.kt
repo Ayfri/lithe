@@ -38,6 +38,7 @@ val docPages = listOf(
 	DocPage("sites/dev-server", "Dev server", "Sites"),
 	DocPage("sites/compose", "Compose", "Sites"),
 	DocPage("sites/kobweb", "Kobweb", "Sites"),
+	DocPage("sites/ktor", "Ktor", "Sites"),
 	DocPage("tooling/editors", "Editors", "Tooling"),
 	DocPage("reference/errors", "Compile errors and warnings", "Reference"),
 	DocPage("reference/build-errors", "Build, dev server and runtime errors", "Reference"),

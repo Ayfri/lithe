@@ -56,8 +56,9 @@ the page is rendered to HTML at build time, then hydrated in the browser by Kotl
 | State           | `state`, `derived`, `effect`, and page values such as `window.innerWidth()` as delegates.                                                       |
 | Bindings        | Two-way bindings of inputs, selects, radio and checkbox groups and `<details>`.                                                                |
 | Routing         | `var path by window.route()`, `matchRoute("/blog/:slug", path)`, and links that move without reloading through the Navigation API.            |
+| Ktor            | `call.respondLithe { Post(post = { post }) }` renders a page on each request, and the browser hydrates its islands only.                     |
 | Kobweb          | A `.lithe` file under `pages` is a page, a component is a composable that Markdown pages render, and `apiData` reads an API route of the site. |
-| Gradle          | A plugin that compiles `.lithe` files in a Compose project.                                                                                    |
+| Gradle          | A plugin that compiles `.lithe` files in a Compose project, or for a server and its client in a project with a `jvm` target.                 |
 | Tooling         | A dev server that rebuilds on save, a language server, a VS Code extension and an IntelliJ IDEA plugin.                                      |
 
 Browser target: [Baseline](https://web.dev/baseline) early 2025, with no polyfills.
@@ -65,7 +66,8 @@ Browser target: [Baseline](https://web.dev/baseline) early 2025, with no polyfil
 ## Install
 
 The artifacts are `io.github.ayfri.lithe:runtime`, `runtime-compose`, `kobweb` and `compiler`, and the Gradle plugin `gradle-plugin`, all on
-Maven Central from version 0.1.0. A Gradle project resolves their JVM and JavaScript variants:
+Maven Central from version 0.1.0. `ktor`, `workspace` and the server mode of the plugin come with the next release, and `./kotlin publish mavenLocal` puts
+them in the local Maven repository until then. A Gradle project resolves their JVM and JavaScript variants:
 
 ```kotlin
 // settings.gradle.kts
@@ -98,8 +100,8 @@ kotlin {
 }
 ```
 
-[`examples/kobweb`](examples/kobweb) is a complete Kobweb site with its build files. The plugin has no marker artifact yet, which is why
-`settings.gradle.kts` maps its id to its module.
+[`examples/kobweb`](examples/kobweb) is a complete Kobweb site with its build files, and [`examples/ktor`](examples/ktor) a Ktor server that renders
+its pages on each request. The plugin has no marker artifact yet, which is why `settings.gradle.kts` maps its id to its module.
 
 ## Quick start
 
@@ -147,7 +149,7 @@ The documentation is part of the Lithe website, `examples/website`, a Kobweb sit
 | [Getting started](examples/website/site/src/jsMain/resources/markdown/docs/gettingStarted.md)                             | Running an example, then an app of your own.                    |
 | [How it works](examples/website/site/src/jsMain/resources/markdown/docs/howItWorks.md)                                    | How a `.lithe` file becomes HTML and JavaScript.                |
 | [Components](examples/website/site/src/jsMain/resources/markdown/docs/components/files.md)                                | How to write a component, in ten pages.                         |
-| [Static sites](examples/website/site/src/jsMain/resources/markdown/docs/sites/staticSites.md)                             | Site builds, islands, hydration, routing, the dev server, Compose and Kobweb. |
+| [Static sites](examples/website/site/src/jsMain/resources/markdown/docs/sites/staticSites.md)                             | Site builds, islands, hydration, routing, the dev server, Compose, Kobweb and Ktor. |
 | [Editors](examples/website/site/src/jsMain/resources/markdown/docs/tooling/editors.md)                                    | The language server, VS Code and IntelliJ IDEA.                 |
 | [Compile errors and warnings](examples/website/site/src/jsMain/resources/markdown/docs/reference/errors.md)               | Every error and warning of the compiler, with its cause.        |
 | [Build, dev server and runtime errors](examples/website/site/src/jsMain/resources/markdown/docs/reference/buildErrors.md) | The messages of a site build, the dev server and a running app. |
@@ -159,9 +161,9 @@ The documentation is part of the Lithe website, `examples/website`, a Kobweb sit
 
 | Module                                                  | Role                                                            |
 |---------------------------------------------------------|-----------------------------------------------------------------|
-| `runtime`, `runtime-compose`, `kobweb`                  | The libraries an app depends on.                                |
-| `compiler`, `builder`, `cli`, `devserver`               | What a `.lithe` file becomes, and the site builds and dev server. |
-| `gradle-plugin`                                         | Compiles `.lithe` files in a Gradle Compose project.            |
+| `runtime`, `runtime-compose`, `kobweb`, `ktor`          | The libraries an app depends on.                                |
+| `compiler`, `workspace`, `builder`, `cli`, `devserver`  | What a `.lithe` file becomes, and the site builds and dev server. |
+| `gradle-plugin`                                         | Compiles `.lithe` files in a Gradle Compose project or for a server. |
 | `lsp`, `editors/vscode`                                 | The language server and the VS Code extension.                  |
 | `examples`, `benchmarks`, `e2e`                         | The apps, the measurements and the end to end tests.            |
 

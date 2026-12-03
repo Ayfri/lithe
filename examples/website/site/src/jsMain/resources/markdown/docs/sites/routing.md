@@ -1,8 +1,8 @@
 # Routing
 
 A Lithe site is one page, so routing works like in any single-page app: the component that holds the routes follows the path of the URL and shows the
-matching content. Want one page per route, rendered at build time? That's a [Kobweb](/docs/sites/kobweb) site, which owns the routes and mounts Lithe
-components in its pages.
+matching content. Want one page per route? A [Ktor](/docs/sites/ktor) server renders each one on its request and hydrates its islands, and a
+[Kobweb](/docs/sites/kobweb) site exports them at build time and mounts Lithe components in them.
 
 ```html
 <script kotlin>
