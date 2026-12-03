@@ -203,11 +203,9 @@
 		position: relative;
 		margin: 0;
 		padding: 0.7rem 0.9rem;
-		overflow: auto hidden;
 		font: inherit;
 		tab-size: 4;
 		font-variant-ligatures: none;
-		scrollbar-width: thin;
 	}
 
 	pre:hover {
@@ -220,26 +218,33 @@
 		color: inherit;
 	}
 
-	/* The vertical scroller, which a page caps the height of, so the numbers scroll with the lines. The `pre` scrolls sideways. */
+	/*
+	 * The one scroller of both directions, so the sideways scrollbar stays at the bottom of the box even when a page caps its height, instead of at the end
+	 * of the lines. The `pre` is at least as wide as its longest line, and fills the box when they are shorter.
+	 */
 	.body {
-		position: relative;
-		overflow: hidden auto;
+		display: grid;
+		grid-template-columns: auto minmax(max-content, 1fr);
+		overflow: auto;
 		font: 0.84rem/1.6 var(--mono);
 		scrollbar-width: thin;
+		scrollbar-color: var(--code-raised) transparent;
+	}
+
+	pre:only-child {
+		grid-column: 1 / -1;
 	}
 
 	.numbered {
-		padding-left: 3.2rem;
+		padding-left: 0.75rem;
 	}
 
-	/* Outside the `pre`, so the numbers stay while the code scrolls sideways under them. */
+	/* Sticky, so the numbers stay while the code scrolls sideways under them. */
 	.rows {
-		position: absolute;
+		position: sticky;
 		z-index: 1;
-		top: 0;
 		left: 0;
 		width: 2.45rem;
-		min-height: 100%;
 		padding: 0.7rem 0.65rem 0.7rem 0;
 		border-right: 1px solid var(--code-rule);
 		background: var(--code-paper);

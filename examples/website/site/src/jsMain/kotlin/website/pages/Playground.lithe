@@ -643,6 +643,7 @@
 		min-width: 0;
 		overflow: auto;
 		scrollbar-width: thin;
+		scrollbar-color: var(--code-raised) transparent;
 	}
 
 	.gutter {
@@ -789,13 +790,22 @@
 		min-height: 0;
 		overflow: auto;
 		scrollbar-width: thin;
+		scrollbar-color: var(--code-raised) transparent;
 	}
 
+	/* The snippet fills the pane and scrolls inside it, so its bar stays in view and its sideways scrollbar at the bottom of the pane. */
 	.view :global(.code) {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
 		margin: 0;
 		border: 0;
 		border-radius: 0;
-		min-height: 100%;
+	}
+
+	.view :global(.code > .body) {
+		flex: 1;
+		min-height: 0;
 	}
 
 	iframe {
@@ -863,6 +873,7 @@
 		list-style: none;
 		overflow: auto;
 		scrollbar-width: thin;
+		scrollbar-color: var(--code-raised) transparent;
 		font: 0.8rem/1.5 var(--mono);
 	}
 
