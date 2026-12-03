@@ -104,8 +104,9 @@ microtasks of the click. One operation takes up to 20 s on that page, so it has 
 Compose draws no bar in the chart, where it would flatten the bars of the others. Its rows are written the way Compose HTML is usually written, a keyed
 `for` of a composable per row that takes its row, whether it is selected and two callbacks, and what keeps it slow here wasn't investigated.
 
-Creating and hydrating rows is where Lithe and Solid are behind Svelte: Lithe creates one effect per binding, where Svelte groups the updates of a row.
-Selecting a row runs the bindings of two rows only on Lithe, through the selector the compiler writes for the loop, while the Svelte and Solid pages compare
+Creating and hydrating rows is where Lithe and Solid are behind Svelte. Lithe creates one effect per binding, where Svelte groups the updates of a row,
+but that explains little of the gap: with the two effects of a row grouped into one, hydrating 1,000 rows takes 22.3 ms instead of 23.6 ms, against 15.7 ms
+for Svelte (40 loads, 2026-12-03). Selecting a row runs the bindings of two rows only on Lithe, through the selector the compiler writes for the loop, while the Svelte and Solid pages compare
 the selected id in every row. Reversing moves rows with `moveBefore` on Lithe and on Solid, which leaves more of the work to layout: these times leave it
 out, and with it a reversal took about 40 ms on the Lithe page on 2026-11-28. The heap of the Lithe page was 1.1 MB with no row on that day, and 1.2 MB once
 10,000 were cleared.
