@@ -5,6 +5,8 @@ import kotlinx.serialization.serializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class IslandTest {
 	private val islands: Map<String, (IslandProps) -> Unit> = mapOf(
@@ -50,8 +52,23 @@ class IslandTest {
 
 	@Test
 	fun aComponentThatIsNoIslandOfThePageIsRenderedAsItIs() {
+		val page = renderPage(mapOf("Other" to { })) { counter() }
 		assertEquals("<button>count</button>", renderPage { counter(start = { 1 }, onSave = { { } }) }.body)
-		assertEquals("<button>count</button>", renderPage(mapOf("Other" to { })) { counter() }.body)
+		assertEquals("<button>count</button>", page.body)
+		assertFalse(page.hasIslands)
+		assertTrue(renderPage(islands) { counter() }.hasIslands)
+	}
+
+	@Test
+	fun anIslandThatATryTakesBackLeavesNoIslandInThePage() {
+		val page = renderPage(islands) {
+			Try({
+				counter()
+				error("failed")
+			}) { _, _ -> Text("fallback") }
+		}
+		assertEquals("fallback", page.body)
+		assertFalse(page.hasIslands)
 	}
 
 	@Test

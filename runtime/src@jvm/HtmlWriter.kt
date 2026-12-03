@@ -33,6 +33,10 @@ internal class HtmlUi(
 	/** Islands don't nest: what an island renders is hydrated with it. */
 	private var inIsland = false
 
+	/** Whether the page holds an island, so a server knows whether it needs the client. */
+	var hasIslands = false
+		private set
+
 	override fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) = write(tag, attributesOf(attrs), content)
 
 	override fun rawElement(tag: String, attrs: ElementScope.() -> Unit, html: () -> String) = rawElement(tag, attributesOf(attrs), html)
@@ -86,11 +90,13 @@ internal class HtmlUi(
 	override fun tryBlock(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit) {
 		val mark = out.length
 		val rawText = inRawText
+		val islands = hasIslands
 		try {
 			content()
 		} catch (error: Exception) {
 			out.setLength(mark)
 			inRawText = rawText
+			hasIslands = islands
 			catch({ error }) {}
 		}
 	}
@@ -113,6 +119,7 @@ internal class HtmlUi(
 		val written = IslandProps(name, props).also(write)
 		out.append("<!--lithe:").append(name).append(' ').append(written.json()).append("-->")
 		inIsland = true
+		hasIslands = true
 		val given = LinkedHashMap<String, () -> Unit>()
 		slots = given
 		writtenSlots.clear()

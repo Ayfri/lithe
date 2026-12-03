@@ -237,6 +237,20 @@ class RenderToStringTest {
 	}
 
 	@Test
+	fun writesThePageIntoItsTemplate() {
+		val page = renderPage {
+			Head { Element("title") { Text("new") } }
+			Element("p") { Text("{{lithe.app}}") }
+		}
+		val template = "<head><title>old</title><meta content=\"{{lithe.app}}\"></head><body><main id=\"app\">{{lithe.app}}</main></body>"
+		assertEquals(
+			"<head><meta content=\"{{lithe.app}}\"><title>new</title>\n<link rel=stylesheet href=a.css></head>" +
+				"<body><main id=\"app\"><p>{{lithe.app}}</p></main></body>",
+			page.document(template, "<link rel=stylesheet href=a.css>"),
+		)
+	}
+
+	@Test
 	fun escapesCarriageReturnsInTextAndAttributes() {
 		val html = renderToString { Element("p", { attr("title", "a\r\nb") }) { Text("c\r\nd") } }
 		assertEquals("<p title=\"a&#13;\nb\">c&#13;\nd</p>", html)

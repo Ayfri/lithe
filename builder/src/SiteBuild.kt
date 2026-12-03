@@ -157,7 +157,7 @@ class SiteBuild(
 		var linked: Result<BuildResult>? = null
 		val linker = if (static) null else thread { linked = runCatching(client::run) }
 		val literals = components.mapNotNull { it.compiled.literals }
-		val serverArguments = mutableListOf("$render", "$template")
+		val serverArguments = mutableListOf("$render", "$template", "${!static}")
 		if (!release) serverArguments += "${render.resolve("literals.bin").also { writeTables(it, literals) }}"
 		val rendered = try {
 			server.run("LitheServerKt", *serverArguments.toTypedArray())
@@ -221,8 +221,9 @@ class SiteBuild(
 	}
 
 	/**
-	 * The JVM entry point: writes the rendered app, its head elements, the template without the ones they replace and the stylesheet of every component,
-	 * sorted by path, into the folder it is given. A development one reads the literal tables of its third argument first.
+	 * The JVM entry point: writes the page, rendered into the template of its second argument, and the stylesheet of every component, sorted by path, into
+	 * the folder of its first. The page links the stylesheet when it isn't empty, and the client when the third argument is `true`. A development one
+	 * reads the literal tables of its fourth argument first.
 	 */
 	private fun server(components: List<Component>, islands: List<Component>): String {
 		val styles = components.sortedBy { "${it.module.name}/${it.source.id}" }.mapNotNull { component ->
@@ -232,7 +233,7 @@ class SiteBuild(
 			"io.github.ayfri.lithe.IslandProps".takeIf { islands.isNotEmpty() }, "io.github.ayfri.lithe.loadDevLiterals".takeIf { !release },
 			"io.github.ayfri.lithe.renderPage", "java.io.File",
 		)
-		val load = if (release) "" else "\n|\tloadDevLiterals(args[2])"
+		val load = if (release) "" else "\n|\tloadDevLiterals(args[3])"
 		val registry = if (islands.isEmpty()) "" else islands.joinToString(",\n|\t\t", "(mapOf(\n|\t\t", "\n|\t))") {
 			"\"${it.source.qualifiedName}\" to { props: IslandProps -> ${islandCall(it.source)}(props) }"
 		}
@@ -241,10 +242,11 @@ class SiteBuild(
 			|
 			|fun main(args: Array<String>) {$load
 			|	val page = renderPage$registry { App() }
-			|	File(args[0], "app.html").writeText(page.body)
-			|	File(args[0], "head.html").writeText(page.head)
-			|	File(args[0], "template.html").writeText(page.removeReplaced(File(args[1]).readText()))
-			|	File(args[0], "app.css").writeText(listOf<String>(${styles.joinToString()}).joinToString(""))
+			|	val css = listOf<String>(${styles.joinToString()}).joinToString("")
+			|	val links = (if (css.isEmpty()) "" else "<link rel=\"stylesheet\" href=\"app.css\">\n") +
+			|		(if (args[2] == "true") "<script type=\"module\" src=\"app.mjs\"></script>\n" else "")
+			|	File(args[0], "index.html").writeText(page.document(File(args[1]).readText(), links))
+			|	File(args[0], "app.css").writeText(css)
 			|}
 		""".trimMargin()
 	}
@@ -283,18 +285,13 @@ class SiteBuild(
 		val css = render.resolve("app.css").readBytes()
 		if (css.isNotEmpty()) files[dist.resolve("app.css")] = css
 
-		val links = (if (css.isEmpty()) "" else "<link rel=\"stylesheet\" href=\"app.css\">\n") +
-			(if (script == null) "" else "<script type=\"module\" src=\"app.mjs\"></script>\n")
-		val template = render.resolve("template.html").readText()
-		val end = template.indexOf("</head>")
-		/** The placeholder is only replaced after the head, whose elements can hold any text. */
-		var body = template.substring(end).replace(APP, render.resolve("app.html").readText())
+		var page = render.resolve("index.html").readText()
 		if (literals.isNotEmpty()) {
 			/** Past the app, which hydration walks, and out of the head, where a `<head>` block could take it for one of its scripts. */
-			val last = body.lastIndexOf("</body>").takeIf { it >= 0 } ?: body.length
-			body = body.substring(0, last) + "<script type=\"application/json\" id=\"lithe-literals\">${json(literals)}</script>\n" + body.substring(last)
+			val last = page.lastIndexOf("</body>").takeIf { it > page.indexOf("</head>") } ?: page.length
+			page = page.substring(0, last) + "<script type=\"application/json\" id=\"lithe-literals\">${json(literals)}</script>\n" + page.substring(last)
 		}
-		files[dist.resolve("index.html")] = (template.substring(0, end) + render.resolve("head.html").readText() + links + body).encodeToByteArray()
+		files[dist.resolve("index.html")] = page.encodeToByteArray()
 
 		/** Compared as text, so a file renamed in another case is written anew on Windows. */
 		val kept = files.keys.mapTo(HashSet(), Path::toString)
