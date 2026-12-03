@@ -155,9 +155,10 @@ A site build links the whole program, removes dead code, then runs esbuild. The 
 links directly. Raw, the `todo` client goes from **177.1 KB** as linked to 57.6 KB with esbuild alone and **55.5 KB** as the site build writes it. These were
 measured on 2026-11-28, and the client of `todo` weighs 2,006 bytes more on the 2026-11-30 figures above.
 
-- The link flags make a `Long` a JavaScript `bigint`, so the classes that emulate 64-bit integers aren't shipped, give members short names and write a
-  lambda where it is used. Together they took the `todo` client from **72.4 KB** to **60.4 KB** minified (2026-11-26).
-- The build removes the polyfills of the ES2015 link, since every Baseline browser has them, and the property objects Kotlin/JS builds for `by` variables,
+- The link targets ES2020, where a `Long` is a JavaScript `bigint`, so the classes that emulate 64-bit integers aren't shipped, and its flags give members short names and write
+  a lambda where it is used. Together they took the `todo` client from **72.4 KB** to **60.4 KB** minified (2026-11-26).
+- The link drops the stores to fields nothing reads, with the unused values they keep: **269 bytes** less with Brotli on the `todo` client (2026-12-03).
+- The link writes no polyfill, since every Baseline browser has what it would fill in. The build removes the property objects Kotlin/JS builds for `by` variables,
   and it shortens the members Kotlin renames. That is the 2.0 KB raw (0.6 KB with Brotli) between esbuild alone and the site build.
 - esbuild is chosen over SWC for its speed, for about 2 KB of difference in output size. The speed gap isn't measured here.
 
@@ -166,7 +167,6 @@ measured on 2026-11-28, and the client of `todo` weighs 2,006 bytes more on the 
 - The first site build downloads the esbuild binary (about 4.8 MB) and checks it against the registry checksum. It needs the network once, and neither Node nor
   Bun.
 - A `Long` is a `bigint` in the browser.
-- A polyfill the build doesn't know fails the build, rather than being dropped.
 - A site ships no source map, and the dev server doesn't minify.
 
 ## Build and tooling speed

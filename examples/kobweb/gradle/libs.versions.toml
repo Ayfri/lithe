@@ -1,9 +1,9 @@
 [versions]
-compose-html = "1.12.2"
-compose-runtime = "1.12.1"
+compose-html = "1.13.0"
+compose-runtime = "1.13.0"
 kobweb = "0.25.1"
 # The Kotlin version Lithe is compiled with: an older compiler isn't guaranteed to read its libraries.
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 lithe = "0.1.0"
 
 [libraries]

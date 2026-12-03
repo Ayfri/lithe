@@ -9,7 +9,7 @@ apply:
 
 # The browser APIs user components see, typed per element and event.
 dependencies@js:
-  - org.jetbrains.kotlin-wrappers:kotlin-browser:2026.11.4: exported
+  - org.jetbrains.kotlin-wrappers:kotlin-browser:2026.11.5: exported
 
 # The props an island gets from a server render cross as JSON, and a component can name the types it gives.
 dependencies:

@@ -204,7 +204,9 @@ class GraphTest {
 				runs.clear()
 				repeat(random.nextInt(1, 4)) { states[random.nextInt(states.size)].value = random.nextInt(5) }
 				/** A read between the writes and the flush brings part of the graph up to date early. */
-				if (random.nextInt(3) == 0) values[random.nextInt(values.size)]()
+				if (random.nextInt(3) == 0) {
+					val _ = values[random.nextInt(values.size)]()
+				}
 				flush()
 				for ((effect, index) in watched.withIndex()) {
 					assertEquals(naive[index](), seen[effect], "seed $seed step $step effect $effect")

@@ -219,13 +219,7 @@ kotlin {
 
 	js {
 		compilerOptions {
-			target = "es2015"
-			useEsClasses = true
-			/**
-			 * Kotlin 2.4 inlines same-module calls while writing the klib, but an incremental compile doesn't recompile the callers of an inline function
-			 * whose body changed, so they keep the old one. Left to the link, like cross-module calls, inlining always sees the current body.
-			 */
-			freeCompilerArgs.add("-Xklib-ir-inliner=disabled")
+			target = "es2020"
 		}
 		useEsModules()
 	}

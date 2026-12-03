@@ -2,7 +2,7 @@ package io.github.ayfri.lithe
 
 /**
  * The list a `@for` shows, from what a Kotlin `for` loop accepts. It is a copy, so a collection changed in place still differs from the last list.
- * Overloads, not a builder: inferring the item type through `buildList` crashes the compiler 2.4.21 when the key destructures it.
+ * Overloads, not a builder: the compiler doesn't infer the item type through `buildList` when the key destructures it.
  */
 fun <T> loopItems(items: Iterable<T>): List<T> = items.toList()
 

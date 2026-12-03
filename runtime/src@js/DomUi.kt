@@ -20,10 +20,31 @@ private external fun reportError(error: Throwable)
 internal fun String.jsStartsWith(prefix: String, position: Int): Boolean = asDynamic().startsWith(prefix, position).unsafeCast<Boolean>()
 
 /**
- * The comment the server writes before the markup an island is given, `/lithe-slot` after it. Not in the companion of [DomUi], where Kotlin/JS keeps
- * every constant as a field of the object, so every client would hold it.
+ * What [DomUi] shares between its instances is at the top level, not in a companion object: Kotlin/JS keeps every constant of a companion as a field of the
+ * object, and guards it with a static initializer that every client would hold.
  */
+private const val SERVER = 0
+private const val PENDING = 1
+private const val LOADED = 2
+private const val FAILED = 3
+private const val HTML = "http://www.w3.org/1999/xhtml"
+private const val SVG = "http://www.w3.org/2000/svg"
+private const val MATHML = "http://www.w3.org/1998/Math/MathML"
+
+/** The comment the server writes before the markup an island is given, `/lithe-slot` after it. */
 private const val SLOT = "lithe-slot"
+
+/** Not `by lazy`, which brings Kotlin's property references into a client that has no other. */
+private val template = document.createElement("template").unsafeCast<HTMLTemplateElement>()
+
+/** The node of each static chunk parsed so far: cloning it is cheaper than parsing it again, and a list uses a chunk once per row. */
+private val chunks = JsMap<String, Node>()
+
+/** A template parses any context, including table rows. */
+private fun parsed(html: String): Node = chunks.get(html) ?: run {
+	template.innerHTML = HtmlSource(html)
+	template.content.firstChild!!.also { chunks.set(html, it) }
+}
 
 /** The nodes from [first] to [last] included, set by [DomUi.range]. */
 internal open class NodeRange {
@@ -464,27 +485,6 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 			val following = node.nextSibling
 			node.unsafeCast<ChildNode>().remove()
 			node = following
-		}
-	}
-
-	private companion object {
-		const val SERVER = 0
-		const val PENDING = 1
-		const val LOADED = 2
-		const val FAILED = 3
-		const val HTML = "http://www.w3.org/1999/xhtml"
-		const val SVG = "http://www.w3.org/2000/svg"
-		const val MATHML = "http://www.w3.org/1998/Math/MathML"
-		/** Not `by lazy`, which brings Kotlin's property references into a client that has no other. */
-		val template = document.createElement("template").unsafeCast<HTMLTemplateElement>()
-
-		/** The node of each static chunk parsed so far: cloning it is cheaper than parsing it again, and a list uses a chunk once per row. */
-		val chunks = JsMap<String, Node>()
-
-		/** A template parses any context, including table rows. */
-		fun parsed(html: String): Node = chunks.get(html) ?: run {
-			template.innerHTML = HtmlSource(html)
-			template.content.firstChild!!.also { chunks.set(html, it) }
 		}
 	}
 }

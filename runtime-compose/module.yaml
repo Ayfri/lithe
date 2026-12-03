@@ -12,7 +12,7 @@ dependencies:
 
 # Compose HTML only exists in the browser, the JVM side of this module is empty so that a site module can list it.
 dependencies@js:
-  - org.jetbrains.compose.html:html-core:1.12.1: exported
+  - org.jetbrains.compose.html:html-core:1.13.0: exported
 
 repositories:
   - id: mavenLocal

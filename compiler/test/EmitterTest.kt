@@ -1187,14 +1187,14 @@ class EmitterTest {
 		assertEquals(first.jvm, second.jvm)
 		assertContains(first.js, "val __literals = devLiterals(\"app/src/ui/A.lithe\")")
 		assertEquals("app/src/ui/A.lithe", first.literals!!.component)
-		for (table in listOf(second.literals!!.js, second.literals!!.jvm)) {
+		for (table in listOf(second.literals!!.js, second.literals.jvm)) {
 			assertContains(table, " two ")
 			assertContains(table, "two")
 			assertContains(table, "<section><h2>two</h2></section>")
 			assertFalse(table.any { "one" in it })
 		}
 		/** The browser clones the row from its template, which holds what never changes in it. */
-		assertContains(second.literals!!.js, "<li><b data-kind=\"b\">two</b>\n</li>")
+		assertContains(second.literals.js, "<li><b data-kind=\"b\">two</b>\n</li>")
 		assertFalse("__literals" in compiled("<p>one</p>").js)
 	}
 

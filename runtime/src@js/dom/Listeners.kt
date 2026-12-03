@@ -1,5 +1,5 @@
 /*
- * Generated from kotlin-browser 2026.11.4 by `EventListenersTest` of the builder, which rewrites it with `UPDATE_GOLDENS` set.
+ * Generated from kotlin-browser 2026.11.5 by `EventListenersTest` of the builder, which rewrites it with `UPDATE_GOLDENS` set.
  * `window.onkeydown { }` listens until what is running goes, see `addListener`. The `onkeydown` property of the wrappers
  * stays: an assignment sets it, a block calls these functions.
  */

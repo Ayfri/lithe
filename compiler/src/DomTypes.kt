@@ -1,7 +1,7 @@
 package io.github.ayfri.lithe.compiler
 
 /**
- * The `kotlin-browser` types of events and elements, taken from `GlobalEventHandlers` and `HtmlTagName` of version 2026.11.4. Names are relative to the
+ * The `kotlin-browser` types of events and elements, taken from `GlobalEventHandlers` and `HtmlTagName` of version 2026.11.5. Names are relative to the
  * `web` package, everything missing is a plain `Event` or `HTMLElement`.
  */
 internal object DomTypes {

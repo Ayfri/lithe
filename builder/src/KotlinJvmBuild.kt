@@ -1,8 +1,9 @@
-@file:OptIn(ExperimentalBuildToolsApi::class, ExperimentalCompilerArgument::class)
+@file:OptIn(ExperimentalBuildToolsApi::class, ExperimentalCompilerArgument::class, DelicateBuildToolsApi::class)
 
 package io.github.ayfri.lithe.builder
 
 import io.github.ayfri.lithe.workspace.KotlinModule
+import org.jetbrains.kotlin.buildtools.api.DelicateBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.arguments.CommonCompilerArguments
 import org.jetbrains.kotlin.buildtools.api.arguments.ExperimentalCompilerArgument
@@ -92,7 +93,7 @@ class KotlinJvmBuild(
 	private fun compile(module: KotlinModule, sources: List<Path>, classpath: List<Path>, output: Path): Boolean {
 		val arguments = jvm.jvmCompilationOperationBuilder(sources, output)
 		/** Raw strings first, like in the JS build. The compiler runs on the toolchain's JDK 25, and Compose needs a recent target. */
-		arguments.compilerArguments.applyArgumentStrings(listOf("-jvm-target", "25") + module.multiplatformArguments)
+		arguments.compilerArguments.applyCommandLineArguments(listOf("-jvm-target", "25") + module.multiplatformArguments)
 		arguments.compilerArguments[JvmCompilerArguments.MODULE_NAME] = module.name
 		arguments.compilerArguments[JvmCompilerArguments.NO_STDLIB] = true
 		arguments.compilerArguments[JvmCompilerArguments.NO_REFLECT] = true

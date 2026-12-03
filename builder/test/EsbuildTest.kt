@@ -7,22 +7,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class EsbuildTest {
-	private fun polyfills(vararg names: String) = names.joinToString("", "//region block: polyfills\n", "//endregion\n") {
-		"if (typeof $it === 'undefined') {\n  $it = null;\n}\n"
-	}
-
-	@Test
-	fun theKnownPolyfillsAreRemoved() {
-		assertEquals("main();\n", stripPolyfills(polyfills("Math.imul", "Array.prototype.fill") + "main();\n"))
-		assertEquals("main();\n", stripPolyfills("main();\n"))
-	}
-
-	@Test
-	fun anUnknownPolyfillFailsTheBuild() {
-		val failure = assertFailsWith<IllegalStateException> { stripPolyfills(polyfills("Math.imul", "Array.prototype.at")) }
-		assertEquals("The linked module has polyfills the build doesn't know: Array.prototype.at", failure.message)
-	}
-
 	@Test
 	fun onlyAnUnusedPropertyObjectIsRemoved() {
 		val unused = "  getLocalDelegateReference('a', KMutableProperty0, true);\n"

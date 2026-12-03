@@ -82,7 +82,7 @@ kotlin {
 }
 ```
 
-The site compiles with the Kotlin version of Lithe, 2.4.21, because an older compiler isn't guaranteed to read its libraries. The Kotlin of a `.kt` file
+The site compiles with the Kotlin version of Lithe, 2.5.0, because an older compiler isn't guaranteed to read its libraries. The Kotlin of a `.kt` file
 calls a component like any function: `Lithe { Counter(start = { 3 }) }`.
 
 ## Pages

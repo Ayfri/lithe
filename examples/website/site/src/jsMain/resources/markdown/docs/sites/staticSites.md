@@ -59,7 +59,7 @@ and the others when nothing calls them. Then [esbuild](https://esbuild.github.io
 
 - A `Long` is a JavaScript `bigint`, so the classes that emulate 64-bit integers are not shipped. The dev server does the same, so a `Long` is the same value
   in both builds.
-- The polyfills of the ES2015 link are removed, because every Baseline browser has those functions.
+- The link writes no polyfill, because every Baseline browser has what it would fill in.
 - Kotlin builds a property object for each read of a `by` variable, which the runtime leaves unused: the build removes it, so a read allocates nothing.
 
 [Performance](/docs/reference/performance#client-size) has the size of each example.

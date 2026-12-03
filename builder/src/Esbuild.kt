@@ -27,10 +27,10 @@ internal class Esbuild(private val cache: BuildCache) {
 	context(log: StringBuilder)
 	fun minify(input: Path, output: Path): Boolean {
 		val binary = binary() ?: return false
-		val source = stripUnusedReferences(stripPolyfills(input.readText())).toByteArray()
+		val source = stripUnusedReferences(input.readText()).toByteArray()
 		val process = ProcessBuilder(listOf("$binary", "--outfile=$output") + FLAGS).redirectErrorStream(true).start()
 		/** Written from another thread: esbuild reporting an error before it read everything would block both sides. */
-		val writer = thread { runCatching { process.outputStream.use { it.write(source) } } }
+		val writer = thread { val _ = runCatching { process.outputStream.use { it.write(source) } } }
 		val messages = process.inputReader(Charsets.UTF_8).readText()
 		writer.join()
 		log.append(messages)
@@ -89,26 +89,6 @@ internal class Esbuild(private val cache: BuildCache) {
 			}
 		}
 	}
-}
-
-private const val POLYFILLS_START = "//region block: polyfills\n"
-private const val POLYFILLS_END = "//endregion\n"
-private val POLYFILL = Regex("(?m)^if \\(typeof ([\\w.]+) === 'undefined'\\) \\{$")
-
-/** What the ES2015 link adds for old browsers: every one of these exists in a Baseline browser. */
-private val NEEDLESS_POLYFILLS =
-	setOf("Math.imul", "Math.trunc", "ArrayBuffer.isView", "Array.prototype.fill", "Math.clz32", "String.prototype.startsWith", "String.prototype.endsWith")
-
-/**
- * The linked module without its polyfill block, which esbuild can't tell from code with an effect. A polyfill outside [NEEDLESS_POLYFILLS] fails the
- * build, so a needed one is never dropped silently.
- */
-internal fun stripPolyfills(code: String): String {
-	if (!code.startsWith(POLYFILLS_START)) return code
-	val end = code.indexOf(POLYFILLS_END) + POLYFILLS_END.length
-	val unknown = POLYFILL.findAll(code.substring(0, end)).map { it.groupValues[1] }.filterNot(NEEDLESS_POLYFILLS::contains).toList()
-	check(unknown.isEmpty()) { "The linked module has polyfills the build doesn't know: ${unknown.joinToString()}" }
-	return code.substring(end)
 }
 
 /** A statement that builds the property object of a delegated local variable and leaves it unused, as an inline `getValue` that ignores it does. */

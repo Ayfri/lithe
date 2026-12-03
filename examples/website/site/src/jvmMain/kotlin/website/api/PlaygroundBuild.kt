@@ -93,9 +93,8 @@ object PlaygroundBuild {
 		arguments.compilerArguments[CommonJsAndWasmArguments.IR_OUTPUT_NAME] = "playground"
 		arguments.compilerArguments[CommonJsAndWasmArguments.LIBRARIES] = klibs
 		arguments.compilerArguments[JsCompilerLinkingArguments.MODULE_KIND] = JsModuleKind.ES
-		arguments.compilerArguments[JsCompilerLinkingArguments.TARGET] = JsEcmaVersion.ES2015
+		arguments.compilerArguments[JsCompilerLinkingArguments.TARGET] = JsEcmaVersion.ES2020
 		arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.MAIN] = JsMainCallMode.CALL
-		arguments.compilerArguments[JsCompilerLinkingArguments.X_ES_LONG_AS_BIGINT] = true
 		arguments.compilerArguments[CommonJsAndWasmCompilerLinkingArguments.X_IR_DCE] = true
 		return session.executeOperation(arguments.build(), policy, Messages(log)) == CompilationResult.COMPILATION_SUCCESS
 	}
