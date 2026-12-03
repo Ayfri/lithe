@@ -23,8 +23,9 @@ file. A component that asks for none is rendered at build time and never reaches
 Hydration adopts the nodes of the server's HTML instead of building them again, and the server writes no marker on them: the client matches the tree by
 walking it. Solid's page needs an inline script to hand the events that come before hydration to its client, which makes its HTML 957 bytes with Brotli
 against 749 for Lithe. On `todo`, hydration takes 8.7 ms for Lithe, 9.1 ms for Svelte and 9.1 ms for Solid on an unthrottled CPU, ranges that overlap, so
-there is no winner. On a table of 1,000 rows Lithe is behind Svelte, **20.1 ms against 11.1 ms**, and close to Solid (17.9 ms): it creates one effect per
-binding, where Svelte groups the updates of a row.
+there is no winner. On a table of 1,000 rows Lithe is behind Svelte, **20.1 ms against 11.1 ms**, and close to Solid (17.9 ms). Lithe creates one effect per
+binding, where Svelte groups the updates of a row, but that explains little of the gap: with the two effects of a row grouped into one, hydrating takes 22.3 ms
+instead of 23.6 ms, against 15.7 ms for Svelte (40 loads, 2026-12-03).
 
 **What it costs you**
 

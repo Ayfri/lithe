@@ -24,8 +24,8 @@ page on a runtime made with Compose:
 
 Sizes are in bytes, with Brotli at quality 11. The Svelte and Solid pages are built by Vite, and Solid's also needs an inline script in the page (957 bytes of
 HTML with Brotli, against 749 for Lithe) that hands the events before hydration to its client. The Compose build is minified more aggressively than the Lithe
-one. Svelte 5.60.0 leaves its [asynchronous code out](https://github.com/sveltejs/svelte/pull/19422) of apps that don't use it, which takes its `todo` client
-from 22,001 bytes with Brotli on 5.59.2 to 20,700.
+one. Svelte 5.60.0 leaves more of its asynchronous code out of apps that don't use it ([#19422](https://github.com/sveltejs/svelte/pull/19422),
+[#19453](https://github.com/sveltejs/svelte/pull/19453)): its `todo` client is 22,001 bytes with Brotli on 5.59.2 and 20,700 on 5.60.0.
 
 ### Examples
 
