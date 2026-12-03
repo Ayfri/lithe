@@ -16,23 +16,23 @@
 <text class="title" x="16" y="16">JavaScript of the todo example, raw</text>
 <text class="muted" x="202" y="41.5" text-anchor="end">As linked</text>
 <path d="M210 30h416q4 0 4 4v6q0 4 -4 4h-416z" fill="var(--lithe)"/>
-<text class="value" x="638" y="41.5">177.1 KB</text>
+<text class="value" x="638" y="41.5">182.4 KB</text>
 <text class="muted" x="202" y="65.5" text-anchor="end">esbuild alone</text>
-<path d="M210 54h132.49347862910057q4 0 4 4v6q0 4 -4 4h-132.49347862910057z" fill="var(--lithe)"/>
-<text class="value" x="354.49347862910054" y="65.5">57.6 KB</text>
+<path d="M210 54h127.27115252843635q4 0 4 4v6q0 4 -4 4h-127.27115252843635z" fill="var(--lithe)"/>
+<text class="value" x="349.27115252843635" y="65.5">57.0 KB</text>
 <text class="muted" x="202" y="89.5" text-anchor="end">As the site build writes it</text>
-<path d="M210 78h127.66529275591441q4 0 4 4v6q0 4 -4 4h-127.66529275591441z" fill="var(--lithe)"/>
-<text class="value" x="349.6652927559144" y="89.5">55.5 KB</text>
+<path d="M210 78h124.6856516376593q4 0 4 4v6q0 4 -4 4h-124.6856516376593z" fill="var(--lithe)"/>
+<text class="value" x="346.6856516376593" y="89.5">55.9 KB</text>
 <line x1="209.5" y1="26" x2="209.5" y2="96" stroke="var(--axis)"/>
 <text class="title" x="16" y="124">JavaScript of the todo example, compressed with Brotli</text>
 <text class="muted" x="202" y="149.5" text-anchor="end">As linked</text>
 <path d="M210 138h416q4 0 4 4v6q0 4 -4 4h-416z" fill="var(--lithe)"/>
-<text class="value" x="638" y="149.5">27.1 KB</text>
+<text class="value" x="638" y="149.5">27.2 KB</text>
 <text class="muted" x="202" y="173.5" text-anchor="end">esbuild alone</text>
-<path d="M210 162h267.04417078386547q4 0 4 4v6q0 4 -4 4h-267.04417078386547z" fill="var(--lithe)"/>
-<text class="value" x="489.04417078386547" y="173.5">17.5 KB</text>
+<path d="M210 162h263.7409139448393q4 0 4 4v6q0 4 -4 4h-263.7409139448393z" fill="var(--lithe)"/>
+<text class="value" x="485.7409139448393" y="173.5">17.3 KB</text>
 <text class="muted" x="202" y="197.5" text-anchor="end">As the site build writes it</text>
-<path d="M210 186h257.4740800825898q4 0 4 4v6q0 4 -4 4h-257.4740800825898z" fill="var(--lithe)"/>
-<text class="value" x="479.4740800825898" y="197.5">16.9 KB</text>
+<path d="M210 186h258.85377619030083q4 0 4 4v6q0 4 -4 4h-258.85377619030083z" fill="var(--lithe)"/>
+<text class="value" x="480.85377619030083" y="197.5">17.0 KB</text>
 <line x1="209.5" y1="134" x2="209.5" y2="204" stroke="var(--axis)"/>
 </svg>

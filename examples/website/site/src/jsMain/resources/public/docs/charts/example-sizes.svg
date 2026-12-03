@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="520" viewBox="0 0 720 520" role="img" aria-label="JavaScript of each example, Brotli">
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="616" viewBox="0 0 720 616" role="img" aria-label="JavaScript of each example, Brotli">
 <style>
 	svg { --surface: #ffffff; --text: #191919; --muted: #666666; --axis: #c2c2c2; --lithe: #257de0; --svelte: #f47230; --solid: #a855d6; --compose: #00b894; }
 	.top { fill: #8a9094; } .front { fill: #3a3f42; } .side { fill: #16191b; }
@@ -12,67 +12,79 @@
 	.muted { fill: var(--muted); }
 	.value { font-variant-numeric: tabular-nums; }
 </style>
-<rect width="720" height="520" rx="8" fill="var(--surface)"/>
+<rect width="720" height="616" rx="8" fill="var(--surface)"/>
 <text class="title" x="16" y="16">JavaScript of each example, compressed with Brotli</text>
 <text class="muted" x="202" y="41.5" text-anchor="end">static</text>
 <path d="M210 30h0q1 0 1 1v12q0 1 -1 1h-0z" fill="var(--lithe)"/>
 <text class="value" x="219" y="41.5">none</text>
 <text class="muted" x="202" y="65.5" text-anchor="end">markup</text>
-<path d="M210 54h14.920882252718318q4 0 4 4v6q0 4 -4 4h-14.920882252718318z" fill="var(--lithe)"/>
-<text class="value" x="236.92088225271831" y="65.5">5.8 KB</text>
-<text class="muted" x="202" y="89.5" text-anchor="end">tags</text>
-<path d="M210 78h16.121123880920667q4 0 4 4v6q0 4 -4 4h-16.121123880920667z" fill="var(--lithe)"/>
-<text class="value" x="238.12112388092066" y="89.5">6.2 KB</text>
-<text class="muted" x="202" y="113.5" text-anchor="end">shared</text>
-<path d="M210 102h16.77816672345962q4 0 4 4v6q0 4 -4 4h-16.77816672345962z" fill="var(--lithe)"/>
-<text class="value" x="238.7781667234596" y="113.5">6.4 KB</text>
-<text class="muted" x="202" y="137.5" text-anchor="end">effects</text>
-<path d="M210 126h16.83671509556705q4 0 4 4v6q0 4 -4 4h-16.83671509556705z" fill="var(--lithe)"/>
-<text class="value" x="238.83671509556706" y="137.5">6.4 KB</text>
-<text class="muted" x="202" y="161.5" text-anchor="end">state</text>
-<path d="M210 150h16.85297853226356q4 0 4 4v6q0 4 -4 4h-16.85297853226356z" fill="var(--lithe)"/>
-<text class="value" x="238.85297853226356" y="161.5">6.4 KB</text>
-<text class="muted" x="202" y="185.5" text-anchor="end">events</text>
-<path d="M210 174h17.988166413679874q4 0 4 4v6q0 4 -4 4h-17.988166413679874z" fill="var(--lithe)"/>
-<text class="value" x="239.98816641367986" y="185.5">6.8 KB</text>
-<text class="muted" x="202" y="209.5" text-anchor="end">styles</text>
-<path d="M210 198h31.49657693380007q4 0 4 4v6q0 4 -4 4h-31.49657693380007z" fill="var(--lithe)"/>
-<text class="value" x="253.49657693380007" y="209.5">10.9 KB</text>
+<path d="M210 54h17.362046348928725q4 0 4 4v6q0 4 -4 4h-17.362046348928725z" fill="var(--lithe)"/>
+<text class="value" x="239.36204634892871" y="65.5">6.5 KB</text>
+<text class="muted" x="202" y="89.5" text-anchor="end">effects</text>
+<path d="M210 78h18.178618277219066q4 0 4 4v6q0 4 -4 4h-18.178618277219066z" fill="var(--lithe)"/>
+<text class="value" x="240.17861827721907" y="89.5">6.8 KB</text>
+<text class="muted" x="202" y="113.5" text-anchor="end">tags</text>
+<path d="M210 102h18.20485351989506q4 0 4 4v6q0 4 -4 4h-18.20485351989506z" fill="var(--lithe)"/>
+<text class="value" x="240.20485351989507" y="113.5">6.8 KB</text>
+<text class="muted" x="202" y="137.5" text-anchor="end">shared</text>
+<path d="M210 126h18.791867074770444q4 0 4 4v6q0 4 -4 4h-18.791867074770444z" fill="var(--lithe)"/>
+<text class="value" x="240.79186707477044" y="137.5">7.0 KB</text>
+<text class="muted" x="202" y="161.5" text-anchor="end">boundaries</text>
+<path d="M210 150h18.978793178836902q4 0 4 4v6q0 4 -4 4h-18.978793178836902z" fill="var(--lithe)"/>
+<text class="value" x="240.9787931788369" y="161.5">7.0 KB</text>
+<text class="muted" x="202" y="185.5" text-anchor="end">state</text>
+<path d="M210 174h19.19851333624836q4 0 4 4v6q0 4 -4 4h-19.19851333624836z" fill="var(--lithe)"/>
+<text class="value" x="241.19851333624837" y="185.5">7.1 KB</text>
+<text class="muted" x="202" y="209.5" text-anchor="end">events</text>
+<path d="M210 198h21.40227372103192q4 0 4 4v6q0 4 -4 4h-21.40227372103192z" fill="var(--lithe)"/>
+<text class="value" x="243.40227372103192" y="209.5">7.7 KB</text>
 <text class="muted" x="202" y="233.5" text-anchor="end">head</text>
-<path d="M210 222h35.2566834980329q4 0 4 4v6q0 4 -4 4h-35.2566834980329z" fill="var(--lithe)"/>
-<text class="value" x="257.2566834980329" y="233.5">12.1 KB</text>
+<path d="M210 222h25.75076519457805q4 0 4 4v6q0 4 -4 4h-25.75076519457805z" fill="var(--lithe)"/>
+<text class="value" x="247.75076519457804" y="233.5">9.1 KB</text>
 <text class="muted" x="202" y="257.5" text-anchor="end">svg</text>
-<path d="M210 246h35.91047365323255q4 0 4 4v6q0 4 -4 4h-35.91047365323255z" fill="var(--lithe)"/>
-<text class="value" x="257.91047365323254" y="257.5">12.3 KB</text>
-<text class="muted" x="202" y="281.5" text-anchor="end">bindings</text>
-<path d="M210 270h36.726898175397295q4 0 4 4v6q0 4 -4 4h-36.726898175397295z" fill="var(--lithe)"/>
-<text class="value" x="258.7268981753973" y="281.5">12.5 KB</text>
-<text class="muted" x="202" y="305.5" text-anchor="end">templates</text>
-<path d="M210 294h41.84662804745826q4 0 4 4v6q0 4 -4 4h-41.84662804745826z" fill="var(--lithe)"/>
-<text class="value" x="263.84662804745824" y="305.5">14.1 KB</text>
-<text class="muted" x="202" y="329.5" text-anchor="end">await</text>
-<path d="M210 318h41.91493448158359q4 0 4 4v6q0 4 -4 4h-41.91493448158359z" fill="var(--lithe)"/>
-<text class="value" x="263.9149344815836" y="329.5">14.1 KB</text>
-<text class="muted" x="202" y="353.5" text-anchor="end">components</text>
-<path d="M210 342h44.85211114897308q4 0 4 4v6q0 4 -4 4h-44.85211114897308z" fill="var(--lithe)"/>
-<text class="value" x="266.8521111489731" y="353.5">15.0 KB</text>
-<text class="muted" x="202" y="377.5" text-anchor="end">blocks</text>
-<path d="M210 366h45.59047117499458q4 0 4 4v6q0 4 -4 4h-45.59047117499458z" fill="var(--lithe)"/>
-<text class="value" x="267.5904711749946" y="377.5">15.2 KB</text>
-<text class="muted" x="202" y="401.5" text-anchor="end">lists</text>
-<path d="M210 390h49.871007713515695q4 0 4 4v6q0 4 -4 4h-49.871007713515695z" fill="var(--lithe)"/>
-<text class="value" x="271.8710077135157" y="401.5">16.6 KB</text>
-<text class="muted" x="202" y="425.5" text-anchor="end">flow</text>
-<path d="M210 414h50.59635699017998q4 0 4 4v6q0 4 -4 4h-50.59635699017998z" fill="var(--lithe)"/>
-<text class="value" x="272.59635699017997" y="425.5">16.8 KB</text>
-<text class="muted" x="202" y="449.5" text-anchor="end">todo</text>
-<path d="M210 438h50.90210960007434q4 0 4 4v6q0 4 -4 4h-50.90210960007434z" fill="var(--lithe)"/>
-<text class="value" x="272.90210960007437" y="449.5">16.9 KB</text>
-<text class="muted" x="202" y="473.5" text-anchor="end">tasks</text>
-<path d="M210 462h96.69018927542517q4 0 4 4v6q0 4 -4 4h-96.69018927542517z" fill="var(--lithe)"/>
-<text class="value" x="318.69018927542515" y="473.5">31.0 KB</text>
-<text class="muted" x="202" y="497.5" text-anchor="end">compose</text>
-<path d="M210 486h416q4 0 4 4v6q0 4 -4 4h-416z" fill="var(--lithe)"/>
-<text class="value" x="638" y="497.5">129.1 KB</text>
-<line x1="209.5" y1="26" x2="209.5" y2="504" stroke="var(--axis)"/>
+<path d="M210 246h31.420857017927418q4 0 4 4v6q0 4 -4 4h-31.420857017927418z" fill="var(--lithe)"/>
+<text class="value" x="253.4208570179274" y="257.5">10.8 KB</text>
+<text class="muted" x="202" y="281.5" text-anchor="end">await</text>
+<path d="M210 270h32.37188456493223q4 0 4 4v6q0 4 -4 4h-32.37188456493223z" fill="var(--lithe)"/>
+<text class="value" x="254.37188456493223" y="281.5">11.1 KB</text>
+<text class="muted" x="202" y="305.5" text-anchor="end">styles</text>
+<path d="M210 294h32.93922168780061q4 0 4 4v6q0 4 -4 4h-32.93922168780061z" fill="var(--lithe)"/>
+<text class="value" x="254.93922168780063" y="305.5">11.3 KB</text>
+<text class="muted" x="202" y="329.5" text-anchor="end">templates</text>
+<path d="M210 318h35.4873196327066q4 0 4 4v6q0 4 -4 4h-35.4873196327066z" fill="var(--lithe)"/>
+<text class="value" x="257.4873196327066" y="329.5">12.0 KB</text>
+<text class="muted" x="202" y="353.5" text-anchor="end">bindings</text>
+<path d="M210 342h39.645605596851766q4 0 4 4v6q0 4 -4 4h-39.645605596851766z" fill="var(--lithe)"/>
+<text class="value" x="261.64560559685174" y="353.5">13.3 KB</text>
+<text class="muted" x="202" y="377.5" text-anchor="end">lists</text>
+<path d="M210 366h45.30585920419764q4 0 4 4v6q0 4 -4 4h-45.30585920419764z" fill="var(--lithe)"/>
+<text class="value" x="267.30585920419765" y="377.5">15.0 KB</text>
+<text class="muted" x="202" y="401.5" text-anchor="end">components</text>
+<path d="M210 390h45.4731088762571q4 0 4 4v6q0 4 -4 4h-45.4731088762571z" fill="var(--lithe)"/>
+<text class="value" x="267.47310887625713" y="401.5">15.1 KB</text>
+<text class="muted" x="202" y="425.5" text-anchor="end">blocks</text>
+<path d="M210 414h47.59160472234368q4 0 4 4v6q0 4 -4 4h-47.59160472234368z" fill="var(--lithe)"/>
+<text class="value" x="269.5916047223437" y="425.5">15.7 KB</text>
+<text class="muted" x="202" y="449.5" text-anchor="end">routes</text>
+<path d="M210 438h48.53279405334499q4 0 4 4v6q0 4 -4 4h-48.53279405334499z" fill="var(--lithe)"/>
+<text class="value" x="270.532794053345" y="449.5">16.0 KB</text>
+<text class="muted" x="202" y="473.5" text-anchor="end">todo</text>
+<path d="M210 462h51.73677306515086q4 0 4 4v6q0 4 -4 4h-51.73677306515086z" fill="var(--lithe)"/>
+<text class="value" x="273.7367730651508" y="473.5">17.0 KB</text>
+<text class="muted" x="202" y="497.5" text-anchor="end">flow</text>
+<path d="M210 486h53.18954962833407q4 0 4 4v6q0 4 -4 4h-53.18954962833407z" fill="var(--lithe)"/>
+<text class="value" x="275.1895496283341" y="497.5">17.4 KB</text>
+<text class="muted" x="202" y="521.5" text-anchor="end">islands</text>
+<path d="M210 510h69.5341058154788q4 0 4 4v6q0 4 -4 4h-69.5341058154788z" fill="var(--lithe)"/>
+<text class="value" x="291.5341058154788" y="521.5">22.4 KB</text>
+<text class="muted" x="202" y="545.5" text-anchor="end">tasks</text>
+<path d="M210 534h101.0885439440315q4 0 4 4v6q0 4 -4 4h-101.0885439440315z" fill="var(--lithe)"/>
+<text class="value" x="323.08854394403147" y="545.5">32.0 KB</text>
+<text class="muted" x="202" y="569.5" text-anchor="end">composeislands</text>
+<path d="M210 558h413.39943156974203q4 0 4 4v6q0 4 -4 4h-413.39943156974203z" fill="var(--lithe)"/>
+<text class="value" x="635.3994315697421" y="569.5">127.3 KB</text>
+<text class="muted" x="202" y="593.5" text-anchor="end">compose</text>
+<path d="M210 582h416q4 0 4 4v6q0 4 -4 4h-416z" fill="var(--lithe)"/>
+<text class="value" x="638" y="593.5">128.1 KB</text>
+<line x1="209.5" y1="26" x2="209.5" y2="600" stroke="var(--axis)"/>
 </svg>
