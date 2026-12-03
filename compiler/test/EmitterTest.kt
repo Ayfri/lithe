@@ -830,7 +830,9 @@ class EmitterTest {
 		val parent = compile(
 			LitheSource("src/App.lithe", "<script kotlin>\nimport ui.Mark\n</script>\n<svg><Mark fill=\"red\" stroke-width={2} @click={hit()} /></svg>"), options,
 		).component!!
-		for (expected in listOf("\"fill\" to { \"red\" },", "\"stroke-width\" to { attributeValue(2) },", "addListener<web.pointer.PointerEvent>(\"click\") {")) {
+		for (expected in listOf(
+			"RestAttribute(\"fill\") { \"red\" },", "RestAttribute(\"stroke-width\") { attributeValue(2) },", "addListener<web.pointer.PointerEvent>(\"click\") {",
+		)) {
 			assertContains(parent.js, expected)
 		}
 		/** Any SVG element, and any attribute of it. */
@@ -860,8 +862,8 @@ class EmitterTest {
 		fun parent(markup: String) = compile(LitheSource("src/App.lithe", "<script kotlin>\nimport ui.Button\n</script>\n$markup"), options)
 		val given = parent("<Button label=\"a\" disabled class={\"b\", \"c\"} data-x={1} style={\"color\" to \"red\"} @click={log(it.clientX)} />").component!!
 		for (expected in listOf(
-			"label = { \"a\" },", "\"disabled\" to { \"\" },", "\"class\" to { spaced(\"b\", \"c\") },", "\"data-x\" to { textOrNull(1) },",
-			"\"style\" to { joinStyles(", "addListener<web.pointer.PointerEvent>(\"click\") { it ->",
+			"label = { \"a\" },", "RestAttribute(\"disabled\") { \"\" },", "RestAttribute(\"class\") { spaced(\"b\", \"c\") },",
+			"RestAttribute(\"data-x\") { textOrNull(1) },", "RestAttribute(\"style\") { joinStyles(","addListener<web.pointer.PointerEvent>(\"click\") { it ->",
 			"it as web.events.HasTargets<web.html.HTMLButtonElement, web.events.EventTarget>",
 		)) assertContains(given.js, expected)
 		assertFalse("addListener" in given.jvm)
@@ -1225,12 +1227,12 @@ class EmitterTest {
 	}
 
 	@Test
-	fun spreadElementsMergeEveryAttributeIntoOneMap() {
+	fun spreadElementsMergeEveryAttributeIntoOneCall() {
 		val jvm = compiled("<input type=\"a\" {*extra} aria-busy={busy} style={color}>").jvm
 		assertContains(
 			jvm,
-			"attributes {\n\t\t\tbuildMap {\n\t\t\t\tput(\"type\", \"a\")\n\t\t\t\tputAll(extra)\n\t\t\t\tput(\"aria-busy\", textOrNull(busy))\n" +
-				"\t\t\t\tput(\"style\", joinStyles(this[\"style\"], styleEntry(\"color\", color)))\n\t\t\t}\n\t\t}",
+			"attributes {\n\t\t\tput(\"type\", \"a\")\n\t\t\tputAll(extra)\n\t\t\tput(\"aria-busy\", textOrNull(busy))\n" +
+				"\t\t\tput(\"style\", joinStyles(this[\"style\"], styleEntry(\"color\", color)))\n\t\t}",
 		)
 	}
 }

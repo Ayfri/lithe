@@ -26,13 +26,13 @@ internal class DomElementScope(val element: Element, private val tag: String, va
 		}
 	}
 
-	override fun attributes(values: () -> Map<String, String?>) {
-		var previous = emptyMap<String, String?>()
+	override fun attributes(values: SpreadValues.() -> Unit) {
+		var previous: List<String>? = null
 		Effect {
-			val next = values()
-			for (name in previous.keys) if (name !in next) element.removeAttribute(name)
-			for ((name, value) in next) update(name, value)
-			previous = next
+			val next = SpreadValues().apply(values)
+			previous?.forEach { if (it !in next.names) element.removeAttribute(it) }
+			for (index in next.names.indices) update(next.names[index], next.values[index])
+			previous = next.names
 		}
 	}
 

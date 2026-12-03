@@ -156,7 +156,7 @@ class RenderToStringTest {
 	@Test
 	fun writesSpreadAttributesAndLeavesNullOnesOut() {
 		val html = renderToString {
-			Element("a", { attributes { mapOf("href" to "/?a=1&b=\"2\"", "hidden" to "", "title" to null, "data-x:y.z" to "<") } })
+			Element("a", { attributes { putAll(mapOf("href" to "/?a=1&b=\"2\"", "hidden" to "", "title" to null, "data-x:y.z" to "<")) } })
 		}
 		assertEquals("""<a href="/?a=1&amp;b=&quot;2&quot;" hidden data-x:y.z="<"></a>""", html)
 	}
@@ -165,7 +165,7 @@ class RenderToStringTest {
 	@Test
 	fun refusesAttributeNamesThatWouldWriteMoreMarkup() {
 		for (name in listOf("", "x onload=alert(1)", "x><script>", "a=b", "a/b", "a\"b", "a'b", "a<b", "a\tb", "a\u0000b")) {
-			assertFailsWith<IllegalArgumentException>(name) { renderToString { Element("p", { attributes { mapOf(name to "v") } }) } }
+			assertFailsWith<IllegalArgumentException>(name) { renderToString { Element("p", { attributes { put(name, "v") } }) } }
 		}
 	}
 

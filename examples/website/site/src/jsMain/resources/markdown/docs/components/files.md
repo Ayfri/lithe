@@ -139,7 +139,8 @@ A `*prop` receives the attributes and events a parent gives that no other prop t
 - The spread follows the usual rule, the later one wins: the parent's `class` replaces the `class="action"` written before the spread, and an attribute
   written after the spread overrides the parent's. The scope class of the styles stays.
 - `style={...}` lists declarations like on an element.
-- `attributes` reads as a `Map<String, String?>`: `attributes["title"]` follows the parent's value.
+- `attributes["title"]` reads a value and follows the parent's, `"title" in attributes` tells whether the parent gave it. It isn't a `Map`, which would put
+  the hash maps of Kotlin in the client, so it can't be iterated.
 - `Attributes<HTMLElement>` takes the attributes every element has, and spreads on any element. A type shared by several tags takes theirs, such as
   `HTMLTableCellElement` for `<td>` and `<th>`.
 - A component has one `*prop`, a `val` without default. Its type is `Attributes` of an HTML element (`HTMLButtonElement`) or of an SVG one

@@ -947,7 +947,7 @@ internal class Emitter(
 			write("style", "${use("joinStyles")}(${styles.joinToString()})", dynamic = true)
 		}
 		if (!spread) return lines
-		return listOf("attributes {", "\tbuildMap {") + lines.map { "\t\t$it" } + listOf("\t}", "}")
+		return listOf("attributes {") + lines.map { "\t$it" } + "}"
 	}
 
 	/** An attribute value as a `String?` expression. */
@@ -1120,10 +1120,8 @@ internal class Emitter(
 		val events = if (platform == Platform.Js) rest.attributes.filterIsInstance<EventAttr>() else emptyList()
 		writer.block("${identifier(rest.prop.name)} = {", "},") {
 			writer.block("${use("Attributes")}(", if (events.isEmpty()) ")" else ") {") {
-				writer.block("mapOf(", "),") {
-					for (attribute in values) writer.from(attribute.span.start) {
-						writer.line("${literal(attribute.name)} to { ${restValue(attribute)} },")
-					}
+				for (attribute in values) writer.from(attribute.span.start) {
+					writer.line("${use("RestAttribute")}(${literal(attribute.name)}) { ${restValue(attribute)} },")
 				}
 			}
 			if (events.isEmpty()) return@block

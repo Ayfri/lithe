@@ -200,9 +200,10 @@ private class HtmlElementScope : ElementScope() {
 
 	override fun attr(name: String, value: () -> String?) = attr(name, value())
 
-	override fun attributes(values: () -> Map<String, String?>) {
+	override fun attributes(values: SpreadValues.() -> Unit) {
 		this.values.clear()
-		for ((name, value) in values()) if (value != null) this.values[name] = value
+		val spread = SpreadValues().apply(values)
+		for (index in spread.names.indices) spread.values[index]?.let { this.values[spread.names[index]] = it }
 	}
 
 	override fun on(type: String, listener: () -> Unit) {}

@@ -53,6 +53,21 @@ internal expect fun scheduleFlush()
 /** [effects] sorted by creation order. Each platform sorts its own way: the sort of the Kotlin library brings a merge sort and comparators into a client. */
 internal expect fun inCreationOrder(effects: ArrayList<Effect>): List<Effect>
 
+/**
+ * Values by key, compared with `==` like in a `HashMap`. The browser has its own, since a `HashMap` brings the hash map classes of Kotlin into a client
+ * that has no other map: 2.5 KB with Brotli on `examples/features/lists`.
+ */
+internal interface KeyMap<V : Any> {
+	operator fun get(key: Any?): V?
+
+	/** [key] must not be in the map. */
+	fun add(key: Any?, value: V)
+
+	fun remove(key: Any?)
+}
+
+internal expect fun <V : Any> keyMap(): KeyMap<V>
+
 /** One subscription of [target] to [source]. It sits in the list of what the target reads, in reading order, and in the list of what reads the source. */
 internal class Link(val source: Signal<*>, val target: Reaction) {
 	/** The generation of the target that read the source last. It is an older one while the target runs and hasn't read the source again yet. */
@@ -307,7 +322,7 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
  * row of a `@for` leaves the bindings of the other rows alone. The compiler writes `selected == row.id` in a keyed `@for` as a call of it.
  */
 class Selector internal constructor(source: () -> Any?) {
-	private val choices = HashMap<Any?, Choice>()
+	private val choices = keyMap<Choice>()
 	private var current: Any? = null
 
 	init {
@@ -325,12 +340,12 @@ class Selector internal constructor(source: () -> Any?) {
 	operator fun invoke(key: Any?): Boolean {
 		/** A read nothing follows would keep its signal for good. */
 		if (reactive.tracking == null) return key == current
-		return choices.getOrPut(key) { Choice(choices, key, key == current) }.value
+		return (choices[key] ?: Choice(choices, key, key == current).also { choices.add(key, it) }).value
 	}
 }
 
 /** The signal of one key of a [Selector], which leaves it once nothing reads it. */
-private class Choice(private val choices: HashMap<Any?, Choice>, private val key: Any?, private var chosen: Boolean) : Signal<Boolean>() {
+private class Choice(private val choices: KeyMap<Choice>, private val key: Any?, private var chosen: Boolean) : Signal<Boolean>() {
 	override val value: Boolean
 		get() {
 			subscribe()

@@ -8,3 +8,17 @@ internal actual val reactive: ReactiveContext get() = contexts.get()
 internal actual fun scheduleFlush() {}
 
 internal actual fun inCreationOrder(effects: ArrayList<Effect>): List<Effect> = effects.sortedBy { it.id }
+
+internal actual fun <V : Any> keyMap(): KeyMap<V> = object : KeyMap<V> {
+	private val values = HashMap<Any?, V>()
+
+	override fun get(key: Any?) = values[key]
+
+	override fun add(key: Any?, value: V) {
+		values[key] = value
+	}
+
+	override fun remove(key: Any?) {
+		values.remove(key)
+	}
+}

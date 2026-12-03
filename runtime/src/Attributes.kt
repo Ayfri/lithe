@@ -2,8 +2,8 @@ package io.github.ayfri.lithe
 
 /**
  * What a parent gives the `*prop val attributes: Attributes<E>` of a component: the attributes and listeners it has no prop for, [E] being the element
- * they are for. As a map it computes each value when read, so what reads it follows the state the values read. `{*attributes}` writes it on an element and
- * calls [listen].
+ * they are for. It computes a value when read, so what reads it follows the state that value reads. `{*attributes}` writes it on an element and calls
+ * [listen]. It isn't a `Map`, which brings the hash map classes of Kotlin into the client.
  *
  * ```html
  * <script kotlin>
@@ -24,17 +24,50 @@ package io.github.ayfri.lithe
  * @param E the type of the element the attributes are for, such as `HTMLButtonElement`.
  */
 class Attributes<out E>(
-	private val reads: Map<String, () -> String?> = emptyMap(),
+	private vararg val given: RestAttribute,
 	private val listeners: ElementScope.() -> Unit = {},
-) : AbstractMap<String, String?>() {
-	override val entries: Set<Map.Entry<String, String?>> get() = reads.mapValues { it.value() }.entries
+) {
+	/** The value of the attribute [name], null when it is left out or the parent gave none. */
+	operator fun get(name: String): String? = given.firstOrNull { it.name == name }?.read?.invoke()
 
-	override fun containsKey(key: String) = key in reads
+	/** Whether the parent gave the attribute [name]. */
+	operator fun contains(name: String) = given.any { it.name == name }
 
-	override fun get(key: String) = reads[key]?.invoke()
+	internal fun putInto(values: SpreadValues) {
+		for (attribute in given) values.put(attribute.name, attribute.read())
+	}
 
 	/** Adds the listeners of the parent to [element], next to the ones it has. */
 	fun listen(element: ElementScope) = element.listeners()
+}
+
+/** One attribute of an [Attributes], [read] gives its value. */
+class RestAttribute(internal val name: String, internal val read: () -> String?)
+
+/**
+ * The attributes of an element that spreads, in the order their names first came, a later value winning. Two lists rather than a map: an element has few
+ * attributes, and a Kotlin map brings its hash map classes into the client.
+ */
+class SpreadValues internal constructor() {
+	internal val names = ArrayList<String>()
+	internal val values = ArrayList<String?>()
+
+	/** Sets the attribute [name], a `null` [value] leaves it out. */
+	fun put(name: String, value: String?) {
+		val index = names.indexOf(name)
+		if (index < 0) {
+			names.add(name)
+			values.add(value)
+		} else values[index] = value
+	}
+
+	operator fun get(name: String): String? = values.getOrNull(names.indexOf(name))
+
+	fun putAll(map: Map<String, String?>) {
+		for ((name, value) in map) put(name, value)
+	}
+
+	fun putAll(attributes: Attributes<*>) = attributes.putInto(this)
 }
 
 /**

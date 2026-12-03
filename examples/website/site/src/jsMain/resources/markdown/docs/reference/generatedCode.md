@@ -43,7 +43,7 @@ fun Counter(
   attribute without any expression, or whose expressions are constant, is written once, the others are lambdas. A constant expression joins literals and
   the names of script `val`s that hold one with operators: a call, a member, a template or a keyword makes it a lambda, because it could read state.
 - Attributes are written in source order, `class` merged with the scope class, `style` with the custom properties. A list is one `spaced(...)` call. An
-  element with a spread writes every attribute in one map, later entries overriding earlier ones.
+  element with a spread writes every attribute in one `attributes { }` call, a later one overriding an earlier one of the same name.
 - Listeners, bindings and element hooks come after the attributes, so a bound input has its `type`, `min` and `max` first. A listener that reads `it` or
   names its parameter is typed from its event and element.
 - Each `<head>` is a `Head` call before the markup, so the block of a component runs before the ones of the components it contains.

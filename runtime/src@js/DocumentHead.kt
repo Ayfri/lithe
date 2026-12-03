@@ -1,5 +1,7 @@
 package io.github.ayfri.lithe
 
+import js.collections.JsMap
+import js.collections.JsSet
 import web.dom.Element
 import web.dom.document
 
@@ -10,10 +12,10 @@ import web.dom.document
  */
 internal object DocumentHead {
 	private var blocks = 0
-	private val slots = HashMap<String, Slot>()
+	private val slots = JsMap<String, Slot>()
 
 	/** The elements without a key that a block took over from the server HTML. */
-	private val adopted = HashSet<Element>()
+	private val adopted = JsSet<Element>()
 
 	private class Entry(val block: Int, val element: Element)
 
@@ -31,18 +33,18 @@ internal object DocumentHead {
 	private fun add(block: Int, element: Element, hydrating: Boolean): () -> Unit {
 		val key = headKey(element.localName, element::getAttribute)
 		if (key == null) {
-			val server = if (hydrating) elements().firstOrNull { it !in adopted && it.isEqualNode(element) } else null
-			val node = server?.also(adopted::add) ?: element.also { document.head.appendChild(it) }
+			val server = if (hydrating) elements().firstOrNull { !adopted.has(it) && it.isEqualNode(element) } else null
+			val node = server?.also { adopted.add(it) } ?: element.also { document.head.appendChild(it) }
 			return {
-				adopted.remove(node)
+				adopted.delete(node)
 				node.remove()
 			}
 		}
-		val slot = slots.getOrPut(key) {
+		val slot = slots.get(key) ?: run {
 			val found = elements().filter { headKey(it.localName, it::getAttribute) == key }
 			/** While hydrating these were written for a block. Later they come from the template, which keeps them for when no block sets the key. */
 			if (hydrating) found.forEach { it.remove() }
-			Slot(if (hydrating) emptyList() else found)
+			Slot(if (hydrating) emptyList() else found).also { slots.set(key, it) }
 		}
 		val entry = Entry(block, element)
 		slot.entries.add(entry)

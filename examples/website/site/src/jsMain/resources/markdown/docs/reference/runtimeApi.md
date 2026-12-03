@@ -67,7 +67,8 @@ fun Counter() {
 - `attr(name) { value }` sets an attribute that follows the state it reads. On `<input>`, `value` and `checked` also write the property, which is what the
   control shows once the user touched it, and so does `selected` on `<option>`.
 - `attrValue(name) { value }` takes any value: `null` and `false` remove the attribute, `true` makes it bare, anything else is its `textOf`.
-- `attributes { map }` writes every attribute of an element that spreads a map, and removes the names that left it.
+- `attributes { put(name, value); putAll(other) }` writes every attribute of an element that spreads, `other` being a map or the `Attributes` of a rest
+  prop, and removes the names that it no longer puts.
 - `textOf(value)` renders `null` as nothing and prints numbers like JavaScript on both platforms (`30.0` is `30`). `"even" on condition` is the string
   when the condition holds and `""` otherwise.
 - `on(type, listener)` assigns the `on<type>` property of the element (`onclick`). `onEvent<E>(type) { event -> }` (JS) passes the event.

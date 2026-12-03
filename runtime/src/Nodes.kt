@@ -68,10 +68,10 @@ abstract class ElementScope internal constructor() {
 	abstract fun attr(name: String, value: () -> String?)
 
 	/**
-	 * Every attribute of an element that spreads a map, in one call: names that leave the map are removed, a `null` value leaves its attribute out. It
+	 * Every attribute of an element that spreads, in one call: names that [values] no longer puts are removed, a `null` value leaves its attribute out. It
 	 * can't be mixed with [attr] on the same element, both would write the same names.
 	 */
-	abstract fun attributes(values: () -> Map<String, String?>)
+	abstract fun attributes(values: SpreadValues.() -> Unit)
 
 	/**
 	 * A listener of a standard DOM event (`"click"`), absent from the server output. It assigns the `on<type>` property of the element, so a second call for
