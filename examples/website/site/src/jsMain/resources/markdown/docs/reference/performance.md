@@ -1,9 +1,9 @@
 # Performance
 
-Every figure on this page comes from **one machine**: an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM) on Windows 11, with Kotlin 2.4.21, esbuild 0.28.2,
-Svelte 5.59.2, Solid 2.0.4, Compose HTML 1.12.1 and headless Chrome 158. The client sizes, the page load, the table operations and the reactivity were
-measured on 2026-11-30, the site builds, the dev server, the language server and the JVM on 2026-11-27 and 2026-11-28. Times are medians. They move by **10 to
-20%** from one session to the next, so only times measured back to back compare.
+Every figure on this page comes from **one machine**: an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM) on Windows 11, with esbuild 0.28.2, Solid 2.0.4,
+Compose HTML 1.12.1 and headless Chrome 158. The [client sizes](#client-size) are of 2026-12-03, with **Kotlin 2.5.0 and Svelte 5.60.0**. The times are with
+Kotlin 2.4.21 and Svelte 5.59.2: the page load, the table operations and the reactivity of 2026-11-30, the site builds, the dev server, the language server and
+the JVM of 2026-11-27 and 2026-11-28. Times are medians. They move by **10 to 20%** from one session to the next, so only times measured back to back compare.
 
 The [performance page](/performance) of this site draws these tables as charts you can switch. [Optimizations](/docs/reference/optimizations) explains the
 choices behind them.
@@ -17,14 +17,15 @@ page on a runtime made with Compose:
 
 | `app.mjs` of `todo` | Raw     | gzip    | Brotli  |
 |---------------------|--------:|--------:|--------:|
-| Lithe               |  57,528 |  19,729 |  17,482 |
-| Svelte              |  63,090 |  24,367 |  22,001 |
+| Lithe               |  55,894 |  19,252 |  16,996 |
+| Svelte              |  58,568 |  22,843 |  20,700 |
 | Solid               |  57,826 |  22,483 |  20,507 |
 | Compose             | 476,515 | 149,369 | 119,700 |
 
 Sizes are in bytes, with Brotli at quality 11. The Svelte and Solid pages are built by Vite, and Solid's also needs an inline script in the page (957 bytes of
 HTML with Brotli, against 749 for Lithe) that hands the events before hydration to its client. The Compose build is minified more aggressively than the Lithe
-one. The `todo` page of Lithe weighs 2,006 bytes more than on 2026-11-28, when the Minification table below was measured.
+one. Svelte 5.60.0 leaves its [asynchronous code out](https://github.com/sveltejs/svelte/pull/19422) of apps that don't use it, which takes its `todo` client
+from 22,001 bytes with Brotli on 5.59.2 to 20,700.
 
 ### Examples
 
@@ -40,16 +41,16 @@ What the minification of a site build gains, in bytes:
 
 | `app.mjs`                         | `markup` raw | gzip   | Brotli | `todo` raw | gzip   | Brotli |
 |-----------------------------------|-------------:|-------:|-------:|-----------:|-------:|-------:|
-| As linked                         |       52,909 | 10,869 |  9,559 |    177,110 | 32,646 | 27,122 |
-| `esbuild --bundle --minify` alone |       18,054 |  6,782 |  6,062 |     57,558 | 19,738 | 17,503 |
-| As the site build writes it       |       17,291 |  6,494 |  5,817 |     55,522 | 19,045 | 16,885 |
+| As linked                         |       63,197 | 12,379 | 10,796 |    182,425 | 32,846 | 27,157 |
+| `esbuild --bundle --minify` alone |       20,510 |  7,538 |  6,712 |     57,017 | 19,622 | 17,312 |
+| As the site build writes it       |       19,869 |  7,297 |  6,514 |     55,894 | 19,252 | 16,996 |
 
 ## Page load
 
 ![Load and click times of the todo page on a CPU slowed 4 times](/docs/charts/todo-load.svg)
 
-The four builds of [Client size](#client-size), served with Brotli and nothing cached. Each load uses a fresh browser context, the builds take turns, and
-each build first passes the same behavior checks.
+The four builds of [Client size](#client-size) as they were on 2026-11-30 (17,482 bytes of JavaScript with Brotli for Lithe, 22,001 for Svelte), served with
+Brotli and nothing cached. Each load uses a fresh browser context, the builds take turns, and each build first passes the same behavior checks.
 
 - **Hydrate** is the time the client runs, until the microtasks it queues are done.
 - **Ready** goes from the start of the navigation to the hydrated page.

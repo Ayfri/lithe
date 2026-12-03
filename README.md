@@ -45,7 +45,7 @@ the page is rendered to HTML at build time, then hydrated in the browser by Kotl
   hydrates those alone, as islands.
 - **Fine-grained updates.** A component runs once, and each dynamic part of the page follows the state it reads. There is no virtual DOM.
 - **Plain Kotlin.** Props, state and handlers are Kotlin, with the typed DOM of `kotlin-browser`, and a client only carries what its components use.
-- **Small.** The `todo` example is 16.9 KB of JavaScript with Brotli, 22.0 KB for the same page in Svelte.
+- **Small.** The `todo` example is 17.0 KB of JavaScript with Brotli, 20.7 KB for the same page in Svelte 5.60.
 - **Compose interop.** Components and Compose HTML composables mount each other, and only the sites that use Compose ship it.
 
 ## Features
@@ -129,13 +129,13 @@ The `todo` example against the same page written with Svelte, both pre-rendered 
 
 | `todo` page                | Lithe    | Svelte   |
 |----------------------------|---------:|---------:|
-| JavaScript, Brotli         | 16.9 KB  | 22.0 KB  |
-| Hydration, desktop CPU     | 8.6 ms   | 9.2 ms   |
-| Hydration, CPU slowed 4x   | 48.7 ms  | 47.5 ms  |
+| JavaScript, Brotli         | 17.0 KB  | 20.7 KB  |
+| Hydration, desktop CPU     | 8.7 ms   | 9.1 ms   |
+| Hydration, CPU slowed 4x   | 47.5 ms  | 48.0 ms  |
 
-On a table, Svelte is ahead for creating 1,000 rows (6.4 ms against 9.8 ms) and hydrating them (9.8 ms against 16.3 ms), and Lithe for selecting one row
-among 10,000 (1.9 ms against 4.1 ms). [Performance](examples/website/site/src/jsMain/resources/markdown/docs/reference/performance.md) has the method, the
-ranges and every other figure.
+On a table, Svelte is ahead for creating 1,000 rows (6.2 ms against 9.1 ms) and hydrating them (11.1 ms against 20.1 ms), and Lithe for selecting one row
+among 10,000 (2.1 ms against 4.2 ms). The sizes are with Svelte 5.60.0 (2026-12-03), the times with Svelte 5.59.2 (2026-11-30).
+[Performance](examples/website/site/src/jsMain/resources/markdown/docs/reference/performance.md) has the method, the ranges and every other figure.
 
 ## Documentation
 

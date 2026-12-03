@@ -18,7 +18,7 @@ file. A component that asks for none is rendered at build time and never reaches
 - **A static page** gets no `app.mjs`. The `static` example ships **0 B** of JavaScript and 185 B of HTML with Brotli. The browser code isn't even compiled,
   which skips the release link, [most of the time of a build](#build-and-tooling-speed). A static build on its own isn't timed.
 - **A page with islands** gets the code of the islands only. `App` and everything above them is never hydrated.
-- **A page that needs the browser at its root** hydrates whole: **17.5 KB** of JavaScript with Brotli for `todo`.
+- **A page that needs the browser at its root** hydrates whole: **17.0 KB** of JavaScript with Brotli for `todo`.
 
 Hydration adopts the nodes of the server's HTML instead of building them again, and the server writes no marker on them: the client matches the tree by
 walking it. Solid's page needs an inline script to hand the events that come before hydration to its client, which makes its HTML 957 bytes with Brotli
@@ -109,8 +109,8 @@ and function references like `::dispose`, which bring reflection support. The si
 
 ![JavaScript of each example, compressed with Brotli](/docs/charts/example-sizes.svg)
 
-`effects` ships 6.4 KB, `lists` 16.6 KB, `flow` 16.8 KB and the `tasks` app 31.0 KB, with Brotli. `compose` mounts a composable, which brings the Compose
-runtime: **129.1 KB**. The runtime doesn't skip the space normalizing of class lists, and doesn't compute custom properties with one join, because 60
+`effects` ships 6.8 KB, `lists` 15.0 KB, `flow` 17.4 KB and the `tasks` app 32.0 KB, with Brotli. `compose` mounts a composable, which brings the Compose
+runtime: **128.1 KB**. The runtime doesn't skip the space normalizing of class lists, and doesn't compute custom properties with one join, because 60
 interleaved loads each showed no change in hydration.
 
 **What it costs you**
@@ -125,12 +125,13 @@ interleaved loads each showed no change in hydration.
 ![Load and click times of the todo page on a CPU slowed 4 times](/docs/charts/todo-load.svg)
 
 The same `todo` page written with Svelte and with Solid, both rendered on the server and hydrated, and a reference build on a runtime made with Compose. The
-CPU is slowed 4 times, and the last column is on Chrome's slow 4G preset:
+CPU is slowed 4 times, and the last column is on Chrome's slow 4G preset. The sizes are of 2026-12-03, with Svelte 5.60.0, and the times of 2026-11-30, on the
+builds of that day:
 
 | Build   | JavaScript, Brotli | Hydrate  | Click   | Ready on slow 4G |
 |---------|-------------------:|---------:|--------:|-----------------:|
-| Lithe   |          17.5 KB   |  47.5 ms | 10.8 ms |         556.3 ms |
-| Svelte  |          22.0 KB   |  48.0 ms | 12.9 ms |         557.3 ms |
+| Lithe   |          17.0 KB   |  47.5 ms | 10.8 ms |         556.3 ms |
+| Svelte  |          20.7 KB   |  48.0 ms | 12.9 ms |         557.3 ms |
 | Solid   |          20.5 KB   |  48.4 ms | 10.1 ms |         553.7 ms |
 | Compose |         119.7 KB   | 194.1 ms | 64.0 ms |       1,174.1 ms |
 
@@ -152,14 +153,13 @@ Kotlin/JS rather than Wasm isn't measured, because there is no Wasm build of Lit
 ![What the minification of a site build does to the todo client](/docs/charts/size-journey.svg)
 
 A site build links the whole program, removes dead code, then runs esbuild. The toolchain's own link writes one unminified file per Kotlin file, so Lithe
-links directly. Raw, the `todo` client goes from **177.1 KB** as linked to 57.6 KB with esbuild alone and **55.5 KB** as the site build writes it. These were
-measured on 2026-11-28, and the client of `todo` weighs 2,006 bytes more on the 2026-11-30 figures above.
+links directly. Raw, the `todo` client goes from **182.4 KB** as linked to 57.0 KB with esbuild alone and **55.9 KB** as the site build writes it (2026-12-03).
 
 - The link targets ES2020, where a `Long` is a JavaScript `bigint`, so the classes that emulate 64-bit integers aren't shipped, and its flags give members short names and write
   a lambda where it is used. Together they took the `todo` client from **72.4 KB** to **60.4 KB** minified (2026-11-26).
 - The link drops the stores to fields nothing reads, with the unused values they keep: **269 bytes** less with Brotli on the `todo` client (2026-12-03).
 - The link writes no polyfill, since every Baseline browser has what it would fill in. The build removes the property objects Kotlin/JS builds for `by` variables,
-  and it shortens the members Kotlin renames. That is the 2.0 KB raw (0.6 KB with Brotli) between esbuild alone and the site build.
+  and it shortens the members Kotlin renames. That is the 1.1 KB raw (0.3 KB with Brotli) between esbuild alone and the site build.
 - esbuild is chosen over SWC for its lighter download and its speed. SWC alone gives a smaller output with Brotli, **15.3 KB** against 17.0 KB on `todo` and
   29.0 KB against 32.0 KB on `tasks`, but its command line tool for Windows is a 23.7 MB download against 4.8 MB, and in one process it takes 74 ms on
   `tasks` against 42 ms for the esbuild process (medians of 15, 2026-12-03).
