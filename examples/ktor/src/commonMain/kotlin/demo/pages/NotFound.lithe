@@ -1,0 +1,14 @@
+<script kotlin>
+	import demo.ui.Layout
+
+	prop val path: String
+</script>
+
+<head>
+	<title>Not found - Lithe on Ktor</title>
+</head>
+
+<Layout>
+	<h1>Not found</h1>
+	<p>Nothing lives at <code>{path}</code>. <a href="/">Back to the posts</a>.</p>
+</Layout>

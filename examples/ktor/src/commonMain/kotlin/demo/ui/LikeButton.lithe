@@ -1,0 +1,44 @@
+<script kotlin>
+	import js.objects.unsafeJso
+	import js.string.JsStrings.toKotlinString
+	import web.http.POST
+	import web.http.RequestInit
+	import web.http.RequestMethod
+	import web.http.fetchAsync
+	import kotlin.js.ExperimentalWasmJsInterop
+
+	prop val slug: String
+	prop val likes: Int
+
+	var count by state(likes)
+	var sending by state(false)
+
+	/**
+	 * Uses the browser, so the server leaves it out, and the button that calls it makes this component an island of the page. The promise API of `fetch`
+	 * keeps kotlinx.coroutines out of the client, which the suspend `fetch` of kotlin-wrappers brings: 75.5 KB minified against 24.5 KB. Its `JsString`
+	 * is experimental in Kotlin 2.5, hence the opt-in.
+	 */
+	@OptIn(ExperimentalWasmJsInterop::class)
+	fun like() {
+		sending = true
+		fetchAsync("/api/posts/$slug/like", unsafeJso<RequestInit> { method = RequestMethod.POST })
+			.flatThen { response -> response.textAsync() }
+			.then { text ->
+				count = text.toKotlinString().toInt()
+				sending = false
+				null
+			}
+	}
+</script>
+
+<button class="like" type="button" disabled={sending} @click={like()}>Like {count}</button>
+
+<style>
+	.like {
+		background: #fff0f3;
+		border: 1px solid #f4b6c2;
+		border-radius: 999px;
+		cursor: pointer;
+		padding: 0.25rem 0.75rem;
+	}
+</style>

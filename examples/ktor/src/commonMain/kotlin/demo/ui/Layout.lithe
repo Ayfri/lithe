@@ -1,0 +1,38 @@
+<script kotlin>
+	prop val children: @Markup () -> Unit
+</script>
+
+<header>
+	<a class="brand" href="/">Lithe on Ktor</a>
+</header>
+<main>@children()</main>
+<footer>Rendered by Ktor on each request, hydrated where it can change.</footer>
+
+<style global>
+	body {
+		color: #1d1f21;
+		font-family: system-ui, sans-serif;
+		margin: 0 auto;
+		max-width: 40rem;
+		padding: 0 1rem;
+	}
+</style>
+
+<style>
+	header {
+		border-bottom: 1px solid #e3e5e8;
+		padding: 1rem 0;
+	}
+
+	.brand {
+		color: inherit;
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	footer {
+		color: #6b7075;
+		font-size: 0.875rem;
+		padding: 2rem 0;
+	}
+</style>

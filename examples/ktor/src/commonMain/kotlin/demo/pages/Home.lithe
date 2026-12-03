@@ -1,0 +1,23 @@
+<script kotlin>
+	import demo.model.Post
+	import demo.ui.Layout
+	import demo.ui.LikeButton
+
+	prop val posts: List<Post>
+	prop val likes: Map<String, Int>
+</script>
+
+<head>
+	<title>Posts - Lithe on Ktor</title>
+</head>
+
+<Layout>
+	<h1>Posts</h1>
+	@for (post in posts) {
+		<article>
+			<h2><a href="/posts/{post.slug}">{post.title}</a></h2>
+			<p>{post.summary}</p>
+			<LikeButton slug={post.slug} likes={likes.getValue(post.slug)} />
+		</article>
+	}
+</Layout>
