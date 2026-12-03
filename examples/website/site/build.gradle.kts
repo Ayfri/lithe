@@ -198,7 +198,7 @@ kobweb {
 			for ((handler, tag) in listOf(th to "Th", td to "Td")) handler.set { cell ->
 				val align = cell.alignment?.let { "(attrs = { style { property(\"text-align\", \"${it.name.lowercase()}\") } })" }.orEmpty()
 				val name = (cell.firstChild as? org.commonmark.node.Text)?.takeIf { it.next == null }?.literal?.trim()
-				if (name in setOf("Lithe", "Svelte", "Solid", "Compose")) {
+				if (name in setOf("Lithe", "Svelte", "Solid", "Compose", "Compose HTML")) {
 					childrenOverride = emptyList()
 					"org.jetbrains.compose.web.dom.$tag$align { website.components.FrameworkLabel(\"$name\") }"
 				} else "org.jetbrains.compose.web.dom.$tag$align"

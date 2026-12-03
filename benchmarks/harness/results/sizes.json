@@ -419,6 +419,24 @@
 		{
 			"build": "compose",
 			"js": {
+				"raw": 548732,
+				"gzip": 171406,
+				"brotli": 137464
+			},
+			"css": {
+				"raw": 339,
+				"gzip": 253,
+				"brotli": 165
+			},
+			"html": {
+				"raw": 383,
+				"gzip": 256,
+				"brotli": 148
+			}
+		},
+		{
+			"build": "compose-runtime",
+			"js": {
 				"raw": 476515,
 				"gzip": 149369,
 				"brotli": 119700
