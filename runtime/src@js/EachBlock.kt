@@ -55,7 +55,14 @@ internal class EachBlock<T>(
 	/** Without a key an item is identified by its position. */
 	private fun keysOf(values: List<T>): List<Any?> = List(values.size) { if (key == null) it else key.invoke(values[it]) }
 
-	private fun checkUnique(keys: List<Any?>) = check(key == null || keys.toHashSet().size == keys.size) { "Two items of a `@for` have the same key." }
+	private fun checkUnique(keys: List<Any?>) {
+		if (key == null) return
+		val seen = keyMap<Unit>()
+		for (each in keys) {
+			check(seen[each] == null) { "Two items of a `@for` have the same key." }
+			seen.add(each, Unit)
+		}
+	}
 
 	private fun create(rowKey: Any?, item: T): Row<T> {
 		val row = Row(rowKey, State(item))
@@ -90,8 +97,8 @@ internal class EachBlock<T>(
 		if (positions.isNotEmpty()) {
 			/** Before the page changes. With nothing in between, the keys are some of the old ones. */
 			checkUnique(keys)
-			val before = HashMap<Any?, Int>()
-			for (index in head..<oldEnd) before[old[index].key] = index
+			val before = keyMap<Int>()
+			for (index in head..<oldEnd) before.add(old[index].key, index)
 			for (offset in positions.indices) positions[offset] = before[keys[head + offset]] ?: -1
 		}
 

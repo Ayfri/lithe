@@ -1,5 +1,6 @@
 package io.github.ayfri.lithe
 
+import js.collections.JsMap
 import js.json.parse
 import js.objects.Object
 import js.objects.PropertyKey
@@ -14,11 +15,11 @@ import web.dom.Node
 
 /** The islands a page can hydrate, by the name the server wrote in their marker. */
 class IslandRegistry internal constructor() {
-	internal val contents = HashMap<String, context(Ui) (IslandData) -> Unit>()
+	internal val contents = JsMap<String, context(Ui) (IslandData) -> Unit>()
 
 	/** [content] builds the island [name] from the props the server rendered it with. */
 	fun island(name: String, content: context(Ui) (IslandData) -> Unit) {
-		contents[name] = content
+		contents.set(name, content)
 	}
 }
 
@@ -26,7 +27,7 @@ class IslandRegistry internal constructor() {
  * The props the server wrote in the marker of an island, as the JSON it parsed. Each one is an accessor, or null when the parent gave none and the
  * default of the component applies.
  */
-class IslandData internal constructor(private val data: ReadonlyRecord<JsString, JsAny?>, private val templates: Map<String, DocumentFragment>) {
+class IslandData internal constructor(private val data: ReadonlyRecord<JsString, JsAny?>, private val templates: JsMap<String, DocumentFragment>) {
 	/** Whether the parent gave the prop [name], a prop that is `null` is there all the same. */
 	private fun has(name: String) = Object.hasOwn(data, name.toJsString().unsafeCast<PropertyKey>())
 
@@ -60,7 +61,7 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 	context(ui: Ui)
 	fun slot(name: String): (() -> () -> Unit)? {
 		if (!has(name)) return null
-		val slot = IslandSlot(templates[name])
+		val slot = IslandSlot(templates.get(name))
 		val markup = { (ui as DomUi).slot(slot) }
 		return { markup }
 	}
@@ -112,15 +113,15 @@ private fun collect(parent: Node, starts: MutableList<DomComment>) {
 private fun hydrateIsland(start: DomComment, registry: IslandRegistry) {
 	val separator = start.data.indexOf(' ')
 	val name = start.data.substring(START.length, separator)
-	val content = registry.contents[name] ?: error("The page holds the island `$name`, which the client doesn't know.")
+	val content = registry.contents.get(name) ?: error("The page holds the island `$name`, which the client doesn't know.")
 	var end = start.nextSibling
 	while (end != null && !(end is DomComment && end.data == END)) end = end.nextSibling
 	check(end != null) { "The island `$name` has no end mark." }
 	/** The markup the island didn't render on the server follows its end mark, in templates that stay there, inert. */
-	val templates = HashMap<String, DocumentFragment>()
+	val templates = JsMap<String, DocumentFragment>()
 	var following = end.nextSibling
 	while (following is HTMLTemplateElement) {
-		templates[following.getAttribute("lithe-slot") ?: break] = following.content
+		templates.set(following.getAttribute("lithe-slot") ?: break, following.content)
 		following = following.nextSibling
 	}
 	val props = IslandData(parse(start.data.substring(separator + 1)), templates)
