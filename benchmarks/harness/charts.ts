@@ -5,9 +5,13 @@
 import { join } from "node:path";
 import type { Summary } from "./stats.ts";
 
-/** A build keeps its color in every chart. The four pass the color blindness checks in this order, in light and dark. */
-const SERIES = { lithe: "Lithe", svelte: "Svelte", solid: "Solid", compose: "Compose" } as const;
+/**
+ * A build keeps its color in every chart. The four pass the color blindness checks in this order, in light and dark. The reference build of `todo` on
+ * a runtime made with Compose (`compose-runtime` in `results/`) stays in the tables of the performance page only.
+ */
+const SERIES = { lithe: "Lithe", svelte: "Svelte", solid: "Solid", compose: "Compose HTML" } as const;
 type Series = keyof typeof SERIES;
+const charted = (build: string): build is Series => build in SERIES;
 
 /**
  * The mark of each build, drawn next to its name: the logo of Lithe in its own colors, and the other marks in the color of the bars of their build. They are
@@ -18,11 +22,11 @@ const [logo, brands] = await Promise.all([Bun.file(join(components, "Logo.lithe"
 /** Compose's mark comes from `composeMark()` of `Brands.kt`, a function of an optional `fill`: its template is read without that part, so the bars give the color. */
 const markOf = (series: Series) =>
 	series === "compose"
-		? brands.match(/fun composeMark\(.*?\n\t"""(.*?)"""/s)![1].replace(/\$\{fill.*?orEmpty\(\)\}/, "")
+		? brands.match(/fun composeMark\(.*?\n\t"""(.*?)"""/s)![1]!.replace(/\$\{fill.*?orEmpty\(\)\}/, "")
 		: brands.match(new RegExp(`"${series}" to """(.*?)"""`))![1];
 const brand = (series: Series) => `<svg viewBox="0 0 24 24" fill="var(--${series})">${markOf(series)}</svg>`;
 const MARKS: Record<Series, string> = {
-	lithe: `<svg viewBox="0 0 64 64">${logo.match(/<svg[^>]*>([\s\S]*?)<\/svg>/)![1].replace(/<\/?g[^>]*>/g, "").replace(/\s*\n\s*/g, "")}</svg>`,
+	lithe: `<svg viewBox="0 0 64 64">${logo.match(/<svg[^>]*>([\s\S]*?)<\/svg>/)![1]!.replace(/<\/?g[^>]*>/g, "").replace(/\s*\n\s*/g, "")}</svg>`,
 	svelte: brand("svelte"),
 	solid: brand("solid"),
 	compose: brand("compose"),
@@ -83,7 +87,7 @@ function chart(label: string, panels: Panel[]): string {
 		for (const row of panel.rows) {
 			const height = row.bars.length * BAR + (row.bars.length - 1) * GAP;
 			/** A row that is a build gets its mark, in a column of its own so the marks line up, with the name after it. */
-			const build = row.bars.length === 1 && SERIES[row.bars[0].series] === row.label ? row.bars[0].series : null;
+			const build = row.bars.length === 1 && SERIES[row.bars[0]!.series] === row.label ? row.bars[0]!.series : null;
 			if (build) parts.push(`${mark(build, LABELS - 96, y + height / 2 - MARK / 2)}<text x="${LABELS - 76}" y="${y + height / 2 + 4.5}">${row.label}</text>`);
 			else parts.push(`<text class="muted" x="${LABELS - 8}" y="${y + height / 2 + 4.5}" text-anchor="end">${escape(row.label)}</text>`);
 			for (const [index, value] of row.bars.entries()) {
@@ -108,9 +112,9 @@ function chart(label: string, panels: Panel[]): string {
 	].join("\n");
 }
 
-type Load = { rows: { build: Series; throttle: number; script: Summary; ready: Summary; click: Summary }[] };
+type Load = { rows: { build: string; throttle: number; script: Summary; ready: Summary; click: Summary }[] };
 type Table = { operations: ({ name: string } & Record<Series, number[]>)[] };
-type Sizes = { examples: { example: string; js: { brotli: number } | null }[]; todo: { build: Series; js: { brotli: number } }[] };
+type Sizes = { examples: { example: string; js: { brotli: number } | null }[]; todo: { build: string; js: { brotli: number } }[] };
 
 const result = <T>(name: string) => Bun.file(join(import.meta.dirname, "results", `${name}.json`)).json() as Promise<T>;
 const write = (name: string, svg: string) => Bun.write(join(import.meta.dirname, "..", "..", "examples", "website", "site", "src", "jsMain", "resources", "public", "docs", "charts", `${name}.svg`), svg);
@@ -128,16 +132,17 @@ await write(
 	"todo-size",
 	chart("JavaScript of the todo page, Brotli", [{
 		title: "JavaScript of the todo page, compressed with Brotli",
-		rows: sizes.todo.map(({ build, js }) => ({ label: SERIES[build], bars: [{ series: build, value: js.brotli, text: kilobytes(js.brotli) }] })),
+		rows: sizes.todo.flatMap(({ build, js }) =>
+			charted(build) ? [{ label: SERIES[build], bars: [{ series: build, value: js.brotli, text: kilobytes(js.brotli) }] }] : [],
+		),
 	}]),
 );
 
 const loads = (title: string, load: Load, throttle: number, measure: "script" | "ready" | "click"): Panel => ({
 	title,
-	rows: load.rows.filter((row) => row.throttle === throttle).map((row) => ({
-		label: SERIES[row.build],
-		bars: [{ series: row.build, value: row[measure].median, text: milliseconds(row[measure].median) }],
-	})),
+	rows: load.rows.flatMap(({ build, throttle: rate, [measure]: { median } }) =>
+		charted(build) && rate === throttle ? [{ label: SERIES[build], bars: [{ series: build, value: median, text: milliseconds(median) }] }] : [],
+	),
 });
 
 await write(
@@ -229,7 +234,8 @@ await write(
 	chart("Phases of a site build in a warm JVM", [phase("The markup example, a small page", 1), phase("The todo example, a to-do list page", 2)]),
 );
 
-type Graphs = { graphs: ({ name: string } & Record<Exclude<Series, "compose">, number[]>)[] };
+/** Compose takes 40 to 1,000 times longer on each graph, which flattens the bars of the others: it stays in the table, as for the operations. */
+type Graphs = { graphs: ({ name: string } & Record<Series, number[]>)[] };
 const graphs = ((await result<Graphs>("table")).graphs);
 await write(
 	"reactivity",

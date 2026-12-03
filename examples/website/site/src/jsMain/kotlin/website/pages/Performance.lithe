@@ -14,9 +14,9 @@
 
 <head>
 	<title>Performance - Lithe</title>
-	<meta name="description" content="What a Lithe client weighs and how fast it hydrates, against Svelte, Solid and a Compose runtime, with the method behind each figure.">
+	<meta name="description" content="What a Lithe client weighs and how fast it hydrates, against Svelte, Solid and Compose HTML, with the method behind each figure.">
 	<meta property="og:title" content="Lithe performance, measured">
-	<meta property="og:description" content="What a Lithe client weighs and how fast it hydrates, against Svelte, Solid and a Compose runtime, with the method behind each figure.">
+	<meta property="og:description" content="What a Lithe client weighs and how fast it hydrates, against Svelte, Solid and Compose HTML, with the method behind each figure.">
 </head>
 
 <section class="page">
@@ -35,7 +35,10 @@
 		<section class="block">
 			<div class="text">
 				<h2>Client size</h2>
-				<p>The JavaScript of the <code>todo</code> page: Lithe, the same page written with Svelte and with Solid, and a reference build on a runtime made with Compose.</p>
+				<p>
+					The JavaScript of the <code>todo</code> page: Lithe, the same page written with Svelte, with Solid and with Compose HTML, and a reference build on a
+					runtime made with Compose.
+				</p>
 				<div class="choice" role="radiogroup" aria-label="Compression">
 					@for (option in listOf("Raw", "gzip", "Brotli"), key = option) {
 						<label><input type="radio" name="compression" value={option} group={::compression}> {option}</label>
@@ -71,7 +74,7 @@
 				<div class="text">
 					<h2>Table operations</h2>
 					<p>
-						The operations of js-framework-benchmark on a table pre-rendered with 1,000 rows, against the same page written with Svelte, Solid and Compose. Less is
+						The operations of js-framework-benchmark on a table pre-rendered with 1,000 rows, against the same page written with Svelte, Solid and Compose HTML. Less is
 						better on every row, time or memory for the heap, and the best value of each row has a dot.
 					</p>
 				</div>

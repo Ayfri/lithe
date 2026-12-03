@@ -2,14 +2,16 @@
 	/** The name of a build the figures compare, with its mark when it has one: the site's own for Lithe, the brand's for the others. */
 	prop val name: String
 
-	val color by derived { FRAMEWORK_COLORS[name] }
+	/** The framework a build is named after, its first word: "Compose HTML" and "Compose runtime, a reference" take the mark of Compose. */
+	val framework by derived { name.substringBefore(' ').trimEnd(',') }
+	val color by derived { FRAMEWORK_COLORS[framework] }
 </script>
 
 <span class="framework">
 	@if (name == "Lithe") {
 		<span class="mark"><Logo /></span>
 	} @else if (val tint = color) {
-		<span class="mark" style={"color" to tint}><Brand name={name.lowercase()} /></span>
+		<span class="mark" style={"color" to tint}><Brand name={framework.lowercase()} /></span>
 	}
 	{name}
 </span>

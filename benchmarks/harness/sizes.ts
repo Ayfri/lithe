@@ -1,6 +1,6 @@
 /**
  * Builds the site of every example and writes the size of what a browser downloads to `results/sizes.json`, with the `todo` page next to its versions in
- * other libraries: `bun run svelte && bun run solid && bun sizes.ts`.
+ * other libraries: `bun run svelte && bun run solid && bun run compose-html && bun sizes.ts`.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,16 +31,20 @@ for (const example of examples) {
 	results.push(row);
 }
 
-/** Sizes don't depend on the load of the machine, so they are measured apart from the page loads. The repository holds the Compose page built. */
+/**
+ * Sizes don't depend on the load of the machine, so they are measured apart from the page loads. `compose` is the page with Compose HTML alone, and
+ * `compose-runtime` the reference build of the page on a runtime made with Compose, which the repository holds built.
+ */
 const pages = {
 	lithe: join(REPOSITORY, "build", "lithe", "todo", "dist"),
 	svelte: join(import.meta.dirname, "out", "svelte", "todo", "site"),
 	solid: join(import.meta.dirname, "out", "solid", "todo", "site"),
-	compose: join(import.meta.dirname, "compose"),
+	compose: join(import.meta.dirname, "out", "compose-html", "todo", "site"),
+	"compose-runtime": join(import.meta.dirname, "compose"),
 };
 const todo = Object.entries(pages).map(([build, folder]) => {
 	const js = size(join(folder, "app.mjs"));
-	if (!js) throw new Error(`no app.mjs in ${folder}, run bun run svelte and bun run solid first`);
+	if (!js) throw new Error(`no app.mjs in ${folder}, run bun run svelte, bun run solid and bun run compose-html first`);
 	console.log(`todo with ${build}: js ${js.raw} B, ${js.gzip} B with gzip, ${js.brotli} B with Brotli`);
 	return { build, js, css: size(join(folder, "app.css")), html: size(join(folder, "index.html"))! };
 });

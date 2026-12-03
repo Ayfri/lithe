@@ -43,7 +43,7 @@ async function measure(page: Page): Promise<Run> {
 	/** `| name | median | ± |`. */
 	const graphs = new Map<string, number>();
 	for (const [, name, median] of report.matchAll(/^\| (\w+) \| ([\d.]+) \| [\d.]+ \|$/gm)) graphs.set(name!, Number(median));
-	if (graphs.size !== (page === "compose" ? 0 : 10)) throw new Error(`${page} has ${graphs.size} graphs:\n${report}`);
+	if (graphs.size !== 10) throw new Error(`${page} has ${graphs.size} graphs:\n${report}`);
 	return { operations, graphs, heap: find(/([\d.]+) MB with 10k rows/), gzip: find(/(\d+) gzip/) };
 }
 
@@ -59,13 +59,12 @@ for (let round = 0; round < rounds; round++) {
 }
 
 const mean = (values: number[]) => Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 100) / 100;
-/** Compose has no reactivity graphs: it has no effect outside a composition, see `docs/benchmarks.md`. */
-const series = (read: (run: Run) => number, pages: readonly Page[] = PAGES) => Object.fromEntries(pages.map((page) => [page, runs[page].map(read)]));
+const series = (read: (run: Run) => number) => Object.fromEntries(PAGES.map((page) => [page, runs[page].map(read)]));
 await save("table", {
 	...machine(),
 	rounds,
 	operations: [...runs.lithe[0]!.operations.keys()].map((name) => ({ name, ...series((run) => run.operations.get(name)!) })),
-	graphs: [...runs.lithe[0]!.graphs.keys()].map((name) => ({ name, ...series((run) => run.graphs.get(name)!, ["lithe", "svelte", "solid"]) })),
+	graphs: [...runs.lithe[0]!.graphs.keys()].map((name) => ({ name, ...series((run) => run.graphs.get(name)!) })),
 	heap: Object.fromEntries(PAGES.map((page) => [page, mean(runs[page].map((run) => run.heap))])),
 	gzip: Object.fromEntries(PAGES.map((page) => [page, runs[page][0]!.gzip])),
 });

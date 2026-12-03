@@ -1,1 +1,13 @@
+<script kotlin>
+	/** The reactivity graph the test types, built by a qualified call: static rendering would not resolve an import of a `src@js` function. */
+	var graph by state("")
+</script>
+
 <div @mount={ bench.compose.mount(it) }></div>
+<input id="graph" aria-label="Graph" value={::graph}>
+
+@key(graph) {
+	@if (graph.isNotEmpty()) {
+		<p id="graph-name" @mount={ bench.compose.exposeGraph(graph) }>{graph}</p>
+	}
+}

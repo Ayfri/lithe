@@ -65,9 +65,11 @@ fun LucideIcon(name: String) {
 @Composable
 fun FrameworkLabel(name: String) {
 	Span({ classes("framework-label") }) {
-		val color = FRAMEWORK_COLORS[name]
+		/** "Compose HTML" takes the mark of Compose, as in `Framework.lithe`. */
+		val framework = name.substringBefore(' ')
+		val color = FRAMEWORK_COLORS[framework]
 		if (name == "Lithe") Logo({ classes("mark") })
-		else if (color != null) Span({ classes("mark"); style { property("color", color) } }) { BrandMark(name.lowercase()) }
+		else if (color != null) Span({ classes("mark"); style { property("color", color) } }) { BrandMark(framework.lowercase()) }
 		Text(name)
 	}
 }
