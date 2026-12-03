@@ -1,0 +1,108 @@
+package io.github.ayfri.lithe.ktor
+
+import io.github.ayfri.lithe.Element
+import io.github.ayfri.lithe.Head
+import io.github.ayfri.lithe.Island
+import io.github.ayfri.lithe.IslandProps
+import io.github.ayfri.lithe.SiteComponents
+import io.github.ayfri.lithe.Text
+import io.github.ayfri.lithe.Ui
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import kotlinx.serialization.serializer
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** What the Gradle plugin generates for a project, listed in `META-INF/services` of the test resources. */
+class TestComponents : SiteComponents {
+	override val islands: Map<String, (IslandProps) -> Unit> = mapOf("Counter" to { props -> props.prop("start", serializer<Int>()) })
+	override val stylesheet = "p{color:red}"
+}
+
+context(_: Ui)
+private fun Counter(start: () -> Int) = Island("Counter", mapOf("start" to start)) {
+	Element("button") { Text { "${start()}" } }
+}
+
+class LitheTest {
+	/** Outside development mode unless [development], which a test application is in by default. */
+	private fun ApplicationTestBuilder.serve(development: Boolean = false) {
+		serverConfig { developmentMode = development }
+		install(Lithe)
+		routing {
+			get("/") {
+				call.respondLithe {
+					Head { Element("title") { Text("Home") } }
+					Element("p") { Text("Hello") }
+				}
+			}
+			get("/counter") { call.respondLithe { Counter(start = { 2 }) } }
+			get("/missing") { call.respondLithe(HttpStatusCode.NotFound) { Element("p") { Text("Not found") } } }
+		}
+	}
+
+	private fun links(html: String, prefix: String) = Regex("\"(/lithe/app\\.[0-9a-f]{12}\\.$prefix)\"").findAll(html).map { it.groupValues[1] }.toList()
+
+	@Test
+	fun aPageIsRenderedIntoTheTemplateAndLinksTheStylesheet() = testApplication {
+		serve()
+		val html = client.get("/").bodyAsText()
+		val css = links(html, "css").single()
+		assertEquals(
+			"<!doctype html>\n<html><head><meta charset=\"utf-8\">\n<title>Home</title>\n<link rel=\"stylesheet\" href=\"$css\">\n</head>" +
+				"<body><main id=\"app\"><p>Hello</p></main></body></html>\n",
+			html,
+		)
+		val response = client.get(css)
+		assertEquals("p{color:red}", response.bodyAsText())
+		assertEquals("public, max-age=31536000, immutable", response.headers[HttpHeaders.CacheControl])
+	}
+
+	@Test
+	fun onlyAPageWithAnIslandLoadsTheClient() = testApplication {
+		serve()
+		assertTrue(links(client.get("/").bodyAsText(), "mjs").isEmpty())
+		val html = client.get("/counter").bodyAsText()
+		assertTrue("<!--lithe:Counter {\"start\":2}--><button>2</button><!--/lithe-->" in html)
+		val script = links(html, "mjs").single()
+		assertTrue("<script type=\"module\" src=\"$script\"></script>" in html)
+		assertEquals("console.log(\"client\")\n", client.get(script).bodyAsText())
+	}
+
+	@Test
+	fun inDevelopmentModeAPageReloadsOnceAnotherInstanceAnswers() = testApplication {
+		serve(development = true)
+		val html = client.get("/").bodyAsText()
+		val instance = client.get("/lithe/instance").bodyAsText()
+		assertTrue("let seen = \"$instance\";" in html && "fetch(\"/lithe/instance\")" in html)
+		val module = client.get("/lithe/dev/main.mjs")
+		assertEquals("console.log(\"development client\")\n", module.bodyAsText())
+		assertEquals("no-cache", module.headers[HttpHeaders.CacheControl])
+		assertEquals(HttpStatusCode.NotFound, client.get("/lithe/dev/missing.mjs").status)
+		assertEquals(HttpStatusCode.NotFound, client.get("/lithe/dev/..%2F..%2FMETA-INF%2Fservices%2Fio.github.ayfri.lithe.SiteComponents").status)
+		assertEquals(HttpStatusCode.NotFound, client.get("/lithe/dev/..%2Fapp.mjs").status)
+	}
+
+	@Test
+	fun outsideDevelopmentModeAPageHasNoReloadScript() = testApplication {
+		serve()
+		assertTrue("/lithe/instance" !in client.get("/").bodyAsText())
+		assertEquals(HttpStatusCode.NotFound, client.get("/lithe/instance").status)
+		assertEquals(HttpStatusCode.NotFound, client.get("/lithe/dev/main.mjs").status)
+	}
+
+	@Test
+	fun aPageTakesTheStatusItIsGiven() = testApplication {
+		serve()
+		val response = client.get("/missing")
+		assertEquals(HttpStatusCode.NotFound, response.status)
+		assertTrue("<p>Not found</p>" in response.bodyAsText())
+	}
+}
