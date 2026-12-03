@@ -29,7 +29,8 @@ class Esbuild(private val cache: BuildCache) {
 	fun minify(input: Path, output: Path): Boolean {
 		val binary = binary() ?: return false
 		val source = stripUnusedReferences(input.readText()).toByteArray()
-		val process = ProcessBuilder(listOf("$binary", "--outfile=$output") + FLAGS).redirectErrorStream(true).start()
+		/** esbuild resolves the imports of what it reads on its input from its working directory, the folder of a link of one file per module. */
+		val process = ProcessBuilder(listOf("$binary", "--outfile=$output") + FLAGS).directory(input.parent.toFile()).redirectErrorStream(true).start()
 		/** Written from another thread: esbuild reporting an error before it read everything would block both sides. */
 		val writer = thread { val _ = runCatching { process.outputStream.use { it.write(source) } } }
 		val messages = process.inputReader(Charsets.UTF_8).readText()
@@ -99,7 +100,7 @@ private val UNUSED_DELEGATE_REFERENCE = Regex("(?m)^\\s*getLocalDelegateReferenc
  * The linked module without the unused property objects: a read of a `by` variable then allocates nothing, and a client with no other property reference
  * ships no reflection support. Marking the calls as pure isn't enough, esbuild drops them but keeps the functions they call.
  */
-internal fun stripUnusedReferences(code: String): String = UNUSED_DELEGATE_REFERENCE.replace(code, "")
+fun stripUnusedReferences(code: String): String = UNUSED_DELEGATE_REFERENCE.replace(code, "")
 
 private const val TAR_BLOCK = 512
 
