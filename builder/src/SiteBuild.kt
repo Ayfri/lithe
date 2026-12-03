@@ -1,11 +1,12 @@
 package io.github.ayfri.lithe.builder
 
+import io.github.ayfri.lithe.compiler.BrowserNeeds
 import io.github.ayfri.lithe.compiler.CompiledComponent
 import io.github.ayfri.lithe.compiler.DevLiterals
 import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.SourceMap
 import io.github.ayfri.lithe.compiler.compile
-import io.github.ayfri.lithe.compiler.islandFunction
+import io.github.ayfri.lithe.compiler.islandCall
 import io.github.ayfri.lithe.workspace.KotlinModule
 import io.github.ayfri.lithe.workspace.LitheModules
 import io.github.ayfri.lithe.workspace.filesUnder
@@ -169,7 +170,7 @@ class SiteBuild(
 			log.appendLine("The page is static: nothing in it can change, so it ships no JavaScript.")
 			return page(render, script = null)
 		}
-		if (islands.isNotEmpty()) log.appendLine("The page hydrates ${islands.size} islands: ${islands.joinToString { qualified(it.source) }}.")
+		if (islands.isNotEmpty()) log.appendLine("The page hydrates ${islands.size} islands: ${islands.joinToString { it.source.qualifiedName }}.")
 		val link = linked!!.getOrThrow()
 		log.appendLine(link.log)
 		return if (link.ok) page(render, client.output, literals) else null
@@ -188,14 +189,12 @@ class SiteBuild(
 	}
 
 	/**
-	 * A component needs the browser when it asks for it itself, renders a name the build doesn't know, or gives a function, attributes or markup with
-	 * parameters to a component that needs it. Markup without parameters is the exception: the page holds it as HTML for the island, unless it renders an
-	 * island itself, since islands don't nest. When `App` needs the browser the page is hydrated whole, as the browser has to run everything below.
-	 * Otherwise `App` and the components that don't are rendered at build time only, and the browser runs the first components that do.
+	 * When `App` needs the browser, see [BrowserNeeds], the page is hydrated whole, as the browser has to run everything below. Otherwise `App` and the
+	 * components that don't are rendered at build time only, and the browser runs the first components that do.
 	 */
 	private fun hydration(components: List<Component>): Hydration {
-		val named = components.groupBy { qualified(it.source) }
-		val needs = BrowserNeeds(named)
+		val named = components.groupBy { it.source.qualifiedName }
+		val needs = BrowserNeeds(named.mapValues { (_, files) -> files.map { it.compiled.client } })
 		if (needs.browser("App")) return Hydration.Whole
 		val roots = LinkedHashSet<String>()
 		val seen = HashSet<String>()
@@ -206,35 +205,6 @@ class SiteBuild(
 		visit("App")
 		return if (roots.isEmpty()) Hydration.Static else Hydration.Islands(roots.flatMap { named.getValue(it) })
 	}
-
-	/** What the components of a build, by qualified name, ask of the browser, see [hydration]. */
-	private class BrowserNeeds(private val named: Map<String, List<Component>>) {
-		private val browser = HashMap<String, Boolean>()
-		private val island = HashMap<String, Boolean>()
-
-		fun browser(name: String): Boolean = browser[name] ?: run {
-			/** A component that renders itself, directly or not, doesn't need the browser because of that. */
-			browser[name] = false
-			named[name].orEmpty().any { (_, _, compiled) ->
-				val use = compiled.client
-				use.own || use.unknown || use.rich.any(::browser) || use.slots.any { (target, slot) ->
-					val taken = named[target].orEmpty().map { it.compiled.client.slotProps }
-					browser(target) && (taken.any { !it.containsAll(slot.props) } || slot.inside.any(::holdsIsland))
-				}
-			}.also { browser[name] = it }
-		}
-
-		/** Whether [name] or a component it renders needs the browser. */
-		private fun holdsIsland(name: String): Boolean = island[name] ?: run {
-			island[name] = false
-			(browser(name) || named[name].orEmpty().any { it.compiled.client.uses.any(::holdsIsland) }).also { island[name] = it }
-		}
-	}
-
-	private fun qualified(source: LitheSource) = listOf(source.packageName, source.componentName).filter { it.isNotEmpty() }.joinToString(".")
-
-	/** The qualified name of the function that gives the props of [island], written so that no name of the path is taken for a keyword. */
-	private fun islandCall(island: Component) = "${qualified(island.source).split('.').dropLast(1).joinToString("") { "`$it`." }}${islandFunction(island.source.componentName)}"
 
 	/** Compiles every `.lithe` file of the modules, on every core, or null with every error in the build log. */
 	context(log: StringBuilder)
@@ -264,7 +234,7 @@ class SiteBuild(
 		)
 		val load = if (release) "" else "\n|\tloadDevLiterals(args[2])"
 		val registry = if (islands.isEmpty()) "" else islands.joinToString(",\n|\t\t", "(mapOf(\n|\t\t", "\n|\t))") {
-			"\"${qualified(it.source)}\" to { props: IslandProps -> ${islandCall(it)}(props) }"
+			"\"${it.source.qualifiedName}\" to { props: IslandProps -> ${islandCall(it.source)}(props) }"
 		}
 		return """
 			|${imports.joinToString("\n|") { "import $it" }}
@@ -286,7 +256,7 @@ class SiteBuild(
 		val load = if (release) "" else "\n|\tloadDevLiterals()"
 		val hydrate = if (islands.isEmpty()) "hydrate(document.querySelector(\"#app\")!!) { App() }"
 		else islands.joinToString("\n|\t\t", "hydrateIslands {\n|\t\t", "\n|\t}") {
-			"island(\"${qualified(it.source)}\") { props -> ${islandCall(it)}(props) }"
+			"island(\"${it.source.qualifiedName}\") { props -> ${islandCall(it.source)}(props) }"
 		}
 		val imports = listOfNotNull(
 			"io.github.ayfri.lithe.hydrateIslands".takeIf { islands.isNotEmpty() }, "io.github.ayfri.lithe.hydrate".takeIf { islands.isEmpty() },
