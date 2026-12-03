@@ -21,6 +21,9 @@ repositories:
     publish: true
 
 settings:
+  jvm:
+    # A server that renders pages runs on any JDK 17 or newer.
+    release: 17
   publishing:
     enabled: true
     mavenCentral: enabled

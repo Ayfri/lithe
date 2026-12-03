@@ -2,9 +2,21 @@ package io.github.ayfri.lithe
 
 /**
  * A rendered page, which [renderPage] returns: the [body] that `hydrate` adopts, and the elements of its `<head>` blocks, [head], for the head of the page.
- * [removeReplaced] takes out of a page template the head elements that [head] sets too, so a title is never there twice.
+ * [removeReplaced] takes out of a page template the head elements that [head] sets too, so a title is never there twice. [hasIslands] tells whether the
+ * body holds an island, without which a page that hydrates islands only needs no script.
  */
-class RenderedPage internal constructor(val body: String, val head: String, private val keys: Set<String>) {
+class RenderedPage internal constructor(val body: String, val head: String, private val keys: Set<String>, val hasIslands: Boolean) {
+	/**
+	 * The page [template] with this page in it: [head] and [links] at the end of its `<head>`, without the elements of the template that [head] replaces,
+	 * and [body] in place of `{{lithe.app}}`, which is only looked for after the head, whose elements can hold any text.
+	 */
+	fun document(template: String, links: String = ""): String {
+		val page = removeReplaced(template)
+		val end = page.indexOf("</head>", ignoreCase = true)
+		require(end >= 0) { "The template of the page has no `</head>`" }
+		return page.substring(0, end) + head + links + page.substring(end).replace("{{lithe.app}}", body)
+	}
+
 	/** The HTML [template] of the page without the elements of its head that [head] replaces. */
 	fun removeReplaced(template: String): String {
 		val end = template.indexOf("</head>", ignoreCase = true)
@@ -49,7 +61,7 @@ fun renderPage(islands: Map<String, (IslandProps) -> Unit> = emptyMap(), content
 		val ui = HtmlUi(body, islands = islands)
 		content(ui)
 		val (keys, head) = ui.pageHead.result()
-		return RenderedPage(body.toString(), head, keys)
+		return RenderedPage(body.toString(), head, keys, ui.hasIslands)
 	} finally {
 		context.detached = detached
 	}

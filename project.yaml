@@ -33,6 +33,7 @@ modules:
   - examples/todo
   - gradle-plugin
   - kobweb
+  - ktor
   - lsp
   - runtime
   - runtime-compose

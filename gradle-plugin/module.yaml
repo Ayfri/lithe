@@ -1,6 +1,6 @@
 product: jvm/lib
 
-description: The Gradle plugin that compiles the .lithe files of a Gradle Compose project.
+description: The Gradle plugin that compiles the .lithe files of a Gradle project, a Compose site or the pages of a server.
 
 apply:
   - ../kotlin.module-template.yaml
@@ -9,6 +9,7 @@ apply:
 # the plugin only uses what Gradle 9 keeps.
 dependencies:
   - ../compiler: exported
+  - ../workspace
   - dev.gradleplugins:gradle-api:8.11.1: compile-only
   - org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0: compile-only
 

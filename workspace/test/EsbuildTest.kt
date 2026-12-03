@@ -1,4 +1,4 @@
-package io.github.ayfri.lithe.builder
+package io.github.ayfri.lithe.workspace
 
 import java.io.ByteArrayOutputStream
 import kotlin.test.Test

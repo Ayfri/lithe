@@ -900,6 +900,18 @@ class LanguageServerTest {
 		assertEquals(JsonNull, session(open(app), at(3, "lithe/kotlinPosition", app, 1, 2)).result(3))
 	}
 
+	/** The components of a server are in `commonMain`, and the Kotlin an editor asks about is the one of the browser. */
+	@Test
+	fun theKotlinOfAComponentOfAServerIsTheOneOfTheBrowser() {
+		write("server/build.gradle.kts", "plugins { id(\"io.github.ayfri.lithe\") }\n")
+		val text = "<script kotlin>\n\tvar count by state(0)\n</script>\n\n<button @click={count++}>{count}</button>\n"
+		val counter = write("server/src/commonMain/kotlin/demo/ui/Counter.lithe", text)
+		val answer = session(open(counter), at(1, "lithe/kotlinPosition", counter, 1, 6)).result(1).jsonObject
+		val generated = root.resolve("server/build/generated/lithe/server/js/demo/ui/Counter.lithe.kt")
+		assertEquals(generated.toUri().toString(), answer.getValue("uri").jsonPrimitive.content)
+		assertTrue("\npackage demo.ui\n" in generated.readText(), generated.readText())
+	}
+
 	@Test
 	fun theKotlinMapGivesTheKotlinAndWhereItsPlacesComeFromInAnyModule() {
 		val text = "<script kotlin>\n\tvar count by state(0)\n\tval parity by derived { count % 2 }\n</script>\n\n<p>{parity}</p>\n"

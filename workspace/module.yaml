@@ -1,5 +1,7 @@
 product: jvm/lib
 
+description: What the builds of Lithe and its language server read of a project, and the esbuild they minify a client with.
+
 apply:
   - ../kotlin.module-template.yaml
 
@@ -7,7 +9,16 @@ apply:
 dependencies:
   - ../compiler: exported
 
+repositories:
+  - id: mavenLocal
+    url: mavenLocal
+    publish: true
+
 settings:
   jvm:
-    # The language server runs on Java 17.
+    # The language server and the Gradle plugin run on Java 17.
     release: 17
+  # The Gradle plugin, which is published, minifies the client of a server with it.
+  publishing:
+    enabled: true
+    mavenCentral: enabled

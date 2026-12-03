@@ -32,6 +32,32 @@ class ClientUse(
  */
 class SlotUse(val props: Set<String>, val inside: Set<String>)
 
+/**
+ * What the components of a build, by qualified name with the [ClientUse] of each file of that name, ask of the browser. A component needs it when it asks
+ * for it itself, renders a name the build doesn't know, or gives a function, attributes or markup with parameters to a component that needs it. Markup
+ * without parameters is the exception: the page holds it as HTML for the island, unless it renders an island itself, since islands don't nest.
+ */
+class BrowserNeeds(private val named: Map<String, List<ClientUse>>) {
+	private val browser = HashMap<String, Boolean>()
+	private val island = HashMap<String, Boolean>()
+
+	fun browser(name: String): Boolean = browser[name] ?: run {
+		/** A component that renders itself, directly or not, doesn't need the browser because of that. */
+		browser[name] = false
+		named[name].orEmpty().any { use ->
+			use.own || use.unknown || use.rich.any(::browser) || use.slots.any { (target, slot) ->
+				browser(target) && (named[target].orEmpty().any { !it.slotProps.containsAll(slot.props) } || slot.inside.any(::holdsIsland))
+			}
+		}.also { browser[name] = it }
+	}
+
+	/** Whether [name] or a component it renders needs the browser. */
+	private fun holdsIsland(name: String): Boolean = island[name] ?: run {
+		island[name] = false
+		(browser(name) || named[name].orEmpty().any { it.uses.any(::holdsIsland) }).also { island[name] = it }
+	}
+}
+
 internal fun clientUse(source: LitheSource, file: LitheFile, script: List<Statement>, browser: BrowserCode, options: CompileOptions): ClientUse {
 	val index = options.components.keys
 	val uses = LinkedHashSet<String>()

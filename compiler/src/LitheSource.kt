@@ -16,6 +16,9 @@ data class LitheSource(val path: String, val text: String) {
 	/** The folders after the first path segment, like a Kotlin package: `src/ui/Counter.lithe` is `ui`, `src/Counter.lithe` is the root package. */
 	val packageName = id.split('/').drop(1).dropLast(1).joinToString(".")
 
+	/** The name of the component with its package, which names its island in the page. */
+	val qualifiedName get() = qualified(packageName, componentName)
+
 	/** Where each line of [content] starts. */
 	val lineStarts by lazy { listOf(0) + content.indices.filter { content[it] == '\n' }.map { it + 1 } }
 

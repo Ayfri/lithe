@@ -1,0 +1,26 @@
+product: jvm/lib
+
+description: Serves the pages of Lithe components from a Ktor server, rendered on each request and hydrated in the browser.
+
+apply:
+  - ../kotlin.module-template.yaml
+
+dependencies:
+  - ../runtime: exported
+  - io.ktor:ktor-server-core:3.6.2: exported
+
+test-dependencies:
+  - io.ktor:ktor-server-test-host:3.6.2
+
+repositories:
+  - id: mavenLocal
+    url: mavenLocal
+    publish: true
+
+settings:
+  jvm:
+    # A server runs on any JDK 17 or newer.
+    release: 17
+  publishing:
+    enabled: true
+    mavenCentral: enabled

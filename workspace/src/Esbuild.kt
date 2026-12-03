@@ -1,4 +1,4 @@
-package io.github.ayfri.lithe.builder
+package io.github.ayfri.lithe.workspace
 
 import java.io.InputStream
 import java.net.URI
@@ -16,9 +16,10 @@ import kotlin.io.path.readText
 
 /**
  * Minifies the linked client with esbuild. The native binary of the pinned [VERSION] is downloaded from the npm registry into [cache] and checked against
- * the checksum the registry publishes, so a site build needs neither Node nor Bun.
+ * the checksum the registry publishes, so a site build needs neither Node nor Bun, and neither does the Gradle plugin, which minifies the client of a server
+ * with it.
  */
-internal class Esbuild(private val cache: BuildCache) {
+class Esbuild(private val cache: BuildCache) {
 	private val platform = platform()
 
 	/** Changes with everything that changes the minified output. */
@@ -28,7 +29,8 @@ internal class Esbuild(private val cache: BuildCache) {
 	fun minify(input: Path, output: Path): Boolean {
 		val binary = binary() ?: return false
 		val source = stripUnusedReferences(input.readText()).toByteArray()
-		val process = ProcessBuilder(listOf("$binary", "--outfile=$output") + FLAGS).redirectErrorStream(true).start()
+		/** esbuild resolves the imports of what it reads on its input from its working directory, the folder of a link of one file per module. */
+		val process = ProcessBuilder(listOf("$binary", "--outfile=$output") + FLAGS).directory(input.parent.toFile()).redirectErrorStream(true).start()
 		/** Written from another thread: esbuild reporting an error before it read everything would block both sides. */
 		val writer = thread { val _ = runCatching { process.outputStream.use { it.write(source) } } }
 		val messages = process.inputReader(Charsets.UTF_8).readText()
@@ -42,9 +44,9 @@ internal class Esbuild(private val cache: BuildCache) {
 		val name = if (platform.startsWith("win32")) "esbuild.exe" else "esbuild"
 		val folder = cache.folder("esbuild", contentKey { add(VERSION, platform) }, valid = { Files.isExecutable(it.resolve(name)) }) { folder ->
 			val url = "https://registry.npmjs.org/@esbuild/$platform/-/$platform-$VERSION.tgz"
-			val response = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build().use {
-				it.send(HttpRequest.newBuilder(URI(url)).build(), HttpResponse.BodyHandlers.ofByteArray())
-			}
+			/** Not closed: a client is `AutoCloseable` from Java 21, and the Gradle plugin runs on 17. */
+			val response = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
+				.send(HttpRequest.newBuilder(URI(url)).build(), HttpResponse.BodyHandlers.ofByteArray())
 			check(response.statusCode() == 200) { "Downloading $url failed with status ${response.statusCode()}" }
 			val checksum = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-512").digest(response.body()))
 			check(checksum == CHECKSUMS.getValue(platform)) { "$url doesn't match the checksum of esbuild $VERSION" }
@@ -98,7 +100,7 @@ private val UNUSED_DELEGATE_REFERENCE = Regex("(?m)^\\s*getLocalDelegateReferenc
  * The linked module without the unused property objects: a read of a `by` variable then allocates nothing, and a client with no other property reference
  * ships no reflection support. Marking the calls as pure isn't enough, esbuild drops them but keeps the functions they call.
  */
-internal fun stripUnusedReferences(code: String): String = UNUSED_DELEGATE_REFERENCE.replace(code, "")
+fun stripUnusedReferences(code: String): String = UNUSED_DELEGATE_REFERENCE.replace(code, "")
 
 private const val TAR_BLOCK = 512
 

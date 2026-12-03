@@ -1,5 +1,6 @@
 package io.github.ayfri.lithe.builder
 
+import io.github.ayfri.lithe.workspace.BuildCache
 import java.nio.file.Path
 import kotlin.time.TimeSource
 

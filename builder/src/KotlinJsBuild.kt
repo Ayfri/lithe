@@ -2,7 +2,9 @@
 
 package io.github.ayfri.lithe.builder
 
+import io.github.ayfri.lithe.workspace.Esbuild
 import io.github.ayfri.lithe.workspace.KotlinModule
+import io.github.ayfri.lithe.workspace.contentKey
 import org.jetbrains.kotlin.buildtools.api.DelicateBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.arguments.CommonCompilerArguments

@@ -1,0 +1,175 @@
+# Ktor
+
+A [Ktor](https://ktor.io) server renders Lithe pages on each request: a route reads its data, gives it to a component as props, and answers with the HTML
+of the page. The browser then hydrates only the components that need it, the [islands](/docs/sites/islands) of the page, so a page where nothing can change
+ships no JavaScript. Ktor owns the routes, the API and everything else a server does, which makes it the way to a site with several pages, data that differs
+per request and real server rendering.
+
+`examples/ktor` is a small blog with the complete build files, a good starting point to copy: pages rendered per request, a like button that posts to an
+API route of the same server, and a 404 page.
+
+## Setup
+
+A Ktor site is a Kotlin Multiplatform Gradle project with a `jvm` target, the server, and a `js` target, the client. The Gradle plugin
+`io.github.ayfri.lithe` compiles the `.lithe` files of `src/commonMain/kotlin`, and of the other source folders of `commonMain`, for both, and bundles the
+client into the resources of the server. The [editors](/docs/tooling/editors) read the components of `src/commonMain/kotlin` only.
+`settings.gradle.kts` maps the id of the plugin to its module, as [Kobweb](/docs/sites/kobweb#settings) shows.
+
+The `ktor` library and this mode of the plugin aren't on Maven Central yet, they come with the release after 0.1.0. Until then, `./kotlin publish
+mavenLocal` in a clone of the repository puts them in the local Maven repository, and a `mavenLocal { content { includeGroup("io.github.ayfri.lithe") } }`
+before `mavenCentral()` in both blocks of `settings.gradle.kts` reads them first, as `examples/ktor` does.
+
+```kotlin
+// build.gradle.kts
+plugins {
+	kotlin("multiplatform") version "2.5.0"
+	id("io.github.ayfri.lithe") version "0.1.0"
+}
+
+kotlin {
+	jvm {
+		compilerOptions.jvmTarget = JvmTarget.JVM_17
+	}
+	js {
+		browser()
+		binaries.executable()
+	}
+
+	sourceSets {
+		commonMain.dependencies {
+			implementation("io.github.ayfri.lithe:runtime:0.1.0")
+		}
+		jvmMain.dependencies {
+			implementation("io.github.ayfri.lithe:ktor:0.1.0")
+			implementation("io.ktor:ktor-server-cio:3.6.2")
+		}
+	}
+}
+
+/** `./gradlew run` builds the server and its client, then serves the site. */
+tasks.register<JavaExec>("run") {
+	val main = kotlin.jvm().compilations.getByName("main")
+	classpath(main.output.allOutputs, main.runtimeDependencyFiles)
+	mainClass = "demo.ServerKt"
+	/** Ktor's development mode, which reloads the site on a change: see Development. */
+	systemProperty("io.ktor.development", providers.gradleProperty("io.ktor.development").map { it != "false" }.getOrElse(false))
+}
+```
+
+The project compiles with the Kotlin version of Lithe, 2.5.0, and its JVM classes target Java 17 or newer, since the components inline functions of the
+runtime, which is compiled for Java 17. A Kobweb site isn't a server project of this kind, even though it has a `jvm` target.
+
+## Pages
+
+`install(Lithe)` reads the page template, `index.html` among the resources of the server, and `call.respondLithe { }` answers a route with a component
+rendered into it. The template has `{{lithe.app}}` where the page goes, and the end of its `<head>` gets the [`<head>` blocks](/docs/components/head) of
+the components, which replace its own title and meta elements of the same names.
+
+```kotlin
+fun main() {
+	embeddedServer(CIO, port = 8080, module = Application::module).start(wait = true)
+}
+
+suspend fun Application.module() {
+	install(Lithe)
+	routing {
+		get("/") {
+			call.respondLithe { Home(posts = { Posts.all }) }
+		}
+		get("/posts/{slug}") {
+			val post = Posts.find(call.parameters["slug"]!!)
+			if (post == null) call.respondLithe(HttpStatusCode.NotFound) { NotFound() }
+			else call.respondLithe { PostPage(post = { post }) }
+		}
+	}
+}
+```
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>My site</title>
+</head>
+<body>{{lithe.app}}</body>
+</html>
+```
+
+The data of a page is plain Kotlin in its route, the database, a session or the request itself, given to the component as props: there is no loader to
+write and no API route to call while rendering. A component of the server calls another like in any `.lithe` file, so a layout is a component whose
+[children](/docs/components/children) are the page.
+
+| Setting                  | Effect                                                                                   |
+|--------------------------|------------------------------------------------------------------------------------------|
+| `template = "page.html"` | The resource the pages render into, `index.html` by default.                             |
+| `path = "/assets"`       | Where the stylesheet and the client are served, `/lithe` by default.                     |
+
+## Islands
+
+Every component that needs the browser, because it listens to an event, binds a value or waits for one, can be an island of any page, since any route can
+render it. The page holds it between two comments with the props its parent gave, as for a [static site](/docs/sites/islands), and the client hydrates it
+with them: plain types cost nothing, other types go through kotlinx.serialization. A page whose root component needs the browser is one island, the whole
+page, so the props its route gives cross too.
+
+A page links the stylesheet of the components, and the client only when it holds an island. Both are served with a name that changes with their content, so
+the browser keeps them for good.
+
+```html
+<script kotlin>
+	prop val likes: Int
+
+	var count by state(likes)
+</script>
+
+<button type="button" @click={count++}>Like {count}</button>
+```
+
+The client is linked with the flags of a [site build](/docs/reference/optimizations) and minified by the same esbuild, so it has the same size: the like
+button of `examples/ktor` gives 24,488 bytes, 8,033 with Brotli, against 24,505 and 8,039 for the same island in a site build (2026-12-03).
+
+## Development
+
+Ktor's development mode reloads the application when its classes or resources change, and Lithe reloads the open pages with it. Gradle builds again on
+each change in a second terminal:
+
+```shell
+./gradlew -t jvmMainClasses "-Pio.ktor.development"
+./gradlew run "-Pio.ktor.development"
+```
+
+With `io.ktor.development`, the Gradle plugin takes the client from the development link, which skips the minification of the production one, and the
+pages ask the server twice a second which instance of the application answers, which is also what makes Ktor look for changes. A page reloads once a new
+instance answers twice in a row, since a build writes its classes over a few seconds. The quotes keep PowerShell from splitting the property at its dots.
+
+| Edit of `examples/ktor`                    | From the save to the page reloaded with it |
+|--------------------------------------------|-------------------------------------------:|
+| The markup of a component of the server    |                                     1.58 s |
+| The markup of an island, with its client   |                                     2.81 s |
+| A `<style>` block                          |                                     1.23 s |
+
+Medians of 10 edits, 2026-12-03, on a machine busy with other programs: a quiet one may be faster. With the production link, the island took 9.13 s in
+the same session. A test of `testApplication` runs in development mode too, so its pages get the reload script: `serverConfig { developmentMode = false }`
+in the test leaves it out. The module is a `suspend fun`, the type Ktor gives a module: Ktor reloads a module by the name of its function, which the
+reference to a function that isn't `suspend` doesn't carry, since Kotlin wraps it in a lambda, so Ktor would run the module of the start again.
+
+## How it differs from Kobweb
+
+| | Ktor | Kobweb |
+|-|------|--------|
+| Rendering | On the JVM for each request, then hydrated | In a headless browser at export, then built again by the client |
+| Data | Props from the route | `apiData` of an `@Api` route, fetched by the page |
+| JavaScript | Only for the islands of a page, none for a static one | The Kobweb and Compose bundle on every page |
+| Routes | Ktor routes, with their parameters | The files of `pages` |
+
+## Limits
+
+- State declared at the top level of a `.kt` file is shared by every request the server renders: a write during a render is seen by the renders of other
+  visitors. Data of a request goes through props.
+- A render that waits on an `@await` blocks a thread while it waits, so `respondLithe` renders on the `IO` dispatcher of kotlinx.coroutines, not on the
+  threads that serve requests.
+- The [dev server](/docs/sites/dev-server) doesn't serve a Ktor project, Ktor's [development mode](#development) reloads it. A reload builds the classes
+  with Gradle, so it takes seconds where the dev server takes 170 ms for a text of the markup, and the page loses its state.
+- The components of a Kotlin Multiplatform library are compiled for both platforms, but a server only hydrates the islands of its own components: the
+  entry points, `LitheComponents` and the `main` of the client, are written for a project whose `js` target has `binaries.executable()`, or that has none.
+- `<page />` is for Kobweb sites only, a Ktor server owns its routes.

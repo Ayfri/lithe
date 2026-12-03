@@ -1,0 +1,23 @@
+<script kotlin>
+	import demo.model.Post
+	import demo.ui.Layout
+	import demo.ui.LikeButton
+
+	prop val post: Post
+	prop val likes: Int
+</script>
+
+<head>
+	<title>{post.title} - Lithe on Ktor</title>
+	<meta name="description" content={post.summary}>
+</head>
+
+<Layout>
+	<article>
+		<h1>{post.title}</h1>
+		@for (paragraph in post.paragraphs) {
+			<p>{paragraph}</p>
+		}
+		<LikeButton slug={post.slug} {likes} />
+	</article>
+</Layout>
