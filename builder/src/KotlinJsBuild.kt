@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.buildtools.api.arguments.enums.JsModuleKind
 import org.jetbrains.kotlin.buildtools.api.js.JsPlatformToolchain
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 
 /**
  * Compiles [modules] to klibs and links the app to ES modules, the entry is `<outputName>.mjs` in [output].
@@ -54,6 +55,9 @@ class KotlinJsBuild(
 
 	/** Whether [output] holds the current klibs, false until a link passes. */
 	private var linked = false
+
+	/** Whether every module of a dev build compiled once. */
+	private var warm = false
 
 	init {
 		if (!release) {
@@ -94,16 +98,30 @@ class KotlinJsBuild(
 
 	context(_: StringBuilder)
 	private fun devBuild(libraries: List<Path>): Boolean {
+		val keys = ArrayList<String>()
 		for (module in modules) {
+			/**
+			 * Until every module compiled once, the dependencies of the app come from the shared cache, which a site build or another dev server may have filled:
+			 * `runtime` takes 8.6 s to compile, and a start of the server on `hello` takes 5.4 s instead of 10.9 s. The trade-off: the first edit of a dependency
+			 * then compiles with a colder compiler, 7.8 s instead of 5.0 s for `runtime`, while the first edit of the app stays within the noise (2.1 s against
+			 * 2.0 s). Later only an edit compiles the dependencies, which stays out of the cache, so it doesn't push the outputs of the site builds out.
+			 */
+			val key = if (warm || module == app) null else compileKey("js", module, generated[module].orEmpty(), keys, libraries).also(keys::add)
 			val stamp = module.stamp(generated[module].orEmpty()) + libraries.map(Path::toString)
 			if (compiled[module] == stamp && Files.isRegularFile(klib(module))) continue
 			linked = false
 			/** The ones that depend on it are compiled against its old klib, even if this build stops before it gets to them. */
 			compiled -= modules.filter { module in it.dependencies } + module
 			val upstream = modules.takeWhile { it != module }.map(::klib)
-			if (!timed("compile js ${module.name}") { compile(module, upstream, libraries, klibs) }) return false
+			val passed = timed("compile js ${module.name}") {
+				if (key == null) compile(module, upstream, libraries, klibs)
+				else cache.folder("js-${module.name}", key) { compile(module, upstream, libraries, it) }
+					?.also { Files.copy(it.resolve(klib(module).fileName), klib(module), StandardCopyOption.REPLACE_EXISTING) } != null
+			}
+			if (!passed) return false
 			compiled[module] = stamp
 		}
+		warm = true
 		if (!linked) linked = timed("link js") { link(modules.map(::klib), libraries, output) }
 		return linked
 	}
