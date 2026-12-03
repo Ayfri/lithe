@@ -1,20 +1,20 @@
 name: Website
 
+# Deploys the site by hand (`gh workflow run website.yml`) and when a GitHub release is published, from the commit of its tag, never on a push. The site
+# takes Lithe from Maven Central, so a release of the libraries is confirmed there before its GitHub release is published.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'examples/website/**'
-      - '.github/workflows/website.yml'
+  release:
+    types:
+      - published
 
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# One deployment at a time, whatever started it: a release and a run by hand would otherwise write the same site side by side.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}
   cancel-in-progress: true
 
 jobs:
