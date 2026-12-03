@@ -1,4 +1,4 @@
-package io.github.ayfri.lithe.builder
+package io.github.ayfri.lithe.workspace
 
 import java.io.InputStream
 import java.net.URI
@@ -16,9 +16,10 @@ import kotlin.io.path.readText
 
 /**
  * Minifies the linked client with esbuild. The native binary of the pinned [VERSION] is downloaded from the npm registry into [cache] and checked against
- * the checksum the registry publishes, so a site build needs neither Node nor Bun.
+ * the checksum the registry publishes, so a site build needs neither Node nor Bun, and neither does the Gradle plugin, which minifies the client of a server
+ * with it.
  */
-internal class Esbuild(private val cache: BuildCache) {
+class Esbuild(private val cache: BuildCache) {
 	private val platform = platform()
 
 	/** Changes with everything that changes the minified output. */
@@ -42,9 +43,9 @@ internal class Esbuild(private val cache: BuildCache) {
 		val name = if (platform.startsWith("win32")) "esbuild.exe" else "esbuild"
 		val folder = cache.folder("esbuild", contentKey { add(VERSION, platform) }, valid = { Files.isExecutable(it.resolve(name)) }) { folder ->
 			val url = "https://registry.npmjs.org/@esbuild/$platform/-/$platform-$VERSION.tgz"
-			val response = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build().use {
-				it.send(HttpRequest.newBuilder(URI(url)).build(), HttpResponse.BodyHandlers.ofByteArray())
-			}
+			/** Not closed: a client is `AutoCloseable` from Java 21, and the Gradle plugin runs on 17. */
+			val response = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
+				.send(HttpRequest.newBuilder(URI(url)).build(), HttpResponse.BodyHandlers.ofByteArray())
 			check(response.statusCode() == 200) { "Downloading $url failed with status ${response.statusCode()}" }
 			val checksum = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-512").digest(response.body()))
 			check(checksum == CHECKSUMS.getValue(platform)) { "$url doesn't match the checksum of esbuild $VERSION" }
