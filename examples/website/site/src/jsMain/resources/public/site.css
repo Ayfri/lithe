@@ -29,6 +29,8 @@
 	--mono: "Geist Mono", ui-monospace, "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
 	--radius: 6px;
 	--wide: 1280px;
+	/* Inherited, so every scroller of the site takes the colors of its rules. The code blocks set their own, darker. */
+	scrollbar-color: var(--rule-strong) transparent;
 }
 
 :root[data-theme="light"] { color-scheme: light; }
@@ -259,7 +261,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
    The Markdown writes the alignment of a column as an inline style, which wins over the left alignment here and is how the numbers are found. */
 .prose table {
 	display: block; width: max-content; max-width: 100%; overflow-x: auto; margin: 1.4rem 0; border: 1px solid var(--rule); border-radius: var(--radius);
-	border-collapse: separate; border-spacing: 0; font-size: 0.9rem; scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent;
+	border-collapse: separate; border-spacing: 0; font-size: 0.9rem; scrollbar-width: thin;
 }
 .prose th, .prose td { padding: 0.65rem 1rem; border-bottom: 1px solid var(--rule); vertical-align: top; text-align: left; }
 .prose thead th { background: var(--paper-raised); border-bottom-color: var(--rule-strong); font: 500 0.72rem/1.4 var(--mono); color: var(--ink-muted); white-space: nowrap; }
