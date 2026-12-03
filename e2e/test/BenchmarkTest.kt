@@ -231,6 +231,10 @@ class BenchmarkTest {
 		report.append(memory)
 	}
 
+	/**
+	 * Each step waits for what `step` returns: nothing on the pages that apply their writes in a microtask, which one `await` lets run, and on Compose the
+	 * promise of the recomposer once idle.
+	 */
 	private fun graphs(url: String, report: StringBuilder) {
 		report.append("\n| Graph | median | ± |\n|---|---:|---:|\n")
 		for (name in GRAPHS) {
@@ -242,7 +246,7 @@ class BenchmarkTest {
 						const graph = window.graph, samples = [];
 						for (let sample = 0; sample < ${WARMUP + SAMPLES}; sample++) {
 							const start = performance.now();
-							for (let step = 0; step < graph.iterations; step++) { graph.step(step); await null }
+							for (let step = 0; step < graph.iterations; step++) await graph.step(step);
 							if (sample >= $WARMUP) samples.push(performance.now() - start);
 							if (!graph.check()) return 'wrong value';
 						}
