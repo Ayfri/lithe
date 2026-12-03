@@ -44,7 +44,7 @@ class ValuesTest {
 		val extra = mapOf("type" to "email", "hidden" to null)
 		assertEquals(
 			"<input class=\"a\" type=\"text\">",
-			renderToString { Element("input", { attributes { buildMap { put("class", "a"); putAll(extra); put("type", "text") } } }) },
+			renderToString { Element("input", { attributes { put("class", "a"); putAll(extra); put("type", "text") } }) },
 		)
 	}
 
