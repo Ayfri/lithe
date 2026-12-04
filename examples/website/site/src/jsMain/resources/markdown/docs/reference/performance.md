@@ -1,9 +1,9 @@
 # Performance
 
 Every figure on this page comes from **one machine**: an AMD Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM) on Windows 11, with esbuild 0.28.2, Solid 2.0.4,
-Compose HTML 1.12.1 and headless Chrome 158. The [client sizes](#client-size) are of 2026-12-03, with **Kotlin 2.5.0, Svelte 5.60.0** and Compose HTML 1.13.0. The times are with
-Kotlin 2.4.21 and Svelte 5.59.2: the page load, the table operations and the reactivity of 2026-11-30, the site builds, the dev server, the language server and
-the JVM of 2026-11-27 and 2026-11-28. Times are medians. They move by **10 to 20%** from one session to the next, so only times measured back to back compare.
+Compose HTML 1.13.0, Bun 1.4.5 and headless Chrome 158. The [client sizes](#client-size) are of 2026-12-03, and the page load, the table operations, the
+reactivity and the [rendering on each request](#rendering-on-each-request) of 2026-12-04, all with **Kotlin 2.5.0 and Svelte 5.60.0**. The site builds, the
+dev server, the language server and the JVM are of 2026-11-27 and 2026-11-28, with Kotlin 2.4.21. Times are medians. They move by **10 to 20%** from one session to the next, so only times measured back to back compare.
 
 The [performance page](/performance) of this site draws these tables as charts you can switch. [Optimizations](/docs/reference/optimizations) explains the
 choices behind them.
@@ -53,8 +53,7 @@ What the minification of a site build gains, in bytes:
 
 ![Load and click times of the todo page on a CPU slowed 4 times](/docs/charts/todo-load.svg)
 
-The builds of [Client size](#client-size) as they were on 2026-11-30 (17,482 bytes of JavaScript with Brotli for Lithe, 22,001 for Svelte), served with
-Brotli and nothing cached, before the page of Compose HTML. Each load uses a fresh browser context, the builds take turns, and each build first passes the
+The builds of [Client size](#client-size), served with Brotli and nothing cached. Each load uses a fresh browser context, the builds take turns, and each build first passes the
 same behavior checks.
 
 - **Hydrate** is the time the client runs, until the microtasks it queues are done.
@@ -63,18 +62,21 @@ same behavior checks.
 
 | Build                        | CPU | Hydrate  | Ready    | Click   | Ready on slow 4G |
 |------------------------------|----:|---------:|---------:|--------:|-----------------:|
-| Lithe                        |  1x |   8.7 ms |  59.7 ms |  1.7 ms |         458.7 ms |
-| Svelte                       |  1x |   9.1 ms |  59.8 ms |  1.7 ms |         478.7 ms |
-| Solid                        |  1x |   9.1 ms |  61.2 ms |  1.4 ms |         476.0 ms |
-| Compose runtime, a reference |  1x |  39.2 ms |  95.2 ms | 12.3 ms |       1,003.9 ms |
-| Lithe                        |  4x |  47.5 ms | 101.4 ms | 10.8 ms |         556.3 ms |
-| Svelte                       |  4x |  48.0 ms | 102.6 ms | 12.9 ms |         557.3 ms |
-| Solid                        |  4x |  48.4 ms | 104.7 ms | 10.1 ms |         553.7 ms |
-| Compose runtime, a reference |  4x | 194.1 ms | 399.1 ms | 64.0 ms |       1,174.1 ms |
+| Lithe                        |  1x |   7.5 ms |  52.3 ms |  1.1 ms |         463.5 ms |
+| Svelte                       |  1x |   7.8 ms |  52.8 ms |  1.4 ms |         479.5 ms |
+| Solid                        |  1x |   7.9 ms |  52.9 ms |  1.2 ms |         480.3 ms |
+| Compose HTML                 |  1x |  40.4 ms |  82.3 ms | 10.9 ms |       1,109.8 ms |
+| Compose runtime, a reference |  1x |  33.4 ms |  80.6 ms |  9.6 ms |       1,013.0 ms |
+| Lithe                        |  4x |  42.9 ms |  89.6 ms |  8.8 ms |         584.8 ms |
+| Svelte                       |  4x |  43.7 ms |  92.0 ms | 10.7 ms |         580.9 ms |
+| Solid                        |  4x |  44.5 ms |  93.7 ms |  9.5 ms |         583.0 ms |
+| Compose HTML                 |  4x | 220.5 ms | 281.1 ms | 61.1 ms |       1,340.2 ms |
+| Compose runtime, a reference |  4x | 176.1 ms | 357.3 ms | 56.1 ms |       1,198.9 ms |
 
 40 loads on localhost, 20 on Chrome's slow 4G preset (150 ms round trip, 1.6 Mbit/s). Between Lithe, Svelte and Solid, the ranges of the hydration times overlap
-widely: 7.3 to 12.9 ms, 7.5 to 13.4 ms and 7.6 to 12.6 ms at 1x. The page of Compose HTML passes the same checks, and a first run of 2026-12-03, on a machine
-busy with other programs, gave it 4.9 times the script time of Lithe at 4x and 7.2 times its click: its row waits for a run on a quiet machine.
+widely: 6.7 to 9.8 ms, 7.0 to 9.8 ms and 6.9 to 9.8 ms at 1x. Compose HTML composes the page in the browser where the others hydrate it, which takes
+5.1 times the script time of Lithe at 4x, and a click takes 6.9 times as long. On slow 4G its page is ready after 2.4 times as long, most of it the download
+of its client.
 
 ## Table operations
 
@@ -88,21 +90,21 @@ library does by default.
 
 | Operation                  |      Lithe |    Svelte |     Solid |  Compose HTML |
 |----------------------------|-----------:|----------:|----------:|--------------:|
-| Hydrate 1k rows (40 loads) |    20.1 ms |   11.1 ms |   17.9 ms |      248.7 ms |
-| Create 1k rows             |     9.1 ms |    6.2 ms |    8.6 ms |      511.0 ms |
-| Replace 1k rows            |    12.8 ms |   11.4 ms |   12.5 ms |      778.3 ms |
-| Update every 10th row      |     0.9 ms |    0.8 ms |    0.8 ms |       12.3 ms |
-| Select a row               |     0.5 ms |    0.7 ms |    1.3 ms |        4.4 ms |
-| Swap two rows              |     0.5 ms |    0.6 ms |    0.4 ms |    1,075.3 ms |
-| Move the last row first    |     0.5 ms |    0.5 ms |    0.4 ms |       14.5 ms |
-| Reverse 1k rows            |     2.3 ms |   30.3 ms |    2.0 ms |    1,393.3 ms |
-| Remove a row               |     0.5 ms |    0.4 ms |    0.4 ms |      963.5 ms |
-| Append 1k rows             |     6.9 ms |    5.5 ms |    6.9 ms |      507.9 ms |
-| Clear 1k rows              |     5.4 ms |    5.3 ms |    5.4 ms |       22.0 ms |
-| Create 10k rows            |    69.2 ms |   60.1 ms |   72.8 ms |   19,958.9 ms |
-| Select a row of 10k        |     2.1 ms |    4.2 ms |    7.6 ms |       27.9 ms |
-| Clear 10k rows             |    51.8 ms |   50.9 ms |   48.0 ms |    1,099.3 ms |
-| Heap with 10k rows         |    11.4 MB |   12.1 MB |   15.4 MB |      121.6 MB |
+| Hydrate 1k rows (40 loads) |    18.0 ms |   10.1 ms |   15.9 ms |      233.9 ms |
+| Create 1k rows             |     9.7 ms |    6.7 ms |    8.9 ms |      518.6 ms |
+| Replace 1k rows            |    12.4 ms |   11.4 ms |   12.4 ms |      790.0 ms |
+| Update every 10th row      |     0.8 ms |    0.7 ms |    0.7 ms |       12.6 ms |
+| Select a row               |     0.4 ms |    0.6 ms |    1.1 ms |        4.9 ms |
+| Swap two rows              |     0.5 ms |    0.4 ms |    0.4 ms |    1,080.8 ms |
+| Move the last row first    |     0.6 ms |    0.5 ms |    0.4 ms |       12.8 ms |
+| Reverse 1k rows            |     2.4 ms |   31.9 ms |    2.2 ms |    1,400.5 ms |
+| Remove a row               |     0.5 ms |    0.5 ms |    0.4 ms |      960.3 ms |
+| Append 1k rows             |     7.4 ms |    5.6 ms |    7.1 ms |      506.6 ms |
+| Clear 1k rows              |     6.0 ms |    5.3 ms |    5.5 ms |       21.9 ms |
+| Create 10k rows            |    73.7 ms |   54.3 ms |   75.0 ms |   19,794.1 ms |
+| Select a row of 10k        |     1.9 ms |    4.4 ms |    8.4 ms |       28.9 ms |
+| Clear 10k rows             |    52.5 ms |   54.0 ms |   49.7 ms |    1,079.7 ms |
+| Heap with 10k rows         |    11.7 MB |   12.3 MB |   15.3 MB |      122.8 MB |
 
 Compose HTML renders into an empty element, on the browser only: it can't render on the JVM or adopt existing HTML. The page it hydrates is therefore
 empty, and its "hydrate" row is the first composition of the 1,000 rows, with 10 loads. Compose recomposes on the next animation frame, which a click would
@@ -125,23 +127,43 @@ Lithe, Svelte and Solid. Each is written with the public API of its library: a s
 Svelte, `createSignal`, `createMemo` and `createEffect` on Solid), and the page applies the writes of a step in a microtask. The medians of the run, averaged
 over two benchmark runs of each page:
 
-| Graph     |   Lithe |  Svelte |   Solid |
-|-----------|--------:|--------:|--------:|
-| deep      | 2.38 ms | 4.40 ms | 5.15 ms |
-| broad     | 1.45 ms | 2.50 ms | 2.77 ms |
-| diamond   | 0.97 ms | 1.82 ms | 1.57 ms |
-| triangle  | 0.53 ms | 0.90 ms | 0.90 ms |
-| mux       | 1.80 ms | 2.50 ms | 2.15 ms |
-| repeated  | 0.80 ms | 1.45 ms | 1.15 ms |
-| unstable  | 1.13 ms | 1.88 ms | 1.63 ms |
-| avoidable | 1.30 ms | 2.60 ms | 1.83 ms |
-| fanout    | 5.72 ms | 7.25 ms | 7.22 ms |
-| wide      | 0.50 ms | 1.00 ms | 1.67 ms |
+| Graph     |   Lithe |  Svelte |   Solid | Compose HTML |
+|-----------|--------:|--------:|--------:|-------------:|
+| deep      | 2.70 ms | 4.43 ms | 5.10 ms |   1,128.0 ms |
+| broad     | 1.45 ms | 2.35 ms | 3.13 ms |      89.2 ms |
+| diamond   | 1.00 ms | 1.90 ms | 1.50 ms |      66.1 ms |
+| triangle  | 0.68 ms | 1.10 ms | 1.18 ms |      56.4 ms |
+| mux       | 1.80 ms | 2.38 ms | 2.35 ms |   4,010.5 ms |
+| repeated  | 0.95 ms | 1.45 ms | 1.25 ms |      55.0 ms |
+| unstable  | 1.20 ms | 2.00 ms | 1.75 ms |      68.1 ms |
+| avoidable | 1.63 ms | 3.00 ms | 1.98 ms |     107.7 ms |
+| fanout    | 4.98 ms | 7.28 ms | 6.78 ms |     525.4 ms |
+| wide      | 0.55 ms | 1.03 ms | 1.35 ms |     110.2 ms |
 
-Compose has no effect outside a composition: only a composable follows what it reads. The table page of Compose HTML runs the same graphs with
-`mutableIntStateOf` and `derivedStateOf`, and a composable that reads the value where the others have an effect, which composes again when it changes,
-each step waiting for the recomposer to be idle. A first run of 2026-12-03, on a machine busy with other programs, gave 65 ms to 5 s per graph, 50 to
-2,000 times as long as Lithe: its column waits for a run on a quiet machine.
+Lithe is ahead on every graph, 1.2 to 1.9 times as fast as the faster of Svelte and Solid. Compose has no effect outside a composition: only a composable
+follows what it reads. The table page of Compose HTML runs the same graphs with `mutableIntStateOf` and `derivedStateOf`, and a composable that reads the
+value where the others have an effect, which composes again when it changes, each step waiting for the recomposer to be idle. That takes 57 to 2,200 times
+as long as Lithe, and the chart leaves it out like the table operations.
+
+## Rendering on each request
+
+The table page with its 1,000 rows, rendered for each request: Lithe in [Ktor](/docs/sites/ktor) 3.6.2 with the CIO engine on Java 17, against the
+server builds of the Svelte and Solid pages in `Bun.serve`. Bun workers on the same machine keep 1 or 16 requests in flight and read each body. The servers
+take turns, 10 s of warm-up and 10 s of measure each, and the figures are the medians of 5 rounds:
+
+| Server | In flight | Requests/s |     p50 |     p99 |
+|--------|----------:|-----------:|--------:|--------:|
+| Lithe  |         1 |        424 | 2.32 ms | 2.96 ms |
+| Svelte |         1 |        723 | 0.93 ms | 13.0 ms |
+| Solid  |         1 |        418 | 1.40 ms | 18.5 ms |
+| Lithe  |        16 |      2,388 | 6.09 ms | 15.0 ms |
+| Svelte |        16 |        960 | 16.6 ms | 20.6 ms |
+| Solid  |        16 |        569 | 28.0 ms | 35.3 ms |
+
+With one request in flight, a page of Svelte takes 0.93 ms where Lithe takes 2.32 ms, but Lithe has the steadiest times, 2.96 ms for the slowest 1% against
+13 and 18.5 ms on Bun. With 16, the JVM renders on several threads where `Bun.serve` has one, so Lithe answers 2.5 times the requests of Svelte: this
+compares the servers as they run, not the cost of a render. The pages are 158,247, 158,186 and 168,601 characters long. Compose HTML can't render on a
+server.
 
 ## Site builds
 
@@ -229,5 +251,7 @@ Each figure is the median run of three, 300 measured iterations after 300 warm-u
 - Compose HTML can't hydrate, so it composes the page again where the others adopt the HTML of the server, and its page is empty until then. That is what
   Compose HTML does, so the figures keep it, but it isn't the same work.
 - The `todo` build on a runtime made with Compose is a prebuilt reference whose source the repository doesn't hold.
+- The requests of [Rendering on each request](#rendering-on-each-request) come from the machine that serves them, whose 12 threads the load and the
+  servers share, and travel no network.
 
 The scripts and tests that measure these figures are in `benchmarks/` of the repository.

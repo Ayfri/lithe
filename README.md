@@ -132,11 +132,11 @@ The `todo` example against the same page written with Svelte, both pre-rendered 
 | `todo` page                | Lithe    | Svelte   |
 |----------------------------|---------:|---------:|
 | JavaScript, Brotli         | 17.0 KB  | 20.7 KB  |
-| Hydration, desktop CPU     | 8.7 ms   | 9.1 ms   |
-| Hydration, CPU slowed 4x   | 47.5 ms  | 48.0 ms  |
+| Hydration, desktop CPU     | 7.5 ms   | 7.8 ms   |
+| Hydration, CPU slowed 4x   | 42.9 ms  | 43.7 ms  |
 
-On a table, Svelte is ahead for creating 1,000 rows (6.2 ms against 9.1 ms) and hydrating them (11.1 ms against 20.1 ms), and Lithe for selecting one row
-among 10,000 (2.1 ms against 4.2 ms). The sizes are with Svelte 5.60.0 (2026-12-03), the times with Svelte 5.59.2 (2026-11-30).
+On a table, Svelte is ahead for creating 1,000 rows (6.7 ms against 9.7 ms) and hydrating them (10.1 ms against 18.0 ms), and Lithe for selecting one row
+among 10,000 (1.9 ms against 4.4 ms). The figures are with Svelte 5.60.0, the sizes of 2026-12-03 and the times of 2026-12-04.
 [Performance](examples/website/site/src/jsMain/resources/markdown/docs/reference/performance.md) has the method, the ranges and every other figure.
 
 ## Documentation

@@ -85,11 +85,15 @@
 		<section class="block wide">
 			<div class="text">
 				<h2>Everything else</h2>
-				<p>The reactivity graphs, the builds, the dev server, the language server and the JVM, as the documentation lists them.</p>
+				<p>
+					The reactivity graphs, the rendering on each request, the builds, the dev server, the language server and the JVM, as the documentation lists
+					them.
+				</p>
 			</div>
 			<div class="tables">
 				@for (entry in figures.tables.filter { it.section !in setOf("Client size", "Page load", "Table operations") }.withIndex(), key = entry.index) {
-					<FigureTableView table={entry.value} />
+					<!-- Compose HTML takes up to 2,000 times the others on the reactivity graphs, which would leave their bars at a pixel. -->
+					<FigureTableView table={entry.value} bars={"Compose HTML" !in entry.value.columns} />
 				}
 			</div>
 		</section>

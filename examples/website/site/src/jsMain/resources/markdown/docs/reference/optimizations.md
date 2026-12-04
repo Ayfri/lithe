@@ -22,8 +22,8 @@ file. A component that asks for none is rendered at build time and never reaches
 
 Hydration adopts the nodes of the server's HTML instead of building them again, and the server writes no marker on them: the client matches the tree by
 walking it. Solid's page needs an inline script to hand the events that come before hydration to its client, which makes its HTML 957 bytes with Brotli
-against 749 for Lithe. On `todo`, hydration takes 8.7 ms for Lithe, 9.1 ms for Svelte and 9.1 ms for Solid on an unthrottled CPU, ranges that overlap, so
-there is no winner. On a table of 1,000 rows Lithe is behind Svelte, **20.1 ms against 11.1 ms**, and close to Solid (17.9 ms). Lithe creates one effect per
+against 749 for Lithe. On `todo`, hydration takes 7.5 ms for Lithe, 7.8 ms for Svelte and 7.9 ms for Solid on an unthrottled CPU, ranges that overlap, so
+there is no winner. On a table of 1,000 rows Lithe is behind Svelte, **18.0 ms against 10.1 ms**, and close to Solid (15.9 ms). Lithe creates one effect per
 binding, where Svelte groups the updates of a row, but that explains little of the gap: with the two effects of a row grouped into one, hydrating takes 22.3 ms
 instead of 23.6 ms, against 15.7 ms for Svelte (40 loads, 2026-12-03).
 
@@ -44,9 +44,9 @@ that lambda runs again. There is no virtual DOM to diff and nothing to memoize.
 
 ![Reactivity graphs, Lithe, Svelte and Solid](/docs/charts/reactivity.svg)
 
-These are the graphs of Svelte's own benchmarks, written with the public API of each library. Lithe has the lowest time on all ten. The gaps under 20%, like
-`mux` against Solid, aren't results. The widest are `deep` (**2.38 ms** against 4.40 for Svelte and 5.15 for Solid) and `wide` (0.50 ms against 1.00 and
-1.67). The signals link each source to its readers through linked lists, the way alien-signals does: a run that reads what the last one read allocates
+These are the graphs of Svelte's own benchmarks, written with the public API of each library. Lithe has the lowest time on all ten, at least 1.2 times
+ahead of the faster of the two (`avoidable` against Solid). The widest are `wide` (**0.55 ms** against 1.03 for Svelte and 1.35 for Solid) and `deep`
+(2.70 ms against 4.43 and 5.10). The signals link each source to its readers through linked lists, the way alien-signals does: a run that reads what the last one read allocates
 nothing. On a table of 10,000 rows, selecting a row took **179 ms** with arrays and **20 ms** with links (measured on 2026-11-26, nothing else changed).
 
 **The selector.** Selecting a row is the case where the compiler helps most. In a keyed `@for`, a comparison of the key with a state runs once per row on
@@ -79,8 +79,8 @@ val __selector0 = keySelector { selected }
 
 | 1,000 rows       |  Lithe |  Svelte |  Solid |
 |------------------|-------:|--------:|-------:|
-| Reverse the list | 2.3 ms | 30.3 ms | 2.0 ms |
-| Swap two rows    | 0.5 ms |  0.6 ms | 0.4 ms |
+| Reverse the list | 2.4 ms | 31.9 ms | 2.2 ms |
+| Swap two rows    | 0.5 ms |  0.4 ms | 0.4 ms |
 
 `moveBefore` leaves more of the work to layout, which these times leave out: with it, a reversal took about 40 ms on the Lithe page on 2026-11-28.
 
@@ -92,7 +92,7 @@ selecting a row of 10,000 took 9.4 ms with them and **6.4 ms** without, hydratin
 
 - A plain `val` that reads state keeps its first value, since the script runs once. The compiler warns, and a value that follows state is written
   `val a by derived { }`.
-- Creating rows is slower than on Svelte: creating 1,000 rows takes 9.1 ms against 6.2 ms, and 10,000 rows 69.2 ms against 60.1 ms.
+- Creating rows is slower than on Svelte: creating 1,000 rows takes 9.7 ms against 6.7 ms, and 10,000 rows 73.7 ms against 54.3 ms.
 - A row that holds a component, a block or a spread isn't cloned, it is built element by element.
 - Where the browser has no `moveBefore`, a row that moves loses its focus.
 
@@ -125,19 +125,21 @@ interleaved loads each showed no change in hydration.
 
 ![Load and click times of the todo page on a CPU slowed 4 times](/docs/charts/todo-load.svg)
 
-The same `todo` page written with Svelte and with Solid, both rendered on the server and hydrated, and a reference build on a runtime made with Compose. The
-CPU is slowed 4 times, and the last column is on Chrome's slow 4G preset. The sizes are of 2026-12-03, with Svelte 5.60.0, and the times of 2026-11-30, on the
-builds of that day:
+The same `todo` page written with Svelte and with Solid, both rendered on the server and hydrated, with Compose HTML, which renders it in the browser, and a
+reference build on a runtime made with Compose. The CPU is slowed 4 times, and the last column is on Chrome's slow 4G preset. The sizes are of 2026-12-03 and
+the times of 2026-12-04, with Svelte 5.60.0:
 
-| Build   | JavaScript, Brotli | Hydrate  | Click   | Ready on slow 4G |
-|---------|-------------------:|---------:|--------:|-----------------:|
-| Lithe   |          17.0 KB   |  47.5 ms | 10.8 ms |         556.3 ms |
-| Svelte  |          20.7 KB   |  48.0 ms | 12.9 ms |         557.3 ms |
-| Solid   |          20.5 KB   |  48.4 ms | 10.1 ms |         553.7 ms |
-| Compose |         119.7 KB   | 194.1 ms | 64.0 ms |       1,174.1 ms |
+| Build                        | JavaScript, Brotli | Hydrate  | Click   | Ready on slow 4G |
+|------------------------------|-------------------:|---------:|--------:|-----------------:|
+| Lithe                        |          17.0 KB   |  42.9 ms |  8.8 ms |         584.8 ms |
+| Svelte                       |          20.7 KB   |  43.7 ms | 10.7 ms |         580.9 ms |
+| Solid                        |          20.5 KB   |  44.5 ms |  9.5 ms |         583.0 ms |
+| Compose HTML                 |         137.5 KB   | 220.5 ms | 61.1 ms |       1,340.2 ms |
+| Compose runtime, a reference |         119.7 KB   | 176.1 ms | 56.1 ms |       1,198.9 ms |
 
-The Compose client is about **7 times** larger and hydrates about **4 times** slower. On a table page, creating 1,000 rows takes 511.0 ms against 9.1 ms, and
-10,000 rows weigh 121.6 MB of heap against 11.4 MB. Compose HTML renders into an empty element in the browser only: it can't render on the JVM or adopt
+The Compose HTML client is about **8 times** larger and its script runs about **5 times** as long. On a table page, creating 1,000 rows takes 518.6 ms against
+9.7 ms, and 10,000 rows weigh 122.8 MB of heap against 11.7 MB. Its state follows the same model as Lithe's, `mutableStateOf` and `derivedStateOf`, and on the
+reactivity graphs it takes 57 to 2,200 times as long. Compose HTML renders into an empty element in the browser only: it can't render on the JVM or adopt
 existing HTML, so it composes the page again. That is a different job from hydrating, and the [Limits](/docs/reference/performance#limits) say how fair the
 match is. Lithe, Svelte and Solid are close here: Lithe's client is the smallest, and the hydration times overlap.
 

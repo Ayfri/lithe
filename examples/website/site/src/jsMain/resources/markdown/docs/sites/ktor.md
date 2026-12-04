@@ -144,12 +144,13 @@ instance answers twice in a row, since a build writes its classes over a few sec
 
 | Edit of `examples/ktor`                    | From the save to the page reloaded with it |
 |--------------------------------------------|-------------------------------------------:|
-| The markup of a component of the server    |                                     1.58 s |
-| The markup of an island, with its client   |                                     2.81 s |
+| The markup of a component of the server    |                                     1.14 s |
+| The markup of an island, with its client   |                                     2.63 s |
 | A `<style>` block                          |                                     1.23 s |
 
-Medians of 10 edits, 2026-12-03, on a machine busy with other programs: a quiet one may be faster. With the production link, the island took 9.13 s in
-the same session. A test of `testApplication` runs in development mode too, so its pages get the reload script: `serverConfig { developmentMode = false }`
+Medians of 10 edits, 2026-12-04, on the machine of the [performance page](/docs/reference/performance). With the production link, the island takes
+5.08 s. On Windows, a mapped network drive that doesn't answer stalls a Gradle build for about 20 s at times, since Gradle checks every drive letter when
+it loads its configuration cache: disconnecting the drive avoids it. A test of `testApplication` runs in development mode too, so its pages get the reload script: `serverConfig { developmentMode = false }`
 in the test leaves it out. The module is a `suspend fun`, the type Ktor gives a module: Ktor reloads a module by the name of its function, which the
 reference to a function that isn't `suspend` doesn't carry, since Kotlin wraps it in a lambda, so Ktor would run the module of the start again.
 
