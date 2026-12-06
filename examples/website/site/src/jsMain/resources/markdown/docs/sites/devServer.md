@@ -43,9 +43,10 @@ as a selector that gives elements the scope class or a runtime value does. A sty
 ### Edits that compile nothing
 
 A development build reads the strings of the markup at runtime: the texts, the comments, the values of static attributes and of the quoted props of
-components, and the HTML of the parts that never change. Edit only those (a word, a class, a static element added inside static markup) and the Kotlin
-stays as it was, so **nothing compiles**: the page just reloads with the new strings. An edit that touches Kotlin, or that adds or removes something the
-client builds on its own, like an expression, a block or a component, compiles as usual. [Performance](/docs/reference/performance#dev-server) has the time
+components, the HTML of the parts that never change, and the CSS of the style blocks. Edit only those (a word, a class, a static element added inside static
+markup, a declaration of a style block) and the Kotlin stays as it was, so **nothing compiles**: the page reloads with the new strings, or swaps its
+stylesheet. An edit that touches Kotlin, or that adds or removes something the client builds on its own, like an expression, a block, a component or a
+selector that gives other elements the scope class, compiles as usual. [Performance](/docs/reference/performance#dev-server) has the time
 of each kind of edit.
 
 ### Routes

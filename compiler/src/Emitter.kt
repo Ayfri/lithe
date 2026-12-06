@@ -82,14 +82,17 @@ internal class Emitter(
 		}
 	}
 
+	/** A development build reads the CSS from the table of the component too, so an edit of the style block alone compiles nothing. */
 	private fun styles(stylesheet: Stylesheet) {
 		val css = stylesheet.segments.joinToString("") { segment ->
 			when (segment) {
-				is CssSegment.Literal -> escapeKotlin(segment.text)
+				is CssSegment.Literal -> markupPart(segment.text)
 				is CssSegment.Constant -> segment.value.items.joinToString(" ") { "\${${code(it)}}" }
 			}
 		}
-		writer.line("const val ${stylesName(source)}: String = \"$css\"")
+		val name = stylesName(source)
+		if (literalTable == null) writer.line("const val $name: String = \"$css\"")
+		else writer.line("val $name: String get() = ${use("devLiterals")}(${literal(literalTable)}).let { $LITERALS -> \"$css\" }")
 		writer.line()
 	}
 
@@ -1181,5 +1184,5 @@ internal class Emitter(
 	}
 }
 
-/** The constant of the JVM output that holds the stylesheet of a component. */
+/** The property of the JVM output that holds the stylesheet of a component, a constant outside development builds. */
 internal fun stylesName(source: LitheSource) = "${source.componentName}Styles"

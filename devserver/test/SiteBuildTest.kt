@@ -146,9 +146,15 @@ class SiteBuildTest {
 
 		app.writeText(app.readText() + "\n<style>\n\tbutton { color: red; }\n</style>\n")
 		assertTrue(build.run().ok)
+		/** The CSS is read from the tables too, so a style edit that scopes the same elements leaves the Kotlin as it was. */
+		val jvm = project.resolve("build/lithe-dev/site/generated/jvm/site/App.lithe.kt")
+		val styled = jvm.readText()
 		app.writeText(app.readText().replace("red", "blue"))
 		val restyled = build.run()
 		assertEquals(setOf(build.dist.resolve("app.css")), restyled.served, restyled.log)
+		assertEquals(styled, jvm.readText())
+		assertFalse("compile js" in restyled.log, restyled.log)
+		assertContains(build.dist.resolve("app.css").readText(), "color:blue")
 
 		val asset = project.resolve("site/resources/extra.css")
 		asset.writeText("body {}")

@@ -169,9 +169,9 @@ hash of their inputs, so a build with nothing changed takes 4.85 s, JVM start an
 ![Time from a save to the event the browser receives, by kind of edit](/docs/charts/dev-server-edits.svg)
 
 The [dev server](/docs/sites/dev-server) stays warm and compiles incrementally, and it avoids the compile when it can. The Kotlin of a development build reads
-the texts, the comments, the static attributes and the static HTML of the markup from tables, so an edit of those only runs the Lithe compiler:
-**170 ms** for a text of the markup against **2.46 s** for an expression, about 14 times less. The style block of a component swaps its stylesheet without a
-reload, and a stylesheet of `resources/` needs no build. On `hello`, the smallest app, a Kotlin file takes 1.23 s. The time includes the 50 ms of debounce.
+the texts, the comments, the static attributes and the static HTML of the markup, and the CSS of the style blocks, from tables, so an edit of those only
+runs the Lithe compiler: **193 ms** for a text of the markup against **2.46 s** for an expression, about 13 times less. A rule of a style block takes
+190 ms and swaps the stylesheet without a reload, and a stylesheet of `resources/` needs no build. On `hello`, the smallest app, a Kotlin file takes 1.23 s. The time includes the 50 ms of debounce.
 
 The [language server](/docs/tooling/editors) answers errors after a change in 42 ms, completion in 2.7 ms and highlighting in 0.6 ms, with Java 25. The
 first answer after a start takes 349 ms.

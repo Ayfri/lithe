@@ -89,6 +89,19 @@ class StylesTest {
 	}
 
 	@Test
+	fun aDevelopmentBuildReadsTheCssFromItsTableAroundTheConstants() {
+		fun page(color: String) = compile(
+			LitheSource("src/A.lithe", "<p>x</p>\n<style>@media (width >= \${TABLET}px) { p { color: $color } }</style>"),
+			CompileOptions(setOf("TABLET"), module = "app", devLiterals = true),
+		).component!!
+		val red = page("red")
+		val blue = page("blue")
+		assertEquals(red.jvm, blue.jvm)
+		assertContains(red.jvm, "val AStyles: String get() = devLiterals(\"app/src/A.lithe\").let { __literals -> \"\${__literals[0]}\${TABLET}\${__literals[1]}\" }")
+		assertEquals(listOf("@media (width >= ", "px){p.${scopeClass("app/src/A.lithe")}{color:blue}}"), blue.literals!!.jvm.take(2))
+	}
+
+	@Test
 	fun constantsAreInlinedAndRuntimeValuesBecomeCustomProperties() {
 		assertEquals(
 			"@media (width >= \${TABLET}px){p.S{gap:\${Theme.GAP}px;width:var(--S-0);margin:var(--S-0) calc(var(--S-1) + 1px);b:var(--S-2)}}",

@@ -195,14 +195,14 @@ Each figure is the mean of the medians of 2 runs of 10 builds, after 2 warm-up b
 ## Dev server
 
 From the save of a file to the event the tab receives from the [dev server](/docs/sites/dev-server), the 50 ms of `--debounce` included, 10 samples after 4
-warm-up edits:
+warm-up edits. The two rows that compile nothing are of 2026-12-06, the others of 2026-11-28:
 
 | Edit                                                          | Event    |  Median |     Min |     Max |
 |---------------------------------------------------------------|----------|--------:|--------:|--------:|
-| `todo`, a text of the markup, which compiles nothing          | `reload` |  170 ms |  154 ms |  203 ms |
+| `todo`, a text of the markup, which compiles nothing          | `reload` |  193 ms |  184 ms |  207 ms |
 | `todo`, an expression of the markup                           | `reload` |  2.46 s |  2.18 s |  2.77 s |
 | `todo`, code of a `mount` block, which only the client has    | `reload` |  2.09 s |  1.85 s |  2.17 s |
-| `todo`, the `<style>` block of a component                    | `css`    |  0.54 s |  0.49 s |  0.72 s |
+| `todo`, a rule of the `<style>` block, which compiles nothing | `css`    |  190 ms |  181 ms |  200 ms |
 | `todo`, a stylesheet of `resources/`, which needs no build    | `css`    |   53 ms |   52 ms |   56 ms |
 | `hello`, a Kotlin file                                        | `reload` |  1.23 s |  1.02 s |  1.37 s |
 

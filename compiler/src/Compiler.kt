@@ -5,7 +5,7 @@ package io.github.ayfri.lithe.compiler
  * apart when their components have the same path. [states] is the variables of the `.kt` files that bindings can write. Without [comments] the HTML
  * comments of the markup are left out of the page. [sourceMaps] tells where the generated Kotlin comes from, which slows the compilation. [components]
  * is the [componentIndex] of the build, without which no component receives other attributes than its props. With [devLiterals] the Kotlin reads the
- * texts and attribute values of the markup from tables given at runtime, so an edit of them alone leaves it as it was.
+ * texts and attribute values of the markup and the CSS of its style block from tables given at runtime, so an edit of them alone leaves it as it was.
  */
 class CompileOptions(
 	val constants: Set<String> = emptySet(),
@@ -21,7 +21,7 @@ class CompileOptions(
 class DevLiterals(val component: String, val js: List<String>, val jvm: List<String>)
 
 /**
- * The Kotlin of a component: [js] runs in the browser and [jvm] renders it at build time. [stylesheet] names the constant of [jvm] that holds the CSS,
+ * The Kotlin of a component: [js] runs in the browser and [jvm] renders it at build time. [stylesheet] names the property of [jvm] that holds the CSS,
  * and [css] is that CSS with each constant the Kotlin compiler inlines written `${NAME}`, both null without a style block. [client] tells what it asks of
  * the browser, and [island] holds the code that gives it its props from a server render when it can be hydrated alone, see [ClientUse.candidate]. [jsMap]
  * and [jvmMap] tell where the lines of [js] and [jvm] come from, null without source maps. [literals] is null unless the options ask for them.

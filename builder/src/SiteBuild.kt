@@ -44,8 +44,8 @@ private val ASSETS = setOf("avif", "css", "gif", "ico", "jpeg", "jpg", "otf", "p
  * comments of their markup are left out of the page. With [sourceMaps], the errors of the Kotlin compiler point at the `.lithe` files.
  *
  * A [release] build links and minifies the client into one file. A development one links one file per module, and keeps both compilers loaded to compile
- * only what changed in the next build, so it runs many times and ends with [destroy]. Its Kotlin reads the texts and attribute values of the markup from
- * [DevLiterals] tables, written in the page and given to the render, so an edit of them alone compiles nothing.
+ * only what changed in the next build, so it runs many times and ends with [destroy]. Its Kotlin reads the texts and attribute values of the markup and
+ * the CSS of the style blocks from [DevLiterals] tables, written in the page and given to the render, so an edit of them alone compiles nothing.
  *
  * With a [renderTimeout], a static render that doesn't end within it fails the build and the log tells where the render is. Without one, the build waits.
  */

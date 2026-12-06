@@ -20,10 +20,11 @@
 	"dev": {
 		"text": {
 			"event": "reload",
-			"median": 170.4,
-			"min": 154.1,
-			"max": 203.4,
-			"samples": 10
+			"median": 193,
+			"min": 184,
+			"max": 207,
+			"samples": 10,
+			"date": "2026-12-06"
 		},
 		"expression": {
 			"event": "reload",
@@ -41,10 +42,11 @@
 		},
 		"style": {
 			"event": "css",
-			"median": 539.5,
-			"min": 493.4,
-			"max": 721.5,
-			"samples": 10
+			"median": 190,
+			"min": 181,
+			"max": 200,
+			"samples": 10,
+			"date": "2026-12-06"
 		},
 		"resource": {
 			"event": "css",

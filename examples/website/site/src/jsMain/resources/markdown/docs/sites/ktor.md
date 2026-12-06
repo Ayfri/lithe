@@ -209,7 +209,7 @@ CMD ["java", "-cp", "/server/*", "demo.ServerKt"]
 - A render that waits on an `@await` blocks a thread while it waits, so `respondLithe` renders on the `IO` dispatcher of kotlinx.coroutines, not on the
   threads that serve requests.
 - The [dev server](/docs/sites/dev-server) doesn't serve a Ktor project, Ktor's [development mode](#development) reloads it. A reload builds the classes
-  with Gradle, so it takes seconds where the dev server takes 170 ms for a text of the markup, and the page loses its state.
+  with Gradle, so it takes seconds where the dev server takes 193 ms for a text of the markup, and the page loses its state.
 - The components of a Kotlin Multiplatform library are compiled for both platforms, but a server only hydrates the islands of its own components: the
   entry points, `LitheComponents` and the `main` of the client, are written for a project whose `js` target has `binaries.executable()`, or that has none.
 - `<page />` is for Kobweb sites only, a Ktor server owns its routes.
