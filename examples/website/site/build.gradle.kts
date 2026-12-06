@@ -203,6 +203,19 @@ kobweb {
 					"org.jetbrains.compose.web.dom.$tag$align { website.components.FrameworkLabel(\"$name\") }"
 				} else "org.jetbrains.compose.web.dom.$tag$align"
 			}
+			/** A heading that names a tool gets its mark before its text, like the sidebar: `## Ktor`, `### Vercel`. */
+			val plainHeading = heading.get()
+			val marks = mapOf(
+				"Ktor" to "ktor", "Kobweb" to "kobweb", "Compose" to "compose", "Vercel" to "vercel", "Cloudflare Workers" to "cloudflare",
+				"Netlify" to "netlify", "GitHub Pages" to "github", "Your own server" to "nginx",
+			)
+			heading.set { node ->
+				val tag = plainHeading(this, node)
+				val text = (node.firstChild as? org.commonmark.node.Text)?.takeIf { it.next == null }?.literal?.trim()
+				val mark = marks[text] ?: return@set tag
+				childrenOverride = emptyList()
+				"$tag { website.components.BrandMark(\"$mark\"); org.jetbrains.compose.web.dom.Text(\"$text\") }"
+			}
 			idGenerator.set { text ->
 				text.lowercase().filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }.replace(' ', '-')
 			}

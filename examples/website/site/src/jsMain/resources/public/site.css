@@ -238,6 +238,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .prose h2 { font-size: 1.6rem; margin: 3.2rem 0 0.8rem; }
 .prose h3 { font-size: 1.22rem; margin: 2.2rem 0 0.6rem; }
 .prose h4 { font-size: 1.05rem; margin: 1.6rem 0 0.4rem; }
+/* The mark of the tool a heading names, see the heading handler of the build script. */
+.prose :is(h1, h2, h3) > .icon-host { margin-right: 0.4em; vertical-align: -0.08em; font-size: 0.85em; }
 /* A click on a heading copies the link to it, which Toc handles: the sign shows where to click. */
 .prose :is(h2, h3)[id] { position: relative; cursor: pointer; }
 .prose :is(h2, h3)[id]::before {

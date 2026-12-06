@@ -51,7 +51,7 @@ import website.pause
 private const val SOURCES = "https://github.com/Ayfri/lithe/blob/main/examples/website/site/src/jsMain/resources/markdown/docs/"
 
 /** The pages whose title the sidebar prefixes with the mark of the tool it is about, by [DocPage.path]. */
-private val MARKS = mapOf("sites/kobweb" to "kobweb", "sites/compose" to "compose", "tooling/editors" to "intellij")
+private val MARKS = mapOf("sites/kobweb" to "kobweb", "sites/ktor" to "ktor", "sites/compose" to "compose", "tooling/editors" to "intellij")
 
 /** The pages of `pages/docs`, which Kobweb writes from the Markdown of the documentation: the sidebar, the page, its outline and the pages around it. */
 @Layout(".components.layouts.SiteLayout")
