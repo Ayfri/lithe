@@ -21,8 +21,8 @@ file. A component that asks for none is rendered at build time and never reaches
 - **A page that needs the browser at its root** hydrates whole: **17.0 KB** of JavaScript with Brotli for `todo`.
 
 Hydration adopts the nodes of the server's HTML instead of building them again, and the server writes no marker on them: the client matches the tree by
-walking it, so the HTML stays small (749 bytes with Brotli on `todo`, against 957 for Solid, which adds an inline script). On `todo`, hydration takes as long
-as on Svelte and Solid. On a table of 1,000 rows Lithe is behind Svelte, **18.0 ms against 10.1 ms**, and close to Solid (15.9 ms).
+walking it, so the HTML stays small (749 bytes with Brotli on `todo`, against 957 for Solid, which adds an inline script). On `todo`, hydration takes about as long
+as on Svelte and Solid, and on a table of 1,000 rows Lithe is behind Svelte ([the figures](/docs/reference/performance#table-operations)).
 
 **What it costs you**
 
@@ -41,9 +41,8 @@ that lambda runs again. There is no virtual DOM to diff and nothing to memoize.
 
 ![Reactivity graphs, Lithe, Svelte and Solid](/docs/charts/reactivity.svg)
 
-These are the graphs of Svelte's own benchmarks, written with the public API of each library. Lithe has the lowest time on all ten, at least 1.2 times
-ahead of the faster of the two (`avoidable` against Solid). The widest are `wide` (**0.55 ms** against 1.03 for Svelte and 1.35 for Solid) and `deep`
-(2.70 ms against 4.43 and 5.10). The signals link each source to its readers through linked lists, the way alien-signals does: a run that reads what the last one read allocates
+These are the graphs of Svelte's own benchmarks, written with the public API of each library, and [the reactivity table](/docs/reference/performance#reactivity)
+compares Lithe with the faster of Svelte and Solid on each. The signals link each source to its readers through linked lists, the way alien-signals does: a run that reads what the last one read allocates
 nothing. On a table of 10,000 rows, selecting a row took **179 ms** with arrays and **20 ms** with links (measured on 2026-11-26, nothing else changed).
 
 **The selector.** Selecting a row is the case where the compiler helps most. In a keyed `@for`, a comparison of the key with a state runs once per row on
@@ -89,7 +88,7 @@ selecting a row of 10,000 took 9.4 ms with the property objects and **6.4 ms** w
 
 - A plain `val` that reads state keeps its first value, since the script runs once. The compiler warns, and a value that follows state is written
   `val a by derived { }`.
-- Creating rows is slower than on Svelte: creating 1,000 rows takes 9.7 ms against 6.7 ms, and 10,000 rows 73.7 ms against 54.3 ms.
+- Creating rows is slower than on Svelte, 1,000 or 10,000 at once ([the figures](/docs/reference/performance#table-operations)).
 - A row that holds a component, a block or a spread isn't cloned, it is built element by element.
 - Where the browser has no `moveBefore`, a row that moves loses its focus.
 
@@ -123,7 +122,7 @@ runtime: **128.1 KB**.
 
 The same `todo` page written with Svelte, Solid and Compose HTML, on a CPU slowed 4 times ([the table](/docs/reference/performance#page-load) has every
 figure). Lithe, Svelte and Solid are close: Lithe's client is the smallest, **17.0 KB** with Brotli against 20.7 KB for Svelte, and the hydration times
-overlap. The Compose HTML client is about **8 times** larger and its script runs about **5 times** as long, since it can't render on the JVM or adopt existing
+are close. The Compose HTML client is about **8 times** larger and its script runs about **5 times** as long, since it can't render on the JVM or adopt existing
 HTML and composes the page again in the browser. The [Limits](/docs/reference/performance#limits) say how fair that match is.
 
 Kotlin/JS rather than Wasm isn't measured, because there is no Wasm build of Lithe to compare with. The choice rests on the reasons in

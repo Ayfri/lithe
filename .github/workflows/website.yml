@@ -8,6 +8,11 @@ on:
       - published
 
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Deploy the site, or only run the benchmarks (their figures are the artifact of the run)'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -18,7 +23,77 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The sizes, page loads, table operations and reactivity of the performance page, measured again on this runner, which writes its tables and charts
+  # (`page.ts` and `charts.ts`). Each table compares builds measured side by side in this run, whatever runner it gets.
+  bench:
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 180
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: benchmarks/harness
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: 25
+
+      - uses: oven-sh/setup-bun@v2
+
+      # Committing from Windows can drop the executable bit.
+      - name: Grant execute permission for the Kotlin toolchain and Gradle
+        working-directory: .
+        run: chmod +x ./kotlin benchmarks/todo-compose-html/gradlew
+
+      - name: Cache the Kotlin toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-v1-${{ runner.os }}-${{ hashFiles('kotlin', 'kotlin.bat', 'project.yaml', 'kotlin.module-template.yaml', '**/module.yaml') }}
+          restore-keys: kotlin-toolchain-v1-${{ runner.os }}-
+
+      - name: Install the harness
+        run: bun install --frozen-lockfile
+
+      - name: Build the pages of Svelte, Solid and Compose HTML
+        run: bun run svelte && bun run solid && bun run compose-html
+
+      - name: Measure the sizes
+        run: bun sizes.ts
+
+      - name: Measure the page loads
+        run: |
+          builds="lithe=../../build/lithe/todo/dist svelte=out/svelte/todo/site solid=out/solid/todo/site compose=out/compose-html/todo/site compose-runtime=compose"
+          bun load.ts 40 $builds
+          NET=slow4g bun load.ts 20 $builds
+
+      - name: Measure the table operations and the reactivity
+        run: bun table.ts 2
+
+      - name: Write the tables and the charts
+        run: bun page.ts && bun charts.ts
+
+      # Under their common folder, the root of the repository, where `deploy` puts them back.
+      - name: Upload the figures
+        uses: actions/upload-artifact@v7
+        with:
+          name: performance
+          path: |
+            examples/website/site/src/jsMain/resources/markdown/docs/reference/performance.md
+            examples/website/site/src/jsMain/resources/public/docs/charts/
+            benchmarks/harness/results/
+
   deploy:
+    needs: bench
+
+    if: github.event_name == 'release' || inputs.deploy
+
     runs-on: ubuntu-latest
 
     timeout-minutes: 60
@@ -30,6 +105,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Download the figures
+        uses: actions/download-artifact@v8
+        with:
+          name: performance
+          path: ${{ github.workspace }}
 
       - name: Set up Java
         uses: actions/setup-java@v6

@@ -33,12 +33,17 @@ export class Chrome {
 	static async launch(): Promise<Chrome> {
 		if (!EXECUTABLE) throw new Error("no Chrome found, set CHROME to its path");
 		const profile = mkdtempSync(join(tmpdir(), "lithe-benchmark-"));
+		/** What Chrome prints goes to a file, read when it exits before it listens: a pipe nobody reads would block it once full. */
+		const log = join(profile, "chrome.log");
 		const process = Bun.spawn([EXECUTABLE, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "about:blank"], {
 			stdout: "ignore",
-			stderr: "ignore",
+			stderr: Bun.file(log),
 		});
 		const portFile = join(profile, "DevToolsActivePort");
-		while (!existsSync(portFile) || !readFileSync(portFile, "utf8").includes("\n")) await Bun.sleep(50);
+		while (!existsSync(portFile) || !readFileSync(portFile, "utf8").includes("\n")) {
+			if (process.exitCode !== null) throw new Error(`Chrome exited with ${process.exitCode}:\n${readFileSync(log, "utf8")}`);
+			await Bun.sleep(50);
+		}
 		const [port, path] = readFileSync(portFile, "utf8").split("\n");
 		const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
 		await new Promise((done) => (socket.onopen = done));
