@@ -41,9 +41,9 @@ internal class BrowserCode(
 				diagnostics.error(import.code.span, "a star import of a browser package isn't possible because the compiler can't tell which names it brings")
 			} else unavailable[import.simpleName] = import.simpleName
 		}
-		for (global in GLOBALS) unavailable.putIfAbsent(global, global)
-		/** A prop or a declaration of the script with the name of one of them hides it. */
+		/** A prop or a declaration of the script with the name of one of them hides it, and so does an import from elsewhere for a global: `shop.Date`. */
 		val declared = props.mapTo(HashSet()) { it.name } + statements.flatMap { it.declares }
+		for (global in GLOBALS - declared - imports.map { it.simpleName }.toSet()) unavailable.putIfAbsent(global, global)
 		for (function in BROWSER_FUNCTIONS - declared) unavailable.putIfAbsent(function, function)
 
 		val remaining = statements.filterTo(LinkedHashSet()) { statement ->

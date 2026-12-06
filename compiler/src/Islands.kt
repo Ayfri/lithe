@@ -10,9 +10,11 @@ class IslandCode(val jvm: String, val js: String)
 /** The name of the function of the generated files of the component [name], which the server and the client entry points call. */
 fun islandFunction(name: String) = "litheIsland$name"
 
-/** The qualified name of the island function of [source], written so that no name of its package is taken for a keyword. */
-fun islandCall(source: LitheSource) = source.packageName.split('.').filter { it.isNotEmpty() }.joinToString("") { "`$it`." } +
-	islandFunction(source.componentName)
+/** The qualified name of the island function of [source]. */
+fun islandCall(source: LitheSource) = qualifiedCode(source, islandFunction(source.componentName))
+
+/** [name] qualified by the package of [source], written so that no name of the package is taken for a keyword: `` `in`.CardStyles ``. */
+fun qualifiedCode(source: LitheSource, name: String) = source.packageName.split('.').filter { it.isNotEmpty() }.joinToString("") { "`$it`." } + name
 
 /** The types JSON holds as they are, which the client reads without a serializer, since the serialization library is most of what it would ship. */
 private val PLAIN_TYPE = Regex("(?:String|Int|Double|Float|Short|Byte|Boolean)\\??")

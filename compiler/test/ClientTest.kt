@@ -34,6 +34,27 @@ class ClientTest {
 		}
 	}
 
+	/** `Date`, `Promise` and the other globals of Kotlin/JS are names of the app too once something declares or imports them. */
+	@Test
+	fun aGlobalOfTheBrowserThatTheComponentImportsOrDeclaresIsItsOwn() {
+		val server = listOf(
+			"<script kotlin>\nimport shop.model.Date\n</script>\n<p>{Date(2024, 1, 1).label}</p>",
+			"<script kotlin>\nprop val JSON: String\n</script>\n<p>{JSON}</p>",
+			"<script kotlin>\nval console = listOf(\"a\")\n</script>\n<p>{console.size}</p>",
+		)
+		for (text in server) assertFalse(compiled(text).client.own, text)
+		val global = compile(LitheSource("src/A.lithe", "<script kotlin>\nval now = Date.now()\n</script>\n<p>{now}</p>"), CompileOptions(components = index))
+		assertContains(global.diagnostics.single().message, "the browser API `Date`")
+	}
+
+	/** A folder named like a keyword is a package the entry points of a build still name. */
+	@Test
+	fun theNamesOfAComponentAreQualifiedWithoutKeywords() {
+		val source = LitheSource("src/in/shop/Card.lithe", "")
+		assertEquals("`in`.`shop`.CardStyles", qualifiedCode(source, "CardStyles"))
+		assertEquals("Card", qualifiedCode(LitheSource("src/Card.lithe", ""), "Card"))
+	}
+
 	@Test
 	fun whatReactsToTheBrowserIsClientCode() {
 		val interactive = listOf(

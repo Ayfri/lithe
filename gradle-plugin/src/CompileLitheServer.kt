@@ -7,6 +7,7 @@ import io.github.ayfri.lithe.compiler.StateDeclarations
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.componentIndex
 import io.github.ayfri.lithe.compiler.islandCall
+import io.github.ayfri.lithe.compiler.qualifiedCode
 import io.github.ayfri.lithe.compiler.stateDeclarations
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
@@ -110,7 +111,7 @@ abstract class CompileLitheServer : DefaultTask() {
 		val resources = jvmResources.get().asFile.also { it.deleteRecursively() }
 		if (!entry.get()) return
 		val styles = components.sortedBy { it.first.id }.mapNotNull { (source, component) ->
-			component.stylesheet?.let { name -> listOf(source.packageName, name).filter { it.isNotEmpty() }.joinToString(".") }
+			component.stylesheet?.let { qualifiedCode(source, it) }
 		}
 		jvm.resolve("LitheComponents.kt").writeText(
 			"""

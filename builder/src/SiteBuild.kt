@@ -7,6 +7,7 @@ import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.SourceMap
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.islandCall
+import io.github.ayfri.lithe.compiler.qualifiedCode
 import io.github.ayfri.lithe.workspace.KotlinModule
 import io.github.ayfri.lithe.workspace.LitheModules
 import io.github.ayfri.lithe.workspace.filesUnder
@@ -228,7 +229,7 @@ class SiteBuild(
 	 */
 	private fun server(components: List<Component>, islands: List<Component>): String {
 		val styles = components.sortedBy { "${it.module.name}/${it.source.id}" }.mapNotNull { component ->
-			component.compiled.stylesheet?.let { name -> listOf(component.source.packageName, name).filter { it.isNotEmpty() }.joinToString(".") }
+			component.compiled.stylesheet?.let { qualifiedCode(component.source, it) }
 		}
 		val imports = listOfNotNull(
 			"io.github.ayfri.lithe.IslandProps".takeIf { islands.isNotEmpty() }, "io.github.ayfri.lithe.loadDevLiterals".takeIf { !release },
