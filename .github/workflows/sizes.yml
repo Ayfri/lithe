@@ -84,6 +84,11 @@ jobs:
       - name: Install the harness
         run: bun install --frozen-lockfile
 
+      # A site build takes the Compose compiler plugin from the cache of the toolchain, which only a toolchain build of a Compose module fills.
+      - name: Download the Compose compiler plugin
+        working-directory: .
+        run: ./kotlin build -m composeislands -p jvm
+
       - name: Measure the examples
         run: bun sizes.ts --examples
 

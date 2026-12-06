@@ -64,6 +64,11 @@ jobs:
       - name: Build the pages of Svelte, Solid and Compose HTML
         run: bun run svelte && bun run solid && bun run compose-html
 
+      # A site build takes the Compose compiler plugin from the cache of the toolchain, which only a toolchain build of a Compose module fills.
+      - name: Download the Compose compiler plugin
+        working-directory: .
+        run: ./kotlin build -m composeislands -p jvm
+
       - name: Measure the sizes
         run: bun sizes.ts
 
