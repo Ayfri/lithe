@@ -26,6 +26,8 @@ dependencyResolutionManagement {
 	}
 }
 
+apply(from = "../lithe.settings.gradle.kts")
+
 rootProject.name = "website"
 
 include(":site")

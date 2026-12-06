@@ -1,6 +1,6 @@
 # Getting started
 
-An app lives in a Gradle project that takes Lithe **0.1.0** from Maven Central, or in the Lithe repository as a module of its build. This page runs an example
+An app lives in a Gradle project that takes Lithe **{{lithe.version}}** from Maven Central, or in the Lithe repository as a module of its build. This page runs an example
 first, then walks you through an app of your own.
 
 ## Run an example

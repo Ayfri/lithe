@@ -8,7 +8,6 @@ kobweb = "0.25.1"
 kotlin = "2.5.0"
 # The version the Lithe runtime depends on.
 kotlinx-serialization = "1.13.0"
-lithe = "0.1.0"
 
 [libraries]
 compose-html-core = { module = "org.jetbrains.compose.html:html-core", version.ref = "compose-html" }
@@ -19,10 +18,6 @@ kobwebx-markdown = { module = "com.varabyte.kobwebx:kobwebx-markdown", version.r
 kotlin-build-tools-api = { module = "org.jetbrains.kotlin:kotlin-build-tools-api", version.ref = "kotlin" }
 kotlin-build-tools-impl = { module = "org.jetbrains.kotlin:kotlin-build-tools-impl", version.ref = "kotlin" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
-lithe-compiler = { module = "io.github.ayfri.lithe:compiler", version.ref = "lithe" }
-lithe-kobweb = { module = "io.github.ayfri.lithe:kobweb", version.ref = "lithe" }
-lithe-runtime = { module = "io.github.ayfri.lithe:runtime", version.ref = "lithe" }
-lithe-runtime-compose = { module = "io.github.ayfri.lithe:runtime-compose", version.ref = "lithe" }
 
 [plugins]
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
@@ -30,4 +25,3 @@ kobweb-application = { id = "com.varabyte.kobweb.application", version.ref = "ko
 kobwebx-markdown = { id = "com.varabyte.kobwebx.markdown", version.ref = "kobweb" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-lithe = { id = "io.github.ayfri.lithe", version.ref = "lithe" }

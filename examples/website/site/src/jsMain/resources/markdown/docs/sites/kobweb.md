@@ -49,7 +49,7 @@ plugins {
 	alias(libs.plugins.kotlin.multiplatform)
 	alias(libs.plugins.compose.compiler)
 	alias(libs.plugins.kobweb.application)
-	alias(libs.plugins.lithe)
+	id("io.github.ayfri.lithe") version "{{lithe.version}}"
 }
 
 group = "demo"
@@ -70,8 +70,8 @@ kotlin {
 			implementation(libs.compose.runtime)
 			implementation(libs.compose.html.core)
 			implementation(libs.kobweb.core)
-			implementation("io.github.ayfri.lithe:kobweb:0.1.0")
-			implementation("io.github.ayfri.lithe:runtime-compose:0.1.0")
+			implementation("io.github.ayfri.lithe:kobweb:{{lithe.version}}")
+			implementation("io.github.ayfri.lithe:runtime-compose:{{lithe.version}}")
 		}
 		jvmMain.dependencies {
 			implementation(libs.kobweb.api)

@@ -2,15 +2,11 @@
 # The Kotlin version Lithe is compiled with: an older compiler isn't guaranteed to read its libraries.
 kotlin = "2.5.0"
 ktor = "3.6.2"
-lithe = "0.1.0"
 slf4j = "2.0.20"
 
 [libraries]
 ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
-lithe-ktor = { module = "io.github.ayfri.lithe:ktor", version.ref = "lithe" }
-lithe-runtime = { module = "io.github.ayfri.lithe:runtime", version.ref = "lithe" }
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
-lithe = { id = "io.github.ayfri.lithe", version.ref = "lithe" }

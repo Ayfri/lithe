@@ -26,7 +26,7 @@ And here it is, running live in the page:
 
 {{{ .demos.Counter }}}
 
-> Heads up, Lithe is **experimental**. **0.1.0** is on Maven Central, for a Gradle project like a [Kobweb](/docs/sites/kobweb) site, and you can also write an app
+> Heads up, Lithe is **experimental**. **{{lithe.version}}** is on Maven Central, for a Gradle project like a [Kobweb](/docs/sites/kobweb) site, and you can also write an app
 > as a module of the [Lithe repository](https://github.com/Ayfri/lithe).
 
 ## What it does

@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
 	alias(libs.plugins.kotlin.multiplatform)
 	/** Compiles the `.lithe` files of `commonMain` for the server, which renders the pages, and for the browser, which hydrates their islands. */
-	alias(libs.plugins.lithe)
+	alias(lithe.plugins.lithe)
 }
 
 kotlin {
@@ -19,10 +19,10 @@ kotlin {
 
 	sourceSets {
 		commonMain.dependencies {
-			implementation(libs.lithe.runtime)
+			implementation(lithe.runtime)
 		}
 		jvmMain.dependencies {
-			implementation(libs.lithe.ktor)
+			implementation(lithe.ktor)
 			implementation(libs.ktor.server.cio)
 			implementation(libs.slf4j.simple)
 		}

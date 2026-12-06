@@ -16,7 +16,7 @@ plugins {
 	alias(libs.plugins.kobweb.application)
 	alias(libs.plugins.kobwebx.markdown)
 	/** Compiles the `.lithe` files of `jsMain`: a file of the package `website.pages` is a page, and a component without required props a composable. */
-	alias(libs.plugins.lithe)
+	alias(lithe.plugins.lithe)
 }
 
 /** Kobweb reads the pages of the package `<group>.pages`. */
@@ -45,18 +45,38 @@ val demoSources = tasks.register("demoSources") {
 }
 
 /**
+ * The documentation with `{{lithe.version}}` replaced by the version of Lithe the site builds with, the one `kotlin.module-template.yaml` publishes, so a
+ * release changes no page. Kobweb, the raw Markdown of each page and the server all read this copy, which holds `docs/`.
+ */
+val docsSource = tasks.register("docsSource") {
+	val sources = layout.projectDirectory.dir("src/jsMain/resources/markdown").asFileTree
+	val output = layout.buildDirectory.dir("generated/docsSource")
+	val version = lithe.versions.lithe.get()
+	inputs.files(sources)
+	inputs.property("version", version)
+	outputs.dir(output)
+	doLast {
+		val target = output.get().asFile.apply { deleteRecursively() }
+		sources.visit {
+			if (!isDirectory) target.resolve(relativePath.pathString).apply { parentFile.mkdirs() }.writeText(file.readText().replace("{{lithe.version}}", version))
+		}
+	}
+}
+
+/**
  * Each page of the documentation as raw Markdown at `/docs/<route>.md`, which a page links to as its Markdown alternate and its "Copy as Markdown" button
  * fetches. A file of `public/` and not an API route, so the static export serves it without a server. The files take the kebab case Kobweb gives the
  * routes (`controlFlow.md` is `/docs/control-flow.md`). A line that is only a component embed is dropped, since `{{{ .demos.Name }}}` means nothing outside
  * the site, except in a code block, where it is an example.
  */
 val docsMarkdown = tasks.register("docsMarkdown") {
-	val docs = layout.projectDirectory.dir("src/jsMain/resources/markdown/docs")
-	val sources = docs.asFileTree.matching { include("**/*.md") }
+	val docs = layout.buildDirectory.dir("generated/docsSource/docs")
 	val output = layout.buildDirectory.dir("generated/docsMarkdown/resources")
-	inputs.files(sources)
+	inputs.files(docsSource)
 	outputs.dir(output)
 	doLast {
+		val docs = docs.get()
+		val sources = docs.asFileTree.matching { include("**/*.md") }
 		val embed = Regex("""\s*\{\{\{ \.[\w.]+ \}\}\}\s*""")
 		val camelHumps = Regex("([a-z0-9])([A-Z])")
 		val target = output.get().asFile.resolve("public/docs").apply { deleteRecursively() }
@@ -106,7 +126,7 @@ val playgroundKlibs = configurations.create("playgroundKlibs") {
 
 dependencies {
 	playgroundCompiler(libs.kotlin.build.tools.impl)
-	playgroundKlibs(libs.lithe.runtime)
+	playgroundKlibs(lithe.runtime)
 }
 
 /** `build/playground`, which the server reads from its working directory, the site folder under `kobweb run`. */
@@ -187,6 +207,9 @@ kobweb {
 	}
 	/** The documentation is `src/jsMain/resources/markdown/docs`, whose pages render the live components they name with `{{{ .components.docs.Name }}}`. */
 	markdown {
+		/** The pages come from the copy of `docsSource`, whose versions are written. The default source, `src/jsMain/resources/<markdownPath>`, is left empty. */
+		addSource(docsSource)
+		markdownPath = "docs-source"
 		handlers {
 			/** Code blocks go through the highlighting of the site, which knows `.lithe` files. A file name after the language, ```` ```json vercel.json ````, labels the block. */
 			code.set { block ->
@@ -253,19 +276,19 @@ kotlin {
 				implementation(libs.compose.html.core)
 				implementation(libs.kobweb.core)
 				implementation(libs.kobwebx.markdown)
-				implementation(libs.lithe.kobweb)
-				implementation(libs.lithe.runtime.compose)
+				implementation(lithe.kobweb)
+				implementation(lithe.runtimeCompose)
 				/** esbuild bundles the site script in place of webpack, at build time only. */
 				npmDev("esbuild", libs.versions.esbuild.get())
 			}
 		}
 		jvmMain {
 			/** The documentation, which the server searches and reads the figures of the performance page from, as `/docs/<path>.md`. */
-			resources.srcDir("src/jsMain/resources/markdown")
+			resources.srcDir(docsSource)
 			dependencies {
 				implementation(libs.kobweb.api)
 				implementation(libs.kotlin.build.tools.api)
-				implementation(libs.lithe.compiler)
+				implementation(lithe.compiler)
 			}
 		}
 	}

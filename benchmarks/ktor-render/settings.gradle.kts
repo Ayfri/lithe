@@ -24,4 +24,6 @@ dependencyResolutionManagement {
 	}
 }
 
+apply(from = "../../examples/lithe.settings.gradle.kts")
+
 rootProject.name = "ktor-render"

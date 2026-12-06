@@ -15,20 +15,12 @@ A Ktor site is a Kotlin Multiplatform Gradle project with a `jvm` target, the se
 client into the resources of the server. The [editors](/docs/tooling/editors) read the components of `src/commonMain/kotlin` only.
 `settings.gradle.kts` maps the id of the plugin to its module, as [Kobweb](/docs/sites/kobweb#settings) shows.
 
-The `ktor` library and this mode of the plugin aren't on Maven Central yet, they come with the release after 0.1.0. Until then, `./kotlin publish
-mavenLocal` in a clone of the repository puts them in the local Maven repository, as version 0.1.0 like below, and this block, before `mavenCentral()` in
-both blocks of `settings.gradle.kts`, reads them first, as `examples/ktor` does:
-
-```kotlin
-mavenLocal {
-	content { includeGroup("io.github.ayfri.lithe") }
-}
-```
+The `ktor` library and this mode of the plugin are on Maven Central from version **0.1.1**.
 
 ```kotlin build.gradle.kts
 plugins {
 	kotlin("multiplatform") version "2.5.0"
-	id("io.github.ayfri.lithe") version "0.1.0"
+	id("io.github.ayfri.lithe") version "{{lithe.version}}"
 }
 
 kotlin {
@@ -42,10 +34,10 @@ kotlin {
 
 	sourceSets {
 		commonMain.dependencies {
-			implementation("io.github.ayfri.lithe:runtime:0.1.0")
+			implementation("io.github.ayfri.lithe:runtime:{{lithe.version}}")
 		}
 		jvmMain.dependencies {
-			implementation("io.github.ayfri.lithe:ktor:0.1.0")
+			implementation("io.github.ayfri.lithe:ktor:{{lithe.version}}")
 			implementation("io.ktor:ktor-server-cio:3.6.2")
 		}
 	}

@@ -25,4 +25,6 @@ dependencyResolutionManagement {
 	}
 }
 
+apply(from = "../lithe.settings.gradle.kts")
+
 rootProject.name = "ktor"
