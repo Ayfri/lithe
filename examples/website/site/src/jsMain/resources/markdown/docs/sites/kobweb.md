@@ -16,8 +16,7 @@ from version **0.1.0**.
 
 The plugin has no marker artifact, so `settings.gradle.kts` maps its id to its module, `io.github.ayfri.lithe:gradle-plugin`, and takes it from Maven Central:
 
-```kotlin
-// settings.gradle.kts
+```kotlin settings.gradle.kts
 pluginManagement {
 	repositories {
 		mavenCentral()
@@ -45,8 +44,7 @@ includeGroup("io.github.ayfri.lithe") } }` before `mavenCentral()` in both block
 
 The module applies the plugin, links the stylesheet that the task writes, and depends on the Lithe libraries:
 
-```kotlin
-// site/build.gradle.kts
+```kotlin site/build.gradle.kts
 plugins {
 	alias(libs.plugins.kotlin.multiplatform)
 	alias(libs.plugins.compose.compiler)

@@ -47,8 +47,7 @@ During static rendering, which can't tell what changed, a written value holds wh
 
 `state` and `derived` work in any `.kt` file too, at the top level or in a class or an `object`, which is how components share state:
 
-```kotlin
-// Settings.kt
+```kotlin Settings.kt
 import io.github.ayfri.lithe.derived
 import io.github.ayfri.lithe.state
 

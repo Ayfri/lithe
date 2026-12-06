@@ -85,8 +85,7 @@ Compile-time constants (`const val` of a `.kt` file) are inlined in the styleshe
 don't work: selectors, `@media` and `@container` conditions, property names, CSS strings, the descriptors of `@font-face`, `@property`, `@counter-style`
 and `@font-palette-values`, and `<style global>`. Any other value there is a compile error.
 
-```kotlin
-// Breakpoints.kt
+```kotlin Breakpoints.kt
 const val TABLET = 768
 ```
 

@@ -2,12 +2,13 @@ package website.components
 
 /** The names [Code] shows for the info strings of the documentation's code blocks. A missing one shows nothing. */
 val LANGUAGES = mapOf(
-	"html" to "Lithe",
-	"lithe" to "Lithe",
-	"kotlin" to "Kotlin",
 	"css" to "CSS",
-	"shell" to "Shell",
-	"yaml" to "YAML",
+	"dockerfile" to "Dockerfile",
+	"html" to "Lithe",
 	"json" to "JSON",
+	"kotlin" to "Kotlin",
+	"lithe" to "Lithe",
+	"shell" to "Shell",
 	"toml" to "TOML",
+	"yaml" to "YAML",
 )

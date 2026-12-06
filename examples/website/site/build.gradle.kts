@@ -188,10 +188,11 @@ kobweb {
 	/** The documentation is `src/jsMain/resources/markdown/docs`, whose pages render the live components they name with `{{{ .components.docs.Name }}}`. */
 	markdown {
 		handlers {
-			/** Code blocks go through the highlighting of the site, which knows `.lithe` files. */
+			/** Code blocks go through the highlighting of the site, which knows `.lithe` files. A file name after the language, ```` ```json vercel.json ````, labels the block. */
 			code.set { block ->
 				val language = block.info.substringBefore(' ').ifBlank { "text" }
-				"website.components.CodeBlock(\"$language\", \"\"\"${block.literal.escapeTripleQuotedText()}\"\"\")"
+				val label = block.info.substringAfter(' ', "").trim().takeIf { it.isNotEmpty() }?.let { ", \"$it\"" }.orEmpty()
+				"website.components.CodeBlock(\"$language\", \"\"\"${block.literal.escapeTripleQuotedText()}\"\"\"$label)"
 			}
 			/** The anchors GitHub gives the headings, so a link written for one works on the other: `## Window, document and body` is `#window-document-and-body`. */
 			/** A table cell that holds only the name of a framework the figures compare gets its mark, like the charts of the performance page. */
