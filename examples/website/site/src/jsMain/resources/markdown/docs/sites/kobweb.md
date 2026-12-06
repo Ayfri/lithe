@@ -159,11 +159,8 @@ fun quote(ctx: ApiContext) {
 ```
 
 While `kobweb export` writes a page, the JSON goes into the head of the page too, and the first load of that HTML reads it from there, so a static site
-without a server shows it. A later call asks the server again, which a static site has no more: a route whose answer doesn't depend on the request is
-also written as a file of `public/api`, and the static site serves it under the same address. The [performance page](/performance) of this site reads its
-figures this way. Its search runs in the browser on a `docs.json` written at build time, and the generated code of the examples of its playground is a
-`generated/<name>.json` file the build writes with the compiler. Only the compile of an edited file calls a route that needs a server, the one of the global
-`playgroundApiUrl` when it has one.
+without a server shows it. A static export has no server for later calls, so a route whose answer is the same for every request is also written to
+`public/api`, and the static site serves that file at the same address. The [performance page](/performance) of this site reads its figures this way.
 
 ## How Kobweb renders
 

@@ -61,6 +61,9 @@ object Settings {
 A top-level `derived` is created by the first component that reads it, and keeps following its sources while something reads it. The JVM renders pages on
 the same declarations, so a shared state written during static rendering is visible to the other renders of the process.
 
+There is no context API like Svelte's `setContext`: a value for one part of the page goes down through props, or through the parameters of a
+[markup prop](/docs/components/children).
+
 ## Effects
 
 `mount { }` runs once in the browser, after the component is hydrated or created. `effect { }` runs in the browser after the first render, and again each
@@ -126,7 +129,9 @@ This stopwatch starts an interval in an effect that reads `running`. The cleanup
 
 ## When things run
 
-- **Writes are batched.** State writes are applied in a microtask, so all the writes of one handler update the DOM **once**, before the next paint.
+- **Writes are batched.** State writes are applied in a microtask, so all the writes of one handler update the DOM **once**, before the next paint. There
+  is no `tick()`: code that reads the DOM after a write goes in an `effect` that reads that state, which runs once the DOM is up to date, like
+  `effect { if (editing) input?.focus() }` with an [`@ref`](/docs/components/events#element-references).
 - **Outer first.** Effects run in the order they were created, so a block runs before what it contains: a branch that disappears is removed before its
   content reads state that no longer holds. `mount` and `effect` blocks run after the DOM updates of the same pass.
 - **Scopes.** Effects, derived values and cleanups belong to the scope that created them: the component, a branch of an `@if`, the content of a `@key`, or
@@ -151,7 +156,7 @@ fun save() = localStorage.setItem("draft", draft) // browser only, call it from 
 
 - A browser API is a name imported from `web.*`, `js.*`, `org.w3c.*`, `kotlinx.browser.*`, `kotlinx.dom.*`, `kotlin.js.*`, `seskar.*`,
   `org.jetbrains.compose.web.*` or `io.github.ayfri.lithe.compose.*`, a global of Kotlin/JS (`console`, `js`, `Date`, `Promise`, `JSON`, `jsTypeOf`,
-  `undefined`) or a fully qualified `web.` name.
+  `undefined`) unless the component imports or declares that name itself, or a fully qualified `web.` name.
 - A star import of such a package is an error, because the compiler can't tell which names it brings.
 - A prop whose type or default uses a browser API is an error.
 - The compiler reads one file at a time, so a helper declared in a `src@js` Kotlin file isn't recognized: the Kotlin compiler reports its use in static code.

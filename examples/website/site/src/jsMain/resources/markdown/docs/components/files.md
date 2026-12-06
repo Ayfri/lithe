@@ -79,7 +79,8 @@ prop val size: Size = Size.Md
 prop val select: (event: SelectEvent) -> Any? = {}
 ```
 
-A default value that continues on the next line goes in parentheses, since the declaration ends with its line.
+A default value that continues on the next line goes in parentheses, since the declaration ends with its line. A component can't have type parameters, so a
+generic `Table<T>` isn't possible: its props take a common type, or the component is written in Kotlin, see [Runtime API](/docs/reference/runtime-api).
 
 ### Bindable props
 

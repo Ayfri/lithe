@@ -16,8 +16,14 @@ client into the resources of the server. The [editors](/docs/tooling/editors) re
 `settings.gradle.kts` maps the id of the plugin to its module, as [Kobweb](/docs/sites/kobweb#settings) shows.
 
 The `ktor` library and this mode of the plugin aren't on Maven Central yet, they come with the release after 0.1.0. Until then, `./kotlin publish
-mavenLocal` in a clone of the repository puts them in the local Maven repository, and a `mavenLocal { content { includeGroup("io.github.ayfri.lithe") } }`
-before `mavenCentral()` in both blocks of `settings.gradle.kts` reads them first, as `examples/ktor` does.
+mavenLocal` in a clone of the repository puts them in the local Maven repository, as version 0.1.0 like below, and this block, before `mavenCentral()` in
+both blocks of `settings.gradle.kts`, reads them first, as `examples/ktor` does:
+
+```kotlin
+mavenLocal {
+	content { includeGroup("io.github.ayfri.lithe") }
+}
+```
 
 ```kotlin
 // build.gradle.kts
@@ -149,10 +155,14 @@ instance answers twice in a row, since a build writes its classes over a few sec
 | A `<style>` block                          |                                     1.23 s |
 
 Medians of 10 edits, 2026-12-04, on the machine of the [performance page](/docs/reference/performance). With the production link, the island takes
-5.08 s. On Windows, a mapped network drive that doesn't answer stalls a Gradle build for about 20 s at times, since Gradle checks every drive letter when
-it loads its configuration cache: disconnecting the drive avoids it. A test of `testApplication` runs in development mode too, so its pages get the reload script: `serverConfig { developmentMode = false }`
-in the test leaves it out. The module is a `suspend fun`, the type Ktor gives a module: Ktor reloads a module by the name of its function, which the
-reference to a function that isn't `suspend` doesn't carry, since Kotlin wraps it in a lambda, so Ktor would run the module of the start again.
+5.08 s.
+
+- Make the module a `suspend fun`. Ktor reloads a module by its function name, and Kotlin wraps a reference to a function that isn't `suspend` in a lambda
+  without that name, so Ktor would keep running the old module.
+- A test of `testApplication` runs in development mode too, so its pages get the reload script: `serverConfig { developmentMode = false }` leaves it out.
+- On Windows, a mapped network drive that doesn't answer stalls a Gradle build for about 20 s at times: disconnecting the drive avoids it.
+
+[Deploying](/docs/sites/deploy#ktor) puts the server in a container image.
 
 ## How it differs from Kobweb
 
@@ -167,6 +177,7 @@ reference to a function that isn't `suspend` doesn't carry, since Kotlin wraps i
 
 - State declared at the top level of a `.kt` file is shared by every request the server renders: a write during a render is seen by the renders of other
   visitors. Data of a request goes through props.
+- The props of an island are written in the page, so a route gives an island only what the visitor may see.
 - A render that waits on an `@await` blocks a thread while it waits, so `respondLithe` renders on the `IO` dispatcher of kotlinx.coroutines, not on the
   threads that serve requests.
 - The [dev server](/docs/sites/dev-server) doesn't serve a Ktor project, Ktor's [development mode](#development) reloads it. A reload builds the classes

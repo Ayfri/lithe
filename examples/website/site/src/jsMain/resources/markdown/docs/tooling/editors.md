@@ -78,10 +78,7 @@ when an installed extension provides a Kotlin grammar.
 Components get the semantic token type `component`, which color themes paint like classes (`support.class.component.lithe`), as they do for the components
 of Vue and Svelte. Other editors get `class` for them, and IntelliJ IDEA a color of its own.
 
-A hover colors its code blocks with a TextMate grammar only, so the semantic tokens that color the file don't reach them. The extension declares the language
-`lithe-script`, the Kotlin grammar of the editor with what the grammar of Lithe adds to it: calls, types, constants, parameters and the `it` of a lambda,
-infix functions, and keywords only where they act as keywords. The server writes its code blocks in that language for an editor that asks for it, and the
-Kotlin language server's hovers are moved to it too. Other editors get `kotlin`.
+The code blocks of a hover are colored like the file, the hovers of a Kotlin language server included.
 
 The uses of what the page follows, state, derived values and props, get a background. `lithe.reactiveBackground` in `workbench.colorCustomizations`
 changes its color, `#2B2B2B` in dark themes.
@@ -201,20 +198,14 @@ shows:
 
 A file of a module of the Kotlin toolchain gets none of it, since the Kotlin a toolchain build generates is in no source set a Kotlin server reads.
 
-IntelliJ IDEA analyzes the same Kotlin itself, in any module with a Kotlin plugin, a Gradle project as well as a module of the Kotlin toolchain. The plugin asks
-the server (`lithe/kotlinMap`) for the Kotlin of the file as the editor has it, with where each of its places comes from, and gives it to the Kotlin plugin as a
-file in memory, in the JS part of the module of the `.lithe` file, since that Kotlin is the one of the browser. The Kotlin plugin resolves it with the
-dependencies of that module, so nothing waits for a build or a file watcher, and the text it analyzes is the one of the editor. In a module of the Kotlin
-toolchain, whose generated Kotlin is in no source folder, the plugin declares the header of each component to the Kotlin plugin, in its package
-(`lithe/componentStubs`), so a component resolves from any Kotlin the IDE analyzes, and go to declaration on it opens its `.lithe` file. On that Kotlin, the
-plugin shows:
+IntelliJ IDEA analyzes the same Kotlin itself, in any module with a Kotlin plugin, a Gradle project as well as a module of the Kotlin toolchain, from the text
+of the editor, so nothing waits for a build. A component also resolves from the Kotlin files of the project, and go to declaration on it opens its `.lithe`
+file. On that Kotlin, the plugin shows:
 
 - Go to declaration of what the IDE resolves (a standard library or dependency function, or a declaration of the project), next to what Lithe finds. A symbol
   the component declares itself keeps the definition of Lithe.
 - One hover page: the colored signature and the doc comment of the declaration Kotlin resolves, with its sections (`@param`, `@return`, `@sample`), then what
-  Lithe tells (MDN for a browser API, the uses). For what the component declares, the text of Lithe with the type Kotlin infers. The page of the Kotlin plugin
-  itself isn't reachable: its target is internal to the Kotlin plugin, and the documentation the IDE builds for Kotlin goes through internal API, which a plugin
-  of the Marketplace can't use.
+  Lithe tells (MDN for a browser API, the uses). For what the component declares, the text of Lithe with the type Kotlin infers.
 - The type Kotlin infers for a `derived` or `state` declaration and for a value that `@if`, `@when` or `@await` declares, as an inlay hint, where Lithe gives
   none. It shows while the type hints of Kotlin are on, **Settings | Editor | Inlay Hints | Types | Kotlin**, which a new IDE has off.
 - The errors Kotlin finds at the places of the file, without the warnings and without what the compiler writes itself. Before the IDE knows the dependencies of

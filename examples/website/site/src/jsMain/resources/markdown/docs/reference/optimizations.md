@@ -21,11 +21,8 @@ file. A component that asks for none is rendered at build time and never reaches
 - **A page that needs the browser at its root** hydrates whole: **17.0 KB** of JavaScript with Brotli for `todo`.
 
 Hydration adopts the nodes of the server's HTML instead of building them again, and the server writes no marker on them: the client matches the tree by
-walking it. Solid's page needs an inline script to hand the events that come before hydration to its client, which makes its HTML 957 bytes with Brotli
-against 749 for Lithe. On `todo`, hydration takes 7.5 ms for Lithe, 7.8 ms for Svelte and 7.9 ms for Solid on an unthrottled CPU, ranges that overlap, so
-there is no winner. On a table of 1,000 rows Lithe is behind Svelte, **18.0 ms against 10.1 ms**, and close to Solid (15.9 ms). Lithe creates one effect per
-binding, where Svelte groups the updates of a row, but that explains little of the gap: with the two effects of a row grouped into one, hydrating takes 22.3 ms
-instead of 23.6 ms, against 15.7 ms for Svelte (40 loads, 2026-12-03).
+walking it, so the HTML stays small (749 bytes with Brotli on `todo`, against 957 for Solid, which adds an inline script). On `todo`, hydration takes as long
+as on Svelte and Solid. On a table of 1,000 rows Lithe is behind Svelte, **18.0 ms against 10.1 ms**, and close to Solid (15.9 ms).
 
 **What it costs you**
 
@@ -86,7 +83,7 @@ val __selector0 = keySelector { selected }
 
 **Two smaller choices, measured side by side.** Rows that hold only elements and texts are cloned from a template: creating 10,000 rows took **92.0 ms**
 element by element and **71.8 ms** cloned. The `by` variables of a component use inline operators, so Kotlin/JS builds no property object for each read:
-selecting a row of 10,000 took 9.4 ms with them and **6.4 ms** without, hydrating 1,000 rows 18.7 ms and 14.9 ms.
+selecting a row of 10,000 took 9.4 ms with the property objects and **6.4 ms** without them.
 
 **What it costs you**
 
@@ -111,37 +108,23 @@ and function references like `::dispose`, which bring reflection support. The si
 ![JavaScript of each example, compressed with Brotli](/docs/charts/example-sizes.svg)
 
 `effects` ships 6.8 KB, `lists` 15.0 KB, `flow` 17.4 KB and the `tasks` app 32.0 KB, with Brotli. `compose` mounts a composable, which brings the Compose
-runtime: **128.1 KB**. The runtime doesn't skip the space normalizing of class lists, and doesn't compute custom properties with one join, because 60
-interleaved loads each showed no change in hydration.
+runtime: **128.1 KB**.
 
 **What it costs you**
 
 - The compiler reads one file at a time, so a helper declared in a `src@js` Kotlin file isn't recognized as browser code. The Kotlin compiler reports its
   use in static code.
-- An `@await` expression that needs a browser API isn't possible, since static rendering runs it: declare the loader once in `src@jvm` and once in
-  `src@js`.
+- An `@await` expression that needs a browser API isn't possible, since static rendering runs it, see
+  [Fetching in the browser](/docs/components/async#fetching-in-the-browser).
 
 ## Kotlin/JS and its own runtime, not Compose in the browser
 
 ![Load and click times of the todo page on a CPU slowed 4 times](/docs/charts/todo-load.svg)
 
-The same `todo` page written with Svelte and with Solid, both rendered on the server and hydrated, with Compose HTML, which renders it in the browser, and a
-reference build on a runtime made with Compose. The CPU is slowed 4 times, and the last column is on Chrome's slow 4G preset. The sizes are of 2026-12-03 and
-the times of 2026-12-04, with Svelte 5.60.0:
-
-| Build                        | JavaScript, Brotli | Hydrate  | Click   | Ready on slow 4G |
-|------------------------------|-------------------:|---------:|--------:|-----------------:|
-| Lithe                        |          17.0 KB   |  42.9 ms |  8.8 ms |         584.8 ms |
-| Svelte                       |          20.7 KB   |  43.7 ms | 10.7 ms |         580.9 ms |
-| Solid                        |          20.5 KB   |  44.5 ms |  9.5 ms |         583.0 ms |
-| Compose HTML                 |         137.5 KB   | 220.5 ms | 61.1 ms |       1,340.2 ms |
-| Compose runtime, a reference |         119.7 KB   | 176.1 ms | 56.1 ms |       1,198.9 ms |
-
-The Compose HTML client is about **8 times** larger and its script runs about **5 times** as long. On a table page, creating 1,000 rows takes 518.6 ms against
-9.7 ms, and 10,000 rows weigh 122.8 MB of heap against 11.7 MB. Its state follows the same model as Lithe's, `mutableStateOf` and `derivedStateOf`, and on the
-reactivity graphs it takes 57 to 2,200 times as long. Compose HTML renders into an empty element in the browser only: it can't render on the JVM or adopt
-existing HTML, so it composes the page again. That is a different job from hydrating, and the [Limits](/docs/reference/performance#limits) say how fair the
-match is. Lithe, Svelte and Solid are close here: Lithe's client is the smallest, and the hydration times overlap.
+The same `todo` page written with Svelte, Solid and Compose HTML, on a CPU slowed 4 times ([the table](/docs/reference/performance#page-load) has every
+figure). Lithe, Svelte and Solid are close: Lithe's client is the smallest, **17.0 KB** with Brotli against 20.7 KB for Svelte, and the hydration times
+overlap. The Compose HTML client is about **8 times** larger and its script runs about **5 times** as long, since it can't render on the JVM or adopt existing
+HTML and composes the page again in the browser. The [Limits](/docs/reference/performance#limits) say how fair that match is.
 
 Kotlin/JS rather than Wasm isn't measured, because there is no Wasm build of Lithe to compare with. The choice rests on the reasons in
 [How it works](/docs/how-it-works), not on a number.

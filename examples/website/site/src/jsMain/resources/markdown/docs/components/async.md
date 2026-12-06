@@ -50,7 +50,7 @@ or the content stays until the new value arrives when there is no `@pending`. If
 
 During static rendering, the build waits for the value and writes the first block into the HTML (or the `@catch` block when it throws), so the data is in the
 page for crawlers. Without `@catch`, **the build fails**. The expression runs on the JVM there, so it can't use a browser API: a loader that differs between
-the two platforms is declared once in `src@jvm` and once in `src@js`.
+the two platforms is an `expect suspend fun` in `src`, with its `actual` in `src@jvm` and in `src@js`.
 
 ### In the browser
 
@@ -60,6 +60,39 @@ replacement. An `@await` inside another one starts again once the outer one has 
 When the expression throws and there is no `@catch`, what shows stays and the error is reported in the console.
 
 `@await` isn't possible inside `<textarea>`, `<title>` and `<head>`.
+
+### Fetching in the browser
+
+A request the user starts, like a click that posts, goes in an event handler, which static rendering leaves out. The promise API of `fetch` keeps the client
+small: the `suspend` one of kotlin-wrappers brings kotlinx.coroutines, **75.5 KB** minified against 24.5 KB for this button of `examples/ktor`.
+
+```html
+<script kotlin>
+	import js.objects.unsafeJso
+	import js.string.JsStrings.toKotlinString
+	import web.http.POST
+	import web.http.RequestInit
+	import web.http.RequestMethod
+	import web.http.fetchAsync
+	import kotlin.js.ExperimentalWasmJsInterop
+
+	prop val slug: String
+	prop val likes: Int
+
+	var count by state(likes)
+
+	@OptIn(ExperimentalWasmJsInterop::class)
+	fun like() {
+		fetchAsync("/api/posts/$slug/like", unsafeJso<RequestInit> { method = RequestMethod.POST })
+			.flatThen { response -> response.textAsync() }
+			.then { text -> count = text.toKotlinString().toInt(); null }
+	}
+</script>
+
+<button type="button" @click={like()}>Like {count}</button>
+```
+
+The opt-in is for `JsString`, which is experimental in Kotlin 2.5.
 
 ## Error boundaries
 

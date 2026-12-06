@@ -128,3 +128,11 @@ the whole page, and it goes to the same static stylesheet. `@keyframes` aren't s
 	body { font-family: system-ui, sans-serif; }
 </style>
 ```
+
+## Animations
+
+Lithe has no transition directive. CSS does the work: a `transition` animates a class or a style that changes, `@starting-style` animates an element
+as it enters the page, and a [view transition](https://developer.mozilla.org/docs/Web/API/View_Transition_API) started in a handler animates a whole
+change where the browser has it. The Web Animations API (`element.animate()`) works in
+`@mount`. An exit animation on an `@if` or a `@for` isn't possible, because a node that leaves is removed at once: hide it with a class instead, then
+change the state once the animation ends.

@@ -47,6 +47,8 @@ The page holds an island between two comments, with the props its parent gave, s
 
 When one of the last kind reaches the build anyway (a function in a variable, not a lambda), the render fails and names the prop.
 
+The props are part of the page, which anyone can read: give an island only what the visitor may see, never a token or the data of another user.
+
 The module that declares a `@Serializable` class enables the plugin, with `$kotlin.serialization.json` among its dependencies:
 
 ```yaml

@@ -43,8 +43,9 @@ rendering takes it as `/` and the browser gives the real one once the page is hy
 - Links need **no code**: the [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API) turns every same-origin link, back and
   forward into a move that keeps the page loaded. A link to a file (a name with an extension), a download, a form, a reload and a move to a hash are left to
   the browser.
-- Where the browser lacks the API, a link loads its page as usual, which the host has to answer with the page of the app for every route. The
-  [dev server](/docs/sites/dev-server) does it for a path without extension that a browser asks as a page.
+- A route loaded on its own, from a bookmark or a reload, needs the host to answer it with the page of the app, which then shows the route: the
+  [dev server](/docs/sites/dev-server) does it for a path without extension, and [Deploying](/docs/sites/deploy#static-sites) sets it up on each host.
+  Only `/` is rendered at build time, so the HTML of another route is the one of `/` until the client runs.
 
 ## A router of your own
 

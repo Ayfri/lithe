@@ -76,7 +76,8 @@ fun Counter() {
 - `target.addListener<E>(type) { event -> }` (JS) listens on any `EventTarget`, like the window, until what called it leaves the page.
 - `io.github.ayfri.lithe.dom` (JS) holds one function per typed event of the window, the document and elements (`window.onkeydown { }`), and the
   [page values](/docs/components/events#page-values). A build only ships the ones it calls.
-- `bindValue({ value }) { }` and `bindChecked({ checked }) { }` (JS) bind a control both ways.
+- The `bind` functions (JS) bind a control both ways, `bindValue({ value }) { value = it }`: `bindValue`, `bindNumber` (`valueAsNumber`), `bindChecked`,
+  `bindSelect` and `bindSelectMany`, `bindRadio` and `bindCheckboxes` for a group, `bindOpen` for a `<details>`.
 - `thisRef { }` (JS) sets a reference when the element is built, and clears it when the element leaves. `setup { element -> }` runs once the element is in
   the page, and its `onDispose` blocks run when the element leaves.
 
@@ -89,7 +90,18 @@ fun Counter() {
   both cases. It returns once the `mount` and `effect` blocks ran, with a `Hydration` handle, and can be called for several roots. `Hydration.dispose()`
   stops the effects, runs the cleanups and removes the nodes.
 
+- `hydrateIslands { island("ui.Counter") { props -> Counter(...) } }` (JS) hydrates only the [islands](/docs/sites/islands) of a page, each from the props
+  the server wrote. `Island(name, props, content)` is what marks one on the server. A site build writes both calls.
+
 [Rendering and hydration](/docs/sites/hydration) tells how the browser adopts the server nodes.
+
+## Testing a component
+
+`renderToString { Card(title = { "Hi" }) }` gives the HTML of a component on the JVM, which a plain `kotlin.test` test checks, like
+`runtime/test@jvm/RenderToStringTest.kt` does. It works in the `jvmTest` of a Gradle project, Ktor or Kobweb, where the Gradle plugin compiles the
+components. A module of the toolchain can't call a component from a `.kt` file, since the components are compiled by the site build, outside of the
+module. What happens on a click needs a browser: there is no JS test runner, so an interaction is tested in a real browser, like the `e2e` module of the
+repository does with headless Chrome.
 
 ## Other modules
 
