@@ -1,7 +1,7 @@
 name: Website
 
 # Deploys the site by hand (`gh workflow run website.yml`) and when a GitHub release is published, from the commit of its tag, never on a push. The site
-# takes Lithe from Maven Central, so a release of the libraries is confirmed there before its GitHub release is published.
+# takes Lithe from Maven Central, so its GitHub release is published once Maven Central serves the libraries.
 on:
   release:
     types:

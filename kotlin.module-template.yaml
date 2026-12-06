@@ -5,12 +5,14 @@ settings:
   compose:
     version: 1.13.0
   # The coordinates of the modules that enable their publication, and what Maven Central asks of every artifact: sources, signatures and the POM metadata.
-  # `kotlin publish mavenCentral` uploads and waits for the validation of the Central Portal, then stops: the release itself is confirmed in its web page.
+  # `kotlin publish mavenCentral` uploads, waits for the validation of the Central Portal and releases what passes it. A release can't be taken back.
   publishing:
     group: io.github.ayfri.lithe
     version: 0.1.1
     signArtifacts: true
     publishSources: true
+    mavenCentral:
+      publishingMode: auto
     pom:
       url: https://github.com/Ayfri/lithe
       scm: https://github.com/Ayfri/lithe

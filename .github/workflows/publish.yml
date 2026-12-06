@@ -29,8 +29,8 @@ jobs:
       - name: Grant execute permission for the Kotlin toolchain
         run: chmod +x ./kotlin
 
-      # The Central Portal rejects a version that is already deployed, and with the default `manual` publishing mode this only uploads and waits for the
-      # validation: the release is confirmed in the web page of the Portal.
+      # The Central Portal rejects a version that is already deployed. With the `auto` publishing mode of `kotlin.module-template.yaml`, each module is
+      # released once the Portal validates it, without a confirmation in its web page.
       - name: Publish to Central Portal
         run: ./kotlin publish mavenCentral
         env:
