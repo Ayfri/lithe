@@ -1,6 +1,7 @@
 /**
  * Builds the site of every example and writes the size of what a browser downloads to `results/sizes.json`, with the `todo` page next to its versions in
- * other libraries: `bun run svelte && bun run solid && bun run compose-html && bun sizes.ts`.
+ * other libraries: `bun run svelte && bun run solid && bun run compose-html && bun sizes.ts`. `bun sizes.ts --examples` measures the examples alone into
+ * `out/sizes-examples.json`, which the `Sizes` workflow compares between two commits with `compare-sizes.ts`.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +30,10 @@ for (const example of examples) {
 	const row = { example: name, js: size(join(dist, "app.mjs")), css: size(join(dist, "app.css")), html: size(join(dist, "index.html"))! };
 	console.log(`${name}: js ${row.js?.brotli ?? 0} B, css ${row.css?.brotli ?? 0} B, html ${row.html.brotli} B (Brotli)`);
 	results.push(row);
+}
+if (process.argv[2] === "--examples") {
+	await Bun.write(join(import.meta.dirname, "out", "sizes-examples.json"), JSON.stringify(results, null, "\t"));
+	process.exit();
 }
 
 /**
