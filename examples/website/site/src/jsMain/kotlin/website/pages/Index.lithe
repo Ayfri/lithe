@@ -7,6 +7,7 @@
 	import website.components.Readout
 	import website.components.clientSize
 	import website.components.docs.Compiled
+	import website.components.frameworks
 	import website.components.pageLoad
 	import website.demos.Counter
 	import website.demos.demoSources
@@ -52,9 +53,9 @@
 	<section class="readouts" aria-labelledby="figures-title">
 		<h2 id="figures-title" class="visually-hidden">Figures</h2>
 		@await (val figures = apiData<Figures>("figures")) {
-			<Readout label="todo app · JavaScript, Brotli" bars={clientSize(figures, "Brotli")} />
-			<Readout label="todo app · hydration, CPU 4x slower" bars={pageLoad(figures, "Hydrate", "4x")} />
-			<Readout label="todo app · reverse the list, CPU 4x slower" bars={pageLoad(figures, "Click", "4x")} />
+			<Readout label="todo app · JavaScript, Brotli" bars={clientSize(figures, "Brotli").frameworks()} />
+			<Readout label="todo app · hydration, CPU 4x slower" bars={pageLoad(figures, "Hydrate", "4x").frameworks()} />
+			<Readout label="todo app · reverse the list, CPU 4x slower" bars={pageLoad(figures, "Click", "4x").frameworks()} />
 		} @pending {
 			<Loader label="Loading the figures" />
 		} @catch (error) {

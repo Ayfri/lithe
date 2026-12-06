@@ -6,6 +6,9 @@
 	val ours by derived { bars.firstOrNull { it.ours } }
 	val longest by derived { bars.maxOfOrNull { it.value }?.takeIf { it > 0 } ?: 1.0 }
 	val best by derived { bars.minByOrNull { it.value } }
+
+	/** How many builds the note compares, spelled out. */
+	val COUNTS = listOf("none", "one", "two", "three", "four", "five", "six")
 </script>
 
 <figure class="readout">
@@ -24,7 +27,7 @@
 	</ul>
 	<!-- Said plainly when another build wins, so the figures read as measures and not as a pitch. -->
 	@if (val leader = best) {
-		<p class="note">{if (leader.ours) "Lowest of the four." else "${leader.label} is ahead here."}</p>
+		<p class="note">{if (leader.ours) "Lowest of the ${COUNTS.getOrElse(bars.size) { "${bars.size}" }}." else "${leader.label} is ahead here."}</p>
 	}
 </figure>
 
@@ -51,9 +54,11 @@
 		letter-spacing: 0;
 	}
 
+	/* The rows share the columns of the list, so the longest name sets the width of the first one and every name stays on one line. */
 	ul {
 		display: grid;
-		gap: 0.35rem;
+		grid-template-columns: max-content 1fr max-content;
+		gap: 0.35rem 0.6rem;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -61,9 +66,10 @@
 
 	li {
 		display: grid;
-		grid-template-columns: 5.4rem 1fr 4.6rem;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
 		align-items: center;
-		gap: 0.6rem;
+		white-space: nowrap;
 		font: 0.75rem var(--mono);
 		color: var(--ink-muted);
 	}
