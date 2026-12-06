@@ -15,8 +15,9 @@ class SyntaxDocTest {
 	private val root = listOf(DOCS, "../$DOCS").map(::File).first { it.isDirectory }
 	private val pages = root.walk().filter { it.extension == "md" }.sorted().toList()
 
+	/** A fence may name its file after its language, like `kotlin Breakpoints.kt`. */
 	private fun fences(language: String) = pages.flatMap { page ->
-		Regex("```$language\\n(.*?)```", RegexOption.DOT_MATCHES_ALL).findAll(page.readText().replace("\r\n", "\n")).map { page.name to it.groupValues[1] }
+		Regex("```$language(?: [^\\n]*)?\\n(.*?)```", RegexOption.DOT_MATCHES_ALL).findAll(page.readText().replace("\r\n", "\n")).map { page.name to it.groupValues[1] }
 	}
 
 	private val snippets = fences("html")
