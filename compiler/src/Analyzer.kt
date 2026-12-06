@@ -430,6 +430,15 @@ class Analyzer(
 			/** Custom elements and names with a `-` are how custom events are told, so only the rest can be a typo. */
 			if ('-' !in tag && '-' !in name && !DomTypes.sends(name)) customEventWarning(event)
 		}
+		/** `pattern="\d{3}"` reads like a regex, but `{3}` is a Kotlin value, so the page would get `\d3`. */
+		for (attribute in element.attributes.filterIsInstance<InterpolatedAttr>()) for (part in attribute.parts) {
+			if (part !is ValuePart.Expr || !QUANTIFIER.matches(part.expr.code)) continue
+			diagnostics.warning(
+				part.expr.span,
+				"`{${part.expr.code.trim()}}` is the Kotlin value `${part.expr.code.trim()}`, not text: write the whole value as a Kotlin string to keep its braces, " +
+					"`${attribute.name}={\"\"\"...\"\"\"}`",
+			)
+		}
 		if (tag == "img" && element.attributes.none { it.name == "alt" || it is SpreadAttr }) diagnostics.warning(
 			element.span,
 			"`<img>` without `alt` says nothing to screen readers and search engines, `alt=\"\"` marks a decorative image",
@@ -624,6 +633,9 @@ class Analyzer(
 		val BOUND = BOUND_ON.keys.toList()
 		val TEXT_ONLY = setOf("textarea", "title")
 		val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
+
+		/** The braces of a regex quantifier, `{3}` or `{2,5}`, which in an attribute value hold Kotlin. */
+		val QUANTIFIER = Regex("\\s*\\d+\\s*(?:,\\s*\\d*\\s*)?")
 
 		/** A start tag closes the open elements of the first set, unless one of the second set sits in between. */
 		val AUTO_CLOSED = mapOf(

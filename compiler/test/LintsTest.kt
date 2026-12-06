@@ -141,4 +141,14 @@ class LintsTest {
 		assertEquals(1, warnings("<img src=\"a.png\">").size)
 		assertEquals(emptyList(), warnings("<img src=\"a.png\" alt=\"\">\n<img {*attributes}>"))
 	}
+
+	/** A regex quantifier in an attribute is a Kotlin value, which would silently lose its braces. */
+	@Test
+	fun aQuantifierInAnAttributeValueWarns() {
+		assertEquals(
+			listOf("1:20: warning: `{3}` is the Kotlin value `3`, not text: write the whole value as a Kotlin string to keep its braces, `pattern={\"\"\"...\"\"\"}`"),
+			warnings("<input pattern=\"\\d{3}\" title=\"Code\">"),
+		)
+		assertEquals(emptyList(), warnings("<script kotlin>\n\tval n = 3\n</script>\n<input pattern={\"\"\"\\d{3}\"\"\"} title=\"{n} digits\">"))
+	}
 }

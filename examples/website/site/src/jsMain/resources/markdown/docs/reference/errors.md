@@ -246,6 +246,7 @@ The page is rendered on the JVM, which has no browser.
 | `name` is only read in a callback that runs later, so the effect doesn't run again when it changes, read it in the effect: `val current = name` | An [effect](/docs/components/state#effects) doesn't follow what a callback reads. |
 | `@name` only runs for a custom event, because browsers send none called `name` | Likely a typo. With `, write @other` when the name looks like `onclick`. |
 | `<img>` without `alt` says nothing to screen readers and search engines, `alt=""` marks a decorative image | The image has no `alt`. |
+| `{3}` is the Kotlin value `3`, not text: write the whole value as a Kotlin string to keep its braces | A regex quantifier in an attribute, `pattern="\d{3}"`, which would become `\d3`. |
 | the selector `selector` matches no element of this component, `:global(...)` or a `<style global>` block reaches the elements it doesn't write | The selector of a [style block](/docs/components/styles) never applies, `:root`, `html` and `body` included. |
 
 A warning that the name of a prop, a `val`, a `var` or a `fun` is never used reads the whole text of the file, so a name in a comment or a string counts, and
