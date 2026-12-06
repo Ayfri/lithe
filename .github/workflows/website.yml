@@ -23,8 +23,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The sizes, page loads, table operations and reactivity of the performance page, measured again on this runner, which writes its tables and charts
-  # (`page.ts` and `charts.ts`). Each table compares builds measured side by side in this run, whatever runner it gets.
+  # The sizes, page loads, table operations and reactivity of the performance page, measured on this runner, which writes its tables and charts
+  # (`page.ts` and `charts.ts`). Each table compares builds measured side by side in one run, whatever runner it gets. The figures are kept in the cache
+  # under a hash of what they measure, so a run whose code they measured already only writes the page: a deployment of the docs takes minutes.
   bench:
     runs-on: ubuntu-latest
 
@@ -35,10 +36,27 @@ jobs:
         shell: bash
         working-directory: benchmarks/harness
 
+    env:
+      FIGURES: |
+        benchmarks/harness/results/sizes.json
+        benchmarks/harness/results/load-localhost.json
+        benchmarks/harness/results/load-slow4g.json
+        benchmarks/harness/results/table.json
+
     steps:
       - uses: actions/checkout@v7
 
+      # What the figures measure: the code of Lithe, the examples, the pages of the other libraries and the harness, without the scripts that only write
+      # the page. The version in `kotlin.module-template.yaml` counts, so each release measures again.
+      - name: Restore the figures of this code
+        id: figures
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.FIGURES }}
+          key: figures-v1-${{ hashFiles('kotlin', 'project.yaml', 'kotlin.module-template.yaml', '**/module.yaml', 'runtime/**', 'compiler/**', 'builder/**', 'workspace/**', 'cli/**', 'examples/features/**', 'examples/todo/**', 'examples/tasks/**', 'e2e/test/**', 'benchmarks/**', '!benchmarks/harness/page.ts', '!benchmarks/harness/charts.ts', '!benchmarks/harness/results/**') }}
+
       - name: Set up Java
+        if: steps.figures.outputs.cache-hit != 'true'
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
@@ -48,38 +66,53 @@ jobs:
 
       # Committing from Windows can drop the executable bit.
       - name: Grant execute permission for the Kotlin toolchain and Gradle
+        if: steps.figures.outputs.cache-hit != 'true'
         working-directory: .
         run: chmod +x ./kotlin benchmarks/todo-compose-html/gradlew
 
       - name: Cache the Kotlin toolchain
+        if: steps.figures.outputs.cache-hit != 'true'
         uses: actions/cache@v6
         with:
           path: ~/.cache/JetBrains/Kotlin
           key: kotlin-toolchain-v1-${{ runner.os }}-${{ hashFiles('kotlin', 'kotlin.bat', 'project.yaml', 'kotlin.module-template.yaml', '**/module.yaml') }}
           restore-keys: kotlin-toolchain-v1-${{ runner.os }}-
 
+      # `page.ts` reads the versions of Svelte, Solid and esbuild from it, even when the figures come from the cache.
       - name: Install the harness
         run: bun install --frozen-lockfile
 
       - name: Build the pages of Svelte, Solid and Compose HTML
+        if: steps.figures.outputs.cache-hit != 'true'
         run: bun run svelte && bun run solid && bun run compose-html
 
       # A site build takes the Compose compiler plugin from the cache of the toolchain, which only a toolchain build of a Compose module fills.
       - name: Download the Compose compiler plugin
+        if: steps.figures.outputs.cache-hit != 'true'
         working-directory: .
         run: ./kotlin build -m composeislands -p jvm
 
       - name: Measure the sizes
+        if: steps.figures.outputs.cache-hit != 'true'
         run: bun sizes.ts
 
       - name: Measure the page loads
+        if: steps.figures.outputs.cache-hit != 'true'
         run: |
           builds="lithe=../../build/lithe/todo/dist svelte=out/svelte/todo/site solid=out/solid/todo/site compose=out/compose-html/todo/site compose-runtime=compose"
           bun load.ts 40 $builds
           NET=slow4g bun load.ts 20 $builds
 
       - name: Measure the table operations and the reactivity
+        if: steps.figures.outputs.cache-hit != 'true'
         run: bun table.ts 2
+
+      - name: Keep the figures of this code
+        if: steps.figures.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.FIGURES }}
+          key: ${{ steps.figures.outputs.cache-primary-key }}
 
       - name: Write the tables and the charts
         run: bun page.ts && bun charts.ts

@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { REPOSITORY } from "./repository.ts";
 import type { Summary } from "./stats.ts";
 
-type Machine = { cpu: string; threads: number; memory: string; date: string };
+/** `commit` is missing from the results measured before it was recorded. */
+type Machine = { cpu: string; threads: number; memory: string; date: string; commit?: string };
 type Size = { raw: number; gzip: number; brotli: number };
 type Sizes = { todo: { build: string; js: Size; html: Size }[] };
 type Load = Machine & { browser: string; rows: { build: string; throttle: number; script: Summary; ready: Summary; click: Summary }[] };
@@ -163,8 +164,8 @@ for (const { section, rows, paragraph } of edits.reverse()) {
 const version = (name: string) => (JSON.parse(readFileSync(join(import.meta.dirname, "node_modules", name, "package.json"), "utf8")) as { version: string }).version;
 const kotlin = /kotlin:\s*\n\s*version: (\S+)/.exec(readFileSync(join(REPOSITORY, "kotlin.module-template.yaml"), "utf8"))![1];
 const composeHtml = /html-core:([\d.]+)/.exec(readFileSync(join(REPOSITORY, "benchmarks", "todo-compose-html", "build.gradle.kts"), "utf8"))![1];
-const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: REPOSITORY, encoding: "utf8" }).trim();
-const where = process.env.GITHUB_ACTIONS ? "are measured again before each deployment of this site, on a GitHub Actions runner" : "come from one machine";
+const commit = localhost.commit ?? execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: REPOSITORY, encoding: "utf8" }).trim();
+const where = process.env.GITHUB_ACTIONS ? "are measured again before a deployment of this site when the code they measure changed, on a GitHub Actions runner" : "come from one machine";
 const system = process.platform === "win32" ? "Windows" : process.platform === "darwin" ? "macOS" : "Linux";
 const setup = `The [client sizes](#client-size), the [page load](#page-load), the [table operations](#table-operations) and the [reactivity](#reactivity) ${where}: an ${localhost.cpu} (${localhost.threads} threads, ${localhost.memory} RAM) on ${system}, with **Kotlin ${kotlin} and Svelte ${version("svelte")}**, Solid ${version("solid-js")}, Compose HTML ${composeHtml}, esbuild ${version("esbuild")}, Bun ${Bun.version} and headless Chrome ${localhost.browser.split("/")[1]!.split(".")[0]}, at commit \`${commit}\` on ${localhost.date}.`;
 const first = lines.findIndex((line, index) => index > 0 && line.trim() !== "");

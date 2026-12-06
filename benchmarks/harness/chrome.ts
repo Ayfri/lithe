@@ -1,4 +1,5 @@
 /** A headless Chrome driven through the DevTools protocol. `CHROME` sets the path of the browser. */
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { cpus, tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
@@ -96,10 +97,11 @@ export class Chrome {
 	}
 }
 
-/** What a result was measured on. */
+/** What a result was measured on, and the commit it measured, which a later run that reuses it names. */
 export const machine = () => ({
 	cpu: cpus()[0]?.model.trim() ?? "unknown",
 	threads: cpus().length,
 	memory: `${Math.round(totalmem() / 2 ** 30)} GB`,
 	date: new Date().toISOString().slice(0, 10),
+	commit: execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: import.meta.dirname, encoding: "utf8" }).trim(),
 });
