@@ -20,7 +20,11 @@ internal class HtmlHead {
 	/** The keys the page sets, and the HTML of the elements that stay, one per line. */
 	fun result(): Pair<Set<String>, String> {
 		val keyed = entries.filter { it.key != null }.groupBy { it.key!! }
-		val replaced = keyed.flatMapTo(HashSet()) { (key, same) -> same - headWinners(key, same) { it.block }.toSet() }
+		val replaced = keyed.flatMapTo(HashSet()) { (key, same) ->
+			val winners = HashSet<Entry>()
+			headWinners(key, same.size, { same[it].block }) { winners += same[it] }
+			same - winners
+		}
 		return keyed.keys to entries.filterNot { it in replaced }.joinToString("") { it.html + "\n" }
 	}
 

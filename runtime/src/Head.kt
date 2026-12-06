@@ -36,7 +36,7 @@ internal abstract class HeadUi : Ui() {
 		error("`<head>` takes no `Try`, put the `<head>` in a component inside it.")
 }
 
-private val META_KEYS = listOf("name", "property", "http-equiv")
+private val META_KEYS = arrayOf("name", "property", "http-equiv")
 
 /** What makes two head elements replace one another, from their tag and constant attributes, null for the elements that all stay. */
 internal fun headKey(tag: String, attribute: (String) -> String?): String? = when (tag) {
@@ -46,9 +46,14 @@ internal fun headKey(tag: String, attribute: (String) -> String?): String? = whe
 	else -> null
 }
 
-/** The elements that stay among [entries] of the same [key]: those of the latest block, and a single one for `title`. */
-internal fun <T> headWinners(key: String, entries: List<T>, block: (T) -> Int): List<T> {
-	val latest = entries.maxOf(block)
-	val winners = entries.filter { block(it) == latest }
-	return if (key == "title") listOf(winners.last()) else winners
+/**
+ * Calls [keep] with the index of each of the [count] entries of the same [key] that stays: those of the latest block, and a single one for `title`. By
+ * index, so the browser walks a native array: a list would bring `ArrayList` into a client that has no other.
+ */
+internal inline fun headWinners(key: String, count: Int, block: (Int) -> Int, keep: (Int) -> Unit) {
+	var latest = Int.MIN_VALUE
+	for (index in 0..<count) latest = maxOf(latest, block(index))
+	if (key == "title") {
+		for (index in count - 1 downTo 0) if (block(index) == latest) return keep(index)
+	} else for (index in 0..<count) if (block(index) == latest) keep(index)
 }

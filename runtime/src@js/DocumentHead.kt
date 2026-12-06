@@ -20,15 +20,22 @@ internal object DocumentHead {
 
 	private class Entry(val block: Int, val element: Element)
 
-	/** The elements of one key: those of the blocks, and the [original] ones of the page. */
-	private class Slot(val original: List<Element>) {
-		val entries = ArrayList<Entry>()
+	/**
+	 * The elements of one key: those of the blocks, and the [original] ones of the page. Native arrays, like everywhere in this file: Kotlin lists would
+	 * bring `ArrayList` into a client that has no other, about 1 KB with Brotli.
+	 */
+	private class Slot(val original: Array<Element>) {
+		val entries: Array<Entry> = js("[]")
 	}
 
 	/** Where one block builds its elements, [hydrating] is true while the server rendered what is being built. */
 	fun block(hydrating: () -> Boolean): Ui = BlockUi(blocks++, hydrating)
 
-	private fun elements() = document.head.querySelectorAll(":scope > *").let { nodes -> List(nodes.length) { nodes[it] } }
+	private fun elements(): Array<Element> = js("Array").from(document.head.children).unsafeCast<Array<Element>>()
+
+	private fun <T> Array<T>.push(item: T) {
+		asDynamic().push(item)
+	}
 
 	/** Puts [element] in the head, and returns what takes it out. */
 	private fun add(block: Int, element: Element, hydrating: Boolean): () -> Unit {
@@ -42,28 +49,33 @@ internal object DocumentHead {
 			}
 		}
 		val slot = slots.get(key) ?: run {
-			val found = elements().filter { headKey(it.localName, it::getAttribute) == key }
 			/**
 			 * While hydrating, the server wrote the element of this block, which goes. The others are the page's own, kept for when no block sets the key:
 			 * the server takes back the `<head>` of a `@try` content that failed, so the template's title is still there.
 			 */
-			val written = if (hydrating) found.filter { it.isEqualNode(element) } else emptyList()
-			written.forEach { it.remove() }
-			Slot(found.filterNot { it in written }).also { slots.set(key, it) }
+			val original: Array<Element> = js("[]")
+			for (found in elements()) {
+				if (headKey(found.localName, found::getAttribute) != key) continue
+				if (hydrating && found.isEqualNode(element)) found.remove() else original.push(found)
+			}
+			Slot(original).also { slots.set(key, it) }
 		}
 		val entry = Entry(block, element)
-		slot.entries.add(entry)
+		slot.entries.push(entry)
 		show(key, slot)
 		return {
-			slot.entries.remove(entry)
+			slot.entries.asDynamic().splice(slot.entries.indexOf(entry), 1)
 			element.remove()
 			show(key, slot)
 		}
 	}
 
 	private fun show(key: String, slot: Slot) {
-		val visible = if (slot.entries.isEmpty()) slot.original else headWinners(key, slot.entries) { it.block }.map { it.element }
-		for (element in slot.original + slot.entries.map { it.element }) if (element !in visible) element.remove()
+		val entries = slot.entries
+		val visible: Array<Element> = if (entries.isEmpty()) slot.original else js("[]")
+		headWinners(key, entries.size, { entries[it].block }) { visible.push(entries[it].element) }
+		for (element in slot.original) if (element !in visible) element.remove()
+		for (entry in entries) if (entry.element !in visible) entry.element.remove()
 		for (element in visible) if (!element.isConnected) document.head.appendChild(element)
 	}
 
