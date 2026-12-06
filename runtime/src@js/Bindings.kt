@@ -77,7 +77,8 @@ private fun pickedOne(options: HTMLCollection<HTMLOptionElement>): Boolean {
 /** `group={::name}` on a radio: it is checked when [group] is its value, and writes its value there when it gets checked. */
 fun ElementScope.bindRadio(group: () -> String, change: (String) -> Unit) {
 	val control = element.unsafeCast<FormControl>()
-	if (!(this as DomElementScope).created && control.checked != control.defaultChecked) change(control.value)
+	/** Only the radio the user checked tells the pick: the one the HTML checked lost it, and writing its value would undo the pick. */
+	if (!(this as DomElementScope).created && control.checked && !control.defaultChecked) change(control.value)
 	Effect { control.checked = group() == control.value }
 	/** A radio only hears `change` when it gets checked, the others of its group follow the state. */
 	on("change") { if (control.checked) change(control.value) }
