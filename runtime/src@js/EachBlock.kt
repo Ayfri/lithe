@@ -152,7 +152,7 @@ internal class EachBlock<T>(
 	/** Removes every row, in one write when they are all their parent holds. */
 	private fun clear(end: Node) {
 		for (row in rows) row.scope.dispose()
-		if (start.previousSibling == null && end.nextSibling == null) start.parentNode!!.unsafeCast<Element>().replaceChildren(start, end)
+		if (start.previousSibling == null && end.nextSibling == null) start.parentNode.unsafeCast<Element>().replaceChildren(start, end)
 		else ui.removeBetween(start, end)
 		rows = ArrayList()
 	}
@@ -160,7 +160,7 @@ internal class EachBlock<T>(
 	private fun remove(row: Row<T>) = forEachNode(row) { it.unsafeCast<ChildNode>().remove() }
 
 	private fun move(row: Row<T>, before: Node) {
-		val parent = before.parentNode!!.asDynamic()
+		val parent = before.parentNode.asDynamic()
 		forEachNode(row) { parent[MOVE](it, before) }
 	}
 
@@ -168,7 +168,7 @@ internal class EachBlock<T>(
 	private inline fun forEachNode(row: Row<T>, block: (Node) -> Unit) {
 		var node = row.first
 		while (node != row.last) {
-			val following = node.nextSibling!!
+			val following = node.nextSibling.known()
 			block(node)
 			node = following
 		}

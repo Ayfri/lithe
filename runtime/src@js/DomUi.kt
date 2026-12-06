@@ -43,7 +43,7 @@ private val chunks = JsMap<String, Node>()
 /** A template parses any context, including table rows. */
 private fun parsed(html: String): Node = chunks.get(html) ?: run {
 	template.innerHTML = HtmlSource(html)
-	template.content.firstChild!!.also { chunks.set(html, it) }
+	template.content.firstChild.known().also { chunks.set(html, it) }
 }
 
 /** The nodes from [first] to [last] included, set by [DomUi.range]. */
@@ -62,7 +62,7 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 	constructor(root: Element) : this(root, root.firstChild, null)
 
 	/** Hydrates the siblings between [start] and [end], the comments that mark an island: nothing outside them is read or removed. */
-	constructor(start: Node, end: Node) : this(start.parentNode!!, start.nextSibling, end)
+	constructor(start: Node, end: Node) : this(start.parentNode.known(), start.nextSibling, end)
 
 	private var hydrating = true
 	private var replacing = false
@@ -134,7 +134,7 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 	private fun chunk(html: String): Node {
 		val namespace = foreignNamespace() ?: return parsed(html)
 		val root = if (namespace == SVG) "svg" else "math"
-		return parsed("<$root>$html</$root>").firstChild!!
+		return parsed("<$root>$html</$root>").firstChild.known()
 	}
 
 	/** See [ClonedElement]: while hydrating, the server element is brought to the shape of the template, which [wire] then counts on. */
@@ -218,7 +218,7 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 		var end: Node? = null
 		Effect {
 			/** Registered before the content is built, so what a run that fails built leaves with it. */
-			onDispose { removeBetween(start, end!!) }
+			onDispose { removeBetween(start, end.known()) }
 			val tail = end
 			if (tail != null) {
 				val current = derived.value
@@ -274,7 +274,7 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 	}
 
 	/** The node before the place where the next one goes, which what is built since stays after. */
-	private fun lastNode(): Node? = if (next == null) parent.lastChild else next!!.previousSibling
+	private fun lastNode(): Node? = if (next == null) parent.lastChild else next.known().previousSibling
 
 	override fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit) {
 		val list = Derived(items)
@@ -328,7 +328,7 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 				when (state) {
 					PENDING -> pending?.invoke()
 					LOADED -> content { value.value.unsafeCast<T>() }
-					else -> catch!! { failure.value!! }
+					else -> catch.known().invoke { failure.value.known() }
 				}
 			} finally {
 				replacing = false
@@ -374,8 +374,9 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 				val copy = document.createDocumentFragment()
 				var node = start.nextSibling
 				while (node != end) {
-					copy.appendChild(node!!.cloneNode(true))
-					node = node.nextSibling
+					val copied = node.known()
+					copy.appendChild(copied.cloneNode(true))
+					node = copied.nextSibling
 				}
 				slot.nodes = copy
 			}
@@ -422,13 +423,13 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 
 	/** Runs [content] and sets [range] to the nodes it built, or to an anchor when it built none. A content that fails leaves the ones it built so far. */
 	fun range(range: NodeRange, content: () -> Unit) {
-		val before = if (next == null) parent.lastChild else next!!.previousSibling
+		val before = if (next == null) parent.lastChild else next.known().previousSibling
 		try {
 			content()
 		} finally {
 			val built = if (before == null) parent.firstChild else before.nextSibling
 			range.first = if (built == null || built == next) anchor() else built
-			range.last = if (next == null) parent.lastChild!! else next!!.previousSibling!!
+			range.last = if (next == null) parent.lastChild.known() else next.known().previousSibling.known()
 		}
 	}
 
@@ -454,7 +455,7 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 		val outerParent = parent
 		val outerNext = next
 		hydrating = false
-		parent = anchor.parentNode!!
+		parent = anchor.parentNode.known()
 		next = anchor
 		try {
 			return content()

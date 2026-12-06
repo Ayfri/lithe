@@ -36,8 +36,8 @@ class TemplateNode internal constructor(private val element: Element, private va
 
 	/** Walked sibling by sibling: building the `childNodes` list of every element of a row takes a sixth of the time of creating it. */
 	private fun child(index: Int): Node {
-		var node = element.firstChild!!
-		repeat(index) { node = node.nextSibling!! }
+		var node = element.firstChild.known()
+		repeat(index) { node = node.nextSibling.known() }
 		return node
 	}
 }

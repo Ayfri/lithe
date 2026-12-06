@@ -260,7 +260,8 @@ class SiteBuild(
 	 */
 	private fun clientMain(islands: List<Component>): String {
 		val load = if (release) "" else "\n|\tloadDevLiterals()"
-		val hydrate = if (islands.isEmpty()) "hydrate(document.querySelector(\"#app\")!!) { App() }"
+		/** The page always has `#app`, and a `!!` would bring `NullPointerException` and its parent classes into the client. */
+		val hydrate = if (islands.isEmpty()) "hydrate(document.querySelector(\"#app\").unsafeCast<web.dom.Element>()) { App() }"
 		else islands.joinToString("\n|\t\t", "hydrateIslands {\n|\t\t", "\n|\t}") {
 			"island(\"${it.source.qualifiedName}\") { props -> ${islandCall(it.source)}(props) }"
 		}

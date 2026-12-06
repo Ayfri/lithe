@@ -42,12 +42,12 @@ internal class IslandDecoder(root: JsAny?) : AbstractDecoder() {
 		return IslandDecoder(null).also {
 			it.container = current
 			it.kind = kind as StructureKind
-			if (kind == StructureKind.MAP) it.keys = Object.keys(current!!).unsafeCast<Array<String>>()
+			if (kind == StructureKind.MAP) it.keys = Object.keys(current.known()).unsafeCast<Array<String>>()
 		}
 	}
 
 	override fun decodeElementIndex(descriptor: SerialDescriptor): Int {
-		val value = container!!
+		val value = container.known()
 		when (kind) {
 			StructureKind.LIST -> {
 				val items = value.unsafeCast<Array<JsAny?>>()

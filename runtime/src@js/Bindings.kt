@@ -68,7 +68,7 @@ fun ElementScope.bindSelectMany(values: () -> List<String>, change: (List<String
 	addListener<Event>("change") { change(read()) }
 }
 
-private fun <T : web.dom.Element> HTMLCollection<T>.toList() = (0 until length).map { item(it)!! }
+private fun <T : web.dom.Element> HTMLCollection<T>.toList() = (0 until length).map { item(it).known() }
 
 /**
  * Whether the user picked an option of a server rendered select of one option. It shows its first option when the HTML marks none, so that one isn't a
