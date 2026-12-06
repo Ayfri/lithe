@@ -6,8 +6,11 @@ import io.github.ayfri.lithe.compiler.StateDeclarations
 import io.github.ayfri.lithe.compiler.componentIndex
 import io.github.ayfri.lithe.compiler.stateDeclarations
 import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 import kotlin.io.path.extension
 import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.readAttributes
 import kotlin.io.path.readText
 import kotlin.io.path.relativeTo
 
@@ -17,30 +20,79 @@ class ModuleSource(val module: KotlinModule, val file: Path, val source: LitheSo
 /**
  * The files of [modules] and the options each module compiles its components with, which see the constants, states and component props every file declares.
  * Site builds and the language server both make it, so they report the same diagnostics. [read] gives the text of a file, and [unsaved] are `.lithe`
- * files that exist in an editor only.
+ * files that exist in an editor only. [files] keeps what was read for the next one, which then reads only the files that changed on the disk.
  */
-class LitheModules(val modules: List<KotlinModule>, unsaved: Collection<Path> = emptyList(), read: (Path) -> String = { it.readText() }) {
+class LitheModules(
+	val modules: List<KotlinModule>,
+	unsaved: Collection<Path> = emptyList(),
+	read: (Path) -> String = { it.readText() },
+	files: ModuleFiles? = null,
+) {
+	private val kotlinFiles = modules.flatMap { it.sources("jvm") + it.sources("js") }.distinct().associateWith { file ->
+		files?.kotlin(file, read) ?: KotlinText(read(file))
+	}
+
 	/** The text of every Kotlin file, by path. */
-	val kotlin: Map<Path, String> = modules.flatMap { it.sources("jvm") + it.sources("js") }.distinct().associateWith(read)
+	val kotlin: Map<Path, String> = kotlinFiles.mapValues { it.value.text }
 
 	val sources: List<ModuleSource> = modules.flatMap { module ->
 		val src = module.litheRoot
 		val saved = filesUnder(src).filter { it.extension == "lithe" }
 		(saved + unsaved.filter { it.startsWith(src) && it !in saved }).sorted().map { file ->
-			ModuleSource(module, file, LitheSource("src/${file.relativeTo(src).invariantSeparatorsPathString}", read(file)))
+			val path = "src/${file.relativeTo(src).invariantSeparatorsPathString}"
+			ModuleSource(module, file, files?.lithe(file, path, read) ?: LitheSource(path, read(file)))
 		}
 	}
 
-	private val constants = modules.flatMap { it.sources("jvm") }.flatMap { file -> CONSTANT.findAll(kotlin.getValue(file)).map { it.groupValues[1] } }.toSet()
-	private val states = kotlin.values.fold(StateDeclarations()) { found, code -> found + stateDeclarations(code) }
+	init {
+		files?.retain(kotlinFiles.keys + sources.map { it.file })
+	}
+
+	private val constants = modules.flatMap { it.sources("jvm") }.flatMap { kotlinFiles.getValue(it).constants }.toSet()
+	private val states = kotlinFiles.values.fold(StateDeclarations()) { found, file -> found + file.states }
 
 	/** A parent in one module may give attributes to the rest prop of a component in another one. */
 	val components = componentIndex(sources.map { it.source })
 
 	fun options(module: KotlinModule, comments: Boolean = true, sourceMaps: Boolean = false, devLiterals: Boolean = false) =
 		CompileOptions(constants, module.name, states, comments, sourceMaps, components, devLiterals)
+}
+
+/** A `.kt` file with the names of its `const val`s, which style blocks inline, and the states it declares, which bindings write. */
+internal class KotlinText(val text: String) {
+	val constants = CONSTANT.findAll(text).map { it.groupValues[1] }.toList()
+	val states = stateDeclarations(text)
 
 	private companion object {
 		val CONSTANT = Regex("\\bconst\\s+val\\s+([A-Za-z_]\\w*)")
+	}
+}
+
+/**
+ * What [LitheModules] read of each file, with the modification time and size the file had, so the next one scans only the `.kt` files that changed and
+ * keeps the [LitheSource] of the others, whose markup is then parsed once. A site build keeps one from build to build, the dev server's included.
+ */
+class ModuleFiles {
+	private class Entry<T>(val modified: FileTime, val size: Long, val value: T)
+
+	private val kotlin = HashMap<Path, Entry<KotlinText>>()
+	private val lithe = HashMap<Path, Entry<LitheSource>>()
+
+	internal fun kotlin(file: Path, read: (Path) -> String) = cached(kotlin, file) { KotlinText(read(file)) }
+
+	internal fun lithe(file: Path, path: String, read: (Path) -> String) = cached(lithe, file) { LitheSource(path, read(file)) }
+
+	/** Forgets the files that are gone. */
+	internal fun retain(files: Set<Path>) {
+		kotlin.keys.retainAll(files)
+		lithe.keys.retainAll(files)
+	}
+
+	/** The attributes are read before the text, so a save in between leaves an entry that the next build reads again. */
+	private fun <T> cached(entries: HashMap<Path, Entry<T>>, file: Path, create: () -> T): T {
+		val attributes = file.readAttributes<BasicFileAttributes>()
+		val entry = entries[file]?.takeIf { it.modified == attributes.lastModifiedTime() && it.size == attributes.size() }
+			?: Entry(attributes.lastModifiedTime(), attributes.size(), create()).also { entries[file] = it }
+		return entry.value
 	}
 }

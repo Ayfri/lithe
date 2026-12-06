@@ -190,12 +190,13 @@ link. The JVM output compiles and renders the page while the client compiles, li
 | Minification                   |    67 ms |    89 ms |
 
 Each figure is the mean of the medians of 2 runs of 10 builds, after 2 warm-up builds. The whole build takes 2.90 s to 3.43 s on `markup` and 3.39 s to
-4.01 s on `todo`.
+4.01 s on `todo`. The Lithe step keeps what it read of the files that didn't change since the previous build: on a busier machine, it takes 35 ms
+against 103 ms reading every file again on `markup`, and 45 ms against 108 ms on `todo` (the same means, the two builds alternating).
 
 ## Dev server
 
 From the save of a file to the event the tab receives from the [dev server](/docs/sites/dev-server), the 50 ms of `--debounce` included, 10 samples after 4
-warm-up edits. The two rows that compile nothing are of 2026-12-06, the others of 2026-11-28:
+warm-up edits:
 
 | Edit                                                          | Event    |  Median |     Min |     Max |
 |---------------------------------------------------------------|----------|--------:|--------:|--------:|
@@ -205,6 +206,9 @@ warm-up edits. The two rows that compile nothing are of 2026-12-06, the others o
 | `todo`, a rule of the `<style>` block, which compiles nothing | `css`    |  190 ms |  181 ms |  200 ms |
 | `todo`, a stylesheet of `resources/`, which needs no build    | `css`    |   53 ms |   52 ms |   56 ms |
 | `hello`, a Kotlin file                                        | `reload` |  1.23 s |  1.02 s |  1.37 s |
+
+The dev server keeps what it read of the files that didn't change since its previous build: side by side on a busier machine, a text edit takes 174 ms
+against 231 ms reading every file again, and a style edit 146 ms against 216 ms (medians of 12 alternating edits).
 
 Linking the client is most of a build that changes it, and an edit of the strings of the markup alone needs none. The first build of a server, with an empty
 build cache (3 runs):

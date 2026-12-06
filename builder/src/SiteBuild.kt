@@ -10,6 +10,7 @@ import io.github.ayfri.lithe.compiler.islandCall
 import io.github.ayfri.lithe.compiler.qualifiedCode
 import io.github.ayfri.lithe.workspace.KotlinModule
 import io.github.ayfri.lithe.workspace.LitheModules
+import io.github.ayfri.lithe.workspace.ModuleFiles
 import io.github.ayfri.lithe.workspace.filesUnder
 import io.github.ayfri.lithe.workspace.loadModules
 import java.io.DataOutputStream
@@ -73,6 +74,7 @@ class SiteBuild(
 
 	private val server = KotlinJvmBuild(modules, toolchain, mavenCache, renderTimeout)
 	private val client = KotlinJsBuild(modules, work.resolve("js"), toolchain, mavenCache, release, outputName = "app")
+	private val files = ModuleFiles()
 
 	/** The generated files of the components, by their path under [work]. */
 	private val generatedComponents = HashMap<String, Generated>()
@@ -113,7 +115,7 @@ class SiteBuild(
 		check(app.dir.resolve("src/App.lithe").exists()) { "${app.dir.resolve("src/App.lithe")} is missing, it is the root component of the page" }
 
 		val generated = work.resolve("generated")
-		val components = timed("compile lithe") { components(LitheModules(modules)) } ?: return null
+		val components = timed("compile lithe") { components(LitheModules(modules, files = files)) } ?: return null
 		val hydration = hydration(components)
 		/** A page where nothing can change has no client, which also saves most of the build. */
 		val static = hydration is Hydration.Static
