@@ -124,8 +124,25 @@ class KotlinJsBuild(
 			compiled[module] = stamp
 		}
 		warm = true
-		if (!linked) linked = timed("link js") { link(modules.map(::klib), libraries, output) }
+		if (!linked) linked = timed("link js") { link(modules.map(::klib), libraries, output) && entry() }
 		return linked
+	}
+
+	/**
+	 * Makes sure the dev link has its entry `<outputName>.mjs`. A link that starts from the cache an earlier process left names the app after its module,
+	 * `kotlin_todo.mjs`, whatever the output name, and removes the entry (Kotlin 2.5.0): the entry then imports that file, which calls `main` as it loads.
+	 */
+	context(log: StringBuilder)
+	private fun entry(): Boolean {
+		val entry = output.resolve("$outputName.mjs")
+		if (Files.exists(entry)) return true
+		val named = output.resolve("kotlin_${app.name.replace('-', '_')}.mjs")
+		if (!Files.exists(named)) {
+			log.appendLine("The link wrote neither ${entry.fileName} nor ${named.fileName}")
+			return false
+		}
+		Files.writeString(entry, "import \"./${named.fileName}\";\n")
+		return true
 	}
 
 	context(_: StringBuilder)

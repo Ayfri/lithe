@@ -48,6 +48,11 @@ class SiteBuildTest {
 		)
 		write("site/resources/index.html", "<!doctype html><html><head></head><body><main id=\"app\">{{lithe.app}}</main></body></html>")
 		write("site/src/App.lithe", "<script kotlin>\n\tvar count by state(0)\n</script>\n\n<button @click={count++}>First {count}</button>\n")
+		return open(renderTimeout)
+	}
+
+	/** A build of the project [start] wrote, a second one standing for a dev server started again. */
+	private fun open(renderTimeout: Duration? = null): SiteBuild {
 		val options = DevServerOptions.parse(listOf("--module", "site", "--project", project.toString()), project)
 		assumeTrue(Files.isDirectory(options.toolchainCache.resolve(".m2.cache")), "No toolchain cache at ${options.toolchainCache}")
 		assertTrue(options.site)
@@ -91,6 +96,20 @@ class SiteBuildTest {
 		assertTrue(static.ok, static.log)
 		assertContains(static.log, "The page is static")
 		assertFalse("app.mjs" in page.readText())
+	}
+
+	/** A dev server started again links from the cache the last one left, which names the client after its module: the page still loads `/app.mjs`. */
+	@Test
+	fun aBuildStartedAgainStillWritesTheEntryOfTheClient() {
+		val first = start()
+		assertTrue(first.run().ok)
+		first.destroy()
+		build = null
+		val again = open()
+		val result = again.run()
+		assertTrue(result.ok, result.log)
+		assertContains(again.dist.resolve("index.html").readText(), "src=\"/app.mjs\"")
+		assertTrue(again.dist.resolve("app.mjs").exists(), result.log)
 	}
 
 	@Test
