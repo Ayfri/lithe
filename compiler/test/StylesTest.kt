@@ -101,6 +101,9 @@ class StylesTest {
 		assertContains(jvm, "styleEntry(\"--S-0\", \"\${textOf(progress * 100)}%\")")
 		assertContains(jvm, "styleEntry(\"--S-1\", spaced(\"a\" on x, y))")
 		assertContains(jvm, "styleEntry(\"--S-2\", \"url(\${textOf(img)})\")")
+		/** Blanks inside `url( )` don't leave a `var()` inside it, which the browser wouldn't read. */
+		val spaced = compiled("<p>x</p>\n<style>p { d: url( \$img ) }</style>").component!!.jvm.replace(scope, "S")
+		assertContains(spaced, "styleEntry(\"--S-0\", \"url( \${textOf(img)} )\")")
 	}
 
 	@Test
@@ -143,6 +146,23 @@ class StylesTest {
 		assertContains(jvm, "StaticHtml(\"<p class=\\\"carte-légende S\\\" id=\\\"été\\\">x</p>\")")
 		assertContains(jvm, ".carte-légende.S{color:red}#été.S{color:blue}")
 		val unused = compiled("<p class=\"carte-l\">x</p>\n<style>.carte-légende { color: red }</style>").diagnostics
+		assertEquals(listOf(DiagnosticCode.UnusedSelector), unused.map { it.code })
+	}
+
+	/** A string being typed is reported, the compiler doesn't fail, whether a quote comes later in the block or not. */
+	@Test
+	fun aStringOfTheStyleBlockThatIsNeverClosedIsAnError() {
+		for (style in listOf("p::before { content: \"x }\n.b { color: red }", "p::before { content: \"x }\n.b, .c { a: \"y\" }")) {
+			assertContains(errors("<p>x</p>\n<style>$style</style>"), "a string of the style block is never closed", style)
+		}
+	}
+
+	/** The quoted value of an attribute selector is a string of the CSS, which doesn't make the compound match every element. */
+	@Test
+	fun aQuotedAttributeSelectorStillTellsWhatItMatches() {
+		val jvm = compiled("<a target=\"_blank\">1</a><p>2</p>\n<style>a[target=\"_blank\"] { c: d }</style>").component!!.jvm.replace(scope, "S")
+		assertContains(jvm, "StaticHtml(\"<p>2</p>\")")
+		val unused = compiled("<p>x</p>\n<style>a[target=\"_blank\"] { c: d }</style>").diagnostics
 		assertEquals(listOf(DiagnosticCode.UnusedSelector), unused.map { it.code })
 	}
 

@@ -19,12 +19,15 @@ internal sealed interface CssItem {
 	data class Statement(val pieces: List<CssPiece>, override val span: Span) : CssItem
 }
 
-/** Where each selector of the list [rule] starts with is written, the comments and blanks around it aside. [text] has to compile. */
+/** Where each selector of the list [rule] starts with is written, the comments and blanks around it aside. */
 internal fun selectorSpans(text: String, scanner: KotlinScanner, rule: CssItem.Rule): List<Span> {
-	/** The quote that closes the CSS string opened at [open], whose `${...}` may hold quotes. */
+	/**
+	 * The quote that closes the CSS string opened at [open], whose `${...}` may hold quotes. A string that isn't closed ends with its line like in
+	 * [CssParser], which reports it, so a style block being typed still has one span per selector.
+	 */
 	fun quoteEnd(open: Int): Int {
 		var pos = open + 1
-		while (text[pos] != text[open]) {
+		while (pos < rule.brace && text[pos] != text[open] && text[pos] != '\n') {
 			if (text[pos] == '\\') pos++
 			else if (text.startsWith("\${", pos)) pos = scanner.closing(pos + 1)
 			pos++

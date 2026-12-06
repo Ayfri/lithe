@@ -192,10 +192,12 @@ internal class StyleCompiler(
 				runtime.first().span,
 				"only a `const val` can go in `@${context.descriptors}` because its descriptors don't read custom properties"
 			)
-			/** `url()` doesn't read `var()`, so the custom property holds the whole function. */
-			if (css.substring(0, start).endsWith("url(") && css.getOrNull(end) == ')') {
-				start -= "url(".length
-				end++
+			/** `url()` doesn't read `var()`, so the custom property holds the whole function, blanks around the value included. */
+			val before = css.substring(0, start).trimEnd()
+			val close = (end until css.length).firstOrNull { !css[it].isWhitespace() }
+			if (before.endsWith("url(") && close != null && css[close] == ')') {
+				start = before.length - "url(".length
+				end = close + 1
 				index = end
 			}
 			constantsAndText(template, css.substring(written, start))
@@ -276,13 +278,12 @@ internal class StyleCompiler(
 	}
 
 	private fun target(head: String): SelectorTarget {
-		/** Escapes and constants can spell anything, so such a compound is taken to match every element. */
-		if ('\\' in head || head.any { it.code >= PLACEHOLDER.code }) return SelectorTarget(
-			null,
-			emptyList(),
-			emptyList()
-		)
+		/**
+		 * Escapes and constants can spell anything, so such a compound is taken to match every element. Attribute selectors go first: the quoted value of
+		 * `[type="email"]` is a placeholder too, and tells nothing about the tag, classes and id.
+		 */
 		val simple = head.replace(ATTRIBUTE_SELECTOR, "")
+		if ('\\' in simple || simple.any { it.code >= PLACEHOLDER.code }) return SelectorTarget(null, emptyList(), emptyList())
 		return SelectorTarget(
 			TAG.matchAt(simple, 0)?.value,
 			CLASS.findAll(simple).map { it.groupValues[1] }.toList(),
