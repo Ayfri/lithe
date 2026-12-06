@@ -65,9 +65,9 @@ Browser target: [Baseline](https://web.dev/baseline) early 2025, with no polyfil
 
 ## Install
 
-The artifacts are `io.github.ayfri.lithe:runtime`, `runtime-compose`, `kobweb` and `compiler`, and the Gradle plugin `gradle-plugin`, all on
-Maven Central from version 0.1.0. `ktor`, `workspace` and the server mode of the plugin come with the next release, and `./kotlin publish mavenLocal` puts
-them in the local Maven repository until then. A Gradle project resolves their JVM and JavaScript variants:
+The artifacts are `io.github.ayfri.lithe:runtime`, `runtime-compose`, `kobweb` and `compiler`, and the Gradle plugin `gradle-plugin`, on Maven Central
+from version 0.1.0, and `ktor` and `workspace`, with the server mode of the plugin, from version 0.1.1. A Gradle project resolves their JVM and JavaScript
+variants:
 
 ```kotlin
 // settings.gradle.kts
@@ -87,14 +87,14 @@ pluginManagement {
 ```kotlin
 // build.gradle.kts of a Kobweb or Compose HTML module
 plugins {
-	id("io.github.ayfri.lithe") version "0.1.0"
+	id("io.github.ayfri.lithe") version "0.1.1"
 }
 
 kotlin {
 	sourceSets {
 		jsMain.dependencies {
-			implementation("io.github.ayfri.lithe:kobweb:0.1.0")
-			implementation("io.github.ayfri.lithe:runtime-compose:0.1.0")
+			implementation("io.github.ayfri.lithe:kobweb:0.1.1")
+			implementation("io.github.ayfri.lithe:runtime-compose:0.1.1")
 		}
 	}
 }

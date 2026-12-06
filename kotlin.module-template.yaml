@@ -8,7 +8,7 @@ settings:
   # `kotlin publish mavenCentral` uploads and waits for the validation of the Central Portal, then stops: the release itself is confirmed in its web page.
   publishing:
     group: io.github.ayfri.lithe
-    version: 0.1.0
+    version: 0.1.1
     signArtifacts: true
     publishSources: true
     pom:
