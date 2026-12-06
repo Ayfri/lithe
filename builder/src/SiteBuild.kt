@@ -222,7 +222,8 @@ class SiteBuild(
 
 	/**
 	 * The JVM entry point: writes the page, rendered into the template of its second argument, and the stylesheet of every component, sorted by path, into
-	 * the folder of its first. The page links the stylesheet when it isn't empty, and the client when the third argument is `true`. A development one
+	 * the folder of its first. The page links the stylesheet when it isn't empty, and the client when the third argument is `true`, both from the root of
+	 * the site, so a route the host answers with this page, `/blog/hello` reloaded, finds them too. A development one
 	 * reads the literal tables of its fourth argument first.
 	 */
 	private fun server(components: List<Component>, islands: List<Component>): String {
@@ -243,8 +244,8 @@ class SiteBuild(
 			|fun main(args: Array<String>) {$load
 			|	val page = renderPage$registry { App() }
 			|	val css = listOf<String>(${styles.joinToString()}).joinToString("")
-			|	val links = (if (css.isEmpty()) "" else "<link rel=\"stylesheet\" href=\"app.css\">\n") +
-			|		(if (args[2] == "true") "<script type=\"module\" src=\"app.mjs\"></script>\n" else "")
+			|	val links = (if (css.isEmpty()) "" else "<link rel=\"stylesheet\" href=\"/app.css\">\n") +
+			|		(if (args[2] == "true") "<script type=\"module\" src=\"/app.mjs\"></script>\n" else "")
 			|	File(args[0], "index.html").writeText(page.document(File(args[1]).readText(), links))
 			|	File(args[0], "app.css").writeText(css)
 			|}

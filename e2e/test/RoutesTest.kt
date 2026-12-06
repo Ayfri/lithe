@@ -37,6 +37,13 @@ class RoutesTest : ExampleTest("examples/features/routes") {
 		assertEquals("Not found", text("#page"))
 	}
 
+	/** The host answers a route with the page of `/`, whose client is linked from the root, so it loads at any depth and shows the route. */
+	@Test
+	fun aRouteLoadedOnItsOwnHydratesAndShowsItsPage() = page {
+		navigate(string("location.origin") + "/blog/deep")
+		assertEquals("Post deep", text("#page"))
+	}
+
 	@Test
 	fun theStateOfAMoveComesBackWithItsEntry() = page {
 		click("#state")

@@ -39,7 +39,10 @@ class Site(val dist: Path, val buildMillis: Long) {
 		server.executor = Executors.newVirtualThreadPerTaskExecutor()
 		server.createContext("/") { exchange ->
 			exchange.use {
-				val file = dist.resolve(exchange.requestURI.path.removePrefix("/").ifEmpty { "index.html" }).normalize()
+				val path = exchange.requestURI.path
+				/** A path without extension is a route of the app, which a static host answers with the page, like the dev server does. */
+				val route = '.' !in path.substringAfterLast('/')
+				val file = dist.resolve(if (route) "index.html" else path.removePrefix("/")).normalize()
 				if (!file.startsWith(dist) || !file.exists()) exchange.sendResponseHeaders(404, -1)
 				else {
 					val bytes = if (file.name == "index.html") page(file.readText()).encodeToByteArray() else file.readBytes()

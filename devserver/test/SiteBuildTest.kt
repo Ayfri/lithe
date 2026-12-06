@@ -74,7 +74,7 @@ class SiteBuildTest {
 		assertTrue(first.ok, first.log)
 		assertContains(first.log, "The page hydrates 1 islands: Counter.")
 		assertContains(page.readText(), "<!--lithe:Counter {\"start\":2}--><button>Count 2</button><!--/lithe-->")
-		assertContains(page.readText(), "src=\"app.mjs\"")
+		assertContains(page.readText(), "src=\"/app.mjs\"")
 		assertTrue(build.dist.resolve("app.mjs").exists())
 
 		/** An island reads its texts from the tables like any component, so changing one compiles nothing. */
@@ -102,7 +102,7 @@ class SiteBuildTest {
 		val first = build.run()
 		assertTrue(first.ok, first.log)
 		assertContains(page.readText(), "First 0")
-		assertContains(page.readText(), "src=\"app.mjs\"")
+		assertContains(page.readText(), "src=\"/app.mjs\"")
 		assertTrue(build.dist.resolve("app.mjs").exists())
 
 		val unchanged = build.run()
