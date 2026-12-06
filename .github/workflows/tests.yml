@@ -24,6 +24,9 @@ on:
 permissions:
   contents: read
 
+env:
+  TESTED: -m runtime -m compiler -m builder -m devserver -m workspace -m lsp -m ktor --exclude-tag=toolchain
+
 # A newer push stops the run of the one before it, whose result no longer matters.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,15 +35,14 @@ concurrency:
 jobs:
   test:
     strategy:
-      fail-fast: true
+      # A failure on one system doesn't cancel the other, whose result tells whether the failure is the system's.
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
-            kotlin: ./kotlin
             toolchain-cache: ~/.cache/JetBrains/Kotlin
           # The owner works on Windows, where paths and line endings differ.
           - os: windows-latest
-            kotlin: ./kotlin.bat
             toolchain-cache: ~/AppData/Local/JetBrains/Kotlin
 
     runs-on: ${{ matrix.os }}
@@ -88,7 +90,14 @@ jobs:
             kotlin-incremental-v1-${{ runner.os }}-main-
 
       - name: Test
-        run: ${{ matrix.kotlin }} test -m runtime -m compiler -m builder -m devserver -m workspace -m lsp -m ktor --exclude-tag=toolchain
+        if: runner.os != 'Windows'
+        run: ./kotlin test ${{ env.TESTED }}
+
+      # The wrapper unpacks the toolchain with `tar`, which in Git Bash is GNU tar, which reads `C:` as a remote host: PowerShell finds the one of Windows.
+      - name: Test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\kotlin.bat test ${{ env.TESTED }}
 
       - name: Upload test reports
         if: failure()
