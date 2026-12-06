@@ -132,13 +132,18 @@ edits.push({
 });
 
 const graphs = table.graphs.map((graph) => ({ name: graph.name, ...Object.fromEntries(PAGES.map((page) => [page, mean(graph[page])])) }) as { name: string } & Record<Pages, number>);
-const ahead = graphs.map((graph) => ({ name: graph.name, ratio: Math.min(graph.svelte, graph.solid) / graph.lithe }));
-const behind = ahead.filter((graph) => graph.ratio < 1).map((graph) => `\`${graph.name}\``);
+/** Within 5% of the faster of Svelte and Solid, a graph is a tie: two runs move by more than that. */
+const versus = graphs.map((graph) => ({ name: `\`${graph.name}\``, ratio: Math.min(graph.svelte, graph.solid) / graph.lithe }));
+const ahead = versus.filter((graph) => graph.ratio >= 1.05);
+const level = versus.filter((graph) => graph.ratio < 1.05 && graph.ratio > 1 / 1.05).map((graph) => graph.name);
+const behind = versus.filter((graph) => graph.ratio <= 1 / 1.05).map((graph) => graph.name);
+const span = ahead.length > 0 ? `, ${times(Math.min(...ahead.map((graph) => graph.ratio)))} to ${times(Math.max(...ahead.map((graph) => graph.ratio)))} times as fast` : "";
+const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!);
 const compose = graphs.map((graph) => graph.compose / graph.lithe);
 const lead =
-	behind.length === 0
-		? `Lithe is ahead on every graph, ${times(Math.min(...ahead.map((graph) => graph.ratio)))} to ${times(Math.max(...ahead.map((graph) => graph.ratio)))} times as fast as the faster of Svelte and Solid.`
-		: `Lithe is ahead of the faster of Svelte and Solid on ${graphs.length - behind.length} of the ${graphs.length} graphs, and behind on ${behind.join(", ")}.`;
+	ahead.length === graphs.length
+		? `Lithe is ahead on every graph${span} as the faster of Svelte and Solid.`
+		: `Lithe is ahead of the faster of Svelte and Solid on ${ahead.length} of the ${graphs.length} graphs${span}${level.length > 0 ? `, level on ${list(level)}` : ""}${behind.length > 0 ? `, and behind on ${list(behind)}` : ""}.`;
 edits.push({
 	section: "Reactivity",
 	rows: markdownTable(
