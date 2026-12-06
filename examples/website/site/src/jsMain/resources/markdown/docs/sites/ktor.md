@@ -25,8 +25,7 @@ mavenLocal {
 }
 ```
 
-```kotlin
-// build.gradle.kts
+```kotlin build.gradle.kts
 plugins {
 	kotlin("multiplatform") version "2.5.0"
 	id("io.github.ayfri.lithe") version "0.1.0"
@@ -162,7 +161,36 @@ Medians of 10 edits, 2026-12-04, on the machine of the [performance page](/docs/
 - A test of `testApplication` runs in development mode too, so its pages get the reload script: `serverConfig { developmentMode = false }` leaves it out.
 - On Windows, a mapped network drive that doesn't answer stalls a Gradle build for about 20 s at times: disconnecting the drive avoids it.
 
-[Deploying](/docs/sites/deploy#ktor) puts the server in a container image.
+## Deploying
+
+The server goes in a container image, which every host of a JVM runs, Vercel and Cloudflare included ([the hosts](/docs/sites/deploy#ktor)). It reads its
+port from `PORT`, which hosts set:
+
+```kotlin Server.kt
+embeddedServer(CIO, port = System.getenv("PORT")?.toInt() ?: 8080, module = Application::module).start(wait = true)
+```
+
+A task puts the jars of the server, its client included, and of its libraries in one folder:
+
+```kotlin build.gradle.kts
+tasks.register<Sync>("installServer") {
+	from(tasks.named("jvmJar"), kotlin.jvm().compilations.getByName("main").runtimeDependencyFiles)
+	into(layout.buildDirectory.dir("server"))
+}
+```
+
+The image copies that folder and runs it on Java 17 or newer. `./gradlew installServer` runs before `docker build`, since the Lithe modules come from the
+local Maven repository until their release:
+
+```dockerfile Dockerfile
+FROM eclipse-temurin:25-jre
+COPY build/server /server
+ENV PORT=8080
+EXPOSE 8080
+CMD ["java", "-cp", "/server/*", "demo.ServerKt"]
+```
+
+`examples/ktor` has the three.
 
 ## How it differs from Kobweb
 

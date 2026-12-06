@@ -31,9 +31,7 @@ on each load by default, a request answered with `304` when nothing changed. Kee
 
 ### Vercel
 
-`resources/vercel.json`:
-
-```json
+```json resources/vercel.json
 {
 	"rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }
@@ -52,8 +50,7 @@ In a CI job, the same two commands run with a `VERCEL_TOKEN`.
 A Worker serves the folder as [static assets](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/), without any
 code. The configuration sits at the root of the project, not in `resources/`:
 
-```json
-// wrangler.jsonc
+```json wrangler.jsonc
 {
 	"name": "my-site",
 	"compatibility_date": "2026-12-01",
@@ -70,8 +67,7 @@ npx wrangler deploy
 
 ### Netlify
 
-```text
-# resources/_redirects
+```text resources/_redirects
 /*  /index.html  200
 ```
 
@@ -98,41 +94,13 @@ nginx answers every route with the page with `try_files $uri /index.html;`. [Dok
 
 ## Ktor
 
-A Ktor server renders each request on the JVM. Vercel Functions and Cloudflare Workers don't run a JVM, but both run a container image, like the other
-hosts of this kind, so the server goes in an image.
-
-The server reads its port from `PORT`, which hosts set:
-
-```kotlin
-embeddedServer(CIO, port = System.getenv("PORT")?.toInt() ?: 8080, module = Application::module).start(wait = true)
-```
-
-A task of `build.gradle.kts` puts the jars of the server, its client included, and of its libraries in one folder:
-
-```kotlin
-tasks.register<Sync>("installServer") {
-	from(tasks.named("jvmJar"), kotlin.jvm().compilations.getByName("main").runtimeDependencyFiles)
-	into(layout.buildDirectory.dir("server"))
-}
-```
-
-The image copies that folder and runs it on Java 17 or newer. `./gradlew installServer` runs before `docker build`, since the Lithe modules come from the
-local Maven repository until their release:
-
-```dockerfile
-FROM eclipse-temurin:25-jre
-COPY build/server /server
-ENV PORT=8080
-EXPOSE 8080
-CMD ["java", "-cp", "/server/*", "demo.ServerKt"]
-```
-
-`examples/ktor` has the three. Then each host takes the image:
+A Ktor server runs on the JVM, so it goes in a container image, which [Ktor](/docs/sites/ktor#deploying) builds. Vercel Functions and Cloudflare
+Workers don't run a JVM, but both run a container:
 
 | Host | How |
 |------|-----|
 | Dokploy, Fly.io, Render, Railway | They build the `Dockerfile` of the repository, or run an image pushed to a registry. |
-| Vercel | The [Container runtime](https://vercel.com/docs/functions/runtimes/container), in beta, runs a `Dockerfile` at the root of the project and sends it every route. Set `PORT` to `8080` in the settings of the project, since Vercel sends traffic to port 80 by default. An instance without traffic for 5 minutes stops, so the next request waits for the JVM to start. |
+| Vercel | The [Container runtime](https://vercel.com/docs/functions/runtimes/container), in beta, runs a `Dockerfile` at the root of the project and sends it every route. `PORT` is set to `8080` in the settings of the project, since Vercel sends traffic to port 80 by default. An instance without traffic for 5 minutes stops, so the next request waits for the JVM to start. |
 | Cloudflare | [Containers](https://developers.cloudflare.com/containers/) run the image behind a Worker, which declares the container and forwards the requests to it. |
 
 ## Limits
