@@ -65,8 +65,10 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 			diagnostics.error(line, "a prop needs a type, write `prop val name: Type`")
 			return null
 		}
-		val parts = scanner.splitTopLevel(Span(colon + 1, line.end), '=')
-		val default = parts.getOrNull(1)?.let { text.kotlinAt(Span(it.start, line.end)) }
+		/** Without the comment that ends the line, which a type read on its own, by an island or a rest prop, would hold. */
+		val declared = scanner.withoutTrailingComment(Span(colon + 1, line.end))
+		val parts = scanner.splitTopLevel(declared, '=')
+		val default = parts.getOrNull(1)?.let { text.kotlinAt(Span(it.start, declared.end)) }
 		val rest = head.value.startsWith('*')
 		return Prop(head.groupValues[3], text.kotlinAt(parts[0]), default, head.groupValues[1] == "var", line, rest)
 	}

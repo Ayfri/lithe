@@ -37,6 +37,23 @@ class ScriptParserTest {
 		assertEquals("{\n\tprintln(\"a = b\")\n}", props[3].default?.code)
 	}
 
+	/** An island, a rest prop or a markup prop read the type on its own, which a comment would end in the middle of the code written around it. */
+	@Test
+	fun theCommentThatEndsAPropLineIsNeitherItsTypeNorItsDefault() {
+		val parsed = Parsed(
+			"""
+			prop val title: String // shown = in the header
+			prop val footer: (@Markup () -> Unit)? /* optional */
+			prop var count: Int = 0 // starts at 0
+			prop val label: String = "a // b" // not a comment inside
+			""".trimIndent()
+		)
+		assertEquals(emptyList(), parsed.errors)
+		val props = parsed.script.props
+		assertEquals(listOf("String", "(@Markup () -> Unit)?", "Int", "String"), props.map { it.type.code })
+		assertEquals(listOf(null, null, "0", "\"a // b\""), props.map { it.default?.code })
+	}
+
 	@Test
 	fun otherCodeIsKeptVerbatimInOneChunkBetweenProps() {
 		val parsed = Parsed("prop val a: Int\nval prop = 1\nprop(1)\nval raw = \"\"\"\n    keep\n  \"\"\"\nprop val b: Int")

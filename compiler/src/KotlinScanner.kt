@@ -92,6 +92,16 @@ class KotlinScanner(private val text: String, private val diagnostics: Diagnosti
 		return lines
 	}
 
+	/** [span] without the comment that ends it: `String` in `String // shown in the header`. */
+	fun withoutTrailingComment(span: Span): Span {
+		var comment = -1
+		walk(span.start, span.end, onComment = { if (comment < 0) comment = it }) { index, _ ->
+			if (!text[index].isWhitespace()) comment = -1
+			false
+		}
+		return if (comment < 0) span else trim(Span(span.start, comment))
+	}
+
 	fun trim(span: Span): Span {
 		var (start, end) = span
 		while (start < end && text[start].isWhitespace()) start++
@@ -108,13 +118,15 @@ class KotlinScanner(private val text: String, private val diagnostics: Diagnosti
 	/**
 	 * Walks the code of `[from, to)` and calls [onCode] with the index of each code character and the number of brackets, string and template
 	 * contexts open after it. Stops when [onCode] returns true and gives its index, otherwise returns [EXHAUSTED], or [FAILED] after a mismatched bracket.
-	 * [onStringLine] gets the start of each line that begins inside a string, [onTemplate] the start of each `$name` of a string.
+	 * [onStringLine] gets the start of each line that begins inside a string, [onTemplate] the start of each `$name` of a string, [onComment] the start of
+	 * each comment.
 	 */
 	private fun walk(
 		from: Int,
 		to: Int,
 		onStringLine: (Int) -> Unit = {},
 		onTemplate: (Int) -> Unit = {},
+		onComment: (Int) -> Unit = {},
 		onCode: (index: Int, depth: Int) -> Boolean,
 	): Int {
 		/** Each entry is the expected closer of a bracket, `"` for a string or `R` for a raw string, `openers` holds the matching start indexes. */
@@ -161,8 +173,14 @@ class KotlinScanner(private val text: String, private val diagnostics: Diagnosti
 						}
 						char == '"' -> push('"', i)
 						char == '\'' -> i = text.indexOf('\'', i + if (text.getOrNull(i + 1) == '\\') 3 else 2).let { if (it < 0) i else it }
-						text.startsWith("//", i) -> i = endOf("\n", i) - 1
-						text.startsWith("/*", i) -> i = blockCommentEnd(i)
+						text.startsWith("//", i) -> {
+							onComment(i)
+							i = endOf("\n", i) - 1
+						}
+						text.startsWith("/*", i) -> {
+							onComment(i)
+							i = blockCommentEnd(i)
+						}
 						char == '`' -> i = endOf("`", i + 1)
 						char in OPENERS -> {
 							push(OPENERS.getValue(char), i)

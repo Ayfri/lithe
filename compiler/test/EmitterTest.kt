@@ -84,7 +84,7 @@ class EmitterTest {
 				"\tselect: (() -> (name: String) -> Any?)? = null,\n) {",
 		)
 		assertContains(js, "val `object`: String by `object`")
-		assertContains(js, "var value: Int by bindable(prop(value) { 0 // note\n }, onValueChange)")
+		assertContains(js, "var value: Int by bindable(prop(value) { 0 }, onValueChange)")
 		assertContains(js, "val select: (name: String) -> Any? by prop(select) { {} }")
 	}
 
