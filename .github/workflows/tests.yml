@@ -1,0 +1,98 @@
+name: Tests
+
+# The unit tests of the modules, on each pull request to main and each push to it. The end to end tests of `e2e` (headless Chrome, several minutes) and
+# the dev server tests tagged `toolchain`, which build real sites, stay out: they run on a machine before a release. The Markdown of the website counts,
+# since `SyntaxDocTest` parses its snippets.
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'editors/**'
+      - 'benchmarks/harness/**'
+      - 'README.md'
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'editors/**'
+      - 'benchmarks/harness/**'
+      - 'README.md'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push stops the run of the one before it, whose result no longer matters.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-latest
+            kotlin: ./kotlin
+            toolchain-cache: ~/.cache/JetBrains/Kotlin
+          # The owner works on Windows, where paths and line endings differ.
+          - os: windows-latest
+            kotlin: ./kotlin.bat
+            toolchain-cache: ~/AppData/Local/JetBrains/Kotlin
+
+    runs-on: ${{ matrix.os }}
+
+    timeout-minutes: 45
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: 25
+
+      # Committing from Windows can drop the executable bit.
+      - name: Grant execute permission for the Kotlin toolchain
+        run: chmod +x ./kotlin
+
+      # The toolchain, the JDK it provisions and the libraries of the modules, which every run downloads otherwise. They only change with the wrapper and
+      # the module files.
+      - name: Cache the Kotlin toolchain
+        uses: actions/cache@v6
+        with:
+          path: ${{ matrix.toolchain-cache }}
+          key: kotlin-toolchain-v1-${{ runner.os }}-${{ hashFiles('kotlin', 'kotlin.bat', 'project.yaml', 'kotlin.module-template.yaml', '**/module.yaml') }}
+          restore-keys: kotlin-toolchain-v1-${{ runner.os }}-
+
+      # The incremental state of the toolchain, so a module whose sources didn't change isn't compiled again. A run saves its own state under its commit and
+      # starts from the latest one of its branch, or of main.
+      - name: Cache the incremental compilation
+        uses: actions/cache@v6
+        with:
+          path: |
+            build/incremental.state
+            build/ic-cache
+            build/tasks
+          key: kotlin-incremental-v1-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            kotlin-incremental-v1-${{ runner.os }}-${{ github.ref_name }}-
+            kotlin-incremental-v1-${{ runner.os }}-main-
+
+      - name: Test
+        run: ${{ matrix.kotlin }} test -m runtime -m compiler -m builder -m devserver -m workspace -m lsp -m ktor --exclude-tag=toolchain
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-${{ matrix.os }}
+          path: build/reports/
