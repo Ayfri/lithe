@@ -25,13 +25,13 @@ internal class ReactiveContext {
 
 	/** Static rendering: derived values compute on every read and nothing subscribes to anything, so concurrent renders share no mutable state. */
 	var detached = false
-	var queue = ArrayList<Effect>()
+	var queue = Pile<Effect>()
 
 	/** Set when an effect was queued after a newer one, so the queue needs sorting. */
 	var unordered = false
 
 	/** The `mount`, `effect` and `@mount` blocks that run once the queued effects ran. */
-	var after = ArrayList<() -> Unit>()
+	var after = Pile<() -> Unit>()
 	var scheduled = false
 	var nextId = 0
 
@@ -50,8 +50,8 @@ internal expect val reactive: ReactiveContext
 /** Calls [flush] soon: in a microtask in the browser. */
 internal expect fun scheduleFlush()
 
-/** [effects] sorted by creation order. Each platform sorts its own way: the sort of the Kotlin library brings a merge sort and comparators into a client. */
-internal expect fun inCreationOrder(effects: ArrayList<Effect>): List<Effect>
+/** Sorts [effects] by creation order, in place. Each platform sorts its own way: the sort of the Kotlin library brings a merge sort and comparators into a client. */
+internal expect fun sortByCreation(effects: Pile<Effect>)
 
 /**
  * Values by key, compared with `==` like in a `HashMap`. The browser has its own, since a `HashMap` brings the hash map classes of Kotlin into a client
@@ -423,7 +423,7 @@ private fun Reaction.sourcesChanged(): Boolean {
 /** Owns what is created while it runs, effects, derived values and cleanups, and disposes it all together. */
 internal open class Scope {
 	/** Null while the scope owns nothing, which is the case of most effects. */
-	private var owned: ArrayList<() -> Unit>? = null
+	private var owned: Pile<() -> Unit>? = null
 	var disposed = false
 		private set
 
@@ -449,14 +449,14 @@ internal open class Scope {
 	/** A disposed scope owns nothing anymore: what is created after that, by a block that disposed its own scope, goes at once. */
 	fun adopt(dispose: () -> Unit) {
 		if (disposed) untracked(dispose)
-		else (owned ?: ArrayList<() -> Unit>().also { owned = it }).add(dispose)
+		else (owned ?: Pile<() -> Unit>().also { owned = it }).add(dispose)
 	}
 
 	/** Disposes what the scope owns, in the order it was adopted, the scope stays usable. A failing cleanup doesn't stop the others. */
 	fun reset() {
 		val disposing = owned ?: return
 		owned = null
-		pass { untracked { for (dispose in disposing) reactive.attempt(dispose) } }
+		pass { untracked { disposing.forEach { reactive.attempt(it) } } }
 	}
 
 	open fun dispose() {
@@ -514,7 +514,7 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 		queued = true
 		val context = reactive
 		val queue = context.queue
-		if (queue.isNotEmpty() && queue[queue.lastIndex].id > id) context.unordered = true
+		if (queue.isNotEmpty() && queue[queue.size - 1].id > id) context.unordered = true
 		queue.add(this)
 		requestFlush()
 	}
@@ -560,13 +560,15 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 
 	companion object {
 		/** Empties the queue, in creation order. */
-		fun takeQueued(): List<Effect> {
+		fun takeQueued(): Pile<Effect> {
 			val context = reactive
 			val batch = context.queue
-			context.queue = ArrayList()
-			if (!context.unordered) return batch
-			context.unordered = false
-			return inCreationOrder(batch)
+			context.queue = Pile()
+			if (context.unordered) {
+				context.unordered = false
+				sortByCreation(batch)
+			}
+			return batch
 		}
 	}
 }
@@ -592,15 +594,15 @@ internal fun flush() {
 		while (context.queue.isNotEmpty() || context.after.isNotEmpty()) {
 			if (context.queue.isNotEmpty()) {
 				val effects = Effect.takeQueued()
-				if (rounds++ < MAX_ROUNDS) for (effect in effects) context.attempt(effect) { effect.settle() }
+				if (rounds++ < MAX_ROUNDS) effects.forEach { effect -> context.attempt(effect) { effect.settle() } }
 				else {
 					if (context.failure == null) context.failure = IllegalStateException("An effect keeps changing the state it reads.")
-					for (effect in effects) effect.skip()
+					effects.forEach { it.skip() }
 				}
 			} else {
 				val blocks = context.after
-				context.after = ArrayList()
-				for (block in blocks) context.attempt(block)
+				context.after = Pile()
+				blocks.forEach { context.attempt(it) }
 			}
 		}
 		context.scheduled = false
