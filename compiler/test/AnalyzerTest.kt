@@ -170,6 +170,9 @@ class AnalyzerTest {
 	fun componentNameMustBeUppercaseAndNotReserved() {
 		assertEquals(listOf("1:1: `Text` is reserved by the runtime, rename the file"), errors("<p></p>", "src/Text.lithe"))
 		assertEquals(listOf("1:1: the file name `counter` must be an uppercase identifier because it names the component"), errors("<p></p>", "src/counter.lithe"))
+		/** Every name of the runtime the emitter imports is reserved, the list can't miss one that the emitter starts using. */
+		val imported = Regex("use\\(\"([A-Z]\\w*)\"\\)").findAll(java.io.File("src/Emitter.kt").readText()).map { it.groupValues[1] }.toSet()
+		assertEquals(emptySet(), imported - RESERVED_NAMES)
 	}
 
 	@Test

@@ -668,9 +668,14 @@ class Analyzer(
 	}
 }
 
-/** The names of the runtime's node functions, which a component can't take. */
-internal val RESERVED_NAMES =
-	setOf("Text", "Element", "ClonedElement", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Key", "Await", "Head", "Ui", "Markup")
+/**
+ * The names of the runtime that generated code imports, which a component can't take: an explicit import wins over a component of the same package, so
+ * `<Try />` next to an `@try` would call the runtime's `Try`.
+ */
+internal val RESERVED_NAMES = setOf(
+	"Text", "Element", "ClonedElement", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Key", "Await", "Head", "Try", "Island", "IslandSlot",
+	"Attributes", "RestAttribute", "Ui", "Markup",
+)
 
 /** The `@` words of the markup that aren't Kotlin keywords, which neither `@fun` nor a children prop can take. */
 internal val BLOCK_NAMES = setOf("key", "await", "pending", "catch", "html", "raw")
