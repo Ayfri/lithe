@@ -256,7 +256,7 @@ kotlin {
 				implementation(libs.lithe.kobweb)
 				implementation(libs.lithe.runtime.compose)
 				/** esbuild bundles the site script in place of webpack, at build time only. */
-				implementation(devNpm("esbuild", libs.versions.esbuild.get()))
+				npmDev("esbuild", libs.versions.esbuild.get())
 			}
 		}
 		jvmMain {
