@@ -33,9 +33,6 @@ import java.nio.file.Path
 import kotlin.io.path.extension
 import kotlin.io.path.name
 
-/** The version the server tells the editor, which its log shows. */
-const val VERSION = "0.1.0"
-
 private val WATCHED = listOf("**/*.lithe", "**/*.kt", "**/module.yaml", "**/build.gradle.kts", "**/build.gradle")
 /** The `MessageType` of the protocol for information. */
 private const val INFO = 3
@@ -145,9 +142,9 @@ class LanguageServer(input: InputStream, output: OutputStream, private val docum
 		initialized = true
 		return buildJsonObject {
 			put("capabilities", serverCapabilities(session.client))
+			/** No version: the server ships inside each editor, whose own version is the one to report. */
 			putJsonObject("serverInfo") {
 				put("name", "lithe")
-				put("version", VERSION)
 			}
 		}
 	}
