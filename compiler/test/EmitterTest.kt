@@ -560,6 +560,23 @@ class EmitterTest {
 		assertContains(component.js, "import io.github.ayfri.lithe.onDispose\n")
 	}
 
+	/** The binding listens first, so a handler of the same event reads the value it wrote. */
+	@Test
+	fun aBindingAndAHandlerOfItsEventShareAnElement() {
+		val js = compiled(
+			"""
+			<script kotlin>
+				var name by state("")
+				var saved by state("")
+			</script>
+
+			<input value={::name} @input={saved = name}>
+			<p>{saved}</p>
+			""",
+		).js
+		assertTrue(js.indexOf("bindValue({ name }) { name = it }") in 0..<js.indexOf("on(\"input\") {"), js)
+	}
+
 	@Test
 	fun eachBindingHasItsRuntimeFunctionAndItsServerAttribute() {
 		val component = compiled(

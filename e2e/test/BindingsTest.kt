@@ -15,6 +15,8 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		assertEquals("30", string("document.querySelector('#volume').value"))
 
 		type("#name", "Linus")
+		/** The handler of the input runs after the binding, so it reads the typed name. */
+		assertEquals("Linus", text("#typed"))
 		type("#bio", "Second\nline")
 		click("#accept")
 		assertEquals("Linus | Second\nline | false | 30", text("#summary"))

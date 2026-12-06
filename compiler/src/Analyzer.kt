@@ -482,14 +482,11 @@ class Analyzer(
 		for (bind in element.attributes.filterIsInstance<BindAttr>()) {
 			val type = (element.attributes.firstOrNull { it.name == "type" } as? StaticAttr)?.value?.lowercase()
 			val written = "`${bind.property}={...}`"
-			val event = bindEvent(bind.property, element.tag)
 			if (bind.property !in BOUND) diagnostics.error(bind.span, "binding $written isn't possible because only ${BOUND.joinToString { "`$it`" }} are bound")
 			else if (!bindable(bind.property, element.tag, type)) {
 				diagnostics.error(bind.span, "binding $written isn't possible on `<${element.tag}${type?.let { " type=\"$it\"" }.orEmpty()}>` because ${BOUND_ON.getValue(bind.property)}")
 			} else if (bind.property == "group" && element.attributes.none { it.name == "value" && it !is BindAttr && it !is SpreadAttr }) {
 				diagnostics.error(bind.span, "binding $written needs a `value` attribute, which is what the group holds when this one is checked")
-			} else if (element.attributes.any { it is EventAttr && it.event == event }) {
-				diagnostics.error(bind.span, "a bound `${bind.property}` and `@$event` can't be on the same element because the binding already owns the `$event` listener")
 			} else if (element.tag == "textarea" && element.children.any { !(it is TextNode && it.value.isBlank()) }) {
 				diagnostics.error(bind.span, "a bound `value` can't be on a `<textarea>` with content because the binding already sets it")
 			}
@@ -688,14 +685,6 @@ internal val LOOP_HEADER = Regex("^\\s*(\\([^)]*\\)|[A-Za-z_]\\w*)(\\s*:[^)]*?)?
 
 /** The callback a `prop var` generates next to its value, `value` gives `onValueChange`. */
 internal fun changeCallback(prop: String) = "on${prop.replaceFirstChar { it.uppercase() }}Change"
-
-/** The event that tells the browser a bound [property] of a `<tag>` changed. */
-internal fun bindEvent(property: String, tag: String) = when (property) {
-	"value" -> if (tag == "select") "change" else "input"
-	"valueAsNumber" -> "input"
-	"open" -> "toggle"
-	else -> "change"
-}
 
 /** Whether a `<tag>` of input [type], when it is an input with a static one, binds [property]. */
 internal fun bindable(property: String, tag: String, type: String?) = when (property) {

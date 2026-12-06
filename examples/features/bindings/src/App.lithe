@@ -1,5 +1,6 @@
 <script kotlin>
 	var name by state("Ada")
+	var typed by state("")
 	var bio by state("First line")
 	var accepted by state(true)
 	var volume by state("30")
@@ -16,7 +17,9 @@
 	var opened by state(false)
 </script>
 
-<input id="name" aria-label="Name" value={::name}>
+<!-- A handler of the event a binding listens to reads the value it wrote -->
+<input id="name" aria-label="Name" value={::name} @input={typed = name}>
+<p id="typed">{typed}</p>
 <textarea id="bio" aria-label="Bio" value={::bio}></textarea>
 <label><input id="accept" type="checkbox" checked={::accepted}> Accept</label>
 <input id="volume" aria-label="Volume" value={::volume} type="range" min="0" max="100" step="5">

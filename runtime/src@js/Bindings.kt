@@ -1,10 +1,16 @@
 package io.github.ayfri.lithe
 
+import web.events.Event
 import web.html.HTMLCollection
 import web.html.HTMLDetailsElement
 import web.html.HTMLInputElement
 import web.html.HTMLOptionElement
 import web.html.HTMLSelectElement
+
+/**
+ * A binding listens through `addEventListener`, not the `on<type>` property that an `@input` or `@change` of the same element sets. The compiler writes the
+ * binding before the handler, so the handler runs with the state already holding the new value.
+ */
 
 /** `value={::name}`: the input or textarea shows [value], each input writes its text back through [change]. */
 fun ElementScope.bindValue(value: () -> String, change: (String) -> Unit) {
@@ -19,7 +25,7 @@ fun ElementScope.bindValue(value: () -> String, change: (String) -> Unit) {
 		val current = value()
 		if (control.value != current) control.value = current
 	}
-	on("input") { change(control.value) }
+	addListener<Event>("input") { change(control.value) }
 }
 
 /** `valueAsNumber={::name}`: the number or range input shows [value], each input writes its number back, `NaN` when the field is empty. */
@@ -33,7 +39,7 @@ fun ElementScope.bindNumber(value: () -> Double, change: (Double) -> Unit) {
 		val shown = control.valueAsNumber
 		if (shown != current && !(shown.isNaN() && current.isNaN())) control.valueAsNumber = current
 	}
-	on("input") { change(control.valueAsNumber) }
+	addListener<Event>("input") { change(control.valueAsNumber) }
 }
 
 /**
@@ -47,7 +53,7 @@ fun ElementScope.bindSelect(value: () -> String, change: (String) -> Unit) {
 		val current = value()
 		if (control.value != current) control.value = current
 	}
-	on("change") { change(control.value) }
+	addListener<Event>("change") { change(control.value) }
 }
 
 /** `value={::names}` on a `<select multiple>`: the options whose value is in [values] are picked, each pick writes the values of the picked options back. */
@@ -59,7 +65,7 @@ fun ElementScope.bindSelectMany(values: () -> List<String>, change: (List<String
 		val current = values()
 		for (option in control.options.toList()) option.selected = option.value in current
 	}
-	on("change") { change(read()) }
+	addListener<Event>("change") { change(read()) }
 }
 
 private fun <T : web.dom.Element> HTMLCollection<T>.toList() = (0 until length).map { item(it)!! }
@@ -81,7 +87,7 @@ fun ElementScope.bindRadio(group: () -> String, change: (String) -> Unit) {
 	if (!(this as DomElementScope).created && control.checked && !control.defaultChecked) change(control.value)
 	Effect { control.checked = group() == control.value }
 	/** A radio only hears `change` when it gets checked, the others of its group follow the state. */
-	on("change") { if (control.checked) change(control.value) }
+	addListener<Event>("change") { if (control.checked) change(control.value) }
 }
 
 /** `group={::names}` on a checkbox: it is checked when its value is in [group], and adds or removes it when it changes. */
@@ -90,14 +96,14 @@ fun ElementScope.bindCheckboxes(group: () -> List<String>, change: (List<String>
 	fun update(checked: Boolean): List<String> = group().let { if (checked) it + control.value else it - control.value }
 	if (!(this as DomElementScope).created && control.checked != control.defaultChecked) change(update(control.checked))
 	Effect { control.checked = control.value in group() }
-	on("change") { change(update(control.checked)) }
+	addListener<Event>("change") { change(update(control.checked)) }
 }
 
 /** `open={::name}` on a `<details>`: it is open when [open] holds, and each toggle writes its state back. */
 fun ElementScope.bindOpen(open: () -> Boolean, change: (Boolean) -> Unit) {
 	val details = element.unsafeCast<HTMLDetailsElement>()
 	Effect { details.open = open() }
-	on("toggle") { change(details.open) }
+	addListener<Event>("toggle") { change(details.open) }
 }
 
 /** `checked={::name}`: the checkbox shows [checked], each change writes its state back through [change]. */
@@ -106,5 +112,5 @@ fun ElementScope.bindChecked(checked: () -> Boolean, change: (Boolean) -> Unit) 
 	/** Like [bindValue], a box the user clicked before the page hydrated keeps its state. */
 	if (control.checked != control.defaultChecked) change(control.checked)
 	Effect { control.checked = checked() }
-	on("change") { change(control.checked) }
+	addListener<Event>("change") { change(control.checked) }
 }

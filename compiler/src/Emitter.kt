@@ -948,9 +948,17 @@ internal class Emitter(
 		}
 	}
 
-	/** Listeners come before bindings and element hooks, all after the attributes, so a bound input has its `type`, `min` and `max` first. */
+	/**
+	 * Bindings come before listeners and element hooks, all after the attributes, so a bound input has its `type`, `min` and `max` first. A binding listens
+	 * before an `@input` of the same element, whose handler then reads the new value.
+	 */
 	private fun listeners(element: ElementNode) {
 		val type = DomTypes.element(element.tag)
+		for (attribute in element.attributes.filterIsInstance<BindAttr>()) {
+			val function = use(bindFunction(element, attribute))
+			val target = code(attribute.target)
+			writer.line("$function({ $target }) { $target = it }")
+		}
 		for (attribute in element.attributes.filterIsInstance<EventAttr>()) {
 			val params = params(attribute)
 			val property = DomTypes.hasProperty(attribute.event)
@@ -961,11 +969,6 @@ internal class Emitter(
 		}
 		for (spread in element.attributes.filterIsInstance<SpreadAttr>().filter { it.spreadsRest() }) {
 			writer.line("${spread.expr.code.trim()}.listen(this)")
-		}
-		for (attribute in element.attributes.filterIsInstance<BindAttr>()) {
-			val function = use(bindFunction(element, attribute))
-			val target = code(attribute.target)
-			writer.line("$function({ $target }) { $target = it }")
 		}
 		for (attribute in element.attributes.filterIsInstance<ThisAttr>()) {
 			val params = attribute.params

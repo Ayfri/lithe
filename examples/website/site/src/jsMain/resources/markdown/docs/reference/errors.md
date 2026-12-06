@@ -191,7 +191,6 @@ These don't have that ending:
 | binding `name={...}` isn't possible because only `value`, `valueAsNumber`, `checked`, `group`, `open` are bound | Another attribute is bound. |
 | binding `name={...}` isn't possible on `<tag>` because only text inputs, `<textarea>` and `<select>` bind `value` | The other bindings give their own reason, like only checkboxes bind `checked`, only radios and checkboxes bind `group`, only inputs of type number and range bind `valueAsNumber`, only `<details>` binds `open`. |
 | binding `group={...}` needs a `value` attribute, which is what the group holds when this one is checked | A radio or checkbox without `value`. |
-| a bound `value` and `@input` can't be on the same element because the binding already owns the `input` listener | The same with `checked` and `@change`, a `<select>` and `@change`, `open` and `@toggle`. |
 | a bound `value` can't be on a `<textarea>` with content because the binding already sets it | Both a binding and content. |
 
 ## Head

@@ -229,9 +229,9 @@ class AnalyzerTest {
 			assertEquals(1, errors("<script kotlin>\nprop val $name: @Markup () -> Unit\n</script>").size, name)
 		}
 		assertEquals(1, errors("$STATES<input foo={::a}>").size)
-		assertEquals(1, errors("$STATES<input value={::a} @input={b()}>").size)
-		assertEquals(1, errors("$STATES<input type=\"checkbox\" checked={::a} @change={b()}>").size)
-		assertEquals(emptyList(), errors("$STATES<input value={::a} @change={b()}>"))
+		/** A handler of the event a binding listens to shares its element, and runs after the binding. */
+		assertEquals(emptyList(), errors("$STATES<input value={::a} @input={b()}>"))
+		assertEquals(emptyList(), errors("$STATES<input type=\"checkbox\" checked={::a} @change={b()}>"))
 		assertEquals(1, errors("<div>a @html(x)</div>").size)
 		assertEquals(emptyList(), errors("<div>\n\t@html(x)\n</div>"))
 	}

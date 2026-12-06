@@ -53,16 +53,8 @@ These are bound on an element:
 - The server writes `checked` for the ones the state holds, and `selected` for the options of a `<select>` whose `value` the state holds. An option without
   a `value` attribute isn't matched. A select whose options change later keeps the pick of the browser until the state changes.
 - What the user typed or checked in a server rendered control before the page hydrated is written to the state instead of being replaced.
-- A binding owns the event that writes it back, so these pairs **can't share an element**:
-
-  | Bound attribute | Can't share the element with |
-  |-----------------|------------------------------|
-  | `value` | `@input` |
-  | `checked` | `@change` |
-  | a bound `<select>` | `@change` |
-  | `open` | `@toggle` |
-
-  A listener on a parent element, which the event reaches as it bubbles, is the place for code that runs on each change.
+- A handler of the event that writes a binding back runs after it, so it reads the new value: `<input value={::name} @input={save(name)}>`. The events are
+  `input` for `value`, `change` for `checked`, a group and a `<select>`, and `toggle` for `open`.
 
 ## What can be bound
 
