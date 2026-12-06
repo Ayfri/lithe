@@ -129,7 +129,7 @@ class BenchmarkTest {
 		assumeTrue(Chrome.executable != null, "No Chrome found, set CHROME to its path")
 		val site = if (other == null) Site.of("benchmarks/table") else Site(other, 0)
 		quiet.write {
-			site.serve { url ->
+			site.serve(client = ::marked) { url ->
 				val report = StringBuilder("CPU throttling ${throttle}x, $WARMUP warm-up runs, times in ms.\n\n")
 				if (profiled != null) return@serve println(profile(url, profiled))
 				val (js, gzip) = site.sizes("app.mjs")
@@ -156,14 +156,22 @@ class BenchmarkTest {
 		result
 	}
 
-	/** From the end of parsing to `DOMContentLoaded`, which covers running the module and hydrating the 1,000 rows of the page. */
+	/**
+	 * The client marks its own start, and its end once the page applied its writes ([settle]), with the rows it has then, like `load.ts` of the harness.
+	 * Timing from the end of parsing to `DOMContentLoaded` would also count the wait for the module to download and compile, about 40 ms of the 50 on a
+	 * GitHub runner.
+	 */
+	private fun marked(client: String) =
+		"performance.mark('start');$client\n;Promise.resolve($settle).then(() => performance.mark('end', { detail: document.querySelectorAll('#rows tr').length }));"
+
+	/** The time the client runs, which hydrates the 1,000 rows of the page, see [marked]. */
 	private fun hydration(url: String, report: StringBuilder) = open(url) {
 		val times = List(WARMUP + 2 * SAMPLES) {
 			navigate(url)
-			eval("(() => { const [n] = performance.getEntriesByType('navigation'); return n.domContentLoadedEventStart - n.domInteractive })()")
-				.jsonPrimitive.double
+			val run = eval("(() => { const [start] = performance.getEntriesByName('start'); const [end] = performance.getEntriesByName('end'); return { time: end.startTime - start.startTime, rows: end.detail } })()").jsonObject
+			assertEquals(1000, run.getValue("rows").jsonPrimitive.int, "rows hydrated when the client ended")
+			run.getValue("time").jsonPrimitive.double
 		}.drop(WARMUP)
-		assertEquals("1000", string("String(document.querySelectorAll('#rows tr').length)"))
 		report.append("Hydration of 1k rows: ${median(times)} ms (± ${deviation(times)}, ${times.size} loads).\n\n")
 	}
 

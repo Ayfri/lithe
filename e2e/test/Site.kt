@@ -33,8 +33,8 @@ val quiet = ReentrantReadWriteLock(true)
 
 /** A built example, [dist] is served on a free local port for the time of a test. */
 class Site(val dist: Path, val buildMillis: Long) {
-	/** Serves [dist] while [test] runs, which gets the URL of the page. [page] rewrites `index.html` on the way. */
-	fun <T> serve(page: (String) -> String = { it }, test: (url: String) -> T): T {
+	/** Serves [dist] while [test] runs, which gets the URL of the page. [page] rewrites `index.html` on the way, and [client] `app.mjs`. */
+	fun <T> serve(page: (String) -> String = { it }, client: (String) -> String = { it }, test: (url: String) -> T): T {
 		val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
 		server.executor = Executors.newVirtualThreadPerTaskExecutor()
 		server.createContext("/") { exchange ->
@@ -45,7 +45,11 @@ class Site(val dist: Path, val buildMillis: Long) {
 				val file = dist.resolve(if (route) "index.html" else path.removePrefix("/")).normalize()
 				if (!file.startsWith(dist) || !file.exists()) exchange.sendResponseHeaders(404, -1)
 				else {
-					val bytes = if (file.name == "index.html") page(file.readText()).encodeToByteArray() else file.readBytes()
+					val bytes = when (file.name) {
+						"index.html" -> page(file.readText()).encodeToByteArray()
+						"app.mjs" -> client(file.readText()).encodeToByteArray()
+						else -> file.readBytes()
+					}
 					exchange.responseHeaders.add("Content-Type", CONTENT_TYPES[file.extension] ?: "application/octet-stream")
 					exchange.sendResponseHeaders(200, bytes.size.toLong())
 					exchange.responseBody.write(bytes)
