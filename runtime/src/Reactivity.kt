@@ -50,6 +50,9 @@ internal expect val reactive: ReactiveContext
 /** Calls [flush] soon: in a microtask in the browser. */
 internal expect fun scheduleFlush()
 
+/** A failure with [message], a native `Error` in the browser: `IllegalStateException` brings the exception classes of Kotlin into a client. */
+internal expect fun failure(message: String): Throwable
+
 /** Sorts [effects] by creation order, in place. Each platform sorts its own way: the sort of the Kotlin library brings a merge sort and comparators into a client. */
 internal expect fun sortByCreation(effects: Pile<Effect>)
 
@@ -596,7 +599,7 @@ internal fun flush() {
 				val effects = Effect.takeQueued()
 				if (rounds++ < MAX_ROUNDS) effects.forEach { effect -> context.attempt(effect) { effect.settle() } }
 				else {
-					if (context.failure == null) context.failure = IllegalStateException("An effect keeps changing the state it reads.")
+					if (context.failure == null) context.failure = failure("An effect keeps changing the state it reads.")
 					effects.forEach { it.skip() }
 				}
 			} else {

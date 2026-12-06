@@ -201,11 +201,8 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 	}
 
 	/** Whether [html] starts with `<tag ` or `<tag>`. */
-	private fun startsWithTag(html: String, tag: String): Boolean {
-		if (!html.jsStartsWith(tag, 1)) return false
-		val after = html[tag.length + 1]
-		return after == ' ' || after == '>'
-	}
+	/** Native string checks: reading a `Char` keeps the `Char` class of Kotlin, which brings `IllegalStateException` and its parents into the client. */
+	private fun startsWithTag(html: String, tag: String) = html.jsStartsWith("$tag>", 1) || html.jsStartsWith("$tag ", 1)
 
 	override fun choose(branch: () -> Int, content: (Int) -> Unit) = rebuild(branch) { if (it >= 0) content(it) }
 
