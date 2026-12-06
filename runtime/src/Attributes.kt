@@ -135,8 +135,18 @@ fun styleEntry(property: Pair<String, Any?>): String? = styleEntry(property.firs
 /** A map spreads its entries: `style={styles}` looks like the shorthand of a property, the type tells them apart. */
 fun styleEntry(@Suppress("UNUSED_PARAMETER") name: String, styles: Map<String, Any?>): String? = styleEntry(styles)
 
-fun styleEntry(styles: Map<String, Any?>): String? = joinStyles(*styles.map { (property, value) -> styleEntry(property, value) }.toTypedArray())
+fun styleEntry(styles: Map<String, Any?>): String? {
+	var joined: String? = null
+	for ((property, value) in styles) joined = joinStyles(joined, styleEntry(property, value))
+	return joined
+}
 
-/** The `style` attribute made of declaration lists, `null` when there is none. */
-fun joinStyles(vararg styles: String?): String? =
-	styles.mapNotNull { it?.trim()?.trimEnd(';')?.takeIf(String::isNotEmpty) }.joinToString(";").ifEmpty { null }
+/** The `style` attribute made of declaration lists, `null` when there is none. Joined by hand: a list and `joinToString` bring `ArrayList` into a client. */
+fun joinStyles(vararg styles: String?): String? {
+	var joined = ""
+	for (style in styles) {
+		val declarations = style?.trim()?.trimEnd(';') ?: continue
+		if (declarations.isNotEmpty()) joined = if (joined.isEmpty()) declarations else "$joined;$declarations"
+	}
+	return joined.ifEmpty { null }
+}
