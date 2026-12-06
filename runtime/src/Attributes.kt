@@ -68,6 +68,11 @@ class SpreadValues internal constructor() {
 	}
 
 	fun putAll(attributes: Attributes<*>) = attributes.putInto(this)
+
+	/** The pairs of a spread written `{*mapOf(a to b)}`, which the compiler hands here so no map is built. */
+	fun putAll(vararg pairs: Pair<String, String?>) {
+		for ((name, value) in pairs) put(name, value)
+	}
 }
 
 /**

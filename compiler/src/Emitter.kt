@@ -834,7 +834,7 @@ internal class Emitter(
 			val dynamic = !Constants.isConstant(attribute, ::isScriptConstant)
 			when {
 				attribute is StaticAttr && name in baked -> Unit
-				attribute is SpreadAttr -> lines += "putAll(${code(attribute.expr)})"
+				attribute is SpreadAttr -> lines += "putAll(${pairsOfMapOf(code(attribute.expr))})"
 				attribute is BindAttr -> if (platform == Platform.Jvm) serverBinding(element, attribute)?.let { (property, value) ->
 					write(property, value, dynamic = true, converts = true)
 				}
@@ -1091,6 +1091,16 @@ internal class Emitter(
 	private fun spaced(items: List<Kotlin>) = "${use("spaced")}(${items.joinToString { code(it) }})"
 
 	/** The code of a fragment as it goes into the output, and the check that static rendering can run it. */
+	/**
+	 * The pairs of a spread written `mapOf(a to b, ...)`, which `putAll` takes one by one, or the spread as it is: the map would bring the hash map classes of
+	 * Kotlin into the client, 3,000 bytes with Brotli on `todo`.
+	 */
+	private fun pairsOfMapOf(spread: String): String {
+		val call = spread.trim()
+		if (!call.startsWith("mapOf(")) return spread
+		return if (KotlinScanner(call, diagnostics).closing("mapOf".length) == call.lastIndex) call.substring("mapOf(".length, call.lastIndex) else spread
+	}
+
 	private fun code(fragment: Kotlin): String {
 		referenced += used(fragment.span)
 		if (platform == Platform.Jvm) browser.cause(fragment.span, locals)?.let { cause ->

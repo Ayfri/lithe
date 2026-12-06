@@ -1252,4 +1252,11 @@ class EmitterTest {
 				"\t\t\tput(\"style\", joinStyles(this[\"style\"], styleEntry(\"color\", color)))\n\t\t}",
 		)
 	}
+
+	@Test
+	fun spreadOfMapOfPutsItsPairsWithoutBuildingTheMap() {
+		val component = compiled("<p {*mapOf(\"data-n\" to \"\${f(1, 2)}\", \"hidden\" to null)} {*mapOf(\"a\" to \"b\").plus(extra)}></p>")
+		assertContains(component.js, "putAll(\"data-n\" to \"\${f(1, 2)}\", \"hidden\" to null)")
+		assertContains(component.js, "putAll(mapOf(\"a\" to \"b\").plus(extra))")
+	}
 }
