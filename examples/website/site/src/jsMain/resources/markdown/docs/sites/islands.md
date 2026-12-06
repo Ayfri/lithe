@@ -76,8 +76,8 @@ variable of a `.kt` file, which both read.
 
 - A sealed or open class isn't read as a prop of an island, because it needs a class discriminator.
 - A `Long` above 2^53 loses its low digits as a prop of an island, since the page parses the JSON into JavaScript numbers.
-- Telling that a component follows a state through a method isn't possible, because the compiler doesn't know the type of a value: a component reads a state
-  of a `.kt` file by naming it or by calling a top-level function that reads it, directly or through others. A method of a class that reads one isn't seen,
-  so a component that only calls it stays rendered at build time.
+- The compiler sees a component read a state of a `.kt` file only when its Kotlin names the state, or calls a top-level function that reads it. A method of
+  a class that reads state isn't seen, since the compiler doesn't know the type of a value, so a component that only calls one stays static. The text of the
+  markup, the CSS and the comments never count: `<h1>Settings</h1>` doesn't name the object `Settings`.
 - Giving an island a function or content with parameters from a component rendered at build time isn't possible, because they can't be written in the page.
   The component that gives them needs the browser itself.

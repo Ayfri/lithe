@@ -51,8 +51,9 @@ internal fun stateDeclarations(text: String, scanner: KotlinScanner, statements:
 	fun read(statements: List<Statement>, owner: String?) {
 		for (statement in statements) {
 			val declaration = statement.declaration
+			/** The names its code reads, its KDoc and strings aside: a sentence that names a state doesn't make a reader. */
 			if (owner == null) FUNCTION.find(declaration)?.let { function ->
-				functions.getOrPut(function.groupValues[1], ::HashSet) += NAME.findAll(statement.code.code).map { it.value }
+				scanner.references(statement.code.span).mapTo(functions.getOrPut(function.groupValues[1], ::HashSet)) { text.at(it) }
 			}
 			STATE_VARIABLE.matchAt(declaration, 0)?.let { match ->
 				val name = match.groupValues[1]
@@ -73,7 +74,6 @@ internal fun stateDeclarations(text: String, scanner: KotlinScanner, statements:
 }
 
 private val FUNCTION = Regex("^(?:(?:public|private|internal|inline|suspend|operator|infix|tailrec|external)\\s+)*fun\\s+(?:<[^>]*>\\s*)?(?:[\\w.<>?*, ]+\\.)?([A-Za-z_]\\w*)\\s*\\(")
-private val NAME = Regex("[A-Za-z_]\\w*")
 
 private val STATE_VARIABLE =
 	Regex("(?:(?:public|private|internal|protected|override|open|final|lateinit)\\s+)*var\\s+([A-Za-z_]\\w*)[^={]*?\\sby\\s+(?:state\\s*[(<]|derived\\s*[({<]|window\\s*\\.\\s*scroll[XY]\\s*\\()")

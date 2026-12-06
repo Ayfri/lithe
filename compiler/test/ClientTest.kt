@@ -59,6 +59,37 @@ class ClientTest {
 		assertFalse(compiled("<p>{themes}</p>", states).client.own)
 	}
 
+	/** Only the Kotlin of a component names a state: a word of its text, of its CSS or of a comment doesn't make it need the browser. */
+	@Test
+	fun aStateIsFollowedWhereTheCodeReadsItAndNowhereElse() {
+		val states = CompileOptions(components = index, states = stateDeclarations("var theme by state(\"light\")\nobject Cart { var count by state(0) }"))
+		val read = listOf(
+			"<p class={theme}>x</p>",
+			"<button @click={Cart.count++}>Add</button>",
+			"<p title=\"Theme {theme}\">x</p>",
+			"@if (Cart.count > 0) { <p>x</p> }",
+			"<script kotlin>\n\tval upper by derived { theme.uppercase() }\n</script>\n<p>{upper}</p>",
+			"<script kotlin>\n\tprop val shown: String = theme\n</script>\n<p>{shown}</p>",
+			"<script kotlin>\n\timport demo.Cart as Basket\n</script>\n<p>{Basket.count}</p>",
+			"<p>x</p>\n<style>p { color: \${theme} }</style>",
+		)
+		for (text in read) assertTrue(compiled(text, states).client.own, text)
+		val named = listOf(
+			"<h1>Cart</h1>\n<p>Pick a theme</p>",
+			"<!-- the theme comes later -->\n<p>x</p>",
+			"<p class=\"theme\">x</p>\n<style>.theme { color: red }</style>",
+			"<script kotlin>\n\t/** Not the theme. */\n\tval label = \"theme\"\n</script>\n<p>{label}</p>",
+		)
+		for (text in named) assertFalse(compiled(text, states).client.own, text)
+	}
+
+	@Test
+	fun aFunctionThatMentionsAStateInItsDocumentationDoesNotReadIt() {
+		val states = stateDeclarations("var value by state(0)") +
+			stateDeclarations("/** Gives the `value` or the `default`. */\nfun <T> pick(given: T?, default: T): T = given ?: default\nfun text() = \"value\"")
+		assertEquals(emptySet(), states.readers)
+	}
+
 	@Test
 	fun aFunctionThatReadsASharedStateMakesItsCallerFollowIt() {
 		/** The state is in one file, the function that reads it in another, and a third function calls that one. */

@@ -66,7 +66,7 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	if (stylesheet != null) lintStyles(source, file.markup, stylesheet, diagnostics)
 
 	val component = "${options.module}/${source.id}".takeIf { options.devLiterals }
-	val client = clientUse(source, file, script, browser, options)
+	val client = clientUse(source, file, script, scanner, browser, stylesheet, options)
 	val island = qualified(source.packageName, source.componentName).takeIf { client.candidate }
 	val (js, jvm) = listOf(Platform.Js, Platform.Jvm).map {
 		val emitter = Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics, options.sourceMaps, component, island)

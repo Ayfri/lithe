@@ -58,12 +58,21 @@ class BrowserNeeds(private val named: Map<String, List<ClientUse>>) {
 	}
 }
 
-internal fun clientUse(source: LitheSource, file: LitheFile, script: List<Statement>, browser: BrowserCode, options: CompileOptions): ClientUse {
+internal fun clientUse(
+	source: LitheSource,
+	file: LitheFile,
+	script: List<Statement>,
+	scanner: KotlinScanner,
+	browser: BrowserCode,
+	stylesheet: Stylesheet?,
+	options: CompileOptions,
+): ClientUse {
 	val index = options.components.keys
 	val uses = LinkedHashSet<String>()
 	val rich = LinkedHashSet<String>()
 	val slots = LinkedHashMap<String, Pair<MutableSet<String>, MutableSet<String>>>()
-	var own = script.any { it !in browser.kept || it in browser.standIns } || readsSharedState(source.content, options.states)
+	var own = script.any { it !in browser.kept || it in browser.standIns } ||
+		readsSharedState(source.content, scanner, file, script, stylesheet, options.states)
 	var unknown = false
 
 	/** Every component that [nodes] render, the content they give included. */
@@ -123,13 +132,117 @@ private fun givesFunction(attribute: Attribute) = attribute is ExprAttr && FUNCT
 private val FUNCTION = Regex("^\\{|::")
 
 /**
- * The names of the state the `.kt` files declare at the top level or in an object, and of the functions that read one: a component that names one follows
- * that state in the browser.
+ * Whether the code of the component names a state the `.kt` files declare at the top level or in an object, or a function that reads one: the component
+ * follows that state in the browser. Only its Kotlin counts, the text of the markup, its CSS and its comments don't, so `<h1>Settings</h1>` doesn't name
+ * the object `Settings`. An import alias of such a name names it too.
  */
-private fun readsSharedState(text: String, states: StateDeclarations): Boolean {
-	val names = states.topLevel + states.objects.filter { states.classes[it].orEmpty().isNotEmpty() } + states.readers
-	if (names.isEmpty()) return false
-	return Regex("\\b(?:${names.joinToString("|") { Regex.escape(it) }})\\b").containsMatchIn(text)
+private fun readsSharedState(
+	text: String,
+	scanner: KotlinScanner,
+	file: LitheFile,
+	script: List<Statement>,
+	stylesheet: Stylesheet?,
+	states: StateDeclarations,
+): Boolean {
+	val shared = states.topLevel + states.objects.filter { states.classes[it].orEmpty().isNotEmpty() } + states.readers
+	if (shared.isEmpty()) return false
+	val names = shared + file.imports.filter { it.path.substringAfterLast('.') in shared }.map { it.simpleName }
+	val code = script.map { it.code } + file.props.mapNotNull { it.default } +
+		stylesheet?.variables.orEmpty().flatMap { variable -> variable.parts.flatMap { (it as? VariablePart.Value)?.value?.items.orEmpty() } }
+	return markupReads(file.markup, text, scanner).any { it in names } || code.any { kotlin -> scanner.references(kotlin.span).any { text.at(it) in names } }
+}
+
+/**
+ * The names [nodes] read: the references of their Kotlin, and the names a variable tag, a render or a style shorthand reads. Their text stays out, since
+ * scanned as Kotlin, the `'` of `didn't` starts a char literal and the `//` of a URL a comment.
+ */
+internal fun markupReads(nodes: List<Node>, text: String, scanner: KotlinScanner): Set<String> {
+	val names = HashSet<String>()
+	fun kotlin(code: Kotlin?) {
+		if (code != null) scanner.references(code.span).mapTo(names) { text.at(it) }
+	}
+	fun attributes(list: List<Attribute>) = list.forEach {
+		when (it) {
+			is StaticAttr, is RawAttr -> Unit
+			is ExprAttr -> kotlin(it.expr)
+			is InterpolatedAttr -> it.parts.forEach { part -> if (part is ValuePart.Expr) kotlin(part.expr) }
+			is ListAttr -> it.items.forEach(::kotlin)
+			is SpreadAttr -> kotlin(it.expr)
+			is EventAttr -> kotlin(it.body)
+			is BindAttr -> kotlin(it.target)
+			is ThisAttr -> kotlin(it.body)
+			is StyleAttr -> it.entries.forEach { entry ->
+				when (entry) {
+					is StyleEntry.Expr -> kotlin(entry.expr)
+					is StyleEntry.Shorthand -> names += entry.ident
+				}
+			}
+		}
+	}
+	fun walk(list: List<Node>): Unit = list.forEach { node ->
+		when (node) {
+			is TextNode, is CommentNode -> Unit
+			is ExprNode -> kotlin(node.expr)
+			is HtmlNode -> kotlin(node.expr)
+			is RenderNode -> {
+				names += node.name
+				kotlin(node.args)
+			}
+			is ElementNode -> {
+				kotlin(node.dynamic)
+				attributes(node.attributes)
+				walk(node.children)
+			}
+			is ComponentNode -> {
+				attributes(node.attributes + node.rest?.attributes.orEmpty())
+				walk(node.children)
+				node.fills.forEach { walk(it.children) }
+			}
+			is VariableNode -> {
+				names += node.name
+				attributes(node.attributes)
+			}
+			is IfNode -> node.branches.forEach {
+				kotlin(it.condition)
+				walk(it.children)
+			}
+			is ForNode -> {
+				kotlin(node.header)
+				kotlin(node.key)
+				walk(node.children)
+				walk(node.empty)
+			}
+			is KeyNode -> {
+				kotlin(node.value)
+				walk(node.children)
+			}
+			is WhenNode -> {
+				kotlin(node.subject)
+				node.branches.forEach {
+					kotlin(it.condition)
+					walk(it.children)
+				}
+			}
+			is ValNode -> kotlin(node.value)
+			is FunNode -> {
+				node.params.forEach { kotlin(it.default) }
+				walk(node.children)
+			}
+			is AwaitNode -> {
+				kotlin(node.header)
+				walk(node.children)
+				walk(node.pending.orEmpty())
+				node.catch?.let { walk(it.children) }
+			}
+			is TryNode -> {
+				walk(node.children)
+				node.catch?.let { walk(it.children) }
+			}
+			is HeadNode -> walk(node.children)
+		}
+	}
+	walk(nodes)
+	return names
 }
 
 private fun childLists(node: Node): List<List<Node>> = when (node) {
