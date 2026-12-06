@@ -15,10 +15,10 @@ Three examples of the repository come back often, so here is what they are. `tod
 The compiler reads what each component asks of the browser: an event, a binding, `mount`, `effect`, `@await`, a browser API, a state declared in a `.kt`
 file. A component that asks for none is rendered at build time and never reaches the client. There is no setting, the page gets what follows from its `App`:
 
-- **A static page** gets no `app.mjs`. The `static` example ships **0 B** of JavaScript and 185 B of HTML with Brotli. The browser code isn't even compiled,
+- **A static page** gets no `app.mjs`. The `static` example ships **0 B** of JavaScript and 186 B of HTML with Brotli. The browser code isn't even compiled,
   which skips the release link, [most of the time of a build](#build-and-tooling-speed). A static build on its own isn't timed.
 - **A page with islands** gets the code of the islands only. `App` and everything above them is never hydrated.
-- **A page that needs the browser at its root** hydrates whole: **17.0 KB** of JavaScript with Brotli for `todo`.
+- **A page that needs the browser at its root** hydrates whole: **14.4 KB** of JavaScript with Brotli for `todo`.
 
 Hydration adopts the nodes of the server's HTML instead of building them again, and the server writes no marker on them: the client matches the tree by
 walking it, so the HTML stays small (749 bytes with Brotli on `todo`, against 957 for Solid, which adds an inline script). On `todo`, hydration takes about as long
@@ -106,8 +106,8 @@ and function references like `::dispose`, which bring reflection support. The si
 
 ![JavaScript of each example, compressed with Brotli](/docs/charts/example-sizes.svg)
 
-`effects` ships 6.8 KB, `lists` 15.0 KB, `flow` 17.4 KB and the `tasks` app 32.0 KB, with Brotli. `compose` mounts a composable, which brings the Compose
-runtime: **128.1 KB**.
+`effects` ships 5.7 KB, `lists` 15.1 KB, `flow` 17.5 KB and the `tasks` app 32.2 KB, with Brotli. `compose` mounts a composable, which brings the Compose
+runtime: **128.0 KB**.
 
 **What it costs you**
 
@@ -121,8 +121,8 @@ runtime: **128.1 KB**.
 ![Load and click times of the todo page on a CPU slowed 4 times](/docs/charts/todo-load.svg)
 
 The same `todo` page written with Svelte, Solid and Compose HTML, on a CPU slowed 4 times ([the table](/docs/reference/performance#page-load) has every
-figure). Lithe, Svelte and Solid are close: Lithe's client is the smallest, **17.0 KB** with Brotli against 20.7 KB for Svelte, and the hydration times
-are close. The Compose HTML client is about **8 times** larger and its script runs about **5 times** as long, since it can't render on the JVM or adopt existing
+figure). Lithe, Svelte and Solid are close: Lithe's client is the smallest, **14.4 KB** with Brotli against 20.7 KB for Svelte, and the hydration times
+are close. The Compose HTML client is about **9.5 times** larger and its script runs about **5 times** as long, since it can't render on the JVM or adopt existing
 HTML and composes the page again in the browser. The [Limits](/docs/reference/performance#limits) say how fair that match is.
 
 Kotlin/JS rather than Wasm isn't measured, because there is no Wasm build of Lithe to compare with. The choice rests on the reasons in
