@@ -86,15 +86,20 @@ internal class HtmlUi(
 
 	override fun head(content: context(Ui) () -> Unit) = pageHead.block(content)
 
-	/** What the content wrote before it threw is taken back, so the page holds the fallback alone. */
+	/**
+	 * What the content wrote before it threw is taken back, its `<head>` elements included, so the page holds the fallback alone. Any [Throwable] is taken,
+	 * like the browser does, so a `TODO()` shows the fallback on both sides.
+	 */
 	override fun tryBlock(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit) {
 		val mark = out.length
+		val headMark = pageHead.mark()
 		val rawText = inRawText
 		val islands = hasIslands
 		try {
 			content()
-		} catch (error: Exception) {
+		} catch (error: Throwable) {
 			out.setLength(mark)
+			pageHead.rollBack(headMark)
 			inRawText = rawText
 			hasIslands = islands
 			catch({ error }) {}

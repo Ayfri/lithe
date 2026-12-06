@@ -73,6 +73,20 @@ class RenderToStringTest {
 		assertFailsWith<IllegalStateException> { renderToString { Try({ error("a") }) { _, _ -> error("b") } } }
 	}
 
+	/** Like in the browser, any error shows the fallback, a `TODO()` included, and the `<head>` elements of the content that failed go with it. */
+	@Test
+	fun aTryThatFailsTakesBackTheHeadOfItsContent() {
+		val page = renderPage {
+			Head { Element("title") { Text("Page") } }
+			Try({
+				Head { Element("title") { Text("Post") } }
+				TODO()
+			}) { _, _ -> Text("caught") }
+		}
+		assertEquals("caught", page.body)
+		assertEquals("<title>Page</title>\n", page.head)
+	}
+
 	@Test
 	fun escapesTextAndAttributesDifferently() {
 		val html = renderToString {

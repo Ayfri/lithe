@@ -8,7 +8,8 @@ import web.dom.document
 /**
  * The `<head>` of the document, which every hydrated root shares. Among the elements of the `<head>` blocks that have the same key, only the winners are
  * in it (see [headWinners]), and what the page had for a key comes back once no block sets it. There is no marker in the HTML: while hydrating, the
- * server elements of a key are replaced, and an element without a key takes over the server one that equals it, so a script doesn't run twice.
+ * server element that equals the one of a block is replaced, and an element without a key takes over the server one that equals it, so a script doesn't
+ * run twice.
  */
 internal object DocumentHead {
 	private var blocks = 0
@@ -42,9 +43,13 @@ internal object DocumentHead {
 		}
 		val slot = slots.get(key) ?: run {
 			val found = elements().filter { headKey(it.localName, it::getAttribute) == key }
-			/** While hydrating these were written for a block. Later they come from the template, which keeps them for when no block sets the key. */
-			if (hydrating) found.forEach { it.remove() }
-			Slot(if (hydrating) emptyList() else found).also { slots.set(key, it) }
+			/**
+			 * While hydrating, the server wrote the element of this block, which goes. The others are the page's own, kept for when no block sets the key:
+			 * the server takes back the `<head>` of a `@try` content that failed, so the template's title is still there.
+			 */
+			val written = if (hydrating) found.filter { it.isEqualNode(element) } else emptyList()
+			written.forEach { it.remove() }
+			Slot(found.filterNot { it in written }).also { slots.set(key, it) }
 		}
 		val entry = Entry(block, element)
 		slot.entries.add(entry)

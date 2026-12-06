@@ -29,5 +29,7 @@ class BoundariesTest : ExampleTest("examples/features/boundaries") {
 		/** The server wrote the fallback and the browser built it again, so the page is as it was. */
 		assertEquals("Caught: always", text("#static"))
 		assertEquals("false", present("#never"))
+		/** The title the content set before it failed went with it, on the server and in the browser. */
+		assertEquals("Lithe - Error boundaries", string("document.title"))
 	}
 }

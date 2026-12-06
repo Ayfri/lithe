@@ -17,7 +17,7 @@
 }
 
 @try {
-	<Boom />
+	<Titled /><Boom />
 } @catch { error ->
 	<p id="static">Caught: {error.message}</p>
 }

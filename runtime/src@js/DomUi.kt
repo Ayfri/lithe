@@ -257,10 +257,14 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 				version.value++
 			}
 			val before = lastNode()
+			/** Owns what the content creates, so that a content that throws takes its effects and its `<head>` elements away with it. */
+			val attempt = Scope()
+			owner?.adopt { attempt.dispose() }
 			try {
-				content()
+				attempt.run(content)
 			} catch (thrown: Throwable) {
 				/** What the content built or adopted before it threw goes, the fallback takes the place. */
+				attempt.dispose()
 				removeUntil(if (before == null) parent.firstChild else before.nextSibling, next)
 				failure = thrown
 				owner?.onError = null

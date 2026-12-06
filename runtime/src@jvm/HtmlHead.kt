@@ -9,6 +9,14 @@ internal class HtmlHead {
 
 	fun block(content: context(Ui) () -> Unit) = content(BlockUi(blocks++))
 
+	/** The point [rollBack] goes back to. */
+	fun mark() = entries.size
+
+	/** Takes back the elements written since [mark], the ones of a `@try` content that failed. */
+	fun rollBack(mark: Int) {
+		while (entries.size > mark) entries.removeLast()
+	}
+
 	/** The keys the page sets, and the HTML of the elements that stay, one per line. */
 	fun result(): Pair<Set<String>, String> {
 		val keyed = entries.filter { it.key != null }.groupBy { it.key!! }
