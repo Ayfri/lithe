@@ -48,7 +48,9 @@ And here it is, running live in the page:
 | [Getting started](/docs/getting-started) | Run an example, then build an app of your own. |
 | [How it works](/docs/how-it-works) | From a `.lithe` file to HTML and JavaScript, and why it is built this way. |
 | [Component files](/docs/components/files) | The script, props and the parts of a file. |
+| [Coming from Svelte](/docs/coming-from-svelte) | Each Svelte feature and what Lithe writes for it. |
 | [Static sites](/docs/sites/static-sites) | Building a site and what the build writes. |
+| [Deploying](/docs/sites/deploy) | Vercel, Cloudflare, Netlify, GitHub Pages, and a container for a Ktor server. |
 | [Compile errors and warnings](/docs/reference/errors) | Every message of the compiler, with its cause. |
 | [Build, dev server and runtime errors](/docs/reference/build-errors) | The messages of a site build, the dev server and a running app. |
 | [Optimizations](/docs/reference/optimizations) | The choices that keep the client small and fast, with their measured effect and what they ask of you. |
