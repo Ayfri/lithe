@@ -17,8 +17,9 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 
+/** The port comes from `PORT`, which container hosts set. */
 fun main() {
-	embeddedServer(CIO, port = 8080, module = Application::module).start(wait = true)
+	embeddedServer(CIO, port = System.getenv("PORT")?.toInt() ?: 8080, module = Application::module).start(wait = true)
 }
 
 /**

@@ -40,3 +40,9 @@ tasks.register<JavaExec>("run") {
 	mainClass = "demo.ServerKt"
 	systemProperty("io.ktor.development", providers.gradleProperty("io.ktor.development").map { it != "false" }.getOrElse(false))
 }
+
+/** The jars of the server, its client included, and of its libraries in `build/server`, which a container image copies and runs with `java -cp`. */
+tasks.register<Sync>("installServer") {
+	from(tasks.named("jvmJar"), kotlin.jvm().compilations.getByName("main").runtimeDependencyFiles)
+	into(layout.buildDirectory.dir("server"))
+}
