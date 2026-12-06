@@ -109,9 +109,10 @@ library does by default.
 Compose HTML renders into an empty element, on the browser only: it can't render on the JVM or adopt existing HTML. The page it hydrates is therefore
 empty, and its "hydrate" row is the first composition of the 1,000 rows, with 10 loads. Compose recomposes on the next animation frame, which a click would
 time as 16 ms of idle wait: the page gives `renderComposable` a frame clock that ticks in a microtask, and each operation ends after a task instead of the
-microtasks of the click. One operation takes seconds on that page, so it has 5 samples after 2 warm-up runs, 3 for the rows of 10k, instead of 20 after 5.
-Compose draws no bar in the chart, where it would flatten the bars of the others. Its rows are written the way Compose HTML is usually written, a keyed
-`for` of a composable per row that takes its row, whether it is selected and two callbacks, and what keeps it slow here wasn't investigated.
+microtasks of the click. One operation takes seconds on that page, so it has 5 samples after 2 warm-up runs, 3 for the rows of 10k, instead of 20 after 5,
+and one benchmark run. Compose draws no bar in the chart, where it would flatten the bars of the others. Its rows are written the way Compose HTML is
+usually written, a keyed `for` of a composable per row that takes its row, whether it is selected and two callbacks, and what keeps it slow here wasn't
+investigated.
 
 Lithe creates one effect per binding, where Svelte groups the updates of a row, but that explains little of the time hydrating rows takes: with the two
 effects of a row grouped into one, hydrating 1,000 rows took 22.3 ms instead of 23.6 ms on the Ryzen 5 3600, against 15.7 ms for Svelte (40 loads,

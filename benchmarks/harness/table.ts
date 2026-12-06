@@ -53,6 +53,8 @@ for (let round = 0; round < rounds; round++) {
 	/** Each round starts with another page, so a drift of the machine hits them alike. */
 	for (let turn = 0; turn < PAGES.length; turn++) {
 		const page = PAGES[(round + turn) % PAGES.length]!;
+		/** Compose runs one round: it takes most of the time of a round, and its times are 10 to 1,000 times the others', which a second round can't change. */
+		if (page === "compose" && round > 0) continue;
 		runs[page].push(await measure(page));
 		console.log(`round ${round + 1}: ${page} measured`);
 	}
