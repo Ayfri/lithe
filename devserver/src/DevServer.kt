@@ -35,7 +35,7 @@ class DevServer(private val options: DevServerOptions, private val build: Build?
 	/** Files under this directory are served straight from the source, so editing them needs no build. */
 	private val sourceRoot = options.moduleDir?.resolve("resources")?.takeIf { it in options.roots }
 
-	/** The toolchain does not process the `index.html` of a js/app module (measured on 0.14.1), so its script placeholder is replaced here. */
+	/** The toolchain does not process the `index.html` of a js/app module (measured on 0.15.0), so its script placeholder is replaced here. */
 	private val scripts = options.moduleDir?.let { """<script type="module" src="/${it.fileName}.mjs"></script>""" }
 
 	val port get() = server.address.port
