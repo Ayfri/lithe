@@ -455,11 +455,14 @@ internal open class Scope {
 		else (owned ?: Pile<() -> Unit>().also { owned = it }).add(dispose)
 	}
 
-	/** Disposes what the scope owns, in the order it was adopted, the scope stays usable. A failing cleanup doesn't stop the others. */
+	/**
+	 * Disposes what the scope owns, in the order it was adopted, the scope stays usable. A failing cleanup doesn't stop the others. The scope owns what a
+	 * cleanup creates, which a disposed one disposes at once: an effect created there would otherwise have no owner and run for good.
+	 */
 	fun reset() {
 		val disposing = owned ?: return
 		owned = null
-		pass { untracked { disposing.forEach { reactive.attempt(it) } } }
+		pass { run { disposing.forEach { reactive.attempt(it) } } }
 	}
 
 	open fun dispose() {
@@ -504,11 +507,14 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 	private fun start() {
 		val context = reactive
 		if (deferred) {
-			context.after.add { if (!disposed) update() }
+			context.after.add { if (!disposed) attemptUpdate() }
 			requestFlush()
-		} else if (context.building) context.attempt(this) { update() }
+		} else if (context.building) attemptUpdate()
 		else update()
 	}
+
+	/** Gives what the run throws to the `@try` around the effect: a pass runs the blocks waiting for it without knowing their scope. */
+	private fun attemptUpdate() = reactive.attempt(this) { update() }
 
 	override fun invalidate(status: Int) {
 		if (this.status >= status) return
