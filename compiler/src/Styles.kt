@@ -87,13 +87,17 @@ internal class StyleCompiler(
 		return Stylesheet(segments, variables, scope, selectors)
 	}
 
-	/** [subjects] are the elements the declarations style, null when that isn't known. [descriptors] is the at-rule whose declarations are descriptors. */
+	/**
+	 * [subjects] are the elements the declarations style, null when that isn't known. [descriptors] is the at-rule whose declarations are descriptors.
+	 * [grouped] tells that the rules here select as the top level does, inside an at-rule like `@media`.
+	 */
 	private data class Context(
 		val global: Boolean,
 		val nested: Boolean,
 		val keyframes: Boolean,
 		val subjects: List<SelectorTarget>? = null,
 		val descriptors: String? = null,
+		val grouped: Boolean = false,
 	)
 
 	private fun items(items: List<CssItem>, context: Context) {
@@ -117,15 +121,19 @@ internal class StyleCompiler(
 			literal("{")
 			items(
 				rule.items,
-				context.copy(nested = true, keyframes = name.endsWith("keyframes"), subjects = null, descriptors = name.takeIf { it in DESCRIPTOR_RULES }),
+				context.copy(
+					nested = true, keyframes = name.endsWith("keyframes"), subjects = null, descriptors = name.takeIf { it in DESCRIPTOR_RULES },
+					grouped = (!context.nested || context.grouped) && name in GROUPING_RULES,
+				),
 			)
 		} else {
 			if (head.isEmpty()) diagnostics.error(rule.span, "a rule of the style block has no selector")
 			val list = collapse(head).replace(COMBINATOR_SPACES, "$1")
 			constantsOnly(prelude, if (context.global || context.keyframes) list else scopeList(list, selectorSpans(text, scanner, rule)))
 			literal("{")
-			/** A nested rule can select anything around its parent, so only a top level one tells what it styles. */
-			items(rule.items, context.copy(nested = true, subjects = if (context.global || context.nested) null else subjects(list)))
+			/** A nested rule can select anything around its parent, so only a top level or grouped one tells what it styles. */
+			val selecting = !context.global && (!context.nested || context.grouped)
+			items(rule.items, context.copy(nested = true, subjects = if (selecting) subjects(list) else null, grouped = false))
 		}
 		literal("}")
 	}
@@ -341,6 +349,8 @@ internal class StyleCompiler(
 
 		/** At-rules whose declarations are descriptors, which never read the custom properties of an element. */
 		val DESCRIPTOR_RULES = setOf("font-face", "property", "counter-style", "font-palette-values")
+		/** The at-rules whose rules select from the whole document, as the rules of the top level do. */
+		val GROUPING_RULES = setOf("media", "supports", "container", "layer", "starting-style")
 		val WHITESPACE = Regex("\\s+")
 		/** The spaces around a combinator or a comma, not around an escaped one, which is part of a name. */
 		val COMBINATOR_SPACES = Regex("(?:(?<!\\\\) )?(?<!\\\\)([>+~,]) ?")

@@ -45,9 +45,14 @@ class StylesTest {
 		assertEquals(listOf("nav"), carriers("nav > i::after { width: \${w}px }", page))
 		assertEquals(listOf("header", "nav", "aside"), carriers("i { width: \${w}px } .a:hover, p { width: \${w}px } b { width: \${w}px }", page))
 		for (style in listOf(
-			"i :global(em) { width: \${w}px }", "i { & em { width: \${w}px } }", "@media (width > 1px) { i { width: \${w}px } }",
+			"i :global(em) { width: \${w}px }", "i { & em { width: \${w}px } }", "@scope (nav) { i { width: \${w}px } }",
+			"i { @media (width > 1px) { & em { width: \${w}px } } }",
 		)) {
 			assertEquals(listOf("header", "nav", "aside"), carriers(style, page), style)
+		}
+		/** The rules of `@media` and the like select from the whole document, as the top level does. */
+		for (style in listOf("@media (width > 1px) { i { width: \${w}px } }", "@layer a { @supports (gap: 1px) { i { width: \${w}px } } }")) {
+			assertEquals(listOf("nav"), carriers(style, page), style)
 		}
 		/** A class set by code, and an element of a `@fun`, which renders anywhere. */
 		assertEquals(listOf("header", "nav", "aside"), carriers(".a { width: \${w}px }", page, "fun f() { node.classList.add(\"a\") }"))

@@ -76,8 +76,8 @@ it, and no style code is generated.
 <div class="bar l-x7" style="--l-x7-0:#e63946;--l-x7-1:30%"><span class="l-x7"></span></div>
 ```
 
-When the markup can't tell what a rule styles, every root element carries the value: a nested rule, a rule in an at-rule, `:global(...)`, a class or id the
-Kotlin of the file may set, or an element of a `@fun`.
+When the markup can't tell what a rule styles, every root element carries the value: a nested rule, a rule in an at-rule other than `@media`, `@supports`,
+`@container`, `@layer` and `@starting-style`, `:global(...)`, a class or id the Kotlin of the file may set, or an element of a `@fun`.
 
 ### Constants
 
