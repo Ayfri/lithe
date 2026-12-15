@@ -1,0 +1,82 @@
+<script kotlin>
+	var rows by state(listOf(1, 2, 3))
+	var shown by state(true)
+	var key by state(0)
+	var removed by state(0)
+	var broken by state(false)
+	var text by state("a")
+	var loaded by state(listOf(10, 11))
+	var html by state("<b>one</b>")
+	var picked by derived { rows.firstOrNull() ?: 0 }
+</script>
+
+<head>
+	<title>Lithe - Stress</title>
+</head>
+
+<button id="reverse"type="button" @click={rows = rows.reversed()}>Reverse</button>
+<button id="drop" type="button" @click={rows = rows.drop(1)}>Drop</button>
+<button id="grow" type="button" @click={rows = rows + ((rows.maxOrNull() ?: 0) + 1)}>Grow</button>
+<button id="churn" type="button" @click={
+	rows = rows + 99
+	rows = rows - 99
+	rows = rows.reversed()
+}>Churn</button>
+<button id="flip" type="button" @click={
+	shown = !shown
+	shown = !shown
+}>Flip</button>
+<button id="toggle" type="button" @click={shown = !shown}>Toggle</button>
+<button id="rekey" type="button" @click={
+	key++
+	key++
+}>Rekey</button>
+<button id="break" type="button" @click={broken = true}>Break</button>
+<button id="fix" type="button" @click={broken = false}>Fix</button>
+<button id="swap" type="button" @click={loaded = loaded.reversed()}>Swap</button>
+<button id="forget" type="button" @click={loaded = loaded.drop(1)}>Forget</button>
+<button id="rehtml" type="button" @click={html = if (html == "<b>one</b>") "<i>two</i> three" else "<b>one</b>"}>Html</button>
+<button id="pick" type="button" @click={picked = 99}>Pick</button>
+
+<ul id="rows">
+	@for (row in rows, key = row) {
+		<Row id={row} gone={{ removed++ }} />
+	} @else {
+		<li id="empty">empty</li>
+	}
+</ul>
+<p id="removed">{removed}</p>
+
+@if (shown) {
+	<Probe name="if" />
+	<Headed />
+}
+
+<div id="html">@html(html)</div>
+<p id="picked">{picked}</p>
+
+@key (key) {
+	<Probe name="key{key}" />
+}
+
+@try {
+	<Fragile {broken} />
+} @catch { error, retry ->
+	<p id="caught">{error.message}</p>
+	<button id="retry" type="button" @click={retry()}>Retry</button>
+}
+
+<input id="text" aria-label="Text" value={::text}>
+<p id="echo">{text}{text.length}</p>
+
+<ol id="loads">
+	@for (id in loaded, key = id) {
+		<li>
+			@await (val name = load(id)) {
+				<span class="done">{id}:{name}</span>
+			} @pending {
+				<span class="pending">{id}</span>
+			}
+		</li>
+	}
+</ol>

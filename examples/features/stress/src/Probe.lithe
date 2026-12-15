@@ -1,0 +1,19 @@
+<script kotlin>
+	import web.dom.document
+
+	prop val name: String
+
+	fun log(entry: String) {
+		val body = document.body
+		body.setAttribute("data-log", (body.getAttribute("data-log") ?: "") + entry + ";")
+	}
+
+	mount {
+		/** A prop reads the parent when it is read: in a cleanup, after the parent changed, it gives the new value. */
+		val shown = name
+		log("mount $shown")
+		onDispose { log("unmount $shown") }
+	}
+</script>
+
+<p class="probe">{name}</p>

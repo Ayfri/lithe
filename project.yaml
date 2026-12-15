@@ -24,6 +24,7 @@ modules:
   - examples/features/shared
   - examples/features/state
   - examples/features/static
+  - examples/features/stress
   - examples/features/styles
   - examples/features/svg
   - examples/features/tags

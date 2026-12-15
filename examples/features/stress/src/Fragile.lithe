@@ -1,0 +1,12 @@
+<script kotlin>
+	prop val broken: Boolean
+
+	var runs by state(0)
+
+	effect {
+		if (broken) error("broken after ${untracked { runs }} runs")
+		untracked { runs++ }
+	}
+</script>
+
+<p id="fragile">fine {runs}</p>

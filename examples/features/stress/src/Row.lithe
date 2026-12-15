@@ -1,0 +1,29 @@
+<script kotlin>
+	import web.dom.document
+
+	prop val id: Int
+	prop val gone: () -> Unit = {}
+
+	var renders by state(0)
+
+	fun log(entry: String) {
+		val body = document.body
+		body.setAttribute("data-log", (body.getAttribute("data-log") ?: "") + entry + ";")
+	}
+
+	mount {
+		log("mount $id")
+		onDispose {
+			log("unmount $id")
+			gone()
+		}
+	}
+
+	effect {
+		log("effect $id")
+		if (renders < 2) renders++
+		onDispose { log("clean $id") }
+	}
+</script>
+
+<li class="row" data-id={id}>{id} {renders}</li>

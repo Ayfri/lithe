@@ -1,0 +1,20 @@
+<script kotlin>
+	import web.dom.document
+	import web.window.window
+
+	fun log(entry: String) {
+		val body = document.body
+		body.setAttribute("data-log", (body.getAttribute("data-log") ?: "") + entry + ";")
+	}
+
+	window.onkeydown { log("key ${it.key}") }
+</script>
+
+<head>
+	<title>headed</title>
+</head>
+
+<p id="headed" @mount={
+	log("element mount")
+	onDispose { log("element gone") }
+}>headed</p>
