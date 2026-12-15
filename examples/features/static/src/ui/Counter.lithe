@@ -1,6 +1,10 @@
-<!-- No page renders it, so its state doesn't make the site ship a client -->
+<!-- No page renders it, so neither its state makes the site ship a client nor its style reaches the stylesheet -->
 <script kotlin>
 	var count by state(0)
 </script>
 
 <button type="button" @click={count++}>{count}</button>
+
+<style>
+	button { font-weight: 700; }
+</style>

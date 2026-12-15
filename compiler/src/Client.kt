@@ -11,6 +11,7 @@ package io.github.ayfri.lithe.compiler
  *   parameters to, which can't be written in the page as data.
  * - [slots] holds those it gives markup without parameters to, which the page can hold as HTML for an island, see [SlotUse].
  * - [slotProps] are its own props of markup without parameters, which it can take from a server parent as an island.
+ * - [renders] holds [uses] and the components its Kotlin names, which a lambda or a function of its script can render: a build keeps the styles of these.
  *
  * A component that is none of these only computes its markup from its props, so rendering it once at build time says everything it ever shows.
  */
@@ -21,6 +22,7 @@ class ClientUse(
 	val rich: Set<String>,
 	val slots: Map<String, SlotUse> = emptyMap(),
 	val slotProps: Set<String> = emptySet(),
+	val renders: Set<String> = uses,
 ) {
 	/** Whether the component can be the root of an island: whatever runs it needs its code in the browser, or may, depending on what its slots hold. */
 	val candidate get() = own || unknown || rich.isNotEmpty() || slots.isNotEmpty()
@@ -58,6 +60,20 @@ class BrowserNeeds(private val named: Map<String, List<ClientUse>>) {
 	}
 }
 
+/**
+ * The components of [named] a page with the root component [root] can show, whose styles it needs: [root], the components [kotlinNames] holds by their
+ * simple name, since a function of a `.kt` file can render one anywhere, and everything these render, directly or not, see [ClientUse.renders].
+ */
+fun renderedComponents(named: Map<String, List<ClientUse>>, root: String, kotlinNames: Set<String>): Set<String> {
+	val rendered = LinkedHashSet<String>()
+	fun visit(name: String) {
+		if (rendered.add(name)) for (use in named[name].orEmpty()) use.renders.forEach(::visit)
+	}
+	visit(root)
+	for (name in named.keys) if (name.substringAfterLast('.') in kotlinNames) visit(name)
+	return rendered
+}
+
 internal fun clientUse(
 	source: LitheSource,
 	file: LitheFile,
@@ -71,8 +87,8 @@ internal fun clientUse(
 	val uses = LinkedHashSet<String>()
 	val rich = LinkedHashSet<String>()
 	val slots = LinkedHashMap<String, Pair<MutableSet<String>, MutableSet<String>>>()
-	var own = script.any { it !in browser.kept || it in browser.standIns } ||
-		readsSharedState(source.content, scanner, file, script, stylesheet, options.states)
+	val reads = kotlinReads(source.content, scanner, file, script, stylesheet)
+	var own = script.any { it !in browser.kept || it in browser.standIns } || readsSharedState(file, reads, options.states)
 	var unknown = false
 
 	/** Every component that [nodes] render, the content they give included. */
@@ -115,9 +131,11 @@ internal fun clientUse(
 		}
 	}
 	walk(file.markup)
+	/** By simple name, whatever the package: a name the file doesn't resolve keeps a style that isn't needed, never drops one that is. */
+	val named = index.filter { it.substringAfterLast('.') in reads } + file.imports.filter { it.simpleName in reads && it.path in index }.map { it.path }
 	return ClientUse(
 		own, unknown, uses, rich, slots.mapValues { (_, slot) -> SlotUse(slot.first, slot.second) },
-		file.props.filter(::isSlotProp).mapTo(LinkedHashSet()) { it.name },
+		file.props.filter(::isSlotProp).mapTo(LinkedHashSet()) { it.name }, uses + named,
 	)
 }
 
@@ -132,24 +150,24 @@ private fun givesFunction(attribute: Attribute) = attribute is ExprAttr && FUNCT
 private val FUNCTION = Regex("^\\{|::")
 
 /**
- * Whether the code of the component names a state the `.kt` files declare at the top level or in an object, or a function that reads one: the component
- * follows that state in the browser. Only its Kotlin counts, the text of the markup, its CSS and its comments don't, so `<h1>Settings</h1>` doesn't name
- * the object `Settings`. An import alias of such a name names it too.
+ * The names the Kotlin of the component reads: its script, the defaults of its props, the values of its style blocks and the Kotlin of its markup. The
+ * text of the markup, its CSS and its comments don't count, so `<h1>Settings</h1>` doesn't name the object `Settings`.
  */
-private fun readsSharedState(
-	text: String,
-	scanner: KotlinScanner,
-	file: LitheFile,
-	script: List<Statement>,
-	stylesheet: Stylesheet?,
-	states: StateDeclarations,
-): Boolean {
+private fun kotlinReads(text: String, scanner: KotlinScanner, file: LitheFile, script: List<Statement>, stylesheet: Stylesheet?): Set<String> {
+	val code = script.map { it.code } + file.props.mapNotNull { it.default } +
+		stylesheet?.variables.orEmpty().flatMap { variable -> variable.parts.flatMap { (it as? VariablePart.Value)?.value?.items.orEmpty() } }
+	return markupReads(file.markup, text, scanner) + code.flatMap { kotlin -> scanner.references(kotlin.span).map { text.at(it) } }
+}
+
+/**
+ * Whether the component [reads] a state the `.kt` files declare at the top level or in an object, or a function that reads one: the component follows
+ * that state in the browser. An import alias of such a name names it too.
+ */
+private fun readsSharedState(file: LitheFile, reads: Set<String>, states: StateDeclarations): Boolean {
 	val shared = states.topLevel + states.objects.filter { states.classes[it].orEmpty().isNotEmpty() } + states.readers
 	if (shared.isEmpty()) return false
 	val names = shared + file.imports.filter { it.path.substringAfterLast('.') in shared }.map { it.simpleName }
-	val code = script.map { it.code } + file.props.mapNotNull { it.default } +
-		stylesheet?.variables.orEmpty().flatMap { variable -> variable.parts.flatMap { (it as? VariablePart.Value)?.value?.items.orEmpty() } }
-	return markupReads(file.markup, text, scanner).any { it in names } || code.any { kotlin -> scanner.references(kotlin.span).any { text.at(it) in names } }
+	return reads.any { it in names }
 }
 
 /**

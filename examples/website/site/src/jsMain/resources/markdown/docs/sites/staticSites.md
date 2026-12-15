@@ -23,7 +23,7 @@ The command writes a production build of the site to `build/lithe/<module>/dist`
 | File         | Content                                                                    |
 |--------------|----------------------------------------------------------------------------|
 | `index.html` | The page with the app rendered at build time, its [`<head>`](/docs/components/head) elements, which replace those of the template, and the links of the two files below. |
-| `app.css`    | The scoped styles of every component, only when a component has a style block. |
+| `app.css`    | The scoped styles of the components the page can show, only when one of them has a style block: `App`, what its markup and its Kotlin render, directly or not, and every component a `.kt` file names, since a Kotlin function can render one anywhere. |
 | `app.mjs`    | The client, which hydrates the page or its [islands](/docs/sites/islands). Linked with dead code removal and minified. A static page has none. |
 
 The other files of `resources/` are copied next to them. The libraries, and the Compose compiler plugin for a module that [uses Compose](/docs/sites/compose),

@@ -4,6 +4,7 @@ import io.github.ayfri.lithe.compiler.CompileOptions
 import io.github.ayfri.lithe.compiler.LitheSource
 import io.github.ayfri.lithe.compiler.StateDeclarations
 import io.github.ayfri.lithe.compiler.componentIndex
+import io.github.ayfri.lithe.compiler.kotlinNames
 import io.github.ayfri.lithe.compiler.stateDeclarations
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
@@ -54,14 +55,27 @@ class LitheModules(
 	/** A parent in one module may give attributes to the rest prop of a component in another one. */
 	val components = componentIndex(sources.map { it.source })
 
+	/**
+	 * Every name the code of the `.kt` files writes, of which a site build keeps the styles of the components a function may render. Only the modules that
+	 * see a component count: the runtime, which can't call one, writes names like `Row` or `Link`.
+	 */
+	val kotlinNames: Set<String> by lazy {
+		val components = sources.mapTo(HashSet()) { it.module }
+		fun seesComponents(module: KotlinModule): Boolean = module in components || module.dependencies.any(::seesComponents)
+		modules.filter(::seesComponents).flatMap { it.sources("jvm") + it.sources("js") }.distinct().flatMapTo(HashSet()) { kotlinFiles.getValue(it).names }
+	}
+
 	fun options(module: KotlinModule, comments: Boolean = true, sourceMaps: Boolean = false, devLiterals: Boolean = false) =
 		CompileOptions(constants, module.name, states, comments, sourceMaps, components, devLiterals)
 }
 
-/** A `.kt` file with the names of its `const val`s, which style blocks inline, and the states it declares, which bindings write. */
+/**
+ * A `.kt` file with the names of its `const val`s, which style blocks inline, the states it declares, which bindings write, and the [names] it writes.
+ */
 internal class KotlinText(val text: String) {
 	val constants = CONSTANT.findAll(text).map { it.groupValues[1] }.toList()
 	val states = stateDeclarations(text)
+	val names: Set<String> by lazy { kotlinNames(text) }
 
 	private companion object {
 		val CONSTANT = Regex("\\bconst\\s+val\\s+([A-Za-z_]\\w*)")

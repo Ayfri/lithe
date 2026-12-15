@@ -47,6 +47,24 @@ class ClientTest {
 		assertContains(global.diagnostics.single().message, "the browser API `Date`")
 	}
 
+	/** A page keeps the styles of what it renders through tags, through its Kotlin and through the functions of `.kt` files, and of nothing else. */
+	@Test
+	fun aPageShowsTheComponentsItRendersDirectlyOrNot() {
+		val app = compiled("<script kotlin>\nprop val footer: @Markup () -> Unit = { Badge() }\n</script>\n<Card />\n@footer()").client
+		assertEquals(setOf("Card"), app.uses)
+		assertEquals(setOf("Card", "Badge"), app.renders)
+		val card = compiled("<script kotlin>\nimport ui.Row as Line\n</script>\n<p>{Line}</p>").client
+		assertEquals(setOf("ui.Row"), card.renders)
+		val unused = ClientUse(own = false, unknown = false, uses = emptySet(), rich = emptySet())
+		val named = mapOf("App" to listOf(app), "Card" to listOf(card), "Badge" to listOf(unused), "ui.Row" to listOf(unused), "Tip" to listOf(unused))
+		assertEquals(setOf("App", "Card", "Badge", "ui.Row"), renderedComponents(named, "App", emptySet()))
+		assertEquals(setOf("App", "Card", "Badge", "ui.Row", "Tip"), renderedComponents(named, "App", setOf("Tip", "fun")))
+		/** A KDoc example or a string names no component. */
+		val names = kotlinNames("/** <Tip /> */\nfun Ui.footer() = ui.Row(label = \"Card \${Badge()}\")")
+		assertTrue("Row" in names && "Badge" in names, "$names")
+		assertFalse("Tip" in names || "Card" in names, "$names")
+	}
+
 	/** A folder named like a keyword is a package the entry points of a build still name. */
 	@Test
 	fun theNamesOfAComponentAreQualifiedWithoutKeywords() {

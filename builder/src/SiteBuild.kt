@@ -8,6 +8,7 @@ import io.github.ayfri.lithe.compiler.SourceMap
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.islandCall
 import io.github.ayfri.lithe.compiler.qualifiedCode
+import io.github.ayfri.lithe.compiler.renderedComponents
 import io.github.ayfri.lithe.workspace.KotlinModule
 import io.github.ayfri.lithe.workspace.LitheModules
 import io.github.ayfri.lithe.workspace.ModuleFiles
@@ -38,7 +39,7 @@ private val ASSETS = setOf("avif", "css", "gif", "ico", "jpeg", "jpg", "otf", "p
 
 /**
  * Builds the static site of the app module [moduleDir] into [dist]: the root component `src/App.lithe` rendered into `resources/index.html`, the scoped
- * styles in `app.css` and the client in `app.mjs`, unless nothing in the page can change. The client hydrates the whole page, or only its islands when
+ * styles of the components it can show in `app.css` and the client in `app.mjs`, unless nothing in the page can change. The client hydrates the whole page, or only its islands when
  * `App` needs no browser itself, see [Hydration]. The other files of `resources` are copied as they are.
  *
  * The components of every module are compiled to Kotlin, once for the JVM that renders the page and once for the browser. Without [comments], the HTML
@@ -115,8 +116,10 @@ class SiteBuild(
 		check(app.dir.resolve("src/App.lithe").exists()) { "${app.dir.resolve("src/App.lithe")} is missing, it is the root component of the page" }
 
 		val generated = work.resolve("generated")
-		val components = timed("compile lithe") { components(LitheModules(modules, files = files)) } ?: return null
+		val project = LitheModules(modules, files = files)
+		val components = timed("compile lithe") { components(project) } ?: return null
 		val hydration = hydration(components)
+		val shown = renderedComponents(components.groupBy({ it.source.qualifiedName }, { it.compiled.client }), "App", project.kotlinNames)
 		/** A page where nothing can change has no client, which also saves most of the build. */
 		val static = hydration is Hydration.Static
 		val jvmSources = HashMap<KotlinModule, MutableList<Path>>()
@@ -148,7 +151,7 @@ class SiteBuild(
 			write(jvmSources, module, "jvm/${module.name}/$path", component.island!!.jvm)
 			write(jsSources, module, "js/${module.name}/$path", component.island!!.js)
 		}
-		write(jvmSources, app, "jvm/LitheServer.kt", server(components, islands))
+		write(jvmSources, app, "jvm/LitheServer.kt", server(components.filter { it.source.qualifiedName in shown }, islands))
 		write(jsSources, app, "js/LitheClient.kt", clientMain(islands))
 		/** What a removed or renamed component left. */
 		for (file in filesUnder(generated)) if (file !in written) Files.delete(file)
@@ -224,8 +227,8 @@ class SiteBuild(
 	}
 
 	/**
-	 * The JVM entry point: writes the page, rendered into the template of its second argument, and the stylesheet of every component, sorted by path, into
-	 * the folder of its first. The page links the stylesheet when it isn't empty, and the client when the third argument is `true`, both from the root of
+	 * The JVM entry point: writes the page, rendered into the template of its second argument, and the stylesheet of the [components] the page can show,
+	 * sorted by path, into the folder of its first. The page links the stylesheet when it isn't empty, and the client when the third argument is `true`, both from the root of
 	 * the site, so a route the host answers with this page, `/blog/hello` reloaded, finds them too. A development one
 	 * reads the literal tables of its fourth argument first.
 	 */

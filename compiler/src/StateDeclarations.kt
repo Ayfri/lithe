@@ -34,6 +34,10 @@ class StateDeclarations(
 	}
 }
 
+/** The names [code], the content of a `.kt` file, writes, its comments and strings aside: a KDoc example names no component, `ui.Card()` does. */
+fun kotlinNames(code: String): Set<String> =
+	KotlinScanner(code, Diagnostics(LitheSource("", code))).identifiers(Span(0, code.length)).mapTo(HashSet()) { code.at(it) }
+
 /** Reads the declarations of [code], the content of a `.kt` file. What doesn't parse is left to the Kotlin compiler. */
 fun stateDeclarations(code: String): StateDeclarations {
 	val scanner = KotlinScanner(code, Diagnostics(LitheSource("", code)))

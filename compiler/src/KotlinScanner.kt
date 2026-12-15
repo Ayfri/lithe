@@ -71,17 +71,20 @@ class KotlinScanner(private val text: String, private val diagnostics: Diagnosti
 	 * The identifiers of the code of [span] that don't name a member: `a` and `b` in `a.c + "$b"`. Strings and comments are left out, `$name` templates
 	 * are included.
 	 */
-	fun references(span: Span): List<Span> {
-		val references = ArrayList<Span>()
-		val add = { index: Int -> references += Span(index, identifierEnd(index)) }
+	fun references(span: Span): List<Span> = identifiers(span, members = false)
+
+	/** The identifiers of the code of [span], the names of members included with [members]. Strings and comments are left out, `$name` templates are included. */
+	fun identifiers(span: Span, members: Boolean = true): List<Span> {
+		val found = ArrayList<Span>()
+		val add = { index: Int -> found += Span(index, identifierEnd(index)) }
 		walk(span.start, span.end, onTemplate = add) { index, _ ->
 			if (isIdentifierStart(text[index]) && (index == span.start || !isIdentifierPart(text[index - 1]))) {
 				val member = text.getOrNull(index - 1) == '.' && text.getOrNull(index - 2) != '.'
-				if (!member) add(index)
+				if (members || !member) add(index)
 			}
 			false
 		}
-		return references
+		return found
 	}
 
 	/** The lines of [span] that start inside a string, the emitter must not re-indent them. */
