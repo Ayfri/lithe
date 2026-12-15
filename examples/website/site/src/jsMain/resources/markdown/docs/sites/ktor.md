@@ -109,8 +109,8 @@ render it. The page holds it between two comments with the props its parent gave
 with them: plain types cost nothing, other types go through kotlinx.serialization. A page whose root component needs the browser is one island, the whole
 page, so the props its route gives cross too.
 
-A page links the stylesheet of the components, and the client only when it holds an island. Both are served with a name that changes with their content, so
-the browser keeps them for good.
+A page links the stylesheet of the components that the server code names, and of what they render, and the client only when it holds an island. Both
+are served with a name that changes with their content, so the browser keeps them for good.
 
 ```html
 <script kotlin>

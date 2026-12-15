@@ -61,15 +61,16 @@ class BrowserNeeds(private val named: Map<String, List<ClientUse>>) {
 }
 
 /**
- * The components of [named] a page with the root component [root] can show, whose styles it needs: [root], the components [kotlinNames] holds by their
- * simple name, since a function of a `.kt` file can render one anywhere, and everything these render, directly or not, see [ClientUse.renders].
+ * The components of [named] a page can show, whose styles it needs: its [root] component, the components [kotlinNames] holds by their simple name, since a
+ * function of a `.kt` file can render one anywhere, and everything these render, directly or not, see [ClientUse.renders]. A server has no root: its routes
+ * are `.kt` code.
  */
-fun renderedComponents(named: Map<String, List<ClientUse>>, root: String, kotlinNames: Set<String>): Set<String> {
+fun renderedComponents(named: Map<String, List<ClientUse>>, root: String?, kotlinNames: Set<String>): Set<String> {
 	val rendered = LinkedHashSet<String>()
 	fun visit(name: String) {
 		if (rendered.add(name)) for (use in named[name].orEmpty()) use.renders.forEach(::visit)
 	}
-	visit(root)
+	root?.let(::visit)
 	for (name in named.keys) if (name.substringAfterLast('.') in kotlinNames) visit(name)
 	return rendered
 }

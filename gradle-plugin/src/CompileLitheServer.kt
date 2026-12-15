@@ -7,7 +7,9 @@ import io.github.ayfri.lithe.compiler.StateDeclarations
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.componentIndex
 import io.github.ayfri.lithe.compiler.islandCall
+import io.github.ayfri.lithe.compiler.kotlinNames
 import io.github.ayfri.lithe.compiler.qualifiedCode
+import io.github.ayfri.lithe.compiler.renderedComponents
 import io.github.ayfri.lithe.compiler.stateDeclarations
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
@@ -27,8 +29,9 @@ import java.io.File
 /**
  * Compiles the `.lithe` files of [sources] for a project that renders its pages on a server, a Ktor one for instance: the Kotlin of the JVM to [jvm] and
  * the one of the browser to [js]. Every component that needs the browser can be an island of a page, since the server renders any of them on any route:
- * with [entry], [jvm] gets the class `LitheComponents`, which lists them with the stylesheet of every component and which a server finds through the
- * service file of [jvmResources], and [js] the `main` that hydrates them. A file under one of the [roots] takes its package from its folders.
+ * with [entry], [jvm] gets the class `LitheComponents`, which lists them with the stylesheet of the components the code of the server names, directly or
+ * through others, and which a server finds through the service file of [jvmResources], and [js] the `main` that hydrates them. A file under one of the
+ * [roots] takes its package from its folders.
  */
 @CacheableTask
 abstract class CompileLitheServer : DefaultTask() {
@@ -110,7 +113,12 @@ abstract class CompileLitheServer : DefaultTask() {
 
 		val resources = jvmResources.get().asFile.also { it.deleteRecursively() }
 		if (!entry.get()) return
-		val styles = components.sortedBy { it.first.id }.mapNotNull { (source, component) ->
+		/** What the routes can render: the components the server code names, and what those render. */
+		val shown = renderedComponents(
+			components.groupBy({ it.first.qualifiedName }, { it.second.client }), null,
+			jvmKotlinSources.files.flatMapTo(HashSet()) { kotlinNames(it.readText()) },
+		)
+		val styles = components.filter { it.first.qualifiedName in shown }.sortedBy { it.first.id }.mapNotNull { (source, component) ->
 			component.stylesheet?.let { qualifiedCode(source, it) }
 		}
 		jvm.resolve("LitheComponents.kt").writeText(
