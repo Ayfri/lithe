@@ -135,7 +135,7 @@
 	},
 	"scripts": {
 		"build": "bun build src/extension.ts --target=node --format=cjs --external=vscode --outdir=dist",
-		"check": "tsc --noEmit",
+		"check": "bun check",
 		"package": "bun scripts/package.ts",
 		"server": "bun scripts/server.ts"
 	},
@@ -143,10 +143,9 @@
 		"vscode-languageclient": "12.0.0"
 	},
 	"devDependencies": {
-		"@types/bun": "^1.4.5",
+		"@types/bun": "^1.5.0",
 		"@types/node": "^26.6.11",
 		"@types/vscode": "1.146.0",
-		"typescript": "^7.0.2",
 		"vscode-oniguruma": "^2.0.1",
 		"vscode-textmate": "^9.4.0"
 	}
