@@ -4,6 +4,7 @@
 	import ui.Counter
 	import ui.Panel
 	import ui.Quote
+	import ui.Silent
 	import ui.Stars
 </script>
 
@@ -21,4 +22,5 @@
 	<p class="static">Markup of the page, {reviews.size} reviews <Stars count={3} /></p>
 	@footer { <em>Footer of the page</em> }
 </Panel>
+<Silent />
 <footer>Static footer</footer>

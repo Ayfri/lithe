@@ -47,6 +47,12 @@ class IslandsTest : ExampleTest("examples/features/islands") {
 		assertEquals("Markup of the page, 2 reviews ★★★", text("#panel .static"))
 	}
 
+	/** The server wrote its head elements like those of the other islands, so hydration takes them over and the script doesn't run again. */
+	@Test
+	fun anIslandThatRendersNoNodeTakesOverItsHeadElements() = page {
+		assertEquals("1 1", string("window.__silent + ' ' + [...document.head.querySelectorAll('script')].filter(it => it.text.includes('__silent')).length"))
+	}
+
 	@Test
 	fun theClientHoldsTheCodeOfTheIslandsOnly() = page {
 		val client = Site.of("examples/features/islands").dist.resolve("app.mjs").readText()

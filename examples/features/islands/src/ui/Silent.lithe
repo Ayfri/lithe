@@ -1,0 +1,8 @@
+<script kotlin>
+	/** Needs the browser and renders no node, so its island is empty. */
+	mount { }
+</script>
+
+<head>
+	<script>window.__silent = (window.__silent ?? 0) + 1</script>
+</head>

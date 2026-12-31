@@ -66,8 +66,8 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 
 	private var hydrating = true
 	private var replacing = false
-	/** An empty root is rendered from scratch, so nothing of the page was written for it. */
-	private val serverRendered = first != end
+	/** An empty root is rendered from scratch, so nothing of the page was written for it. An island always was, even when it holds no node. */
+	private val serverRendered = end != null || first != null
 	private var next: Node? = first
 
 	override fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) {
