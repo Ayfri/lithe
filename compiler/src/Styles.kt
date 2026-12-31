@@ -205,7 +205,7 @@ internal class StyleCompiler(
 			/** `url()` doesn't read `var()`, so the custom property holds the whole function, blanks around the value included. */
 			val before = css.substring(0, start).trimEnd()
 			val close = (end until css.length).firstOrNull { !css[it].isWhitespace() }
-			if (before.endsWith("url(") && close != null && css[close] == ')') {
+			if (before.endsWith("url(", ignoreCase = true) && close != null && css[close] == ')') {
 				start = before.length - "url(".length
 				end = close + 1
 				index = end

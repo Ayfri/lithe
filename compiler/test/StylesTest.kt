@@ -169,6 +169,8 @@ class StylesTest {
 		/** Blanks inside `url( )` don't leave a `var()` inside it, which the browser wouldn't read. */
 		val spaced = compiled("<p>x</p>\n<style>p { d: url( \$img ) }</style>").component!!.jvm.replace(scope, "S")
 		assertContains(spaced, "styleEntry(\"--S-0\", \"url( \${textOf(img)} )\")")
+		val upper = compiled("<p>x</p>\n<style>p { d: URL(\$img) }</style>").component!!.jvm.replace(scope, "S")
+		assertContains(upper, "styleEntry(\"--S-0\", \"URL(\${textOf(img)})\")")
 	}
 
 	/** A custom property that holds `!important` doesn't pass it on to the declaration that reads it. */
