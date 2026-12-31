@@ -51,8 +51,8 @@ of each kind of edit.
 
 ### Routes
 
-A path without extension that a browser asks as a page and that no file matches is a [route](/docs/sites/routing) of the app, so it gets the page of the
-app.
+A path that a browser asks as a page and that no file matches is a [route](/docs/sites/routing) of the app, a dot in it included, so it gets the page of
+the app. A missing asset is a 404.
 
 ## Error panel
 

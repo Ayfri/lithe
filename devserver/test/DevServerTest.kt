@@ -134,13 +134,13 @@ class DevServerTest {
 	@Test
 	fun aRouteOfTheAppIsAnsweredWithItsPage() {
 		val server = serve()
-		for (route in listOf("/blog/a", "/about")) {
+		for (route in listOf("/blog/a", "/about", "/user/jane.doe")) {
 			val page = request(server, "GET $route", accept = "text/html,application/xhtml+xml")
 			assertEquals(200, page.status, route)
 			assertContains(page.body, "hi")
 		}
-		/** Neither a file that isn't there nor a request that doesn't ask for a page is a route. */
-		assertEquals(404, request(server, "GET /missing.css", accept = "text/html").status)
+		/** Neither an asset that isn't there nor a request that doesn't ask for a page is a route. */
+		assertEquals(404, request(server, "GET /missing.css", accept = "text/css,*/*;q=0.1").status)
 		assertEquals(404, request(server, "GET /blog/a", accept = "application/json").status)
 		assertEquals(404, request(server, "GET /blog/a").status)
 	}

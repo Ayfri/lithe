@@ -120,8 +120,11 @@ class DevServer(private val options: DevServerOptions, private val build: Build?
 
 	private fun serveFile(exchange: HttpExchange, urlPath: String) {
 		val found = files.resolve(urlPath)
-		/** A path without extension that a browser loads as a page is a route of the app, which answers it, so a route loaded on its own or reloaded shows. */
-		val route = '.' !in urlPath.substringAfterLast('/') && "text/html" in exchange.requestHeaders.getFirst("Accept").orEmpty()
+		/**
+		 * A page that a browser loads and that no file matches is a route of the app, a dot in it included, as the hosts answer it: the app shows the route.
+		 * An asset isn't asked for as a page, so a missing one stays a 404.
+		 */
+		val route = "text/html" in exchange.requestHeaders.getFirst("Accept").orEmpty()
 		val file = found ?: files.takeIf { route }?.resolve("/")
 			?: return reply(exchange, 404, contentType("x.html"), injectClient(NOT_FOUND, hub.version).toByteArray())
 		/** A directory URL without its trailing slash redirects, so the relative links of its page resolve against the directory. */
