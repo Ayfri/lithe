@@ -123,7 +123,8 @@ internal fun clientUse(
 							slot.first += given.keys
 							given.values.forEach { slot.second += components(it) }
 						}
-						if (node.fills.any { it.params != null } || node.rest != null || node.attributes.any(::givesFunction)) rich += name
+						val functions = options.components[name]?.functions.orEmpty()
+						if (node.fills.any { it.params != null } || node.rest != null || node.attributes.any { givesFunction(it, functions) }) rich += name
 					}
 				}
 				else -> Unit
@@ -145,8 +146,12 @@ internal fun isSlotProp(prop: Prop) = isMarkupType(prop.type.code) && SLOT_TYPE.
 
 private val SLOT_TYPE = Regex("\\(?\\(\\)->Unit\\)?\\??")
 
-/** Whether [attribute] hands a function to a component: a lambda or a function reference, which the browser can't be given as data. */
-private fun givesFunction(attribute: Attribute) = attribute is ExprAttr && FUNCTION.containsMatchIn(attribute.expr.code.trim())
+/**
+ * Whether [attribute] hands a function to a component, which the browser can't be given as data: a lambda, a function reference, or anything but `null` for
+ * one of its [functions].
+ */
+private fun givesFunction(attribute: Attribute, functions: Set<String>) = attribute is ExprAttr &&
+	attribute.expr.code.trim().let { FUNCTION.containsMatchIn(it) || attribute.name in functions && it != "null" }
 
 private val FUNCTION = Regex("^\\{|::")
 

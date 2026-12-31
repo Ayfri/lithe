@@ -158,6 +158,10 @@ class ClientTest {
 			assertEquals(setOf("Card"), client.rich, text)
 			assertTrue(client.candidate, text)
 		}
+		/** A variable can hold the function too, which only the type of the prop tells. */
+		val typed = componentIndex(listOf(LitheSource("src/Card.lithe", "<script kotlin>\nprop val onSave: ((String) -> Unit)? = null\n</script>")))
+		assertEquals(setOf("Card"), compiled("<Card onSave={log} />", CompileOptions(components = typed)).client.rich)
+		assertEquals(emptySet(), compiled("<Card onSave={null} />", CompileOptions(components = typed)).client.rich)
 		/** Markup without parameters can be HTML of the page, the build tells from the components it renders whether it is. */
 		val slots = compiled("<Card>text <Badge /></Card>\n<Card>@main { <p>a</p> }</Card>\n<Badge>  </Badge>").client
 		assertEquals(emptySet(), slots.rich)
