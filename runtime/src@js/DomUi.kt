@@ -266,7 +266,7 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 				replacing = true
 			}
 			try {
-				catch({ error }, ::again)
+				catch({ error }) { again() }
 			} finally {
 				hydrating = outerHydrating
 				replacing = outerReplacing

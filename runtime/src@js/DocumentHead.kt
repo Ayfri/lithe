@@ -39,7 +39,7 @@ internal object DocumentHead {
 
 	/** Puts [element] in the head, and returns what takes it out. */
 	private fun add(block: Int, element: Element, hydrating: Boolean): () -> Unit {
-		val key = headKey(element.localName, element::getAttribute)
+		val key = headKey(element.localName) { element.getAttribute(it) }
 		if (key == null) {
 			val server = if (hydrating) elements().firstOrNull { !adopted.has(it) && it.isEqualNode(element) } else null
 			val node = server?.also { adopted.add(it) } ?: element.also { document.head.appendChild(it) }
@@ -51,7 +51,7 @@ internal object DocumentHead {
 		val slot = slots.get(key) ?: run {
 			/** The page's own elements, kept for when no block sets the key: the server takes back the `<head>` of a `@try` content that failed. */
 			val original: Array<Element> = js("[]")
-			for (found in elements()) if (headKey(found.localName, found::getAttribute) == key) original.push(found)
+			for (found in elements()) if (headKey(found.localName) { found.getAttribute(it) } == key) original.push(found)
 			Slot(original).also { slots.set(key, it) }
 		}
 		/**
