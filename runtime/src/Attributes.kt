@@ -108,24 +108,20 @@ fun attributeValue(value: Any?): String? = when (value) {
 
 /**
  * The entries of a list, `class={a, b}` in markup or `${a, b}` in CSS: `null` and blank ones are dropped and the words of the others, which ASCII
- * whitespace separates like in HTML, are joined with single spaces. It runs for every element of a list that updates, so it walks the characters instead
- * of splitting with a regex, which also puts Kotlin's regex engine in the client (13 KB minified on `examples/features/markup`) and whose `\s` differs
- * between the two platforms.
+ * whitespace separates like in HTML, are joined with single spaces. Not Kotlin's `Regex`, which puts its regex engine in the client (13 KB minified on
+ * `examples/features/markup`) and whose `\s` differs between the two platforms.
  */
-fun spaced(vararg entries: Any?): String = buildString {
-	for (entry in entries) {
-		val text = textOf(entry)
-		var word = -1
-		for (index in 0..text.length) {
-			if (index == text.length || text[index] == ' ' || text[index] in '\t'..'\r') {
-				if (word < 0) continue
-				if (isNotEmpty()) append(' ')
-				appendRange(text, word, index)
-				word = -1
-			} else if (word < 0) word = index
-		}
-	}
+fun spaced(vararg entries: Any?): String {
+	var joined = ""
+	for (entry in entries) joined = "$joined ${textOf(entry)}"
+	return words(joined)
 }
+
+/** The words of [text] joined with single spaces. */
+internal expect fun words(text: String): String
+
+/** [style] without the whitespace around it nor the `;` it ends with. */
+internal expect fun declarations(style: String): String
 
 /** One declaration of a `style` attribute, a `null` value leaves it out. */
 fun styleEntry(property: String, value: Any?): String? = value?.let { "$property:${textOf(it)}" }
@@ -145,7 +141,7 @@ fun styleEntry(styles: Map<String, Any?>): String? {
 fun joinStyles(vararg styles: String?): String? {
 	var joined = ""
 	for (style in styles) {
-		val declarations = style?.trim()?.trimEnd(';') ?: continue
+		val declarations = declarations(style ?: continue)
 		if (declarations.isNotEmpty()) joined = if (joined.isEmpty()) declarations else "$joined;$declarations"
 	}
 	return joined.ifEmpty { null }

@@ -10,6 +10,22 @@ actual fun textOf(value: Any?): String = when (value) {
 	else -> value.toString()
 }
 
+internal actual fun words(text: String): String = buildString {
+	var word = -1
+	for (index in 0..text.length) {
+		if (index == text.length || text[index] == ' ' || text[index] in '\t'..'\r') {
+			if (word < 0) continue
+			if (isNotEmpty()) append(' ')
+			appendRange(text, word, index)
+			word = -1
+		} else if (word < 0) word = index
+	}
+}
+
+/** Trims the blanks JavaScript's `trim` does, which the browser uses: Kotlin's also take U+001C to U+001F, and leave U+FEFF. */
+internal actual fun declarations(style: String): String =
+	style.trim { it == '\uFEFF' || it.isWhitespace() && it !in '\u001C'..'\u001F' }.trimEnd(';')
+
 /** JavaScript writes plain digits in this range, without the `.0` or the `E` of the JVM. */
 private fun jsNumber(value: Double, digits: String): String {
 	val magnitude = kotlin.math.abs(value)
