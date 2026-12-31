@@ -177,13 +177,15 @@ internal class StyleCompiler(
 	private fun value(template: Template, css: String, context: Context) {
 		var written = 0
 		var index = 0
-		while (index < css.length) {
+		/** `!important` belongs to the declaration, a custom property that holds it doesn't pass it on. */
+		val length = IMPORTANT.find(css)?.range?.first ?: css.length
+		while (index < length) {
 			if (css[index] in TOKEN_DELIMITERS) {
 				index++
 				continue
 			}
 			var start = index
-			while (index < css.length && css[index] !in TOKEN_DELIMITERS) index++
+			while (index < length && css[index] !in TOKEN_DELIMITERS) index++
 			var end = index
 			val runtime = (start until end).mapNotNull { template.value(css[it]) }.filterNot(::isConstant)
 			if (runtime.isEmpty()) continue
@@ -403,6 +405,7 @@ internal class StyleCompiler(
 		/** The spaces around a combinator or a comma, not around an escaped one, which is part of a name. */
 		val COMBINATOR_SPACES = Regex("(?:(?<!\\\\) )?(?<!\\\\)([>+~,]) ?")
 		val COMMA_SPACES = Regex(" ?, ?")
+		val IMPORTANT = Regex("! ?important$", RegexOption.IGNORE_CASE)
 		val NAMES = Regex("(?<![\\w.\"'])[A-Za-z_]\\w*|(?<=\\.)[A-Za-z_]\\w*")
 		val PSEUDO = Regex("(?<!\\\\):")
 		val ROOT = Regex("(?<!\\\\):root(?![\\w-])", RegexOption.IGNORE_CASE)

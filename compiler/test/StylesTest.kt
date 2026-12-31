@@ -171,6 +171,15 @@ class StylesTest {
 		assertContains(spaced, "styleEntry(\"--S-0\", \"url( \${textOf(img)} )\")")
 	}
 
+	/** A custom property that holds `!important` doesn't pass it on to the declaration that reads it. */
+	@Test
+	fun importantStaysInTheStylesheetWhenItIsGluedToAValue() {
+		val jvm = compiled("<p>x</p>\n<style>p { color: \${c}!important; width: \${w}px! Important }</style>").component!!.jvm.replace(scope, "S")
+		assertContains(jvm, "p.S{color:var(--S-0)!important;width:var(--S-1)! Important}")
+		assertContains(jvm, "styleEntry(\"--S-0\", c)")
+		assertContains(jvm, "styleEntry(\"--S-1\", \"\${textOf(w)}px\")")
+	}
+
 	@Test
 	fun runtimeValuesAreErrorsWhereCustomPropertiesDoNotWork() {
 		for (style in listOf(".x-\$a { b: c }", "@media (width > \${a}px) { p { b: c } }", "p { content: \"\$a\" }", "p { \$a: b }", "color: red;")) {
