@@ -23,7 +23,7 @@ class Esbuild(private val cache: BuildCache) {
 	private val platform = platform()
 
 	/** Changes with everything that changes the minified output. */
-	val key = contentKey { add(VERSION, FLAGS, UNUSED_DELEGATE_REFERENCE.pattern) }
+	val key = contentKey { add(VERSION, FLAGS, UNUSED_DELEGATE_REFERENCE.pattern, DELEGATE_ACCESSOR.pattern, ACCESSOR_CALL.pattern) }
 
 	context(log: StringBuilder)
 	fun minify(input: Path, output: Path): Boolean {
@@ -97,10 +97,45 @@ class Esbuild(private val cache: BuildCache) {
 private val UNUSED_DELEGATE_REFERENCE = Regex("(?m)^\\s*getLocalDelegateReference\\('[^'\\n]*', [\\w$]+, (?:true|false)\\);\n")
 
 /**
- * The linked module without the unused property objects: a read of a `by` variable then allocates nothing, and a client with no other property reference
- * ships no reflection support. Marking the calls as pure isn't enough, esbuild drops them but keeps the functions they call.
+ * The function Kotlin writes for each read and write of a local `by` variable of Lithe, `function App$lambda(count) { return count.n3(); }`, which
+ * esbuild doesn't inline. Its groups are the name, the member it reads (none when the delegate is the function itself) and the member it writes.
  */
-fun stripUnusedReferences(code: String): String = UNUSED_DELEGATE_REFERENCE.replace(code, "")
+private val DELEGATE_ACCESSOR = Regex(
+	"(?m)^function ([\\w$]*\\\$lambda[\\w$]*)\\(([\\w$]+)(?:, ([\\w$]+))?\\) \\{\n" +
+		" {2}// Inline function 'io\\.github\\.ayfri\\.lithe\\.(?:\\w+\\.)?(?:getValue|setValue)' call\n" +
+		"(?: {2}return \\2(?:\\.([\\w$]+))?\\(\\);| {2}\\2\\.([\\w$]+)\\(\\3\\);\n {2}return Unit\\\$instance;)\n\\}\n",
+)
+
+/** A call of an accessor whose delegate is a plain name: the whole of a read, the start of a write, whose value and `)` stay as they are. */
+private val ACCESSOR_CALL = Regex("(?<![\\w$.]|function )([\\w$]*\\\$lambda[\\w$]*)\\(([\\w$]+)(\\)|, )")
+
+private val LAMBDA_NAME = Regex("(?<![\\w$.]|function )[\\w$]*\\\$lambda[\\w$]*")
+
+private fun inlineAccessors(code: String): String {
+	val accessors = DELEGATE_ACCESSOR.findAll(code).associateBy { it.groupValues[1] }
+	if (accessors.isEmpty()) return code
+	val inlined = ACCESSOR_CALL.replace(code) { call ->
+		val (_, name, delegate, end) = call.groupValues
+		val accessor = accessors[name]
+		val write = accessor?.groups?.get(5)?.value
+		val read = accessor?.groups?.get(4)?.value
+		when {
+			accessor == null || (end == ")") != (write == null) -> call.value
+			write != null -> "$delegate.$write("
+			read != null -> "$delegate.$read()"
+			else -> "$delegate()"
+		}
+	}
+	val used = LAMBDA_NAME.findAll(inlined).mapTo(HashSet()) { it.value }
+	return DELEGATE_ACCESSOR.replace(inlined) { if (it.groupValues[1] in used) it.value else "" }
+}
+
+/**
+ * The linked module without the unused property objects: a read of a `by` variable then allocates nothing, and a client with no other property reference
+ * ships no reflection support. Marking the calls as pure isn't enough, esbuild drops them but keeps the functions they call. The accessors of those
+ * variables are inlined, which saves their declarations.
+ */
+fun stripUnusedReferences(code: String): String = inlineAccessors(UNUSED_DELEGATE_REFERENCE.replace(code, ""))
 
 private const val TAR_BLOCK = 512
 
