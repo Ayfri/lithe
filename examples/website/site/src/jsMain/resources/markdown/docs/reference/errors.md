@@ -171,7 +171,7 @@ and starts with ``in `@name`,``.
 | `<tag>` can't sit inside `<open>` because the browser closes `<open>` before it | Like `<li>` directly inside `<li>`. |
 | `<tag>` can't sit inside `<heading>` because the browser closes the heading before it | A heading inside a heading. |
 | `<tag>` can't sit inside `<svg>` because the browser moves it out | An HTML element inside `<svg>` or `<math>`. |
-| `<tag>` must sit in `<parent>` because the browser drops or moves it elsewhere | Like `<td>` outside a table row. |
+| `<tag>` must sit in `<parent>` because the browser drops or moves it elsewhere | Like `<td>` outside a table row, or `<caption>` and `<tbody>` outside a table. |
 
 ### Other messages
 

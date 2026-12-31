@@ -61,6 +61,23 @@ class AnalyzerTest {
 		assertEquals(emptyList(), errors("<p><span><a>x</a></span></p>"))
 	}
 
+	/** The browser drops a part of a table outside its table, and closes a ruby text or an option group before the next one. */
+	@Test
+	fun tablePartsRubyTextsAndOptionGroupsOutOfPlaceAreErrors() {
+		for (text in listOf(
+			"<div><caption>c</caption></div>", "<div><colgroup></colgroup></div>", "<div><col></div>", "<div><thead></thead></div>",
+			"<div><tbody></tbody></div>", "<div><tfoot></tfoot></div>", "<ruby>a<rt>b<rt>c</rt></rt></ruby>", "<ruby>a<rp>(<rt>b</rt></rp></ruby>",
+			"<select><optgroup label=\"a\"><optgroup label=\"b\"></optgroup></optgroup></select>",
+		)) assertEquals(1, errors(text).size, text)
+		/** Where nothing tells the parent, at the root of a component, in the content of one or in a dynamic tag, anything goes. */
+		for (text in listOf(
+			"<table><caption>c</caption><colgroup><col></colgroup><thead></thead><tbody></tbody><tfoot></tfoot></table>",
+			"<template><caption></caption><colgroup></colgroup><col><tbody></tbody></template>", "<caption>c</caption>", "<col>",
+			"<Card><tbody></tbody></Card>", "<{kind}><tr></tr><col></>", "<ruby>a<rp>(</rp><rt>b</rt><rp>)</rp></ruby>",
+			"<select><optgroup label=\"a\"></optgroup><optgroup label=\"b\"></optgroup></select>",
+		)) assertEquals(emptyList(), errors(text), text)
+	}
+
 	@Test
 	fun dynamicContentInNonDomSubtreesIsAnError() {
 		assertEquals(emptyList(), errors("<svg><circle r={x}></circle><foreignObject><div>{x}</div></foreignObject></svg><math><mi><b>{x}</b></mi></math>"))

@@ -489,7 +489,8 @@ class Analyzer(
 		val language = place.ancestors.lastOrNull { it in FOREIGN || it in HTML_HOSTS }
 		if (language in FOREIGN && tag in FOREIGN_CLOSERS) error("`<$tag>` can't sit inside `<$language>` because the browser moves it out")
 		val parents = REQUIRED_PARENTS[tag]
-		if (parents != null && place.parent != null && place.parent !in parents && place.parent !in TABLE_CHILDREN) {
+		/** The parent is null where only the caller knows it, and empty for a dynamic tag, whose name only the page knows. */
+		if (parents != null && !place.parent.isNullOrEmpty() && place.parent !in parents && place.parent !in TABLE_CHILDREN) {
 			error("`<$tag>` must sit in ${parents.joinToString(" or ") { "`<$it>`" }} because the browser drops or moves it elsewhere")
 		}
 	}
@@ -661,12 +662,17 @@ class Analyzer(
 			"dt" to (setOf("dt", "dd") to setOf("dl")),
 			"dd" to (setOf("dt", "dd") to setOf("dl")),
 			"option" to (setOf("option") to setOf("select", "datalist")),
+			"optgroup" to (setOf("optgroup") to setOf("select")),
+			"rt" to (setOf("rt", "rp") to setOf("ruby")),
+			"rp" to (setOf("rt", "rp") to setOf("ruby")),
 		)
-		val REQUIRED_PARENTS = mapOf(
-			"tr" to listOf("tbody", "thead", "tfoot", "table", "template"),
-			"td" to listOf("tr", "template"),
-			"th" to listOf("tr", "template"),
-		)
+		val REQUIRED_PARENTS = buildMap {
+			for (part in ROW_SECTIONS) put(part, listOf("table", "template"))
+			put("col", listOf("colgroup", "template"))
+			put("tr", listOf("tbody", "thead", "tfoot", "table", "template"))
+			put("td", listOf("tr", "template"))
+			put("th", listOf("tr", "template"))
+		}
 
 		/** The elements the parser keeps directly in each part of a table, rows directly in `<table>` get a `<tbody>`. */
 		val TABLE_CHILDREN = buildMap {
