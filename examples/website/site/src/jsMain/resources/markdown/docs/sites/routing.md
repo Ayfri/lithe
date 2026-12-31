@@ -45,7 +45,7 @@ rendering takes it as `/` and the browser gives the real one once the page is hy
   the browser.
 - On the pages of a [Ktor](/docs/sites/ktor#routes) server, every move loads its page instead, `navigate` and a write of the route included.
 - A route loaded on its own, from a bookmark or a reload, needs the host to answer it with the page of the app, which then shows the route: the
-  [dev server](/docs/sites/dev-server) does it for a path without extension, and [Deploying](/docs/sites/deploy#static-sites) sets it up on each host.
+  [dev server](/docs/sites/dev-server) does it, and [Deploying](/docs/sites/deploy#static-sites) sets it up on each host.
   Only `/` is rendered at build time, so the HTML of another route is the one of `/` until the client runs.
 
 ## A router of your own
