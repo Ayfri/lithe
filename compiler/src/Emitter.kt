@@ -819,7 +819,9 @@ internal class Emitter(
 		val spread = element.attributes.any { it is SpreadAttr }
 		val declarations = styleDeclarations(element)
 		val lines = ArrayList<String>()
-		fun write(name: String, value: String, dynamic: Boolean, converts: Boolean = false) {
+		fun write(written: String, value: String, dynamic: Boolean, converts: Boolean = false) {
+			/** `setAttribute` gives `xlink:href` no namespace, which shows nothing on an element the browser creates. SVG reads `href`. */
+			val name = if (written == "xlink:href") "href" else written
 			lines += when {
 				spread -> "put(${literal(name)}, ${if (converts) "${use("attributeValue")}($value)" else value})"
 				converts && dynamic -> "${use("attrValue")}(${literal(name)}) { $value }"

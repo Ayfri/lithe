@@ -513,6 +513,15 @@ class EmitterTest {
 	}
 
 	@Test
+	fun aDynamicXlinkHrefIsWrittenAsHref() {
+		val component = compiled("<script kotlin>\nprop val icon: String\n</script>\n<svg><use xlink:href={icon} /></svg>")
+		for (code in listOf(component.js, component.jvm)) {
+			assertContains(code, "attrValue(\"href\")")
+			assertFalse("xlink:href" in code)
+		}
+	}
+
+	@Test
 	fun tagsOnlyRenderMarkup() {
 		val script = "<script kotlin>\nimport ui.icon\nprop val title: String\nfun item() {}\nval view = ::item\n</script>\n"
 		for (markup in listOf(
