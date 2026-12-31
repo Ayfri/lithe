@@ -49,6 +49,17 @@ class RenderToStringTest {
 		)
 	}
 
+	/** What a spread gives them, which have no such attribute in HTML. */
+	@Test
+	fun aValueIsTheTextOfATextareaAndThePickOfASelect() {
+		assertEquals("""<textarea id="bio">a &lt; b</textarea>""", renderToString { Element("textarea", { attr("id", "bio"); attr("value", "a < b") }) })
+		assertEquals(
+			"""<select><option value="a">a</option><option value="b" selected>b</option></select>""",
+			renderToString { Element("select", { attr("value", "b") }) { options("a", "b") } },
+		)
+		assertFailsWith<IllegalArgumentException> { renderToString { Element("textarea", { attr("value", "a") }) { Text("b") } } }
+	}
+
 	@Test
 	fun anOptionWithoutAValueHoldsItsText() {
 		val html = renderToString {

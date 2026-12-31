@@ -66,9 +66,7 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		assertEquals("false", string("String(document.querySelector('#plan-pro').checked)"))
 
 		eval("(() => { const s = document.querySelector('#city'); s.value = 'nice'; $PICKED })()")
-		eval(
-			"(() => { const s = document.querySelector('#cities'); for (const o of s.options) o.selected = o.value !== 'lyon'; $PICKED })()",
-		)
+		eval("(() => { const s = document.querySelector('#cities'); for (const o of s.options) o.selected = o.value !== 'lyon'; $PICKED })()")
 		frame()
 		assertEquals("team | b,c | nice | paris,nice | 12.5 | false", groups())
 
@@ -266,6 +264,47 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		click("#all-countries")
 		assertEquals("be|ca", shown())
 		assertEquals("be|ca", text("#country-state"))
+	}
+
+	/** Real picks, whose `input` and `change` leave the microtask of the handler between them. */
+	@Test
+	fun aPickSurvivesAHandlerThatChangesTheOptions() = page {
+		eval("document.querySelector('#step').focus()")
+		press("ArrowDown", 40, "")
+		assertEquals("b|", text("#stepped"))
+		assertEquals("b", string("document.querySelector('#step').value"))
+		mouseClick("#walked option[value=b]")
+		assertEquals("b|b", text("#stepped"))
+	}
+
+	@Test
+	fun aSpreadValueIsNotLostToAnotherRunOfTheSpread() = page {
+		click("#rewrite")
+		assertEquals("three|5", string("(() => { const t = document.querySelector('#draft'); return t.value + '|' + t.dataset.length })()"))
+		click("#more")
+		assertEquals("b", string("document.querySelector('#mounted').value"))
+	}
+
+	@Test
+	fun aNullValueInASpreadLeavesWhatTheServerWrote() = page {
+		assertEquals("Server default|b", string("['#kept-default', '#kept-pick'].map(s => document.querySelector(s).value).join('|')"))
+	}
+
+	/** A server page may hold another text than the client renders: what it doesn't claim goes, or a reset of the form would bring it back. */
+	@Test
+	fun aTextareaKeepsNoServerTextItsContentDoesNotClaim() = page {
+		beforeHydration("document.querySelector('#bio').textContent = 'First line, longer'")
+		assertEquals("First line", string("document.querySelector('#bio').textContent"))
+	}
+
+	@Test
+	fun aSpreadGivesATextareaItsTextAndASelectItsPick() = page {
+		fun values(vararg ids: String) = ids.joinToString("|") { string("document.querySelector('$it').value").orEmpty() }
+		assertEquals("Draft 100|lyon", values("#spread-bio", "#spread-city"))
+		click("#extend")
+		assertEquals("Draft 200|lyon", values("#spread-bio", "#spread-city"))
+		click("#more")
+		assertEquals("late|nice", values("#late-spread-bio", "#late-spread-city"))
 	}
 
 	@Test

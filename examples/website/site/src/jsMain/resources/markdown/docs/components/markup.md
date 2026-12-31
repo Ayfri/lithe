@@ -91,6 +91,9 @@ in quotes: `style="color: red"`, `style="{css}"`.
 `{*attrs}` writes every entry of a `Map<String, String?>` as an attribute, a `null` value leaves the attribute out. Attributes written after the spread
 override its entries. The [rest prop](/docs/components/files#rest-prop) of a component spreads the same way, with its listeners.
 
+As for an input, a `value` given this way is the text of a `<textarea>` and the picked option of a `<select>`. A `<textarea>` takes its text from its content
+or from that `value`, not from both, and a `<select>` doesn't pick it again in options that arrive later: bind it with `value={::name}` for that.
+
 ```html
 <script kotlin>
 	prop val extra: Map<String, String?> = emptyMap()

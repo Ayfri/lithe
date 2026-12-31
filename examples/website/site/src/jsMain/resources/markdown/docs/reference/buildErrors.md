@@ -52,6 +52,7 @@ Exceptions of the app while it runs, in the browser or during static rendering.
 | Two items of a `@for` have the same key. | The `key` of a loop isn't unique. |
 | `name` isn't an element name. | A [dynamic tag](/docs/components/markup#dynamic-tags) gets an invalid name, or an element read as text like `script` or `style`. |
 | `name` isn't an attribute name. | A spread holds an invalid name, found during static rendering. |
+| A `<textarea>` takes its text from its content or from `value`, not from both. | A spread or a rest prop gives a `value` to a `<textarea>` with content. |
 | The content of `<tag>` can't contain its own end tag. | A `<script>` or `<style>` value holds `</script>` or `</style>`. For a script, the message adds "nor `<!--` followed by `<script`", which fails too. JSON scripts take both. |
 | `<head>` takes elements, not `StaticHtml`, which has no key. | Hand-written Kotlin calls it inside `Head`. |
 | `<head>` takes no `Key`, its elements follow the state on their own. | Hand-written Kotlin calls it inside `Head`. |

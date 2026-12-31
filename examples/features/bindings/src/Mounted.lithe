@@ -1,0 +1,11 @@
+<script kotlin>
+	var seen by state(0)
+
+	mount { seen = 1 }
+</script>
+
+<!-- What a `mount` writes runs the spread again before the options it waits for are built -->
+<select id="mounted" aria-label="Mounted" {*mapOf("value" to "b", "data-seen" to "$seen")}>
+	<option>a</option>
+	<option>b</option>
+</select>

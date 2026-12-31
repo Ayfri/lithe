@@ -32,12 +32,26 @@ internal class DomElementScope(val element: Element, private val tag: String, va
 
 	override fun attributes(values: SpreadValues.() -> Unit) {
 		var previous: SpreadValues? = null
+		/**
+		 * The value the spread gives a select, written once its options are built. Its effect is outside of the spread one, whose next run would dispose it
+		 * before it ran.
+		 */
+		val picked = if (tag == "select") state<String?>(null) else null
+		if (picked != null) Effect(deferred = true) { picked.value?.let { element.asDynamic().value = it } }
 		Effect {
 			val before = previous
 			val next = SpreadValues().apply(values)
 			/** Like [attr], a name that keeps its value isn't written. */
 			fun change(name: String, value: String?) {
-				if (before == null || before[name] != value) update(name, value)
+				if (before != null && before[name] == value) return
+				/**
+				 * A textarea and a select have no `value` attribute, the server wrote their text and their picked option: only the property is written. A first
+				 * null leaves what the server wrote.
+				 */
+				if (name != "value" || (tag != "textarea" && picked == null)) update(name, value)
+				else if (before != null || value != null) {
+					if (picked != null) picked.value = value.orEmpty() else element.asDynamic().value = value.orEmpty()
+				}
 			}
 			before?.names?.forEach { if (it !in next.names) change(it, null) }
 			/** `value` is written last, since the browser clamps it to the `min`, `max` and `step` the input has then. */

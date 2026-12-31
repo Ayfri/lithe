@@ -61,6 +61,14 @@
 	var countries by state(emptyList<String>())
 	var country by state("ca")
 	var visited by state(listOf("ca"))
+	var draft by state("one")
+	var measured by state(3)
+	var steps by state(listOf("a", "b"))
+	var step by state("a")
+	var walked by state(listOf<String>())
+
+	/** Runs before the write of the spread that waits, and queues the spread again. */
+	effect { measured = draft.length }
 </script>
 
 <!-- A handler of the event a binding listens to reads the value it wrote -->
@@ -103,6 +111,35 @@
 <button id="turn-countries" type="button" @click={countries = listOf("ca", "be", "fr")}>Turn</button>
 <p id="country-state">{country}|{visited.joinToString(",")}</p>
 
+<!-- A spread gives a textarea its text and a select its pick, as it gives an input its value -->
+<textarea id="spread-bio" aria-label="Spread bio" {*mapOf("value" to "Draft $reach")}></textarea>
+<select id="spread-city" aria-label="Spread city" {*mapOf("value" to "lyon")}>
+	<option>paris</option>
+	<option>lyon</option>
+</select>
+
+<!-- The value of a spread is written whatever else it gives, and a null one leaves what the server wrote -->
+<textarea id="draft" aria-label="Draft" {*mapOf("value" to draft, "data-length" to "$measured")}></textarea>
+<button id="rewrite" type="button" @click={draft = "three"}>Rewrite</button>
+<textarea id="kept-default" aria-label="Kept default" {*mapOf<String, String?>("value" to null)}>Server default</textarea>
+<select id="kept-pick" aria-label="Kept pick" {*mapOf<String, String?>("value" to null)}>
+	<option>a</option>
+	<option selected>b</option>
+</select>
+
+<!-- The handler of a pick changes the options, which the pick survives -->
+<select id="step" aria-label="Step" value={::step} @input={steps = steps + "c${steps.size}"}>
+	@for (option in steps, key = option) {
+		<option>{option}</option>
+	}
+</select>
+<select id="walked" aria-label="Walked" multiple value={::walked} @input={steps = steps + "d${steps.size}"}>
+	@for (option in steps, key = option) {
+		<option value={option}>{option}</option>
+	}
+</select>
+<p id="stepped">{step}|{walked.joinToString(",")}</p>
+
 <!-- An input method composes text in its control, which is only written once it is done -->
 <input id="caps" aria-label="Capitals" value={::caps} @input={caps = caps.uppercase()}>
 <p id="caps-state">{caps}</p>
@@ -116,6 +153,12 @@
 	<input id="late-scrub" type="range" aria-label="Scrub" value={position} max={length}>
 	<input id="late-step" type="range" aria-label="Step" value={position / 300.0} min="0" max="1" step="0.1">
 	<input id="late-spread" type="range" aria-label="Spread" {*mapOf("value" to "150", "max" to "200")}>
+	<Mounted />
+	<textarea id="late-spread-bio" aria-label="Late spread bio" {*mapOf("value" to "late")}></textarea>
+	<select id="late-spread-city" aria-label="Late spread city" {*mapOf("value" to "nice")}>
+		<option>paris</option>
+		<option>nice</option>
+	</select>
 	<button id="longer" type="button" @click={
 		position = 250
 		length = 300

@@ -190,20 +190,34 @@ internal class HtmlUi(
 
 	fun write(tag: String, given: Map<String, String>, content: () -> Unit) {
 		val outerPicked = picked
-		/** A bound select gives its value in an attribute of its own, which the HTML never sees. */
+		/**
+		 * A textarea and a select have no `value` attribute, their text and their picked option show what a spread gives them. A bound select gives its
+		 * value in an attribute of its own, which the HTML never sees.
+		 */
+		val value = given["value"]
+		val written = if (tag == "textarea") value else null
 		val attributes = when {
-			tag == "select" && (SELECT_VALUE in given || SELECT_VALUES in given) -> {
-				picked = given[SELECT_VALUES]?.split(SEPARATOR)?.dropLast(1) ?: listOf(given.getValue(SELECT_VALUE))
-				given - SELECT_VALUE - SELECT_VALUES
+			tag == "select" && (value != null || SELECT_VALUE in given || SELECT_VALUES in given) -> {
+				picked = given[SELECT_VALUES]?.split(SEPARATOR)?.dropLast(1) ?: listOfNotNull(given[SELECT_VALUE] ?: value)
+				given - SELECT_VALUE - SELECT_VALUES - "value"
 			}
-			tag == "option" && picked?.contains(given["value"]) == true && "selected" !in given -> given + ("selected" to "")
+			tag == "option" && picked?.contains(value) == true && "selected" !in given -> given + ("selected" to "")
+			written != null -> given - "value"
 			else -> given
 		}
 		try {
-			writeElement(tag, attributes, content)
+			writeElement(tag, attributes, if (written == null) content else ({ textareaValue(written, content) }))
 		} finally {
 			if (tag == "select") picked = outerPicked
 		}
+	}
+
+	/** Writes [value] where the [content] of a `<textarea>` goes. With both, the browser would hydrate a text the server didn't write. */
+	private fun textareaValue(value: String, content: () -> Unit) {
+		val start = out.length
+		content()
+		require(out.length == start) { "A `<textarea>` takes its text from its content or from `value`, not from both." }
+		text(value)
 	}
 
 	/** Marks an option without `value` once its [text][content] is written, which is then its value: tags and comments aside, blanks collapsed. */

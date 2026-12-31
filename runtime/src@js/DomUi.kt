@@ -478,7 +478,8 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 		next = if (hydrating) element.firstChild else null
 		try {
 			content()
-			if (hydrating) removeRest()
+			/** The text of a `<textarea>` whose content claimed none of it is the `value` of a spread, which a reset of its form gives back. */
+			if (hydrating && (next != element.firstChild || element.localName != "textarea")) removeRest()
 		} finally {
 			/** Also when the content fails, so the block around it puts its end where it was building. */
 			parent = outerParent
