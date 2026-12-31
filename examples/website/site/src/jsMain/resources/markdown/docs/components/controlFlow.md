@@ -125,7 +125,8 @@ longer one goes in parentheses.
 <p>Total: @price(total, currency = "USD")</p>
 ```
 
-- Every parameter has a type, and can have a default value. The markup follows the arguments, like with children props.
+- Every parameter has a type, and can have a default value, which can read the parameters before it. The markup follows the arguments, like with
+  children props.
 - It sees what is around it: props, the script, and the `@val` declared before it in the same block or in an enclosing one.
 - The whole block that declares it can render it, nested blocks included, before or after the declaration. It can render itself, which is how a tree is
   written. Two of them can't render each other, because Kotlin local functions only see the ones above them.

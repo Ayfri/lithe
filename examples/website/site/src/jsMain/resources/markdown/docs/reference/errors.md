@@ -39,6 +39,7 @@ app/src/App.lithe:4:2: warning: `total` is never used
 | a `*prop` takes no default because it is empty when the parent gives nothing | A `*prop` with `=`. |
 | a `*prop` is typed with the element that takes the attributes, such as `Attributes<HTMLButtonElement>` or `Attributes<HTMLElement>` | Any other type. |
 | `{*name}` holds the attributes of `<tag>`, which `<other>` doesn't take | The rest prop is spread on an element of another type. |
+| the default of `name` reads `other`, which isn't set yet: a default reads the props declared before its own | A prop default names its own prop or a later one. |
 
 ### Brackets and strings
 

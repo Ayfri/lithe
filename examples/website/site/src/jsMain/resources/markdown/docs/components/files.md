@@ -72,6 +72,7 @@ prop val todos: List<Todo>
 
 Declare each prop on its own line with `prop val`, typed, with an optional default value. Props become the parameters of the component function, in
 declaration order, so a prop without a default value is **required**. Reading a prop always gives the value the parent passes right now.
+A default can read the props declared before its own.
 
 ```kotlin
 prop val label: String

@@ -1273,6 +1273,28 @@ class EmitterTest {
 		)
 	}
 
+	/** A parameter is an accessor, which a default that reads it would otherwise print or pass on as it is. */
+	@Test
+	fun aDefaultOfLocalMarkupReadsTheValueOfAnEarlierParameter() {
+		val component = compiled("@fun row(size: Int, label: String = \"\$size\", twice: Int = size * 2) { <b>{label} {twice}</b> }\n@row(1)")
+		for (output in listOf(component.js, component.jvm)) {
+			assertContains(output, "label: () -> String = { val size = size(); \"\$size\" },")
+			assertContains(output, "twice: () -> Int = { val size = size(); size * 2 },")
+		}
+	}
+
+	@Test
+	fun aPropDefaultReadsOnlyThePropsBeforeIt() {
+		fun script(props: String) = errors("<script kotlin>\n$props\n</script>")
+		assertEquals(emptyList(), script("prop val size: Int = 1\nprop val label: String = \"\$size\""))
+		for (props in listOf("prop val label: String = \"\$size\"\nprop val size: Int = 1", "prop val label: String = label + 1")) {
+			assertContains(script(props).single(), "a default reads the props declared before its own")
+		}
+		/** A named argument, a lambda parameter and a member of the same name read no prop. */
+		val others = "prop val label: String = items.map { size -> size }.joinToString(separator = \"\").take(a.size)\n"
+		assertEquals(emptyList(), script("${others}prop val size: Int = 1\nprop val separator: String = \"\""))
+	}
+
 	@Test
 	fun spreadOfMapOfPutsItsPairsWithoutBuildingTheMap() {
 		val component = compiled("<p {*mapOf(\"data-n\" to \"\${f(1, 2)}\", \"hidden\" to null)} {*mapOf(\"a\" to \"b\").plus(extra)}></p>")

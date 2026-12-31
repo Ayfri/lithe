@@ -681,9 +681,15 @@ internal class Emitter(
 		}
 		if (node.params.isEmpty()) return writer.block("fun $name() {") { body() }
 		writer.block("fun $name(", ") {") {
-			for (param in node.params) {
+			for ((index, param) in node.params.withIndex()) {
 				val composable = platform == Platform.Jvm && isComposableType(param.type.code)
-				val default = param.default?.let { " = { ${if (composable) "null" else whole(code(it))} }" }.orEmpty()
+				val default = param.default?.let { written ->
+					if (composable) return@let " = { null }"
+					/** A parameter is an accessor, so a default takes the values of the earlier ones it reads first. */
+					val read = used(written.span)
+					val values = node.params.take(index).filter { it.name in read }.joinToString("") { "val ${identifier(it.name)} = ${identifier(it.name)}(); " }
+					" = { $values${whole(code(written))} }"
+				}.orEmpty()
 				writer.line("${identifier(param.name)}: () -> ${platformType(code(param.type))}$default,")
 			}
 		}

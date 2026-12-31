@@ -66,13 +66,14 @@ class Analyzer(
 
 	fun analyze(file: LitheFile): LitheFile {
 		checkComponentName()
+		/** The parser reported what is wrong in the script, so this second reading stays silent. */
+		val scanner = KotlinScanner(source.content, Diagnostics(source))
 		checkProps(file.props)
+		checkDefaults(file.props, scanner)
 		imports = file.imports
 		rest = file.props.firstOrNull { it.rest }?.let(::restProp)
 		propNames = file.props.mapTo(HashSet()) { it.name }
 		markupProps = file.props.filter { isMarkupType(it.type.code) }.mapTo(HashSet()) { it.name }
-		/** The parser reported what is wrong in the script, so this second reading stays silent. */
-		val scanner = KotlinScanner(source.content, Diagnostics(source))
 		script = file.script.flatMap(Statements(source.content, scanner)::split)
 		states += stateDeclarations(source.content, scanner, script)
 		val types = HashMap<String, String>()
@@ -204,6 +205,21 @@ class Analyzer(
 				prop.type.span,
 				"a `*prop` is typed with the element that takes the attributes, such as `Attributes<HTMLButtonElement>` or `Attributes<HTMLElement>`",
 			)
+		}
+	}
+
+	/**
+	 * Props are declared one after the other, so a default that names itself or a later prop gets the parameter holding its accessor, which a template
+	 * prints as it is. Named arguments and lambda parameters of the same name read nothing.
+	 */
+	private fun checkDefaults(props: List<Prop>, scanner: KotlinScanner) {
+		for ((index, prop) in props.withIndex()) {
+			val default = prop.default?.span ?: continue
+			val later = props.drop(index).mapTo(HashSet()) { it.name }
+			val bound = LAMBDA_HEADS.findAll(source.content.at(default)).flatMap { NAMES.findAll(it.value) }.mapTo(HashSet()) { it.value }
+			val read = scanner.references(default).filterNot { ARGUMENT_NAME.matchesAt(source.content, it.end) }.map { source.content.at(it) }
+				.firstOrNull { it in later && it !in bound } ?: continue
+			diagnostics.error(prop.span, "the default of `${prop.name}` reads `$read`, which isn't set yet: a default reads the props declared before its own")
 		}
 	}
 
@@ -604,6 +620,11 @@ class Analyzer(
 		)
 		val HEAD_ELEMENTS = setOf("title", "meta", "link", "script", "style")
 		val META_KEYS = setOf("name", "property", "http-equiv")
+		/** The start of a lambda that names its parameters, then each name. */
+		val LAMBDA_HEADS = Regex("\\{[^{}\"]*?->")
+		val NAMES = Regex("[A-Za-z_]\\w*")
+		/** What follows the name of a named argument. */
+		val ARGUMENT_NAME = Regex("\\s*=(?!=)")
 		val HEAD_KEYS = META_KEYS + "rel"
 		val NO_NESTING = setOf("a", "button", "form")
 		/** Elements whose content is no part of the DOM tree. */
