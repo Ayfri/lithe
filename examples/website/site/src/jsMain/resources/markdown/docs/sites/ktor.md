@@ -97,6 +97,10 @@ The data of a page is plain Kotlin in its route, the database, a session or the 
 write and no API route to call while rendering. A component of the server calls another like in any `.lithe` file, so a layout is a component whose
 [children](/docs/components/children) are the page.
 
+> **Warning:** a `state` declared at the top level of a `.kt` file lives as long as the server and is **shared by every visitor**, so nothing personal goes
+> there: what one request writes in it shows in the pages of the others. Give the data of a request to the page as props from its route, and keep the state of
+> a visitor inside a component, whose script runs again for each render.
+
 | Setting                  | Effect                                                                                   |
 |--------------------------|------------------------------------------------------------------------------------------|
 | `template = "page.html"` | The resource the pages render into, `index.html` by default.                             |
@@ -130,6 +134,9 @@ button of `examples/ktor` gives 25,111 bytes, 8,246 with Brotli, against 25,107 
 Ktor owns the routes, so every move loads its page: a link, back and forward, [`navigate(to)`](/docs/sites/routing#moving) and a write of
 `window.route()` ask the server again, since nothing outside the islands renders after a move that stays in the page. An island reads the path of its page
 from `window.route()`, which also follows a `history.pushState` of its own, without a load.
+
+A [`<script type="speculationrules">`](https://developer.mozilla.org/docs/Web/API/Speculation_Rules_API) in the markup of a layout goes out with every page,
+and the browsers that support it prerender the next one before the click.
 
 ## Development
 
@@ -201,8 +208,6 @@ CMD ["java", "-cp", "/server/*", "demo.ServerKt"]
 
 ## Limits
 
-- State declared at the top level of a `.kt` file is shared by every request the server renders: a write during a render is seen by the renders of other
-  visitors. Data of a request goes through props.
 - The props of an island are written in the page, so a route gives an island only what the visitor may see.
 - A render that waits on an `@await` blocks a thread while it waits, so `respondLithe` renders on the `IO` dispatcher of kotlinx.coroutines, not on the
   threads that serve requests.
