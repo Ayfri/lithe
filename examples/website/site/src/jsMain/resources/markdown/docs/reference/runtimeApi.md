@@ -78,8 +78,9 @@ fun Counter() {
   [page values](/docs/components/events#page-values). A build only ships the ones it calls.
 - The `bind` functions (JS) bind a control both ways, `bindValue({ value }) { value = it }`: `bindValue`, `bindNumber` (`valueAsNumber`), `bindChecked`,
   `bindSelect` and `bindSelectMany`, `bindRadio` and `bindCheckboxes` for a group, `bindOpen` for a `<details>`.
-- `thisRef { }` (JS) sets a reference when the element is built, and clears it when the element leaves. `setup { element -> }` runs once the element is in
-  the page, and its `onDispose` blocks run when the element leaves.
+- `thisRef { }` (JS) sets a reference when the element is built, and clears it when the element leaves. Given the reference to read,
+  `thisRef({ input }) { input = it }`, it only clears one that still holds that element, which is what `@ref` does. `setup { element -> }` runs once the
+  element is in the page, and its `onDispose` blocks run when the element leaves.
 
 ## Rendering and hydrating
 

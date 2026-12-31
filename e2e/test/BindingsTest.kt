@@ -195,6 +195,20 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 	}
 
 	@Test
+	fun aReferenceTwoElementsShareKeepsTheOneInThePage() = page {
+		fun held(): String? {
+			click("#hold")
+			return text("#holder")
+		}
+		assertEquals("wide-field", held())
+		click("#widen")
+		assertEquals("narrow-field", held())
+		/** The element that comes is built before the one that leaves is disposed. */
+		click("#widen")
+		assertEquals("wide-field", held())
+	}
+
+	@Test
 	fun aSelectNobodyPickedKeepsItsState() = page {
 		assertEquals("|none", text("#unpicked"))
 	}

@@ -992,7 +992,7 @@ internal class Emitter(
 		}
 		for (attribute in element.attributes.filterIsInstance<ThisAttr>()) {
 			val params = attribute.params
-			if (params == null) writer.line("${use("thisRef")}<$type> { ${code(attribute.body)} = it }")
+			if (params == null) code(attribute.body).let { target -> writer.line("${use("thisRef")}<$type>({ $target }) { $target = it }") }
 			else {
 				val body = code(attribute.body)
 				writer.block("${use("setup")}<$type> { ${params.code.removeSurrounding("(", ")")} ->") { writer.line(body) }

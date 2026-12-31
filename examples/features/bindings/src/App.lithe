@@ -1,5 +1,7 @@
 <script kotlin>
 	import web.dom.document
+	import web.html.HTMLInputElement
+
 	var name by state("Ada")
 	var typed by state("")
 	var bio by state("First line")
@@ -52,6 +54,9 @@
 	var chosen by state(30.0)
 	var full by state(true)
 	var quiet by state(true)
+	var field by ref<HTMLInputElement>()
+	var wide by state(true)
+	var holder by state("")
 </script>
 
 <!-- A handler of the event a binding listens to reads the value it wrote -->
@@ -221,6 +226,17 @@
 <!-- The `muted` attribute only mutes a video the parser builds, so the property is written too -->
 <video id="clip" aria-label="Clip" muted={quiet}></video>
 <button id="sound" type="button" @click={quiet = !quiet}>Sound</button>
+
+<!-- Two elements share a reference: the one that leaves only clears it while it still holds that one -->
+@if (wide) {
+	<input id="wide-field" aria-label="Wide field" @ref={field}>
+}
+@if (!wide) {
+	<input id="narrow-field" aria-label="Narrow field" @ref={field}>
+}
+<button id="widen" type="button" @click={wide = !wide}>Widen</button>
+<button id="hold" type="button" @click={holder = field?.getAttribute("id") ?: "none"}>Hold</button>
+<p id="holder">{holder}</p>
 @if (more) {
 	<video id="late-clip" aria-label="Late clip" muted={quiet}></video>
 }

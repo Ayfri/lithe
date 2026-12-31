@@ -561,7 +561,7 @@ class EmitterTest {
 		assertContains(component.jvm, "attrValue(\"value\") { draft }")
 		assertContains(component.js, "effect { println(draft) }")
 		assertContains(component.js, "on(\"keydown\") {")
-		assertContains(component.js, "thisRef<web.html.HTMLInputElement> { input = it }")
+		assertContains(component.js, "thisRef<web.html.HTMLInputElement>({ input }) { input = it }")
 		assertContains(component.js, "bindValue({ draft }) { draft = it }")
 		assertContains(component.js, "setup<web.html.HTMLDivElement> { it ->\n")
 		assertContains(component.js, "import io.github.ayfri.lithe.effect\n")
