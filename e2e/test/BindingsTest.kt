@@ -186,6 +186,15 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 	}
 
 	@Test
+	fun aVideoIsMutedWhileItsAttributeSaysSo() = page {
+		click("#more")
+		fun muted() = string("['#clip', '#late-clip'].map(s => document.querySelector(s).muted).join('|')")
+		assertEquals("true|true", muted())
+		click("#sound")
+		assertEquals("false|false", muted())
+	}
+
+	@Test
 	fun aSelectNobodyPickedKeepsItsState() = page {
 		assertEquals("|none", text("#unpicked"))
 	}

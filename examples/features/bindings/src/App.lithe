@@ -51,6 +51,7 @@
 	var clip by state(150 to 100)
 	var chosen by state(30.0)
 	var full by state(true)
+	var quiet by state(true)
 </script>
 
 <!-- A handler of the event a binding listens to reads the value it wrote -->
@@ -216,6 +217,13 @@
 <input id="gone-text" aria-label="Gone text" {*if (full) mapOf("value" to "draft") else emptyMap<String, String>()}>
 <input id="gone-box" type="checkbox" aria-label="Gone box" {*if (full) mapOf("value" to "yes", "checked" to "") else emptyMap<String, String>()}>
 <button id="drop" type="button" @click={full = false}>Drop</button>
+
+<!-- The `muted` attribute only mutes a video the parser builds, so the property is written too -->
+<video id="clip" aria-label="Clip" muted={quiet}></video>
+<button id="sound" type="button" @click={quiet = !quiet}>Sound</button>
+@if (more) {
+	<video id="late-clip" aria-label="Late clip" muted={quiet}></video>
+}
 
 <!-- A number input binds its number, a details its open state -->
 <input id="price" type="number" step="0.5" aria-label="Price" valueAsNumber={::price}>

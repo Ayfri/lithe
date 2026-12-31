@@ -65,8 +65,12 @@ internal class DomElementScope(val element: Element, private val tag: String, va
 		if (value == null) element.removeAttribute(name)
 	}
 
-	/** The `value`, `checked` and `selected` attributes are only defaults once the user touched a control, so the property follows them. */
+	/**
+	 * The `value`, `checked` and `selected` attributes are only defaults once the user touched a control, so the property follows them. `muted` is read
+	 * only when the parser builds the video or audio, so its property follows it too.
+	 */
 	private fun syncControl(name: String, value: String?) {
+		if (name == "muted") element.asDynamic().muted = value != null
 		if (tag != "input" && tag != "option") return
 		val control = element.unsafeCast<FormControl>()
 		when {
