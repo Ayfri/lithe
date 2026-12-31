@@ -41,6 +41,24 @@ class SourceWatcherTest {
 		}
 	}
 
+	/** The queue of a directory holds 512 events, then loses the ones that follow, the creation of a folder included. */
+	@Test
+	fun aFolderCreatedWhileEventsOverflowedIsWatched() {
+		val root = Files.createTempDirectory("lithe-watch")
+		val batches = LinkedBlockingQueue<Set<Path>>()
+		SourceWatcher(listOf(root), 100.milliseconds, batches::add).use { watcher ->
+			repeat(600) { root.resolve("$it.txt").writeText("a") }
+			val created = root.resolve("late").createDirectories()
+			/** A thread of the JDK fills the queue, which must be full before the watcher empties it. */
+			Thread.sleep(1000)
+			Thread.ofVirtual().start(watcher::run)
+			assertTrue(root in batches.next())
+			val file = created.resolve("style.css")
+			file.writeText("a")
+			assertEquals(setOf(file), batches.next())
+		}
+	}
+
 	@Test
 	fun filesInANewSubdirectoryAreWatched() {
 		val root = Files.createTempDirectory("lithe-watch")

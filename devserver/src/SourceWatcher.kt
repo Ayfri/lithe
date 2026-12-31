@@ -60,6 +60,8 @@ class SourceWatcher(dirs: List<Path>, quiet: Duration, private val onBatch: (Set
 		for (event in key.pollEvents()) {
 			val now = System.nanoTime()
 			if (event.kind() == OVERFLOW) {
+				/** A folder created among the lost events would never be watched. A folder watched already keeps its key. */
+				registerNew(dir)
 				batch.add(dir, now)
 				continue
 			}
