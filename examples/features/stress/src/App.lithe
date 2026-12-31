@@ -49,6 +49,8 @@
 <button id="forget" type="button" @click={loaded = loaded.drop(1)}>Forget</button>
 <button id="rehtml" type="button" @click={html = if (html == "<b>one</b>") "<i>two</i> three" else "<b>one</b>"}>Html</button>
 <button id="pick" type="button" @click={picked = 99}>Pick</button>
+<button id="refill" type="button" @click={rows = rows + listOf(20, 21, 22)}>Refill</button>
+<input id="order" aria-label="Order" @change={ rows = it.currentTarget.value.split(",").map(String::toInt) }>
 <ul id="rows">
 	@for (row in rows, key = row) {
 		<Row id={row} gone={{ removed++ }} />

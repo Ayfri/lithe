@@ -1,5 +1,6 @@
 package io.github.ayfri.lithe.e2e
 
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -122,6 +123,30 @@ class StressTest : ExampleTest("examples/features/stress") {
 		/** The load of a row that left answers into nothing. */
 		answer(11, "late")
 		assertEquals("10:ten", texts("#loads li"))
+	}
+
+	@Test
+	fun newRowsAreBuiltInTheirOrder() = page(hydrationChanges = null, hydratedText = null) {
+		log()
+		click("#refill")
+		assertEquals("1 2|2 2|3 2|20 2|21 2|22 2", texts("#rows .row"))
+		assertEquals(listOf("mount 20", "mount 21", "mount 22"), log().mounts())
+	}
+
+	@Test
+	fun anyChangeOfAKeyedListShowsItsItemsInOrderAndKeepsTheirRows() = page(hydrationChanges = null, hydratedText = null) {
+		val random = Random(7)
+		repeat(60) {
+			val wanted = (1..9).shuffled(random).take(1 + random.nextInt(9))
+			/** Counts the rows of a kept item that are a new element. */
+			val rebuilt = string(
+				"(() => { const rows = () => new Map([...document.querySelectorAll('#rows .row')].map(row => [row.dataset.id, row])); const before = rows(); " +
+					"const order = document.querySelector('#order'); order.value = '${wanted.joinToString(",")}'; order.dispatchEvent(new Event('change')); " +
+					"return new Promise(done => requestAnimationFrame(() => { const after = [...rows()]; " +
+					"done(after.map(([id]) => id).join(',') + ' ' + after.filter(([id, row]) => before.has(id) && before.get(id) !== row).length) })) })()",
+			)
+			assertEquals("${wanted.joinToString(",")} 0", rebuilt)
+		}
 	}
 
 	@Test

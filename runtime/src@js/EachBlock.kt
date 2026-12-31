@@ -122,31 +122,33 @@ internal class EachBlock<T>(
 			remove(old[index])
 		}
 
-		/** From the end, so every row only has to sit right before the one after it. */
+		/**
+		 * From the start, so every row only has to sit right after the one before it, and new rows are built in the order of their items, which their
+		 * `mount` blocks and effects then run in.
+		 */
 		val staying = if (ordered) null else stayingItems(positions)
-		val between = ArrayList<Row<T>>(positions.size)
-		var following = if (tail > 0) old[oldEnd].first else end
+		val next = ArrayList<Row<T>>(keys.size)
+		for (index in 0..<head) next.add(old[index].also { it.state.value = values[index] })
+		var previous = if (head > 0) old[head - 1].last else start
 		var failure: Throwable? = null
-		for (offset in positions.indices.reversed()) {
+		for (offset in positions.indices) {
 			val position = positions[offset]
-			val item = values[head + offset]
+			val following = previous.nextSibling.known()
 			val row = if (position >= 0) old[position].also {
-				it.state.value = item
-				if (staying != null && staying[offset] == 0) move(it, following)
+				it.state.value = values[head + offset]
+				/** A row that already follows can't move before its own first node. */
+				if (staying != null && staying[offset] == 0 && it.first != following) move(it, following)
 			} else try {
-				ui.at(following) { create(keys[head + offset], item) }
+				ui.at(following) { create(keys[head + offset], values[head + offset]) }
 			} catch (error: Throwable) {
 				/** The list holds the other items, and builds this one again at its next change. */
 				failure = failure ?: error
 				continue
 			}
-			between.add(row)
-			following = row.first
+			next.add(row)
+			previous = row.last
 		}
 
-		val next = ArrayList<Row<T>>(head + between.size + tail)
-		for (index in 0..<head) next.add(old[index].also { it.state.value = values[index] })
-		for (index in between.indices.reversed()) next.add(between[index])
 		for (index in oldEnd..<old.size) next.add(old[index].also { it.state.value = values[index - old.size + values.size] })
 		rows = next
 		failure?.let { throw it }
