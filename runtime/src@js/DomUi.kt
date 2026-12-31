@@ -239,26 +239,43 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 	/**
 	 * The content is built between two anchors like a branch, and again from scratch each time [version] changes: by an error of an effect of it while the
 	 * page updates, which gives its place to [catch], and by the function [catch] gets, which gives it back. An error while the content builds is taken at
-	 * once, in the same pass, so that while hydrating the fallback adopts what the server wrote for it. The handler is only there while the content shows,
-	 * so an error of [catch] goes up to the next `@try`, not round and round.
+	 * once, in the same pass. The handler is only there while the content shows, so an error of [catch] goes up to the next `@try`, not round and round.
 	 */
 	override fun tryBlock(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit) {
 		val version = State(0)
 		var failure: Throwable? = null
+		/** Whether [failure] came while the content hydrated. */
+		var early = false
 		fun again() {
 			/** A `retry` kept and called once the content is back would build it again and lose its state. */
 			if (failure == null) return
 			failure = null
 			version.value++
 		}
+		/** After a failure while hydrating, the server's nodes go: the fallback is built anew, and takes over the server's head elements. */
+		fun fallback(error: Throwable) {
+			val outerHydrating = hydrating
+			val outerReplacing = replacing
+			if (early) {
+				hydrating = false
+				replacing = true
+			}
+			try {
+				catch({ error }, ::again)
+			} finally {
+				hydrating = outerHydrating
+				replacing = outerReplacing
+			}
+		}
 		rebuild({ version.value }) {
 			val owner = reactive.owner
 			failure?.let { error ->
 				owner?.onError = null
-				return@rebuild catch({ error }, ::again)
+				return@rebuild fallback(error)
 			}
 			owner?.onError = {
 				failure = it
+				early = hydrating
 				version.value++
 			}
 			val before = lastNode()
@@ -284,20 +301,9 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 				if (closing != null) next = closing.nextSibling
 				removeUntil(if (before == null) parent.firstChild else before.nextSibling, next)
 				failure = thrown
+				early = hydrating
 				owner?.onError = null
-				val outerHydrating = hydrating
-				val outerReplacing = replacing
-				if (closing != null) {
-					/** With the server's nodes gone, the fallback is built anew, and takes over the server's head elements. */
-					hydrating = false
-					replacing = true
-				}
-				try {
-					catch({ thrown }, ::again)
-				} finally {
-					hydrating = outerHydrating
-					replacing = outerReplacing
-				}
+				fallback(thrown)
 			} finally {
 				end = outerEnd
 			}

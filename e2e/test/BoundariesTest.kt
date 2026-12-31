@@ -43,8 +43,8 @@ class BoundariesTest : ExampleTest("examples/features/boundaries") {
 		assertEquals("false", present("#never"))
 		/** The title the content set before it failed went with it, on the server and in the browser. */
 		assertEquals("Lithe - Error boundaries", string("document.title"))
-		/** The fallback is built anew and still takes over its head elements. */
-		assertEquals("1 1", string("window.__caught + ' ' + [...document.head.querySelectorAll('script')].filter(it => it.text.includes('__caught')).length"))
+		/** A fallback built anew still takes over its head elements, whether the content failed as it built or through one of its effects. */
+		assertEquals("2 2",string("window.__caught + ' ' + [...document.head.querySelectorAll('script')].filter(it => it.text.includes('__caught')).length"))
 	}
 
 	@Test
@@ -83,7 +83,10 @@ class BoundariesTest : ExampleTest("examples/features/boundaries") {
 	}
 
 	private companion object {
-		/** What the four contents that throw hold between their marks: `#static`, the inner one of `#nested`, `#outer` and the second row. */
-		val REPLACED = List(10) { "#comment" } + List(7) { "<p>" } + List(8) { "#text" }
+		/**
+		 * What the contents that throw hold between their marks: `#static`, the one that leaves no node, the inner one of `#nested`, `#outer` and the second
+		 * row.
+		 */
+		val REPLACED = List(12) { "#comment" } + List(7) { "<p>" } + List(8) { "#text" }
 	}
 }

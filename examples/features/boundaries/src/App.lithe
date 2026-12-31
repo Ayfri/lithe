@@ -40,6 +40,12 @@
 
 <p id="after">after</p>
 
+@try {
+	<p>{rows.single()}</p>
+} @catch {
+	<Counted />
+}
+
 <section id="nested">
 	@try {
 		<p>Outer</p>
