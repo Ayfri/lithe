@@ -90,8 +90,12 @@ object BrowserRoute : RouteSource {
 
 	override fun go(to: String, replace: Boolean) = navigate(to, replace)
 
-	/** The wrapper types a handler by the targets of its event, which the Navigation API has no use for. */
-	private fun <E : Event> handler(listener: (E) -> Unit) = listener.unsafeCast<EventHandler<E, web.navigation.Navigation, web.navigation.Navigation>>()
+	/**
+	 * The wrapper types a handler by the targets of its event, which the Navigation API has no use for. Bound, so each call gives the browser a function of
+	 * its own: it adds a function once, and the first component that leaves would remove it for the others.
+	 */
+	private fun <E : Event> handler(listener: (E) -> Unit) =
+		listener.asDynamic().bind(null).unsafeCast<EventHandler<E, web.navigation.Navigation, web.navigation.Navigation>>()
 
 	/** Whether the last segment of the path of [url] has an extension. */
 	private fun isFile(url: String): Boolean {

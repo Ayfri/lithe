@@ -186,6 +186,15 @@ class StressTest : ExampleTest("examples/features/stress") {
 	}
 
 	@Test
+	fun linksStayInThePageOnceTheFirstComponentFollowingTheRouteLeft() = page(hydrationChanges = null, hydratedText = null) {
+		eval("window.__loaded = true")
+		click("#unfollow")
+		click("#away")
+		assertEquals("true", string("String(window.__loaded)"))
+		assertEquals("/away", text(".follower"))
+	}
+
+	@Test
 	fun aFunctionGivenToTwoListenersIsHeardByBoth() = page(hydrationChanges = null, hydratedText = null) {
 		press("a", 65)
 		assertEquals("2", text("#heard"))

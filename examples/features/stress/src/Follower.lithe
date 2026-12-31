@@ -1,0 +1,7 @@
+<script kotlin>
+	import web.window.window
+
+	val path by window.route()
+</script>
+
+<p class="follower">{path}</p>

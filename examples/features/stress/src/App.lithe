@@ -5,6 +5,7 @@
 	var asking by state(false)
 	var confirmed by state(0)
 	var both by state(true)
+	var following by state(true)
 	var heard by state(0)
 	/** One function for two listeners. */
 	val hear: () -> Unit = { heard++ }
@@ -105,6 +106,14 @@
 }
 <p id="confirmed">{confirmed}</p>
 <p id="early">{early}</p>
+
+<!-- Two components following the route, the one that listened first leaving -->
+@if (following) {
+	<Follower />
+}
+<Follower />
+<button id="unfollow" type="button" @click={following = false}>Unfollow</button>
+<a id="away" href="/away">Away</a>
 
 <!-- Two components listening with the same function -->
 <Heard {hear} />
