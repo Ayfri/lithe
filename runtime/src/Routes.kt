@@ -1,9 +1,10 @@
 package io.github.ayfri.lithe
 
 /**
- * The values of the `:name` segments of [pattern] in [path], or null when [path] isn't one of the URLs of [pattern]: `matchRoute("/blog/:slug", "/blog/a")`
- * is `{slug=a}`, and a pattern without segments to capture gives an empty map when it matches. A `*` as the last segment takes the rest of the path as `*`.
- * Empty segments and trailing slashes count for nothing, and a captured value is decoded, so `%20` is a space.
+ * The values of the `:name` segments of [pattern] in [path], or null when [path] isn't one of the URLs of [pattern]:
+ * `matchRoute("/blog/:slug", "/blog/a")?.get("slug")` is `a`, and a pattern without segments to capture gives a result too when it matches. A `*` as the
+ * last segment takes the rest of the path as `*`. Empty segments and trailing slashes count for nothing, and a captured value is decoded, so `%20` is a
+ * space.
  *
  * ```html
  * <script kotlin>
@@ -26,12 +27,12 @@ package io.github.ayfri.lithe
  *
  * @param pattern the route, with `:name` segments to capture and an optional last `*`.
  * @param path the path to test, usually the one of `window.route()`.
- * @return the captured values by name, or null when [path] doesn't match.
+ * @return the captured values, read by name, or null when [path] doesn't match.
  */
-fun matchRoute(pattern: String, path: String): Map<String, String>? {
+fun matchRoute(pattern: String, path: String): RouteParams? {
 	val wanted = segments(pattern)
 	val given = segments(path)
-	val values = LinkedHashMap<String, String>()
+	val values = RouteParams()
 	for (index in wanted.indices) {
 		val segment = wanted[index]
 		if (segment == "*" && index == wanted.size - 1) {
@@ -45,6 +46,27 @@ fun matchRoute(pattern: String, path: String): Map<String, String>? {
 		else if (segment != actual && segment != percentDecode(actual)) return null
 	}
 	return values.takeIf { given.size == wanted.size }
+}
+
+/**
+ * What [matchRoute] captured from a path, read by name: `params["slug"]`, and `params["*"]` for the rest of the path. It isn't a `Map`, which would put the
+ * hash maps of Kotlin in the client.
+ */
+class RouteParams internal constructor() {
+	private var names = emptyArray<String>()
+	private var values = emptyArray<String>()
+
+	/** The value captured as [name], null when the pattern has no such name. */
+	operator fun get(name: String): String? {
+		/** From the end, so a name the pattern has twice gives its last value. */
+		for (index in names.lastIndex downTo 0) if (names[index] == name) return values[index]
+		return null
+	}
+
+	internal operator fun set(name: String, value: String) {
+		names += name
+		values += value
+	}
 }
 
 /** The non-empty segments of [path]. */

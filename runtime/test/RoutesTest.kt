@@ -2,31 +2,36 @@ package io.github.ayfri.lithe
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class RoutesTest {
 	@Test
 	fun aPatternNamesItsSegmentsAndMatchesWholePaths() {
-		assertEquals(emptyMap(), matchRoute("/", "/"))
-		assertEquals(emptyMap(), matchRoute("/about", "/about/"))
-		assertEquals(mapOf("slug" to "a"), matchRoute("/blog/:slug", "/blog/a"))
-		assertEquals(mapOf("user" to "u", "id" to "7"), matchRoute("/:user/posts/:id", "/u/posts/7"))
+		assertNotNull(matchRoute("/", "/"))
+		assertNotNull(matchRoute("/about", "/about/"))
+		assertEquals("a", matchRoute("/blog/:slug", "/blog/a")?.get("slug"))
+		val post = assertNotNull(matchRoute("/:user/posts/:id", "/u/posts/7"))
+		assertEquals("u", post["user"])
+		assertEquals("7", post["id"])
+		assertNull(post["slug"])
+		assertEquals("y", matchRoute("/:a/:a", "/x/y")?.get("a"))
 		for (path in listOf("/", "/blog", "/blog/a/b", "/news/a")) assertNull(matchRoute("/blog/:slug", path), path)
 	}
 
 	@Test
 	fun aStarTakesTheRestOfThePath() {
-		assertEquals(mapOf("*" to "a/b"), matchRoute("/docs/*", "/docs/a/b"))
-		assertEquals(mapOf("*" to ""), matchRoute("/docs/*", "/docs"))
+		assertEquals("a/b", matchRoute("/docs/*", "/docs/a/b")?.get("*"))
+		assertEquals("", matchRoute("/docs/*", "/docs")?.get("*"))
 		assertNull(matchRoute("/docs/*", "/other/a"))
 	}
 
 	/** The browser gives an encoded path, whatever the pattern is written with. */
 	@Test
 	fun aLiteralSegmentMatchesItsEncodedForm() {
-		assertEquals(emptyMap(), matchRoute("/à-propos", "/%C3%A0-propos"))
-		assertEquals(emptyMap(), matchRoute("/a b", "/a%20b"))
-		assertEquals(emptyMap(), matchRoute("/a%20b", "/a%20b"))
+		assertNotNull(matchRoute("/à-propos", "/%C3%A0-propos"))
+		assertNotNull(matchRoute("/a b", "/a%20b"))
+		assertNotNull(matchRoute("/a%20b", "/a%20b"))
 		assertNull(matchRoute("/a%2520b", "/a%20b"))
 	}
 

@@ -29,7 +29,8 @@ rendering takes it as `/` and the browser gives the real one once the page is hy
 
 ## Matching
 
-`matchRoute(pattern, path)` gives the values of the `:name` segments of a pattern, or null when the path isn't one of its URLs.
+`matchRoute(pattern, path)` gives the values of the `:name` segments of a pattern, read by name like `post["slug"]`, or null when the path isn't one
+of its URLs.
 
 - A `*` as the last segment takes the rest as `*`.
 - Trailing slashes count for nothing.
