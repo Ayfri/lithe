@@ -118,6 +118,8 @@ internal class CssParser(private val text: String, private val scanner: KotlinSc
 		val pieces = ArrayList<CssPiece>()
 		val buffer = StringBuilder()
 		var depth = 0
+		/** Inside an unquoted `url(...)`, a `/` then a star is part of the address. */
+		var url = false
 		fun flush() {
 			if (buffer.isNotEmpty()) pieces += CssPiece.Text(buffer.toString())
 			buffer.clear()
@@ -125,7 +127,7 @@ internal class CssParser(private val text: String, private val scanner: KotlinSc
 		while (pos < end) {
 			val char = text[pos]
 			when {
-				text.startsWith("/*", pos) -> {
+				text.startsWith("/*", pos) && !url -> {
 					val before = text[pos - 1]
 					while (pos < end && text.startsWith("/*", pos)) skipComment()
 					/** A comment isn't a blank, `.a` and `.b` glued by one are one compound: a space only keeps two words apart. */
@@ -145,6 +147,8 @@ internal class CssParser(private val text: String, private val scanner: KotlinSc
 				}
 				depth == 0 && (char == ';' || char == '{' || char == '}') -> break
 				else -> {
+					if (char == '(' && buffer.endsWith("url", ignoreCase = true)) url = UNQUOTED.matchesAt(text, pos + 1)
+					if (char == ')') url = false
 					if (char == '(' || char == '[') depth++
 					if (char == ')' || char == ']') depth--
 					buffer.append(char)
@@ -197,5 +201,10 @@ internal class CssParser(private val text: String, private val scanner: KotlinSc
 		pos = close + 1
 		val items = scanner.listItems(Span(start + 2, close)).map(text::kotlinAt)
 		return CssPiece.Value(items, quoted, Span(start, pos))
+	}
+
+	private companion object {
+		/** What follows the `(` of a `url` that holds no string. */
+		val UNQUOTED = Regex("\\s*[^\\s\"']")
 	}
 }

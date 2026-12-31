@@ -54,6 +54,14 @@ class StylesTest {
 		)
 	}
 
+	@Test
+	fun anUnquotedUrlHoldsNoComment() {
+		assertEquals(
+			".a.S{background:url(/img/*.png) no-repeat;mask:URL( a/*b ) x;c:d}",
+			css(".a { background: url(/img/*.png) /* one */ no-repeat; mask: URL( a/*b ) /* two */ x; c: d }"),
+		)
+	}
+
 	/** One selector per entry, so each keeps the scope around the list and its own specificity, which `:is()` would level up. */
 	@Test
 	fun aListInAGlobalKeepsTheSelectorsAroundIt() {
