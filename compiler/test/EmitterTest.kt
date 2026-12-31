@@ -599,7 +599,8 @@ class EmitterTest {
 			</script>
 
 			<input type="radio" value="pro" group={::plan}>
-			<input type="checkbox" value={"a" + "b"} group={::tags}>
+			<input type="checkbox" value={plan + "b"} group={::tags}>
+			<input type="checkbox" value={"c"} group={::tags}>
 			<select value={::city}></select>
 			<select multiple value={::cities}></select>
 			<input type="number" valueAsNumber={::price}>
@@ -607,12 +608,14 @@ class EmitterTest {
 			""",
 		)
 		for (function in listOf(
-			"bindRadio({ plan }) { plan = it }", "bindCheckboxes({ tags }) { tags = it }", "bindSelect({ city }) { city = it }",
-			"bindSelectMany({ cities }) { cities = it }", "bindNumber({ price }) { price = it }", "bindOpen({ opened }) { opened = it }",
+			/** A group whose control has a value that can change reads it too, so it runs again with it. */
+			"bindRadio({ plan }) { plan = it }", "bindCheckboxes({ textOf(plan + \"b\"); tags }) { tags = it }", "bindCheckboxes({ tags }) { tags = it }",
+			"bindSelect({ city }) { city = it }", "bindSelectMany({ cities }) { cities = it }", "bindNumber({ price }) { price = it }",
+			"bindOpen({ opened }) { opened = it }",
 		)) assertContains(component.js, function)
 		for (attribute in listOf(
-			"attrValue(\"checked\") { plan == \"pro\" }", "attrValue(\"checked\") { \"\${textOf(\"a\" + \"b\")}\" in tags }".replace("\"\${textOf(\"a\" + \"b\")}\"", "textOf(\"a\" + \"b\")"),
-			"attrValue(\"value\") { price }", "attrValue(\"open\") { opened }",
+			"attrValue(\"checked\") { plan == \"pro\" }", "attrValue(\"checked\") { textOf(plan + \"b\") in tags }", "attrValue(\"value\") { price }",
+			"attrValue(\"open\") { opened }",
 		)) assertContains(component.jvm, attribute)
 		/** A select hands its value to the render, which marks its options, and a multiple one its values, each ended so no value differs from an empty one. */
 		assertContains(component.jvm, "attrValue(\"lithe:value\") { city }")

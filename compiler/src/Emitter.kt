@@ -938,17 +938,20 @@ internal class Emitter(
 			}
 			"valueAsNumber" -> "value" to target
 			"group" -> {
-				val own = element.attributes.first { it.name == "value" && it !is BindAttr }
-				val text = when (own) {
-					is StaticAttr -> markupText(own.value.orEmpty())
-					is ExprAttr -> textOf(own.expr)
-					is InterpolatedAttr -> interpolation(own.parts)
-					else -> error("rejected by the analyzer: $own")
-				}
+				val text = ownValue(element).let { own -> if (own is StaticAttr) markupText(own.value.orEmpty()) else dynamicText(own) }
 				"checked" to if (inputType(element) == "radio") "$target == $text" else "$text in $target"
 			}
 			else -> bind.property to target
 		}
+	}
+
+	/** The `value` of the radio or checkbox of a group, which the analyzer requires. */
+	private fun ownValue(element: ElementNode) = element.attributes.first { it.name == "value" && it !is BindAttr }
+
+	private fun dynamicText(value: Attribute) = when (value) {
+		is ExprAttr -> textOf(value.expr)
+		is InterpolatedAttr -> interpolation(value.parts)
+		else -> error("rejected by the analyzer: $value")
 	}
 
 	/**
@@ -960,7 +963,15 @@ internal class Emitter(
 		for (attribute in element.attributes.filterIsInstance<BindAttr>()) {
 			val function = use(bindFunction(element, attribute))
 			val target = code(attribute.target)
-			writer.line("$function({ $target }) { $target = it }")
+			/** A value of its own that can change is read with the group, so the effect that checks the control runs again with it. */
+			val own = if (attribute.property == "group") ownValue(element).takeIf { !Constants.isConstant(it, ::isScriptConstant) } else null
+			val read = when (own) {
+				null -> ""
+				/** A call, since Kotlin warns about a string left unused. */
+				is InterpolatedAttr -> "${use("textOf")}(${dynamicText(own)}); "
+				else -> "${dynamicText(own)}; "
+			}
+			writer.line("$function({ $read$target }) { $target = it }")
 		}
 		for (attribute in element.attributes.filterIsInstance<EventAttr>()) {
 			val params = params(attribute)

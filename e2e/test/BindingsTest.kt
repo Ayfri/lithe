@@ -100,6 +100,14 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 	}
 
 	@Test
+	fun aGroupFollowsTheValueOfItsControl() = page {
+		fun checked() = string("['#own-check', '#own-radio'].map(s => document.querySelector(s).checked).join('|')")
+		assertEquals("false|false", checked())
+		click("#swap")
+		assertEquals("true|true", checked())
+	}
+
+	@Test
 	fun aSelectNobodyPickedKeepsItsState() = page {
 		assertEquals("|none", text("#unpicked"))
 	}
