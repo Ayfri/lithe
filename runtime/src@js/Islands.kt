@@ -62,7 +62,8 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 	/** A `List` of them. */
 	fun <T> numberList(name: String): (() -> List<T>)? {
 		if (!has(name)) return null
-		val read = data[name].unsafeCast<Array<JsAny?>>().map { numberOf(it).unsafeCast<T>() }
+		/** JavaScript's own `map`, which brings no Kotlin list class into the client. */
+		val read = data[name].asDynamic().map { value: JsAny? -> numberOf(value) }.unsafeCast<Array<T>>().asList()
 		return { read }
 	}
 
@@ -84,7 +85,7 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 	fun slot(name: String): (() -> () -> Unit)? {
 		if (!has(name)) return null
 		val slot = IslandSlot(templates.get(name))
-		val markup = { (ui as DomUi).slot(slot) }
+		val markup = { ui.unsafeCast<DomUi>().slot(slot) }
 		return { markup }
 	}
 
@@ -102,7 +103,8 @@ internal class IslandSlot(var nodes: DocumentFragment?)
  */
 fun hydrateIslands(register: IslandRegistry.() -> Unit) {
 	val registry = IslandRegistry().apply(register)
-	val starts = ArrayList<DomComment>()
+	/** A native array, so a page of islands whose components use no list ships none. */
+	val starts: Array<DomComment> = js("[]")
 	collect(document.body, starts)
 	var failure: Throwable? = null
 	for (start in starts) {
@@ -133,17 +135,19 @@ private const val START = "lithe:"
 private const val END = "/lithe"
 
 /** The marks of the islands under [parent], in document order. Islands don't nest, so what is between a pair holds no other. */
-private fun collect(parent: Node, starts: MutableList<DomComment>) {
+private fun collect(parent: Node, starts: Array<DomComment>) {
 	var node = parent.firstChild
 	while (node != null) {
-		if (node is DomComment && node.data.jsStartsWith(START, 0)) starts.add(node) else collect(node, starts)
+		if (node is DomComment && node.data.jsStartsWith(START, 0)) starts.asDynamic().push(node) else collect(node, starts)
 		node = node.nextSibling
 	}
 }
 
 private fun hydrateIsland(start: DomComment, registry: IslandRegistry) {
-	val separator = start.data.indexOf(' ')
-	val name = start.data.substring(START.length, separator)
+	/** JavaScript's own `indexOf` and `substring`: Kotlin's bring its character comparisons and their exceptions into a client that has no other. */
+	val data = start.data.asDynamic()
+	val separator = data.indexOf(" ").unsafeCast<Int>()
+	val name = data.substring(START.length, separator).unsafeCast<String>()
 	val content = registry.contents.get(name) ?: throw failure("The page holds the island `$name`, which the client doesn't know.")
 	var end = start.nextSibling
 	while (end != null && !(end is DomComment && end.data == END)) end = end.nextSibling
@@ -155,7 +159,7 @@ private fun hydrateIsland(start: DomComment, registry: IslandRegistry) {
 		templates.set(following.getAttribute("lithe-slot") ?: break, following.content)
 		following = following.nextSibling
 	}
-	val props = IslandData(parse(start.data.substring(separator + 1)), templates)
+	val props = IslandData(parse(data.substring(separator + 1).unsafeCast<String>()), templates)
 	val ui = DomUi(start, end)
 	building { Scope().run { content(ui, props) } }
 	ui.finishHydration()
