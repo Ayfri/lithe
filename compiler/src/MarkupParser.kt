@@ -3,6 +3,15 @@ package io.github.ayfri.lithe.compiler
 import io.github.ayfri.lithe.compiler.KotlinScanner.Companion.isIdentifierPart
 import io.github.ayfri.lithe.compiler.KotlinScanner.Companion.isIdentifierStart
 
+private val SCRIPT_START = Regex("<script[\\t\\n\\u000C\\r />]", RegexOption.IGNORE_CASE)
+
+/**
+ * `<!--` then `<script` without `-->` between, after which a browser doesn't end the script at `</script>`, unlike this parser. One regex for both
+ * takes seconds on thousands of `<!--`.
+ */
+private fun escapesTwice(script: String) =
+	script.split("-->").any { part -> part.indexOf("<!--").let { it >= 0 && SCRIPT_START.containsMatchIn(part.substring(it)) } }
+
 /**
  * Parses a whole `.lithe` text by recursive descent. The same character means different things in text, in a tag and in a quoted value, so there is
  * no token lexer: each mode reads the characters it needs. Errors are reported where they happen and parsing goes on, except after a Kotlin fragment
@@ -164,7 +173,12 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 				if (styles.any { it.global == global }) error(span, "only one `<style${if (global) " global" else ""}>` block is allowed") else styles += StyleBlock(css, span, global, contentSpan)
 				null
 			}
-			else -> ElementNode(name, attributes, if (css.isEmpty()) emptyList() else listOf(TextNode(css, contentSpan)), true, span)
+			else -> {
+				if (name == "script" && escapesTwice(css)) {
+					error(contentSpan, "`<!--` followed by `<script` makes the browser read past `</script>`, write `<` as `\\u003c` in the string")
+				}
+				ElementNode(name, attributes, if (css.isEmpty()) emptyList() else listOf(TextNode(css, contentSpan)), true, span)
+			}
 		}
 	}
 

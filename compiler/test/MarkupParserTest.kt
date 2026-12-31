@@ -2,6 +2,9 @@ package io.github.ayfri.lithe.compiler
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 class MarkupParserTest {
 	private fun markup(text: String) = Parsed(text).also { assertEquals(emptyList(), it.errors, text) }.markup
@@ -125,6 +128,17 @@ class MarkupParserTest {
 		for (invalid in listOf("@when (x)", "@when (x) { a }", "@when (x) { a -> b }", "@when (x) { a -> { }")) {
 			assertEquals(true, Parsed(invalid).errors.isNotEmpty(), invalid)
 		}
+	}
+
+	/** A regex that looked for `-->` after each `<!--` took quadratic time, 43 s on these. */
+	@Test
+	fun aLongScriptIsCheckedInLinearTime() {
+		val content = "<!--".repeat(25_000)
+		val time = measureTime {
+			assertEquals(emptyList(), Parsed("<script>$content</script>").errors)
+			assertEquals(1, Parsed("<script>$content<script></script>").errors.size)
+		}
+		assertTrue(time < 5.seconds, "$time")
 	}
 
 	@Test

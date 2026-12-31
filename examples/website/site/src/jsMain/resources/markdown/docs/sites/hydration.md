@@ -11,7 +11,9 @@ renders are independent.
 - Text escapes `&` and `<`, attribute values, always double-quoted, escape `&` and `"`.
 - Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`) are written `<br>`, without slash or
   end tag.
-- `script` and `style` text is not escaped, so it can't contain its own end tag (`</script`, `</style`, any case): rendering fails.
+- `script` and `style` text is not escaped, so it can't contain its own end tag (`</script`, `</style`, any case), nor can a script hold `<!--` followed by
+  `<script`: rendering fails. A `<script>` of JSON (`application/ld+json`, `application/json`, `importmap`, `speculationrules`) holding either is written
+  with `\u003c` for its `<` instead, which reads back the same.
 - An attribute name, which a spread map can take from data, can't be empty or hold whitespace, a control character, `"`, `'`, `<`, `>`, `/` or `=`:
   rendering fails, since the name would start more markup.
 - There is no whitespace between nodes, and the only markers are the comments `<!--[-->` and `<!--]-->` around the content of an `@await` and around what a

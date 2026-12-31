@@ -52,6 +52,9 @@ class AnalyzerTest {
 
 	@Test
 	fun markupTheBrowserWouldParseDifferentlyIsAnError() {
+		/** `<!--` then `<script` makes a browser read past `</script>`. */
+		assertEquals(1, errors("<div><script type=\"application/ld+json\">{\"a\":\"<!--<script>\"}</script></div>").size)
+		assertEquals(emptyList(), errors("<script>if (a <!--b) c() /* <!-- --> */</script>"))
 		assertEquals(listOf("1:7: `<a>` can't sit inside another `<a>` because the browser splits them, so the page would not match what was rendered"), errors("<a><b><a></a></b></a>"))
 		assertEquals(1, errors("<form><form></form></form>").size)
 		assertEquals(listOf("1:4: `<div>` can't sit inside `<p>` because the browser closes the paragraph before it, so the page would not match what was rendered"), errors("<p><div></div></p>"))

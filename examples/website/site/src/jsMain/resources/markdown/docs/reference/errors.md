@@ -58,6 +58,7 @@ These come from reading the Kotlin of the script and of the markup.
 | `<tag>` is a void element, it has no end tag | An end tag follows an element like `<br>` or `<img>`. |
 | stray `</tag>` | An end tag closes nothing. |
 | `<tag>` is never closed | An element or a component has no end tag. |
+| `<!--` followed by `<script` makes the browser read past `</script>` | A `<script>` of the markup holds both without `-->` between, write `<` as `\u003c` in the string. |
 | the tag is never closed, expected `>` | The file ends inside a tag. |
 | `name` isn't a valid tag name | An element name holds `_`, or a component name holds `-`. |
 | the comment is never closed | `<!--` has no `-->`. |

@@ -8,6 +8,16 @@ import kotlin.coroutines.startCoroutine
 private val VOID_ELEMENTS = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
 /** What ends each raw text element in HTML: its name followed by whitespace, `/` or `>`. One at the very end is refused too. */
 private val RAW_TEXT_END_TAGS = listOf("script", "style").associateWith { Regex("</$it(?![^\\t\\n\\u000C\\r />])", RegexOption.IGNORE_CASE) }
+private val SCRIPT_START = Regex("<script[\\t\\n\\u000C\\r />]", RegexOption.IGNORE_CASE)
+
+/**
+ * `<!--` then `<script` without `-->` between, after which `</script>` ends nothing. One regex for both takes seconds on thousands of `<!--`.
+ */
+private fun escapesTwice(script: String) =
+	script.split("-->").any { part -> part.indexOf("<!--").let { it >= 0 && SCRIPT_START.containsMatchIn(part.substring(it)) } }
+
+/** The `type` of a `<script>` that holds JSON, which the browser never runs as a script. */
+private val JSON_SCRIPT = Regex("\\s*(?:application/(?:[\\w.-]+\\+)?json|importmap|speculationrules)\\s*(?:;.*)?", RegexOption.IGNORE_CASE)
 private val NEWLINE_DROPPING_ELEMENTS = setOf("pre", "textarea", "listing")
 /** The elements whose content the parser reads as text, where a comment would show. */
 private val TEXT_ONLY_ELEMENTS = RAW_TEXT_END_TAGS.keys + "textarea" + "title"
@@ -224,7 +234,16 @@ internal class HtmlUi(
 		inTextOnly = outerTextOnly
 		if (tag == "option" && picked != null && "value" !in attributes && "selected" !in attributes) pickByText(start)
 		/** The whole content, since several texts can spell the end tag together. */
-		if (endTag != null) require(endTag.find(out, start) == null) { "The content of <$tag> can't contain its own end tag." }
+		if (endTag != null && (endTag.find(out, start) != null || tag == "script" && escapesTwice(out.substring(start)))) {
+			require(tag == "script" && attributes["type"]?.let(JSON_SCRIPT::matches) == true) {
+				"The content of <$tag> can't contain its own end tag" + if (tag == "script") ", nor `<!--` followed by `<script`." else "."
+			}
+			/**
+			 * JSON only holds `<` in its strings, where `\u003c` is the same character. Text that breaks nothing stays as written, so the browser still
+			 * recognises a `<head>` script by it while hydrating.
+			 */
+			out.replace(start, out.length, out.substring(start).replace("<", "\\u003c"))
+		}
 		/** The parser drops one newline right after these start tags, so a content that starts with one needs a second. */
 		if (tag in NEWLINE_DROPPING_ELEMENTS && out.length > start && out[start] == '\n') out.insert(start, '\n')
 		out.append("</").append(tag).append('>')
