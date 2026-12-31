@@ -126,8 +126,10 @@ internal class CssParser(private val text: String, private val scanner: KotlinSc
 			val char = text[pos]
 			when {
 				text.startsWith("/*", pos) -> {
-					skipComment()
-					buffer.append(' ')
+					val before = text[pos - 1]
+					while (pos < end && text.startsWith("/*", pos)) skipComment()
+					/** A comment isn't a blank, `.a` and `.b` glued by one are one compound: a space only keeps two words apart. */
+					if (pos < end && (isWord(before) || before == '}') && text[pos].let { isWord(it) || it == '(' || it == '$' }) buffer.append(' ')
 				}
 				char == '"' || char == '\'' -> {
 					flush()
@@ -153,6 +155,8 @@ internal class CssParser(private val text: String, private val scanner: KotlinSc
 		flush()
 		return pieces
 	}
+
+	private fun isWord(char: Char) = char.isLetterOrDigit() || char == '-' || char == '_'
 
 	private fun quoted(quote: Char, pieces: MutableList<CssPiece>) {
 		val buffer = StringBuilder().append(quote)

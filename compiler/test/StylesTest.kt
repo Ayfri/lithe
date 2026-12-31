@@ -144,6 +144,14 @@ class StylesTest {
 	}
 
 	@Test
+	fun aCommentOnlySeparatesTheWordsItSitsBetween() {
+		assertEquals(
+			".a.b.S p.S{margin:1px 2px}@media screen and (width > 1px){p.S{c:d}}",
+			css(".a/* c */.b /* d */ p { margin: 1px/* e *//* f */2px } @media/**/screen and/**/(width > 1px) { p { c: d } }"),
+		)
+	}
+
+	@Test
 	fun aDevelopmentBuildReadsTheCssFromItsTableAroundTheConstants() {
 		fun page(color: String) = compile(
 			LitheSource("src/A.lithe", "<p>x</p>\n<style>@media (width >= \${TABLET}px) { p { color: $color } }</style>"),
