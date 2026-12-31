@@ -84,7 +84,8 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 	}
 
 	private companion object {
-		val COMMENTS = Regex("(?:\\s*(?://[^\\n]*|/\\*[\\s\\S]*?\\*/))*\\s*")
+		/** Possessive, since Java matches a repeated group by recursion, which a long row of comments overflowed. */
+		val COMMENTS = Regex("(?:\\s*(?://[^\\n]*|/\\*[\\s\\S]*?\\*/))*+\\s*")
 		val IMPORT = Regex("import[ \\t]+")
 		val PACKAGE = Regex("package[ \\t]+")
 		val PROP = Regex("(?:\\*[ \\t]*)?prop[ \\t]+(val|var)[ \\t]+(`?)([A-Za-z_]\\w*)\\2[ \\t]*")

@@ -328,9 +328,9 @@ internal fun describe(declaration: Declaration): String = when (declaration.kind
 	}
 }
 
-/** A documentation comment, which annotations may separate from its declaration. */
+/** A documentation comment, which annotations may separate from its declaration. Their repeats are possessive, or a long one overflows the stack. */
 private val DOC_COMMENT =
-	Regex("(?:/\\*\\*((?:(?!\\*/)[\\s\\S])*)\\*/|<!--((?:(?!-->)[\\s\\S])*)-->)(?:\\s*@[\\w.:]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?)*\\s*$")
+	Regex("(?:/\\*\\*((?:(?!\\*/)[\\s\\S])*)\\*/|<!--((?:(?!-->)[\\s\\S])*)-->)(?:\\s*@[\\w.:]+(?:\\((?:[^()]++|\\([^()]*+\\))*+\\))?)*+\\s*$")
 
 /** The documentation comment written just before [offset]: a `/** */` of the script or an HTML comment of the markup. */
 private fun commentBefore(content: String, offset: Int): String? {

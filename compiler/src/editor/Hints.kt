@@ -20,7 +20,8 @@ class Hint(val offset: Int, val label: String, val kind: HintKind, val tooltip: 
 
 /** A literal argument, which says nothing about what it is for. */
 private val LITERAL = Regex("-?\\d[\\w.]*|\"[\\s\\S]*\"|'[\\s\\S]*'|true|false|null")
-private val STATE_LITERAL = Regex("\\bvar\\s+([A-Za-z_]\\w*)\\s+by\\s+state\\s*\\(\\s*((?:\"[^\"\\n]*\"|'[^'\\n]*'|[^()\"'\\n])*|listOf\\([^()\\n]*\\))\\s*\\)")
+/** Possessive, or a long initial value overflows the stack. */
+private val STATE_LITERAL = Regex("\\bvar\\s+([A-Za-z_]\\w*)\\s+by\\s+state\\s*\\(\\s*((?:\"[^\"\\n]*+\"|'[^'\\n]*+'|[^()\"'\\n]++)*+|listOf\\([^()\\n]*\\))\\s*\\)")
 private val INT = Regex("-?\\d[\\d_]*")
 private val LONG = Regex("-?\\d[\\d_]*L")
 private val DOUBLE = Regex("-?\\d[\\d_]*\\.\\d[\\d_]*")

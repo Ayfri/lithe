@@ -48,7 +48,8 @@ private const val RUNTIME = "io.github.ayfri.lithe"
 private val BLOCK_KEYWORD = Regex("(?<![\\w])@(?:if|else|for|when|key|await|pending|try|catch|html|raw|val|fun)\\b")
 private val WORD = Regex("[^\\s\"'{}]+")
 private val CSS_CLASS = Regex("\\.(-?[A-Za-z_\\x{80}-\\x{10FFFF}][\\w\\x{80}-\\x{10FFFF}-]*)")
-private val CSS_OPAQUE = Regex("/\\*[\\s\\S]*?(?:\\*/|$)|\"(?:\\\\.|[^\"\\\\\\n])*\"?|'(?:\\\\.|[^'\\\\\\n])*'?")
+/** The strings are possessive: Java matches a repeated group by recursion, which a data URI overflowed. */
+private val CSS_OPAQUE = Regex("/\\*[\\s\\S]*?(?:\\*/|$)|\"(?:[^\"\\\\\\n]++|\\\\.)*+\"?|'(?:[^'\\\\\\n]++|\\\\.)*+'?")
 
 /** What every name of [file] stands for, [project] telling what the other files declare. */
 fun index(file: EditorFile, project: Project): FileIndex = Indexer(file, project).index()

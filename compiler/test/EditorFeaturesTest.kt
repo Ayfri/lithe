@@ -16,10 +16,13 @@ import io.github.ayfri.lithe.compiler.editor.entries
 import io.github.ayfri.lithe.compiler.editor.fixes
 import io.github.ayfri.lithe.compiler.editor.folds
 import io.github.ayfri.lithe.compiler.editor.formatCss
+import io.github.ayfri.lithe.compiler.editor.hints
+import io.github.ayfri.lithe.compiler.editor.hover
 import io.github.ayfri.lithe.compiler.editor.index
 import io.github.ayfri.lithe.compiler.editor.rename
 import io.github.ayfri.lithe.compiler.editor.selections
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -302,6 +305,35 @@ class EditorFeaturesTest {
 		assertEquals(listOf("Import `util.format`"), offered("format(2)").map { it.title })
 		/** A member needs the type of its value. */
 		assertEquals(emptyList(), offered("format}").map { it.title })
+	}
+
+	/** Java matches a repeated group by recursion, which a data URI or an SVG path of a few KB overflowed: one test per regex of the editor. */
+	private val long = "a".repeat(20_000)
+
+	@Test
+	fun aLongStringOfTheStylesheetIsIndexed() {
+		indexOf("<p>x</p>\n<style>\n\tp { a: url(\"$long\"); b: url('$long') }\n</style>\n")
+	}
+
+	@Test
+	fun aClosingTagIsCompletedAfterALongExpression() {
+		val text = "<g>\n<path d={\"$long\"} />\n</"
+		val context = cursorContext(LitheSource("src/App.lithe", text), text.length)
+		assertEquals("g", (context as CursorContext.TagName).closing)
+	}
+
+	@Test
+	fun aLongInitialValueOfAStateTakesHints() {
+		val text = "<script kotlin>\n\tvar size by state($long)\n</script>\n"
+		val index = indexOf(text)
+		hints(index, Project(listOf(Component(index.file))), Span(0, text.length))
+	}
+
+	@Test
+	fun aDocCommentIsReadAboveALongAnnotation() {
+		val text = "<script kotlin>\n\t/** Doc. */\n\t@Suppress(\"$long\")\n\tvar size by state(1)\n</script>\n<p>{size}</p>\n"
+		val index = indexOf(text)
+		assertContains(hover(index, Project(listOf(Component(index.file))), text.indexOf("size}"))!!.markdown, "Doc.")
 	}
 
 	@Test

@@ -2,6 +2,7 @@ package io.github.ayfri.lithe.compiler
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 class StatementsTest {
 	private fun statements(code: String): List<Statement> {
@@ -28,6 +29,17 @@ class StatementsTest {
 		val comments = "// val gone = 1\n".repeat(5_000)
 		val split = statements("$comments@Suppress(\"${"a".repeat(20_000)}\")\nval kept = 2")
 		assertEquals(listOf(listOf("kept")), split.map { it.declares })
+	}
+
+	@Test
+	fun longTypeParametersAreSkippedToTheName() {
+		val parameters = List(3_000) { "T$it" }.joinToString()
+		assertEquals(listOf("f"), statements("fun <$parameters> f() = 1").single().declares)
+	}
+
+	@Test
+	fun aLongRowOfCommentsAtTheTopOfTheScriptCompiles() {
+		assertNotNull(compile(LitheSource("src/A.lithe", "<script kotlin>\n\t${"/**/".repeat(10_000)}\n\tval a = 1\n</script>\n<p>{a}</p>")).component)
 	}
 
 	@Test

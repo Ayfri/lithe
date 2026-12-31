@@ -49,7 +49,8 @@ private val DECLARATION = Regex(
 		"(val|var|fun|class|object|interface|typealias)\\b\\s*([\\s\\S]*)",
 )
 private val NAME = Regex("`[^`]+`|[A-Za-z_]\\w*")
-private val TYPE_PARAMETERS = Regex("^<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>\\s*")
+/** Possessive, like [PREFIX]. */
+private val TYPE_PARAMETERS = Regex("^<(?:[^<>]++|<(?:[^<>]++|<[^<>]*+>)*+>)*+>\\s*")
 
 /** The code without the comments and annotations in front of it. */
 internal fun stripPrefix(code: String) = code.substring(PREFIX.matchAt(code, 0)?.value?.length ?: 0)

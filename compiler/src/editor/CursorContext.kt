@@ -48,7 +48,8 @@ private val ATTRIBUTE_VALUE = Regex("([A-Za-z_][\\w:-]*)\\s*=\\s*([\"'])([^\"'{}
 private val IMPORT = Regex("(?m)^[ \\t]*import[ \\t]+([\\w.]*)$")
 private val CLASS_PREFIX = Regex("\\.([A-Za-z_\\x{80}-\\x{10FFFF}-][\\w\\x{80}-\\x{10FFFF}-]*)?$")
 private val WORD_PREFIX = Regex("[A-Za-z_]\\w*$")
-private val TAG = Regex("<(/?)([A-Za-z][\\w-]*)((?:\"[^\"]*\"|'[^']*'|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|[^<>\"'{}])*?)(/?)>")
+/** A tag with its attributes, whose `/>` is left out of them. Possessive, or a long value overflows the stack. */
+private val TAG = Regex("<(/?)([A-Za-z][\\w-]*)((?:\"[^\"]*+\"|'[^']*+'|\\{(?:[^{}]++|\\{[^{}]*+\\})*+\\}|[^<>\"'{}/]++|/(?!>))*+)(/?)>")
 
 /** The offsets in the content of the `<script>` and `<style>` blocks, the one right after each content included. */
 internal fun rawBlocks(content: String): List<IntRange> = SCRIPT_OR_STYLE.findAll(content).map { contentRange(it) }.toList()
