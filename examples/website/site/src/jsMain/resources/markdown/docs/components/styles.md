@@ -52,7 +52,7 @@ text glued to it (`${progress * 100}%` is one value). Several expressions in one
 
 Each value becomes a CSS custom property: the static stylesheet reads it with `var()`, and the component's root elements that hold an element the rule
 styles carry its value in their `style` attribute, which the runtime updates when the state changes. Custom properties inherit, so the styled elements see
-it, and no style code is generated.
+it, and no style code is generated. A component that writes no element of its own has nowhere to set it, which is an error.
 
 ```html
 <script kotlin>

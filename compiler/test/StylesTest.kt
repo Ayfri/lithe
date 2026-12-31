@@ -62,6 +62,15 @@ class StylesTest {
 		)
 	}
 
+	/** The custom property of a runtime value sits on the elements of the component, so one without any never sets it. */
+	@Test
+	fun aRuntimeValueNeedsAnElementToSitOn() {
+		val script = "<script kotlin>\nprop val color: String\n</script>\n"
+		val style = "\n<style>:global(p) { color: \$color; }</style>"
+		assertContains(compiled("$script<Card />$style").diagnostics.single().message, "no element")
+		assertEquals(emptyList(), compiled("$script<Card><p>x</p></Card>$style").diagnostics)
+	}
+
 	/** One selector per entry, so each keeps the scope around the list and its own specificity, which `:is()` would level up. */
 	@Test
 	fun aListInAGlobalKeepsTheSelectorsAroundIt() {

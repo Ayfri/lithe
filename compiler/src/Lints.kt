@@ -44,6 +44,13 @@ internal fun lintStyles(source: LitheSource, markup: List<Node>, stylesheet: Sty
 	}
 	collect(markup)
 
+	/** A runtime value of the style block is a custom property set on an element of the component, so one without any would never set it. */
+	val unset = stylesheet.variables.firstOrNull()?.takeIf { elements.isEmpty() }
+	if (unset != null) diagnostics.error(
+		unset.parts.filterIsInstance<VariablePart.Value>().first().value.items.first().span,
+		"a runtime value of the style block is set on the elements of its component, and this one writes no element for it to sit on",
+	)
+
 	/** Only read for a part that matches nothing, since it takes a second parse. */
 	val kotlin by lazy {
 		outline(source).walk().filter { it.kind == PartKind.Script || it.kind == PartKind.Code }
