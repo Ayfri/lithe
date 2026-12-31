@@ -758,7 +758,9 @@ internal class Emitter(
 	}
 
 	private fun element(element: ElementNode) {
-		if (!inHead && element.isStatic() && element !in roots) {
+		/** The server marks the picked options as it builds them, see `HtmlUi`. The browser adopts them whole, as they are. */
+		val picked = platform == Platform.Jvm && (element.tag == "option" || element.tag == "optgroup")
+		if (!inHead && element.isStatic() && element !in roots && !picked) {
 			writer.line("${use("StaticHtml")}(${markupText(scoped(element).toHtml())})")
 			return
 		}

@@ -45,6 +45,25 @@ class RenderToStringTest {
 	}
 
 	@Test
+	fun anOptionWithoutAValueHoldsItsText() {
+		val html = renderToString {
+			Element("select", { attr("lithe:value", "Salt & <pepper>") }) {
+				Element("option") { Text("Salt") }
+				/** The browser reads the text with its blanks collapsed, the comments and tags around it aside. */
+				Element("option", { attr("title", "a>b") }) {
+					Text("\n\tSalt &")
+					Comment("x")
+					StaticHtml("<span title=\">\"> &lt;pepper> </span>")
+				}
+			}
+		}
+		assertEquals(
+			"<select><option>Salt</option><option title=\"a>b\" selected>\n\tSalt &amp;<!--x--><span title=\">\"> &lt;pepper> </span></option></select>",
+			html,
+		)
+	}
+
+	@Test
 	fun aTryWritesItsContentOrTheFallbackInItsPlace() {
 		val fine = renderToString { Element("main") { Try({ Element("p") { Text("ok") } }) { _, _ -> Text("caught") } } }
 		assertEquals("<main><p>ok</p></main>", fine)

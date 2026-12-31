@@ -13,6 +13,7 @@
 	var tags by state(listOf("a"))
 	var city by state("lyon")
 	var cities by state(listOf("lyon"))
+	var fruit by state("Yuzu")
 	var price by state(12.5)
 	var opened by state(false)
 </script>
@@ -74,6 +75,15 @@
 	@for (option in listOf("paris", "lyon", "nice"), key = option) {
 		<option value={option}>{option}</option>
 	}
+</select>
+
+<!-- The server marks the picked option of those written in the markup too, an option without a value holds its text -->
+<select id="fruit" aria-label="Fruit" value={::fruit}>
+	<option>Apple</option>
+	<optgroup label="Citrus">
+		<option value="lemon">Lemon</option>
+		<option>Yuzu</option>
+	</optgroup>
 </select>
 
 <!-- A number input binds its number, a details its open state -->

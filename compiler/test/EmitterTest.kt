@@ -119,6 +119,14 @@ class EmitterTest {
 		assertContains(jvm, "Text { \"\${textOf(a)} and \${textOf(b)}\" }")
 	}
 
+	/** The server marks the picked option of a bound select, which it can't in a string written as it is. */
+	@Test
+	fun theServerBuildsTheOptionsOfTheMarkupOneByOne() {
+		val component = compiled("<optgroup label=\"g\"><option>a</option></optgroup>\n<option value=\"b\">b</option>")
+		assertFalse("StaticHtml" in component.jvm, component.jvm)
+		assertContains(component.js, "StaticHtml(\"<optgroup label=\\\"g\\\"><option>a</option></optgroup>\")")
+	}
+
 	@Test
 	fun listsJoinTheirEntriesAndQuotedValuesStayAsWritten() {
 		val js = compiled(

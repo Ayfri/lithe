@@ -10,6 +10,9 @@ private val VOID_ELEMENTS = setOf("area", "base", "br", "col", "embed", "hr", "i
 private val RAW_TEXT_END_TAGS = listOf("script", "style").associateWith { Regex("</$it(?![^\\t\\n\\u000C\\r />])", RegexOption.IGNORE_CASE) }
 private val NEWLINE_DROPPING_ELEMENTS = setOf("pre", "textarea", "listing")
 private const val FORBIDDEN_IN_NAMES = "\"'<>/="
+/** The comments and tags of written HTML, whose attribute values may hold a `>`, and the blanks HTML collapses. */
+private val MARKUP = Regex("<!--[\\s\\S]*?-->|<(?:\"[^\"]*\"|[^>\"])*+>")
+private val BLANKS = Regex("[\\t\\n\\u000C\\r ]+")
 
 /** The attribute a compiled bound `<select>` gives the render, and what joins the values of a `<select multiple>`: the unit separator, which no value holds. */
 private const val SELECT_VALUE = "lithe:value"
@@ -175,6 +178,12 @@ internal class HtmlUi(
 		}
 	}
 
+	/** Marks an option without `value` once its [text][content] is written, which is then its value: tags and comments aside, blanks collapsed. */
+	private fun pickByText(content: Int) {
+		val written = out.substring(content).replace(MARKUP, "").replace("&lt;", "<").replace("&#13;", "\r").replace("&amp;", "&")
+		if (written.replace(BLANKS, " ").trim(' ') in picked.orEmpty()) out.insert(content - 1, " selected")
+	}
+
 	private fun writeElement(tag: String, attributes: Map<String, String>, content: () -> Unit) {
 		out.append('<').append(tag)
 		for ((name, value) in attributes) {
@@ -192,6 +201,7 @@ internal class HtmlUi(
 		if (endTag != null) inRawText = true
 		content()
 		inRawText = outer
+		if (tag == "option" && picked != null && "value" !in attributes && "selected" !in attributes) pickByText(start)
 		/** The whole content, since several texts can spell the end tag together. */
 		if (endTag != null) require(endTag.find(out, start) == null) { "The content of <$tag> can't contain its own end tag." }
 		/** The parser drops one newline right after these start tags, so a content that starts with one needs a second. */
