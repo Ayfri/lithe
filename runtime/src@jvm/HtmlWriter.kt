@@ -102,6 +102,7 @@ internal class HtmlUi(
 		val headMark = pageHead.mark()
 		val rawText = inRawText
 		val islands = hasIslands
+		val slotsWritten = writtenSlots
 		try {
 			content()
 		} catch (error: Throwable) {
@@ -109,6 +110,7 @@ internal class HtmlUi(
 			pageHead.rollBack(headMark)
 			inRawText = rawText
 			hasIslands = islands
+			writtenSlots = slotsWritten
 			catch({ error }) {}
 		}
 	}
@@ -117,7 +119,7 @@ internal class HtmlUi(
 	private var slots: MutableMap<String, () -> Unit>? = null
 
 	/** The ones of [slots] written in place, the others go in a `<template>` after the island. */
-	private val writtenSlots = HashSet<String>()
+	private var writtenSlots = emptySet<String>()
 
 	override fun island(name: String, props: Map<String, (() -> Any?)?>, content: () -> Unit) {
 		val write = islands[name]
@@ -134,7 +136,7 @@ internal class HtmlUi(
 		hasIslands = true
 		val given = LinkedHashMap<String, () -> Unit>()
 		slots = given
-		writtenSlots.clear()
+		writtenSlots = emptySet()
 		try {
 			content()
 		} finally {

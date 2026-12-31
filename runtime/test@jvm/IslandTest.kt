@@ -135,6 +135,21 @@ class IslandTest {
 		)
 	}
 
+	/** The browser needs the markup to render it, where its content may not throw. */
+	@Test
+	fun markupThatATryTakesBackGoesInTheTemplate() {
+		val page = renderPage(cards) {
+			Island("Card", mapOf("children" to { { Text("x") } })) {
+				val children: () -> Unit by IslandSlot("children", { { Text("x") } })
+				Try({
+					children()
+					error("failed")
+				}) { _, _ -> Text("fallback") }
+			}
+		}
+		assertEquals("<!--lithe:Card {\"children\":1}-->fallback<!--/lithe--><template lithe-slot=\"children\">x</template>", page.body)
+	}
+
 	@Test
 	fun markupIsLeftAsItIsOutsideAnIsland() {
 		assertEquals("<section><p>body</p></section>", renderPage { card(open = true, children = { { Element("p") { Text("body") } } }) }.body)
