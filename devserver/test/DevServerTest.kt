@@ -303,6 +303,23 @@ class DevServerTest {
 		assertEquals(1, builds)
 	}
 
+	/** With `--module .` the build writes inside the watched tree, which would start the next build without end. */
+	@Test
+	fun whatABuildWritesDoesNotBuild() {
+		var builds = 0
+		val server = serve(
+			Build {
+				builds++
+				BuildResult(true, "", 1)
+			},
+			watch = listOf(root),
+		)
+		server.onChange(setOf(root.resolve("build"), root.resolve("build/lithe-dev/app/out/app.mjs")))
+		assertEquals(0, builds)
+		server.onChange(setOf(root.resolve("src/build/Page.kt")))
+		assertEquals(1, builds)
+	}
+
 	@Test
 	fun theChangedServedFilesDecideTheEvent() {
 		val server = serve(Build { BuildResult(true, "", 1, served = setOf(root.resolve("app.css"))) })

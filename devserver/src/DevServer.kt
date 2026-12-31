@@ -65,8 +65,12 @@ class DevServer(private val options: DevServerOptions, private val build: Build?
 
 	internal fun onChange(changed: Set<Path>) {
 		val build = build ?: return hub.changed(changeEvent(changed))
-		/** No build reads the tests of a module. */
-		val relevant = changed.filterNotTo(LinkedHashSet(), ::isTest)
+		/**
+		 * No build reads the tests of a module. What one writes is in the project's `build` folder, which is watched when the module is the project, and
+		 * would start the next build without end.
+		 */
+		val output = options.projectDir.resolve("build")
+		val relevant = changed.filterNotTo(LinkedHashSet()) { isTest(it) || it.startsWith(output) }
 		if (relevant.isEmpty()) return
 		/** An error stays up until a build passes, so edits that need no build still run one while it is showing. */
 		if (!hub.failing && (sourceRoot != null && relevant.all { it.startsWith(sourceRoot) } || build.serve(relevant))) {
