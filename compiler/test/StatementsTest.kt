@@ -31,6 +31,15 @@ class StatementsTest {
 	}
 
 	@Test
+	fun aCommentOrAnAnnotationDoesNotCutAStatementThatGoesOn() {
+		val split = statements("val a = list\n// only the visible ones\n.filter { it }\nval b = 1 +\n// it's the offset\n2\n// last")
+		assertEquals(
+			listOf("val a = list\n// only the visible ones\n.filter { it }", "val b = 1 +\n// it's the offset\n2", "// last"),
+			split.map { it.code.code },
+		)
+	}
+
+	@Test
 	fun declarationsGiveTheirNames() {
 		val split = statements(
 			"var x by state(0)\nval (a, b) = pair\nprivate suspend fun <T : Comparable<T>> List<T>.largest() = max()\ndata class P(val y: Int)\nrun()",
