@@ -1,6 +1,8 @@
 <script kotlin>
 	prop val broken: Boolean
 
+	var clicks by state(0)
+
 	/** Throws while the page updates, when `broken` turns true, and while it builds when it starts true. */
 	val label by derived {
 		check(!broken) { "boom" }
@@ -9,3 +11,4 @@
 </script>
 
 <p id="risky">{label}</p>
+<button id="clicks" type="button" @click={clicks++}>Clicks {clicks}</button>

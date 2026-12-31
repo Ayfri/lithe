@@ -145,8 +145,8 @@ The gauge below throws past 100. Drag the slider past it and break it on purpose
 - It takes what throws while the content builds, and what an effect of the content throws while the page updates, a text or an attribute that reads a value
   that throws included. What the rest of the page does stays: only the content leaves, and a sibling is never touched.
 - It doesn't take what an event handler throws, nor what a `mount` block or a `@mount` throws once the page is up.
-- `retry()` builds the content again from scratch. If that throws again, the fallback shows again. Static rendering has no use for it: it does nothing
-  there.
+- `retry()` builds the content again from scratch. If that throws again, the fallback shows again. Once the content is back it does nothing, so a timer
+  that calls it late keeps the state of the content. Static rendering has no use for it: it does nothing there.
 - When the content throws while the page is rendered at build time, the page holds the fallback (nothing without a `@catch`), and the browser builds the
   content again: if that works, the content takes the place of the fallback. An error in the fallback itself goes up to the next `@try`.
 - `error` is a `Throwable` read through an accessor, like the error of an `@await`. `@try` isn't possible in `<head>`.

@@ -1,6 +1,8 @@
 <script kotlin>
 	var broken by state(false)
 	var tries by state(0)
+	/** The `retry` of the last fallback, kept as a timer would keep it. */
+	var kept by state<(() -> Unit)?>(null)
 	var rows by state(listOf("a", "b", "c"))
 	var likes by state(0)
 	var ready by state(false)
@@ -14,6 +16,7 @@
 
 <button id="break" type="button" @click={broken = true}>Break</button>
 <button id="fix" type="button" @click={broken = false}>Fix</button>
+<button id="later" type="button" @click={kept?.invoke()}>Retry later</button>
 
 @try {
 	<Risky {broken} />
@@ -21,6 +24,7 @@
 	<p id="error">Failed: {error.message}</p>
 	<button id="retry" type="button" @click={
 		tries++
+		kept = retry
 		retry()
 	}>Retry {tries}</button>
 }

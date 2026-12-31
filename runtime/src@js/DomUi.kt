@@ -246,6 +246,8 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 		val version = State(0)
 		var failure: Throwable? = null
 		fun again() {
+			/** A `retry` kept and called once the content is back would build it again and lose its state. */
+			if (failure == null) return
 			failure = null
 			version.value++
 		}

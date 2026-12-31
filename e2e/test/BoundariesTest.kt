@@ -29,6 +29,10 @@ class BoundariesTest : ExampleTest("examples/features/boundaries") {
 		click("#retry")
 		assertEquals("ok", text("#risky"))
 		assertEquals("false", present("#error"))
+		/** A `retry` called late leaves the content and its state alone. */
+		click("#clicks")
+		click("#later")
+		assertEquals("Clicks 1", text("#clicks"))
 	}
 
 	@Test
