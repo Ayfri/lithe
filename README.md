@@ -87,14 +87,14 @@ pluginManagement {
 ```kotlin
 // build.gradle.kts of a Kobweb or Compose HTML module
 plugins {
-	id("io.github.ayfri.lithe") version "0.1.1"
+	id("io.github.ayfri.lithe") version "0.1.2"
 }
 
 kotlin {
 	sourceSets {
 		jsMain.dependencies {
-			implementation("io.github.ayfri.lithe:kobweb:0.1.1")
-			implementation("io.github.ayfri.lithe:runtime-compose:0.1.1")
+			implementation("io.github.ayfri.lithe:kobweb:0.1.2")
+			implementation("io.github.ayfri.lithe:runtime-compose:0.1.2")
 		}
 	}
 }

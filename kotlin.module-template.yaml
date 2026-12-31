@@ -8,7 +8,7 @@ settings:
   # `kotlin publish mavenCentral` uploads, waits for the validation of the Central Portal and releases what passes it. A release can't be taken back.
   publishing:
     group: io.github.ayfri.lithe
-    version: 0.1.1
+    version: 0.1.2
     signArtifacts: true
     publishSources: true
     mavenCentral:
