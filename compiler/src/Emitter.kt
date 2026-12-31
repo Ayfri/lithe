@@ -985,7 +985,7 @@ internal class Emitter(
 				is InterpolatedAttr -> "${use("textOf")}(${dynamicText(own)}); "
 				else -> "${dynamicText(own)}; "
 			}
-			writer.line("$function({ $read$target }) { $target = it }")
+			writer.line("$function({ $read$target }) ${assignment(attribute.target, target)}")
 		}
 		for (attribute in element.attributes.filterIsInstance<EventAttr>()) {
 			val params = params(attribute)
@@ -1000,13 +1000,17 @@ internal class Emitter(
 		}
 		for (attribute in element.attributes.filterIsInstance<ThisAttr>()) {
 			val params = attribute.params
-			if (params == null) code(attribute.body).let { target -> writer.line("${use("thisRef")}<$type>({ $target }) { $target = it }") }
+			if (params == null) code(attribute.body).let { target -> writer.line("${use("thisRef")}<$type>({ $target }) ${assignment(attribute.body, target)}") }
 			else {
 				val body = code(attribute.body)
 				writer.block("${use("setup")}<$type> { ${params.code.removeSurrounding("(", ")")} ->") { writer.line(body) }
 			}
 		}
 	}
+
+	/** A lambda that writes into [target], whose value takes another name than `it` when [written] already reads a variable called so. */
+	private fun assignment(written: Kotlin, target: String) =
+		if ("it" in used(written.span)) "{ __bound -> $target = __bound }" else "{ $target = it }"
 
 	/** The names a handler gives the event: a body that reads `it` reads the event, and a reference hands it to its function. */
 	private fun params(attribute: EventAttr) =
@@ -1108,7 +1112,7 @@ internal class Emitter(
 			is BindAttr -> {
 				val target = code(attribute.target)
 				writer.line("${identifier(attribute.property)} = { $target },")
-				writer.line("${changeCallback(attribute.property)} = { { $target = it } },")
+				writer.line("${changeCallback(attribute.property)} = { ${assignment(attribute.target, target)} },")
 			}
 			is SpreadAttr, is ThisAttr, is StyleAttr, is RawAttr -> error("rejected by the analyzer: $attribute")
 		}

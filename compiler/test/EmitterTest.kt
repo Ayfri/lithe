@@ -1311,6 +1311,19 @@ class EmitterTest {
 		assertContains(parent.js, "RestAttribute(\"draggable\") { textOrNull(a) },")
 	}
 
+	/** The lambda that writes a target would hide a variable called `it`, which the target reads. */
+	@Test
+	fun aBindingOfAVariableCalledItWritesIntoIt() {
+		val component = compiled(
+			"@for (it: Form in rows) { <input value={it::name}><p @ref={it.node}></p><Slider value={it::name} /> }",
+			CompileOptions(states = stateDeclarations("class Form { var name by state(\"\") }")),
+		)
+		for (expected in listOf(
+			"bindValue({ it.name }) { __bound -> it.name = __bound }", "({ it.node }) { __bound -> it.node = __bound }",
+			"onValueChange = { { __bound -> it.name = __bound } },",
+		)) assertContains(component.js, expected)
+	}
+
 	@Test
 	fun spreadOfMapOfPutsItsPairsWithoutBuildingTheMap() {
 		val component = compiled("<p {*mapOf(\"data-n\" to \"\${f(1, 2)}\", \"hidden\" to null)} {*mapOf(\"a\" to \"b\").plus(extra)}></p>")
