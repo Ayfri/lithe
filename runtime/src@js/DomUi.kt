@@ -82,11 +82,17 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 		val adopted = adopt(tag)
 		val element = adopted ?: create(tag)
 		DomElementScope(element, tag, created = adopted == null).attrs()
-		/** An adopted element keeps what the server wrote until the value changes, its children are never walked. */
-		var keep = adopted != null
+		/** An adopted element keeps what the server wrote, which stands for the first value, its children are never walked. */
+		var kept = adopted != null
+		/** What the element holds. Writing it again would reload its frames and media, and lose the focus. */
+		var written: String? = null
 		Effect {
+			/** Cleared before the run: an adopted element whose first value fails takes the next one. */
+			val adopting = kept
+			kept = false
 			val value = html()
-			if (keep) keep = false else element.innerHTML = HtmlSource(value)
+			if (!adopting && value != written) element.innerHTML = HtmlSource(value)
+			written = value
 		}
 		if (adopted == null) insert(element)
 	}

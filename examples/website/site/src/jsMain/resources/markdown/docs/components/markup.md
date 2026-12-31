@@ -124,7 +124,8 @@ in an element with the `@raw` attribute. Their content is written as text, escap
 ## Raw HTML
 
 `{expr}` always escapes. `@html(expr)` inserts the string as HTML, without escaping, so **never give it untrusted input**: Lithe sanitizes nothing.
-It's the only child of its element, since it replaces that element's whole content.
+It's the only child of its element, since it replaces that element's whole content. The content is only written again when the string changes, so until
+then its videos go on playing and its focused field stays focused.
 
 ```html
 <article>@html(post.renderedMarkdown)</article>

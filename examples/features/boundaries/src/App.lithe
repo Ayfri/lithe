@@ -2,6 +2,14 @@
 	var broken by state(false)
 	var tries by state(0)
 	var rows by state(listOf("a", "b", "c"))
+	var likes by state(0)
+	var ready by state(false)
+
+	fun late(ready: Boolean) = when {
+		ready -> "<i>ready</i>"
+		htmlFails() -> error("not yet")
+		else -> "<i>server</i>"
+	}
 </script>
 
 <button id="break" type="button" @click={broken = true}>Break</button>
@@ -68,3 +76,8 @@
 	}
 </div>
 <button id="reverse" type="button" @click={rows = rows.reversed()}>Reverse</button>
+
+<div id="html">@html(if (likes > 1) "<b>popular</b>" else "<b>post</b>")</div>
+<button id="like" type="button" @click={likes++}>Like</button>
+<div id="late">@html(late(ready))</div>
+<button id="ready" type="button" @click={ready = true}>Ready</button>

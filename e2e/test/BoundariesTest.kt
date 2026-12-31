@@ -1,5 +1,7 @@
 package io.github.ayfri.lithe.e2e
 
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import kotlin.concurrent.write
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -48,6 +50,32 @@ class BoundariesTest : ExampleTest("examples/features/boundaries") {
 		assertEquals("a|Rendered|no b|c|Rendered", texts("#rows p"))
 		click("#reverse")
 		assertEquals("c|Rendered|no b|a|Rendered", texts("#rows p"))
+	}
+
+	@Test
+	fun anHtmlIsOnlyWrittenWhenItChanges() = boundaries {
+		eval("document.querySelector('#html b').marked = true")
+		click("#like")
+		assertEquals("true", string("String(document.querySelector('#html b').marked)"))
+		click("#like")
+		assertEquals("popular", text("#html b"))
+	}
+
+	@Test
+	fun anHtmlWhoseFirstValueFailsInTheBrowserShowsTheNextOne() {
+		assumeTrue(Chrome.executable != null, "No Chrome found, set CHROME to its path")
+		val site = Site.of("examples/features/boundaries")
+		quiet.write {
+			Chrome.shared.page().use { page ->
+				page.beforeEveryLoad("")
+				site.serve({ it.replaceFirst("<html", "<html data-fail") }) { url ->
+					page.navigate(url)
+					assertEquals("server", page.text("#late"))
+					page.click("#ready")
+					assertEquals("ready", page.text("#late"))
+				}
+			}
+		}
 	}
 
 	private companion object {
