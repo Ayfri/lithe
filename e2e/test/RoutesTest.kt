@@ -44,6 +44,19 @@ class RoutesTest : ExampleTest("examples/features/routes") {
 		assertEquals("Post deep", text("#page"))
 	}
 
+	/** Intercepting `pushState` or `replaceState` would scroll to the top and take the focus, which they never do on their own. */
+	@Test
+	fun theHistoryApiMovesTheRouteAndLeavesScrollAndFocusAlone() = page {
+		eval("document.body.style.height = '5000px'; scrollTo(0, 1500); document.querySelector('#write').focus({ preventScroll: true })")
+		fun place() = string("Math.round(scrollY) + ' ' + document.activeElement.id")
+		for (move in listOf("replaceState", "pushState")) {
+			eval("history.$move(null, '', '/blog/$move')")
+			frame()
+			assertEquals("Post $move", text("#page"))
+			assertEquals("1500 write", place(), move)
+		}
+	}
+
 	@Test
 	fun theStateOfAMoveComesBackWithItsEntry() = page {
 		click("#state")

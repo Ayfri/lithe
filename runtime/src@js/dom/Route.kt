@@ -22,6 +22,7 @@ import web.navigation.navigation
 import web.navigation.push
 import web.navigation.reload
 import web.navigation.replace
+import web.navigation.traverse
 import web.window.Window
 import web.window.window
 
@@ -62,8 +63,12 @@ object BrowserRoute : RouteSource {
 	override fun listen(change: () -> Unit): () -> Unit {
 		if (!hasNavigation()) return {}
 		val intercept = navigation.addEventHandler(NavigateEvent.NAVIGATE, handler<NavigateEvent> { event ->
+			/**
+			 * A move within the document that isn't a traversal is `pushState` or `replaceState`, which the route follows without this: intercepting one would
+			 * scroll to the top and take the focus.
+			 */
 			if (event.canIntercept && !event.hashChange && event.downloadRequest == null && event.formData == null && event.navigationType != NavigationType.reload &&
-				!isFile(event.destination.url)
+				!(event.destination.sameDocument && event.navigationType != NavigationType.traverse) && !isFile(event.destination.url)
 			) event.intercept()
 		})
 		val moved = navigation.addEventHandler(NavigationCurrentEntryChangeEvent.CURRENT_ENTRY_CHANGE, handler<NavigationCurrentEntryChangeEvent> { change() })
