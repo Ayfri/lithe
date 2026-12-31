@@ -442,6 +442,31 @@ class ReactivityTest {
 		assertEquals(listOf("0", "cleanup a", "1"), log)
 	}
 
+	/** Nothing disposes a value made outside of every scope, so its last reader has to let it go. */
+	@Test
+	fun aDerivedValueMadeOutsideOfEveryScopeLetsGoWithItsLastReader() {
+		val prefix = state("a")
+		var shown by state(listOf<Derived<String>>())
+		effect { log += shown.joinToString { it.value } }
+		val kept = derived { prefix.value + "kept" }
+		repeat(3) {
+			shown = listOf(kept, derived { prefix.value + it })
+			flush()
+		}
+		assertEquals(2, prefix.observerCount())
+		shown = emptyList()
+		flush()
+		assertEquals(0, prefix.observerCount())
+		/** A read outside of every effect, such as one of a handler, doesn't subscribe it again for good. */
+		assertEquals("akept", kept.value)
+		assertEquals(0, prefix.observerCount())
+		/** It subscribes again, and computes with what changed while nothing read it. */
+		prefix.value = "b"
+		shown = listOf(kept)
+		flush()
+		assertEquals("bkept", log.last())
+	}
+
 	@Test
 	fun aChainOfDerivedValuesStopsAtTheFirstOneThatStaysTheSame() {
 		var count by state(2)

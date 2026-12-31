@@ -139,8 +139,11 @@ sealed class Signal<T> {
 		val next = link.nextObserver
 		if (previous == null) firstObserver = next else previous.nextObserver = next
 		if (next == null) lastObserver = previous else next.previousObserver = previous
-		if (firstObserver == null) release()
+		if (firstObserver == null) unwatched()
 	}
+
+	/** Called when the last reader leaves. */
+	internal open fun unwatched() = release()
 
 	/** The readers a change concerns: a running one only counts once it has read this value again, what it read before the run no longer matters. */
 	internal inline fun forEachReader(block: (Reaction) -> Unit) {
@@ -242,6 +245,7 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 	/** The result a write replaced, [Unset] when the value is the computed one. */
 	private var replaced: Any? = Unset
 	private var orphaned = false
+	private val ownerless = reactive.owner == null
 
 	init {
 		reactive.owner?.adopt {
@@ -316,6 +320,15 @@ class Derived<T> internal constructor(private val compute: () -> T) : Signal<T>(
 		if (!orphaned || firstObserver != null) return
 		computation.unsubscribe()
 		computation.status = DIRTY
+	}
+
+	/**
+	 * No scope ever says that a value made outside of all of them left, such as one of an item of a list, so its last reader does, which a later read
+	 * outside of effects doesn't undo. Until it has had one, it keeps its sources and its result for such reads.
+	 */
+	override fun unwatched() {
+		if (ownerless) orphaned = true
+		release()
 	}
 
 	private object Unset
