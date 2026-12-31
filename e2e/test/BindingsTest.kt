@@ -100,6 +100,17 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 	}
 
 	@Test
+	fun aSelectNobodyPickedKeepsItsState() = page {
+		assertEquals("|none", text("#unpicked"))
+	}
+
+	@Test
+	fun anOptionPickedBeforeHydrationIsThePick() = page {
+		beforeHydration("document.querySelector('#fit').value = 'M'; document.querySelector('#seat').value = 'Window'")
+		assertEquals("M|Window", text("#unpicked"))
+	}
+
+	@Test
 	fun aRangeOrColorInputTheBrowserCreatesShowsTheState() = page {
 		click("#more")
 		assertEquals("30|#336699", string("['#late-volume', '#tint'].map(s => document.querySelector(s).value).join('|')"))

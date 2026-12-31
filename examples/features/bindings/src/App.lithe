@@ -16,6 +16,8 @@
 	var fruit by state("Yuzu")
 	var price by state(12.5)
 	var opened by state(false)
+	var fit by state("")
+	var seat by state("none")
 </script>
 
 <!-- A handler of the event a binding listens to reads the value it wrote -->
@@ -85,6 +87,18 @@
 		<option>Yuzu</option>
 	</optgroup>
 </select>
+
+<!-- The browser shows the first option that isn't disabled, and a list box none: neither is a pick of the user -->
+<select id="fit" aria-label="Fit" value={::fit}>
+	<option disabled>Choose a size</option>
+	<option>S</option>
+	<option>M</option>
+</select>
+<select id="seat" aria-label="Seat" size="3" value={::seat}>
+	<option>Aisle</option>
+	<option>Window</option>
+</select>
+<p id="unpicked">{fit}|{seat}</p>
 
 <!-- A number input binds its number, a details its open state -->
 <input id="price" type="number" step="0.5" aria-label="Price" valueAsNumber={::price}>

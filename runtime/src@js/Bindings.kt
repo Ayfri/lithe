@@ -4,7 +4,6 @@ import web.events.Event
 import web.html.HTMLCollection
 import web.html.HTMLDetailsElement
 import web.html.HTMLInputElement
-import web.html.HTMLOptionElement
 import web.html.HTMLSelectElement
 
 /**
@@ -48,7 +47,13 @@ fun ElementScope.bindNumber(value: () -> Double, change: (Double) -> Unit) {
  */
 fun ElementScope.bindSelect(value: () -> String, change: (String) -> Unit) {
 	val control = element.unsafeCast<HTMLSelectElement>()
-	if (!(this as DomElementScope).created && pickedOne(control.options)) change(control.value)
+	/**
+	 * A clone shows what the HTML alone picks: its marked option, else the first one that isn't disabled, none in a list box. Anything else is the pick of
+	 * the user.
+	 */
+	if (!(this as DomElementScope).created && control.selectedIndex != control.cloneNode(true).unsafeCast<HTMLSelectElement>().selectedIndex) {
+		change(control.value)
+	}
 	Effect(deferred = true) {
 		val current = value()
 		if (control.value != current) control.value = current
@@ -69,16 +74,6 @@ fun ElementScope.bindSelectMany(values: () -> List<String>, change: (List<String
 }
 
 private fun <T : web.dom.Element> HTMLCollection<T>.toList() = (0 until length).map { item(it).known() }
-
-/**
- * Whether the user picked an option of a server rendered select of one option. It shows its first option when the HTML marks none, so that one isn't a
- * pick. The ones the HTML marked are the defaults, and the first of them is the shown one.
- */
-private fun pickedOne(options: HTMLCollection<HTMLOptionElement>): Boolean {
-	val all = options.toList()
-	val shown = all.indexOfFirst { it.defaultSelected }.takeIf { it >= 0 } ?: 0
-	return all.withIndex().any { (index, option) -> option.selected != (index == shown) }
-}
 
 /** `group={::name}` on a radio: it is checked when [group] is its value, and writes its value there when it gets checked. */
 fun ElementScope.bindRadio(group: () -> String, change: (String) -> Unit) {
