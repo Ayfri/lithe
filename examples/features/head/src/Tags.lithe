@@ -1,0 +1,8 @@
+<script kotlin>
+	prop val label: String
+</script>
+
+<head>
+	<meta property="article:tag" content="{label} 1">
+	<meta property="article:tag" content="{label} 2">
+</head>

@@ -49,16 +49,18 @@ internal object DocumentHead {
 			}
 		}
 		val slot = slots.get(key) ?: run {
-			/**
-			 * While hydrating, the server wrote the element of this block, which goes. The others are the page's own, kept for when no block sets the key:
-			 * the server takes back the `<head>` of a `@try` content that failed, so the template's title is still there.
-			 */
+			/** The page's own elements, kept for when no block sets the key: the server takes back the `<head>` of a `@try` content that failed. */
 			val original: Array<Element> = js("[]")
-			for (found in elements()) {
-				if (headKey(found.localName, found::getAttribute) != key) continue
-				if (hydrating && found.isEqualNode(element)) found.remove() else original.push(found)
-			}
+			for (found in elements()) if (headKey(found.localName, found::getAttribute) == key) original.push(found)
 			Slot(original).also { slots.set(key, it) }
+		}
+		/**
+		 * While hydrating, the server wrote the element of this block, which goes. Each element of a key is taken over by the one that equals it, not only
+		 * the first, so none comes back once its blocks left.
+		 */
+		if (hydrating) {
+			val server = slot.original.indexOfFirst { it.isEqualNode(element) }
+			if (server >= 0) slot.original.asDynamic().splice(server, 1)[0].remove()
 		}
 		val entry = Entry(block, element)
 		slot.entries.push(entry)

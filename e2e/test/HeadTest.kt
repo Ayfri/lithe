@@ -9,7 +9,7 @@ class HeadTest : ExampleTest("examples/features/head") {
 	private fun Page.head() = string(
 		"""
 		[...document.head.querySelectorAll('title, meta[name], meta[property], link[rel=canonical], script[type="application/ld+json"]')]
-			.filter(element => element.getAttribute('name') !== 'viewport')
+			.filter(element => element.getAttribute('name') !== 'viewport' && element.getAttribute('property') !== 'article:tag')
 			.map(element => element.localName === 'title' ? 'title=' + element.textContent
 				: element.localName === 'meta' ? (element.getAttribute('name') ?? element.getAttribute('property')) + '=' + element.content
 				: element.localName)
@@ -45,6 +45,17 @@ class HeadTest : ExampleTest("examples/features/head") {
 			click("#details")
 		}
 		assertEquals(initial, string("String($elements)"))
+	}
+
+	/** Hydration takes over every server element of a repeated key, so none comes back once no block sets it. */
+	@Test
+	fun repeatedElementsLeaveWithTheirBlocks() = page {
+		fun tags() = string("[...document.head.querySelectorAll('meta[property=\"article:tag\"]')].map(element => element.content).join(' | ')")
+		assertEquals("b 1 | b 2", tags())
+		click("#tags")
+		assertEquals("", tags())
+		click("#tags")
+		assertEquals("b 1 | b 2", tags())
 	}
 
 	@Test

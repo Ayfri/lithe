@@ -1,6 +1,7 @@
 <script kotlin>
 	var count by state(0)
 	var details by state(false)
+	var tags by state(true)
 </script>
 
 <head>
@@ -19,4 +20,9 @@
 <button id="details" type="button" @click={details = !details}>Details</button>
 @if (details) {
 	<Details count={count} />
+}
+<button id="tags" type="button" @click={tags = !tags}>Tags</button>
+@if (tags) {
+	<Tags label="a" />
+	<Tags label="b" />
 }
