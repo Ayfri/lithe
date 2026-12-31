@@ -1295,6 +1295,22 @@ class EmitterTest {
 		assertEquals(emptyList(), script("${others}prop val size: Int = 1\nprop val separator: String = \"\""))
 	}
 
+	/** An empty value and a missing attribute mean something else than `false` for these: `draggable=""` is not draggable. */
+	@Test
+	fun booleanStatesAreWrittenAsTrueAndFalse() {
+		val component = compiled("<div draggable={a} spellcheck={false} contenteditable={b} writingsuggestions={c} hidden={d}></div>")
+		for (output in listOf(component.js, component.jvm)) {
+			for (name in listOf("draggable", "contenteditable", "writingsuggestions")) assertContains(output, "attr(\"$name\") { textOrNull(")
+			assertContains(output, "attr(\"spellcheck\", textOrNull(false))")
+			assertContains(output, "attrValue(\"hidden\") { d }")
+		}
+		assertContains(compiled("<div {*x} draggable={a}></div>").js, "put(\"draggable\", textOrNull(a))")
+
+		val box = LitheSource("src/ui/Box.lithe", "<script kotlin>\n*prop val attributes: Attributes<HTMLElement>\n</script>\n<div {*attributes}></div>")
+		val parent = compiled("<script kotlin>\nimport ui.Box\n</script>\n<Box draggable={a} />", CompileOptions(components = componentIndex(listOf(box))))
+		assertContains(parent.js, "RestAttribute(\"draggable\") { textOrNull(a) },")
+	}
+
 	@Test
 	fun spreadOfMapOfPutsItsPairsWithoutBuildingTheMap() {
 		val component = compiled("<p {*mapOf(\"data-n\" to \"\${f(1, 2)}\", \"hidden\" to null)} {*mapOf(\"a\" to \"b\").plus(extra)}></p>")

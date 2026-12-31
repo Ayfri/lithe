@@ -15,7 +15,8 @@ Any Kotlin expression works inside `{}`, `if`/`else` and `when` included. If it 
 matches the one in the browser. A Kotlin string template (`"${price}€"`) follows Kotlin rules instead.
 
 An attribute given as `name={expr}` follows the type of its value: `null` and `false` leave it out, `true` writes it bare, anything else is written as text.
-`aria-*` and `data-*` attributes write `false` as text, since it means something there.
+`aria-*`, `data-*`, `contenteditable`, `draggable`, `spellcheck` and `writingsuggestions` write `false` as text, and `true` as `"true"`, since both mean
+something there.
 
 ```html
 <button disabled={!ready} aria-expanded={open}>Menu</button>

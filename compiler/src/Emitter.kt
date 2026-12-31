@@ -864,7 +864,7 @@ internal class Emitter(
 					styleWritten = true
 					write(name, "${use("joinStyles")}(${(listOf(value(attribute)) + declarations).joinToString()})", dynamic = true)
 				}
-				attribute is ExprAttr && !(name.startsWith("aria-") || name.startsWith("data-")) -> write(name, whole(code(attribute.expr)), dynamic, converts = true)
+				attribute is ExprAttr && !isState(name) -> write(name, whole(code(attribute.expr)), dynamic, converts = true)
 				else -> write(name, value(attribute), dynamic)
 			}
 		}
@@ -1081,12 +1081,12 @@ internal class Emitter(
 
 	private fun restValue(attribute: Attribute): String = when (attribute) {
 		is StyleAttr -> "${use("joinStyles")}(${styleEntries(attribute).joinToString()})"
-		is ExprAttr -> {
-			val raw = attribute.name.startsWith("aria-") || attribute.name.startsWith("data-")
-			if (raw) value(attribute) else "${use("attributeValue")}(${code(attribute.expr)})"
-		}
+		is ExprAttr -> if (isState(attribute.name)) value(attribute) else "${use("attributeValue")}(${code(attribute.expr)})"
 		else -> value(attribute)
 	}
+
+	/** Whether `false` is a value of [name] to write out, where it removes any other attribute. */
+	private fun isState(name: String) = name.startsWith("aria-") || name.startsWith("data-") || name in ENUMERATED
 
 	/** One argument of a call: [named] after its attribute for a component, passed by position to a variable. */
 	private fun argument(attribute: Attribute, named: Boolean = true) = writer.from(attribute.span.start) {
@@ -1197,6 +1197,8 @@ internal class Emitter(
 		/** The attributes a bound `<select>` gives the render, which the runtime reads and never writes: `HtmlUi` has the same names. */
 		const val SELECT_VALUE = "lithe:value"
 		const val SELECT_VALUES = "lithe:values"
+		/** The attributes where `"false"` is a state of its own: an empty value or no attribute leave the element to its default, or to its parent. */
+		val ENUMERATED = setOf("contenteditable", "draggable", "spellcheck", "writingsuggestions")
 		val MEMBER_PATH = Regex("[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*")
 		/** What can come before and after a comparison that is a whole operand. */
 		val OPERAND_OPENINGS = listOf("(", "&&", "||", ",")
