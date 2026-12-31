@@ -20,6 +20,7 @@ modules:
   - examples/features/islands
   - examples/features/lists
   - examples/features/markup
+  - examples/features/moves
   - examples/features/routes
   - examples/features/shared
   - examples/features/state

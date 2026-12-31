@@ -6,6 +6,9 @@ import io.github.ayfri.lithe.afterRender
 import io.github.ayfri.lithe.onDispose
 import io.github.ayfri.lithe.state
 import js.objects.unsafeJso
+import js.promise.PromiseLike
+import js.void.Void
+import kotlin.js.Promise
 import web.events.Event
 import web.events.EventHandler
 import web.events.EventType
@@ -14,6 +17,7 @@ import web.location.Location
 import web.navigation.NavigateEvent
 import web.navigation.NavigationCurrentEntryChangeEvent
 import web.navigation.NavigationHistoryBehavior
+import web.navigation.NavigationInterceptOptions
 import web.navigation.NavigationNavigateOptions
 import web.navigation.NavigationType
 import web.navigation.CURRENT_ENTRY_CHANGE
@@ -50,6 +54,63 @@ interface RouteSource {
 	fun go(to: String, replace: Boolean)
 }
 
+private external fun queueMicrotask(callback: () -> Unit)
+
+private external fun setTimeout(callback: (Unit) -> Unit, milliseconds: Int)
+
+/**
+ * The move of the route under way, which the `@await`s that start during it tell of their load. A field of an object, since a top-level variable would be in
+ * every page.
+ */
+internal object Moves {
+	var current: Move? = null
+}
+
+/** An interface, so a page with `@await` and no route drops the code of [RouteMove], and one with a route and no `@await` the code of [load]. */
+internal interface Move {
+	/** Tells that a load started, and returns what to call once it is settled. */
+	fun load(): () -> Unit
+}
+
+/**
+ * A move the browser only ends, scrolling to its place and resetting the focus, once [settled] resolves, so it does both over what the loads show. A move
+ * without `@await` ends at once.
+ */
+private class RouteMove(private val event: NavigateEvent) : Move {
+	/** Resolves once every load of the move is settled, null while none started. */
+	var settled: Promise<Unit>? = null
+	private var pending = 0
+	private var end: (Unit) -> Unit = {}
+
+	override fun load(): () -> Unit {
+		if (settled == null) {
+			settled = Promise { resolve, _ ->
+				end = resolve
+				/** Three seconds at most, since a load may never end. */
+				setTimeout(resolve, 3000)
+			}
+			/** A new place starts at its top at once, while an entry of the history and a hash wait for what they are in. */
+			if (event.navigationType != NavigationType.traverse && window.location.hash.isEmpty()) {
+				/** It throws once the move is over or aborted, when there is nothing left to scroll. */
+				try {
+					event.scroll()
+				} catch (_: dynamic) {
+				}
+			}
+		}
+		pending++
+		var over = false
+		return {
+			if (!over) {
+				over = true
+				pending--
+				/** After the update that shows what was loaded, where the `@await`s in it start their own load. */
+				queueMicrotask { if (pending == 0) end(Unit) }
+			}
+		}
+	}
+}
+
 /** Whether the browser has the Navigation API. `typeof` doesn't throw for a global that doesn't exist. */
 private fun hasNavigation() = jsTypeOf(navigation) != "undefined"
 
@@ -80,7 +141,14 @@ object BrowserRoute : RouteSource {
 			if (event.canIntercept && !event.hashChange && event.downloadRequest == null && event.formData == null && event.navigationType != NavigationType.reload &&
 				!(event.destination.sameDocument && event.navigationType != NavigationType.traverse) &&
 				event.sourceElement?.matches("form, button, input") != true && !isFile(event.destination.url)
-			) event.intercept()
+			) event.intercept(unsafeJso<NavigationInterceptOptions> {
+				handler = {
+					val move = RouteMove(event)
+					Moves.current = move
+					/** A microtask later the route has shown its page, whose `@await`s told the move they load. */
+					Promise.resolve(Unit).then { move.settled }.unsafeCast<PromiseLike<Void>>()
+				}
+			})
 		})
 		return {
 			intercept()

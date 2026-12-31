@@ -1,5 +1,6 @@
 package io.github.ayfri.lithe
 
+import io.github.ayfri.lithe.dom.Moves
 import js.collections.JsMap
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
@@ -345,7 +346,12 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 		var first = true
 		fun start() = Effect {
 			var stale = false
-			onDispose { stale = true }
+			/** A move of the route waits for the load, before it scrolls to its place. */
+			val loaded = Moves.current?.load()
+			onDispose {
+				stale = true
+				loaded?.invoke()
+			}
 			if (!first && pending != null) shown.value = PENDING
 			first = false
 			load.startCoroutine(Continuation(EmptyCoroutineContext) { result ->
@@ -358,6 +364,7 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 						shown.value = FAILED
 					}
 				}
+				loaded?.invoke()
 			})
 		}
 		/** Over a server range, loading starts once hydration is done, so even an immediate value finds the page adopted. */

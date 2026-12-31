@@ -1,0 +1,30 @@
+<script kotlin>
+	import loadName
+	import io.github.ayfri.lithe.dom.navigate
+	import io.github.ayfri.lithe.matchRoute
+	import web.window.window
+
+	var path by window.route()
+</script>
+
+<nav>
+	<a id="home" href="/">Home</a>
+	<a id="post" href="/blog/hello%20you">Post</a>
+	<button id="again" type="button" @click={navigate(path)}>Again</button>
+	<button id="accent" type="button" @click={path = "/blog/à"}>Accent</button>
+	<button id="state" type="button" @click={navigate("/state", state = 2)}>State</button>
+	<a id="slow" href="/slow">Slow</a>
+	<a id="to-mark" href="/slow#mark">Mark</a>
+</nav>
+<p id="path">{path}</p>
+@if (matchRoute("/slow", path) != null) {
+	@await (val first = loadName()) {
+		@await (val second = loadName()) {
+			<div style="height: 3000px">{first} {second}</div>
+			<p id="mark">Mark</p>
+			<div style="height: 3000px"></div>
+		}
+	} @pending {
+		<p>loading</p>
+	}
+}
