@@ -11,6 +11,31 @@ import web.html.HTMLSelectElement
  * binding before the handler, so the handler runs with the state already holding the new value.
  */
 
+private external fun setTimeout(callback: () -> Unit)
+
+/**
+ * Reads the control again at each [type] event, and once its form was reset, which fires none. The form tells it in the capture phase, before the
+ * handlers of the app. The control acts after the dispatch, once a handler had the chance to cancel the reset and the browser gave the controls their
+ * defaults: when a handler changed its [state] it gets that again through [show], otherwise it is read.
+ */
+private fun ElementScope.listen(type: String, state: () -> Any?, show: () -> Unit, read: () -> Unit) {
+	addListener<Event>(type) { read() }
+	afterRender {
+		val form = element.asDynamic().form
+		if (form == null) return@afterRender
+		val reset = { event: Event ->
+			val before = state()
+			setTimeout {
+				val changed = state() != before
+				/** Later, since a control that is read changes the state the other ones of its group compare. */
+				setTimeout { if (!event.defaultPrevented) if (changed) show() else read() }
+			}
+		}
+		form.addEventListener("reset", reset, true)
+		onDispose { form.removeEventListener("reset", reset, true) }
+	}
+}
+
 /** `value={::name}`: the input or textarea shows [value], each input writes its text back through [change]. */
 fun ElementScope.bindValue(value: () -> String, change: (String) -> Unit) {
 	val control = element.unsafeCast<FormControl>()
@@ -20,11 +45,12 @@ fun ElementScope.bindValue(value: () -> String, change: (String) -> Unit) {
 	 */
 	if (!(this as DomElementScope).created && control.value != control.defaultValue) change(control.value)
 	/** A write with the same text would move the caret to the end. */
-	Effect {
+	val show = {
 		val current = value()
 		if (control.value != current) control.value = current
 	}
-	addListener<Event>("input") { change(control.value) }
+	Effect(show)
+	listen("input", value, show) { change(control.value) }
 }
 
 /** `valueAsNumber={::name}`: the number or range input shows [value], each input writes its number back, `NaN` when the field is empty. */
@@ -33,12 +59,13 @@ fun ElementScope.bindNumber(value: () -> Double, change: (Double) -> Unit) {
 	/** Like [bindValue], what the user typed in a server rendered input is kept. */
 	if (!(this as DomElementScope).created && control.value != control.defaultValue) change(control.valueAsNumber)
 	/** A write with the same number would move the caret: `1.` reads as 1, and must stay `1.`. */
-	Effect {
+	val show = {
 		val current = value()
 		val shown = control.valueAsNumber
 		if (shown != current && !(shown.isNaN() && current.isNaN())) control.valueAsNumber = current
 	}
-	addListener<Event>("input") { change(control.valueAsNumber) }
+	Effect(show)
+	listen("input", value, show) { change(control.valueAsNumber) }
 }
 
 /**
@@ -54,11 +81,12 @@ fun ElementScope.bindSelect(value: () -> String, change: (String) -> Unit) {
 	if (!(this as DomElementScope).created && control.selectedIndex != control.cloneNode(true).unsafeCast<HTMLSelectElement>().selectedIndex) {
 		change(control.value)
 	}
-	Effect(deferred = true) {
+	val show = {
 		val current = value()
 		if (control.value != current) control.value = current
 	}
-	addListener<Event>("change") { change(control.value) }
+	Effect(deferred = true, show)
+	listen("change", value, show) { change(control.value) }
 }
 
 /** `value={::names}` on a `<select multiple>`: the options whose value is in [values] are picked, each pick writes the values of the picked options back. */
@@ -66,11 +94,12 @@ fun ElementScope.bindSelectMany(values: () -> List<String>, change: (List<String
 	val control = element.unsafeCast<HTMLSelectElement>()
 	fun read() = control.options.toList().filter { it.selected }.map { it.value }
 	if (!(this as DomElementScope).created && control.options.toList().any { it.selected != it.defaultSelected }) change(read())
-	Effect(deferred = true) {
+	val show = {
 		val current = values()
 		for (option in control.options.toList()) option.selected = option.value in current
 	}
-	addListener<Event>("change") { change(read()) }
+	Effect(deferred = true, show)
+	listen("change", values, show) { change(read()) }
 }
 
 private fun <T : web.dom.Element> HTMLCollection<T>.toList() = (0 until length).map { item(it).known() }
@@ -81,25 +110,33 @@ fun ElementScope.bindRadio(group: () -> String, change: (String) -> Unit) {
 	val created = (this as DomElementScope).created
 	/** Only the radio the user checked tells the pick: the one the HTML checked lost it, and writing its value would undo the pick. */
 	if (!created && control.checked && !control.defaultChecked) change(control.value)
-	fun follow() {
-		Effect { control.checked = group() == control.value }
-	}
+	val show = { control.checked = group() == control.value }
 	/**
 	 * A radio the server wrote is first written once every radio of the group read the pick, since checking one unchecks the others. A created one is
 	 * written at once, so that the `mount` and `effect` blocks of the pass read it.
 	 */
-	if (created) follow() else afterRender { follow() }
+	if (created) Effect(show) else afterRender { Effect(show) }
 	/** A radio only hears `change` when it gets checked, the others of its group follow the state. */
-	addListener<Event>("change") { if (control.checked) change(control.value) }
+	listen("change", group, show) {
+		if (control.checked) change(control.value)
+		/** A reset can leave none checked, which the state can't hold: its pick shows again once every radio was read. */
+		else setTimeout(show)
+	}
 }
 
 /** `group={::names}` on a checkbox: it is checked when its value is in [group], and adds or removes it when it changes. */
 fun ElementScope.bindCheckboxes(group: () -> List<String>, change: (List<String>) -> Unit) {
 	val control = element.unsafeCast<FormControl>()
-	fun update(checked: Boolean): List<String> = group().let { if (checked) it + control.value else it - control.value }
-	if (!(this as DomElementScope).created && control.checked != control.defaultChecked) change(update(control.checked))
-	Effect { control.checked = control.value in group() }
-	addListener<Event>("change") { change(update(control.checked)) }
+	/** A reset reads every box, the ones it didn't change too, which the list must not take twice. */
+	fun read() {
+		val values = group()
+		val value = control.value
+		if (control.checked != value in values) change(if (control.checked) values + value else values - value)
+	}
+	if (!(this as DomElementScope).created && control.checked != control.defaultChecked) read()
+	val show = { control.checked = control.value in group() }
+	Effect(show)
+	listen("change", group, show) { read() }
 }
 
 /** `open={::name}` on a `<details>`: it is open when [open] holds, and each toggle writes its state back. */
@@ -114,6 +151,7 @@ fun ElementScope.bindChecked(checked: () -> Boolean, change: (Boolean) -> Unit) 
 	val control = element.unsafeCast<FormControl>()
 	/** Like [bindValue], a box the user clicked before the page hydrated keeps its state. */
 	if (control.checked != control.defaultChecked) change(control.checked)
-	Effect { control.checked = checked() }
-	addListener<Event>("change") { change(control.checked) }
+	val show = { control.checked = checked() }
+	Effect(show)
+	listen("change", checked, show) { change(control.checked) }
 }

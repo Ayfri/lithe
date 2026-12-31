@@ -1,11 +1,13 @@
 package io.github.ayfri.lithe.e2e
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -156,6 +158,24 @@ class Page internal constructor(http: HttpClient, uri: URI) : AutoCloseable {
 
 	fun click(selector: String) {
 		eval("document.querySelector(${quote(selector)}).click()")
+		frame()
+	}
+
+	/**
+	 * Clicks like a user, with the mouse: unlike [click], no script is on the stack, so the microtasks of a listener run before the default action of the
+	 * event, such as the reset of a form.
+	 */
+	fun mouseClick(selector: String) {
+		val center = "(() => { const e = document.querySelector(${quote(selector)}); e.scrollIntoView({ block: 'center' }); " +
+			"const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()"
+		val (x, y) = (eval(center) as JsonArray).map { it.jsonPrimitive.double }
+		for (type in listOf("mousePressed", "mouseReleased")) send("Input.dispatchMouseEvent", buildJsonObject {
+			put("type", type)
+			put("x", x)
+			put("y", y)
+			put("button", "left")
+			put("clickCount", 1)
+		})
 		frame()
 	}
 

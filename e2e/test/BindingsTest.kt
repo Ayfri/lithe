@@ -100,11 +100,67 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 	}
 
 	@Test
+	fun anEffectSeesTheRadiosOfTheState() = page {
+		fun seen() = string("document.body.dataset.radios")
+		assertEquals("pro:pro", seen())
+		click("#to-free")
+		assertEquals("free:free", seen())
+		/** Radios the browser creates are checked before the effect of the same pass too. */
+		click("#more")
+		assertEquals("free:free left:left", seen())
+	}
+
+	@Test
 	fun aGroupFollowsTheValueOfItsControl() = page {
 		fun checked() = string("['#own-check', '#own-radio'].map(s => document.querySelector(s).checked).join('|')")
 		assertEquals("false|false", checked())
 		click("#swap")
 		assertEquals("true|true", checked())
+	}
+
+	@Test
+	fun aResetGivesTheBoundStateWhatItsControlsShowAgain() = page {
+		val initial = "Hello | true | red | round | Dog | 2"
+		assertEquals(initial, text("#order"))
+		type("#note", "Bye")
+		for (control in listOf("#agreed", "#blue", "#square")) click(control)
+		eval("(() => { const s = document.querySelector('#pet'); s.value = 'Cat'; s.dispatchEvent(new Event('change')) })()")
+		type("#amount", "7")
+		val changed = "Bye | false | red,blue | square | Cat | 7"
+		assertEquals(changed, text("#order"))
+
+		/** A cancelled reset resets nothing. */
+		click("#lock")
+		click("#clear")
+		assertEquals(changed, text("#order"))
+		click("#lock")
+		click("#clear")
+		assertEquals(initial, text("#order"))
+	}
+
+	/** With a real click, the page follows what the handler wrote before the browser resets the controls to their defaults. */
+	@Test
+	fun aStateTheHandlerOfTheResetWritesIsNotReadOverFromItsControl() = page {
+		mouseClick("#restore")
+		assertEquals("saved | true | two | b | Dog | 5", text("#kept"))
+		assertEquals(
+			"saved|true|false|true|false|true|Dog|5",
+			string(
+				"(() => { const q = s => document.querySelector(s); return [q('#kept-text').value, q('#kept-box').checked, q('#kept-one').checked, " +
+					"q('#kept-two').checked, q('#kept-a').checked, q('#kept-b').checked, q('#kept-select').value, q('#kept-number').value].join('|') })()",
+			),
+		)
+	}
+
+	@Test
+	fun aResetOfAFormTheBrowserCreatedEmptiesItsState() = page {
+		click("#more")
+		type("#late-note", "typed")
+		click("#late-right")
+		assertEquals("typed|right", text("#late-state"))
+		click("#late-clear")
+		assertEquals("|right", text("#late-state"))
+		assertEquals("true", string("String(document.querySelector('#late-right').checked)"))
 	}
 
 	@Test

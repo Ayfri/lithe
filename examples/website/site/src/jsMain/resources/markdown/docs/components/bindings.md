@@ -53,6 +53,8 @@ These are bound on an element:
 - The server writes `checked` for the ones the state holds, and `selected` for the options of a `<select>` whose `value` the state holds, the text of an
   option without a `value` attribute. A select whose options change later keeps the pick of the browser until the state changes.
 - What the user typed or checked in a server rendered control before the page hydrated is written to the state instead of being replaced.
+- A reset of their form writes what the controls go back to into the state: what the server wrote, or empty and unchecked for the ones the browser built.
+  A state that an `@reset` handler changes keeps its new value, and a bound `<textarea>` keeps its text.
 - A handler of the event that writes a binding back runs after it, so it reads the new value: `<input value={::name} @input={save(name)}>`. The events are
   `input` for `value`, `change` for `checked`, a group and a `<select>`, and `toggle` for `open`.
 

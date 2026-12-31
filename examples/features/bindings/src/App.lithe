@@ -1,4 +1,5 @@
 <script kotlin>
+	import web.dom.document
 	var name by state("Ada")
 	var typed by state("")
 	var bio by state("First line")
@@ -23,6 +24,28 @@
 	var mode by state("y")
 	var position by state(150)
 	var length by state(200)
+	var note by state("Hello")
+	var agreed by state(true)
+	var colors by state(listOf("red"))
+	var shape by state("round")
+	var pet by state("Dog")
+	var amount by state(2.0)
+	var locked by state(false)
+	var side by state("left")
+	var late by state("late")
+	var keptText by state("draft")
+	var keptBox by state(false)
+	var keptList by state(listOf("one"))
+	var keptRadio by state("a")
+	var keptSelect by state("Cat")
+	var keptNumber by state(1.0)
+
+	/** What the radios show when an effect runs, once the pass updated the page. Written outside of `#app`, which hydration leaves alone. */
+	effect {
+		fun checked(name: String) = document.querySelector("input[name=$name]:checked")?.getAttribute("value") ?: "none"
+		val radios = if (more) "$plan:${checked("plan")} $side:${checked("side")}" else "$plan:${checked("plan")}"
+		document.body.setAttribute("data-radios", radios)
+	}
 </script>
 
 <!-- A handler of the event a binding listens to reads the value it wrote -->
@@ -62,6 +85,14 @@
 		position = 250
 		length = 300
 	}>Longer</button>
+	<!-- A control the browser creates has no default, so a reset empties it, and radios keep showing the state they can't give up -->
+	<form>
+		<input id="late-note" aria-label="Late note" value={::late}>
+		<input id="late-left" type="radio" name="side" aria-label="Left" value="left" group={::side}>
+		<input id="late-right" type="radio" name="side" aria-label="Right" value="right" group={::side}>
+		<button id="late-clear" type="reset">Clear</button>
+	</form>
+	<p id="late-state">{late}|{side}</p>
 }
 
 <Rating value={::rating} />
@@ -74,6 +105,7 @@
 		<label><input id="plan-{option}" type="radio" name="plan" value={option} group={::plan}> {option}</label>
 	}
 </fieldset>
+<button id="to-free" type="button" @click={plan = "free"}>Free</button>
 <fieldset>
 	@for (tag in listOf("a", "b", "c"), key = tag) {
 		<label><input id="tag-{tag}" type="checkbox" value={tag} group={::tags}> {tag}</label>
@@ -117,6 +149,48 @@
 <input id="own-check" type="checkbox" aria-label="Own value checkbox" value={code} group={::picked}>
 <input id="own-radio" type="radio" name="own" aria-label="Own value radio" value={code} group={::mode}>
 <button id="swap" type="button" @click={code = "y"}>Swap</button>
+
+<!-- A reset fires no `input` or `change`, so each bound control is read once its form was reset, a control named like a property of forms included -->
+<form @reset={if (locked) it.preventDefault()}>
+	<input id="note" name="elements" aria-label="Note" value={::note}>
+	<input id="agreed" type="checkbox" aria-label="Agreed" checked={::agreed}>
+	<input id="red" type="checkbox" aria-label="Red" value="red" group={::colors}>
+	<input id="blue" type="checkbox" aria-label="Blue" value="blue" group={::colors}>
+	<input id="square" type="radio" name="shape" aria-label="Square" value="square" group={::shape}>
+	<input id="round" type="radio" name="shape" aria-label="Round" value="round" group={::shape}>
+	<select id="pet" aria-label="Pet" value={::pet}>
+		<option>Cat</option>
+		<option>Dog</option>
+	</select>
+	<input id="amount" type="number" aria-label="Amount" valueAsNumber={::amount}>
+	<button id="lock" type="button" @click={locked = !locked}>Lock</button>
+	<button id="clear" type="reset">Clear</button>
+</form>
+<p id="order">{note} | {agreed} | {colors.joinToString(",")} | {shape} | {pet} | {amount}</p>
+
+<!-- What the handler of the form writes wins over the defaults the reset gives the controls, which comes after it -->
+<form @reset={
+	keptText = "saved"
+	keptBox = true
+	keptList = listOf("two")
+	keptRadio = "b"
+	keptSelect = "Dog"
+	keptNumber = 5.0
+}>
+	<input id="kept-text" aria-label="Kept text" value={::keptText}>
+	<input id="kept-box" type="checkbox" aria-label="Kept box" checked={::keptBox}>
+	<input id="kept-one" type="checkbox" aria-label="One" value="one" group={::keptList}>
+	<input id="kept-two" type="checkbox" aria-label="Two" value="two" group={::keptList}>
+	<input id="kept-a" type="radio" name="kept" aria-label="A" value="a" group={::keptRadio}>
+	<input id="kept-b" type="radio" name="kept" aria-label="B" value="b" group={::keptRadio}>
+	<select id="kept-select" aria-label="Kept select" value={::keptSelect}>
+		<option>Cat</option>
+		<option>Dog</option>
+	</select>
+	<input id="kept-number" type="number" aria-label="Kept number" valueAsNumber={::keptNumber}>
+	<button id="restore" type="reset">Restore</button>
+</form>
+<p id="kept">{keptText} | {keptBox} | {keptList.joinToString(",")} | {keptRadio} | {keptSelect} | {keptNumber}</p>
 
 <!-- A number input binds its number, a details its open state -->
 <input id="price" type="number" step="0.5" aria-label="Price" valueAsNumber={::price}>
