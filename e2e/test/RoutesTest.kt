@@ -57,6 +57,32 @@ class RoutesTest : ExampleTest("examples/features/routes") {
 		}
 	}
 
+	/** A GET form loads its page, so it reaches a server, while every kind of link still moves within the page, one inside a form included. */
+	@Test
+	fun aGetFormLoadsItsPageAndLinksDoNot() = page {
+		eval(
+			"""
+			document.body.insertAdjacentHTML('beforeend', '<svg><a href="/blog/svg"><text y="20">svg</text></a></svg><map><area id="area" href="/blog/area"></map>'
+				+ '<form action="/blog/form"><a id="inside" href="/blog/inside">inside</a><button id="send">Send</button></form>');
+			window.__loaded = true
+			""",
+		)
+		val links = mapOf(
+			"svg" to "document.querySelector('svg a').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))",
+			"area" to "area.click()",
+			"inside" to "inside.click()",
+		)
+		for ((post, click) in links) {
+			eval(click)
+			frame()
+			assertEquals("Post $post", text("#page"))
+		}
+		assertEquals("true", string("String(window.__loaded)"))
+		loads { eval("send.click()") }
+		assertEquals("undefined", string("typeof window.__loaded"))
+		assertEquals("Post form", text("#page"))
+	}
+
 	@Test
 	fun theStateOfAMoveComesBackWithItsEntry() = page {
 		click("#state")

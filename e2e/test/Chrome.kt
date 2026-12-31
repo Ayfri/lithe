@@ -123,10 +123,12 @@ class Page internal constructor(http: HttpClient, uri: URI) : AutoCloseable {
 		send("Page.addScriptToEvaluateOnNewDocument", buildJsonObject { put("source", script) })
 	}
 
-	/** Loads [url] and waits for its `load` event, which comes after the module scripts ran. */
-	fun navigate(url: String) {
+	fun navigate(url: String) = loads { send("Page.navigate", buildJsonObject { put("url", url) }) }
+
+	/** Runs [action], which loads a page, and waits for its `load` event, which comes after the module scripts ran. */
+	fun loads(action: () -> Unit) {
 		val loaded = CompletableFuture<JsonObject>().also { events["Page.loadEventFired"] = it }
-		send("Page.navigate", buildJsonObject { put("url", url) })
+		action()
 		loaded.get(TIMEOUT_SECONDS, SECONDS)
 		frame()
 	}
