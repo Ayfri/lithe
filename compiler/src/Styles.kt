@@ -116,7 +116,7 @@ internal class StyleCompiler(
 		val prelude = Template(rule.prelude)
 		val head = prelude.text.trim()
 		if (head.startsWith('@')) {
-			val name = head.substring(1).takeWhile { it.isLetter() || it == '-' }
+			val name = head.substring(1).takeWhile { it.isLetter() || it == '-' }.lowercase()
 			constantsOnly(prelude, collapse(head))
 			literal("{")
 			items(

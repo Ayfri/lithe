@@ -132,6 +132,15 @@ class StylesTest {
 	}
 
 	@Test
+	fun theNamesOfAtRulesAreReadInAnyCase() {
+		assertEquals("@KeyFrames x{from{a:b}}@MEDIA (width > 1px){p.S{c:d}}", css("@KeyFrames x { from { a: b } } @MEDIA (width > 1px) { p { c: d } }"))
+		assertEquals(
+			listOf("only a `const val` can go in `@font-face` because its descriptors don't read custom properties"),
+			errors("<p>x</p>\n<style>@FONT-FACE { src: url(\${file}) }</style>"),
+		)
+	}
+
+	@Test
 	fun aDevelopmentBuildReadsTheCssFromItsTableAroundTheConstants() {
 		fun page(color: String) = compile(
 			LitheSource("src/A.lithe", "<p>x</p>\n<style>@media (width >= \${TABLET}px) { p { color: $color } }</style>"),
