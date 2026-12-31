@@ -3,6 +3,9 @@ package io.github.ayfri.lithe.e2e
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** The events of a pick in the `<select>` called `s`, as the browser fires them. */
+private const val PICKED = "s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true}))"
+
 class BindingsTest : ExampleTest("examples/features/bindings") {
 	private fun Page.controls() = string(
 		"['#name', '#bio', '#plain'].map(s => document.querySelector(s).value).concat(['#accept', '#mirror'].map(s => document.querySelector(s).checked)).join('|')",
@@ -62,10 +65,9 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		/** The radio that lost the group follows the state. */
 		assertEquals("false", string("String(document.querySelector('#plan-pro').checked)"))
 
-		eval("(() => { const s = document.querySelector('#city'); s.value = 'nice'; s.dispatchEvent(new Event('change', {bubbles: true})) })()")
+		eval("(() => { const s = document.querySelector('#city'); s.value = 'nice'; $PICKED })()")
 		eval(
-			"(() => { const s = document.querySelector('#cities'); for (const o of s.options) o.selected = o.value !== 'lyon'; " +
-				"s.dispatchEvent(new Event('change', {bubbles: true})) })()",
+			"(() => { const s = document.querySelector('#cities'); for (const o of s.options) o.selected = o.value !== 'lyon'; $PICKED })()",
 		)
 		frame()
 		assertEquals("team | b,c | nice | paris,nice | 12.5 | false", groups())
@@ -124,7 +126,7 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		assertEquals(initial, text("#order"))
 		type("#note", "Bye")
 		for (control in listOf("#agreed", "#blue", "#square")) click(control)
-		eval("(() => { const s = document.querySelector('#pet'); s.value = 'Cat'; s.dispatchEvent(new Event('change')) })()")
+		eval("(() => { const s = document.querySelector('#pet'); s.value = 'Cat'; $PICKED })()")
 		type("#amount", "7")
 		val changed = "Bye | false | red,blue | square | Cat | 7"
 		assertEquals(changed, text("#order"))
@@ -243,6 +245,27 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		click("#more")
 		assertEquals("30|#336699", string("['#late-volume', '#tint'].map(s => document.querySelector(s).value).join('|')"))
 		assertEquals("Ada | First line | true | 30", text("#summary"))
+	}
+
+	@Test
+	fun aBoundSelectShowsItsStateWhenItsOptionsChange() = page {
+		fun shown() = string(
+			"['#country', '#visited'].map(s => [...document.querySelector(s).selectedOptions].map(option => option.value).join(',')).join('|')",
+		)
+		/** No option holds the state, which keeps its value until one does. */
+		click("#some-countries")
+		assertEquals("|", shown())
+		assertEquals("ca|ca", text("#country-state"))
+		click("#all-countries")
+		assertEquals("ca|ca", shown())
+		/** An option without a key changes its text where it is. */
+		click("#turn-countries")
+		assertEquals("ca|ca", shown())
+		/** What the user picked is in the state, which the next options show. */
+		eval("(() => { const s = document.querySelector('#country'); s.value = 'be'; $PICKED })()")
+		click("#all-countries")
+		assertEquals("be|ca", shown())
+		assertEquals("be|ca", text("#country-state"))
 	}
 
 	@Test

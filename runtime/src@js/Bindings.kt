@@ -78,7 +78,7 @@ fun ElementScope.bindNumber(value: () -> Double, change: (Double) -> Unit) {
 
 /**
  * `value={::name}` on a `<select>`: the picked option is the one whose value is [value], each pick writes its value back. The options are built after the
- * select, so the first write waits for them. A list of options that changes later keeps the pick of the browser until the state changes.
+ * select, so the first write waits for them, and options that change or arrive later show [value] again. While none holds it, none is picked.
  */
 fun ElementScope.bindSelect(value: () -> String, change: (String) -> Unit) {
 	val control = element.unsafeCast<HTMLSelectElement>()
@@ -94,7 +94,9 @@ fun ElementScope.bindSelect(value: () -> String, change: (String) -> Unit) {
 		if (control.value != current) control.value = current
 	}
 	Effect(deferred = true, show)
-	listen("change", value, show) { change(control.value) }
+	followOptions(control, show)
+	/** `input` comes first: after a handler of it that changes the options, the state would show again over a pick `change` hasn't read yet. */
+	listen("input", value, show) { change(control.value) }
 }
 
 /** `value={::names}` on a `<select multiple>`: the options whose value is in [values] are picked, each pick writes the values of the picked options back. */
@@ -107,7 +109,18 @@ fun ElementScope.bindSelectMany(values: () -> List<String>, change: (List<String
 		for (option in control.options.toList()) option.selected = option.value in current
 	}
 	Effect(deferred = true, show)
-	listen("change", values, show) { change(read()) }
+	followOptions(control, show)
+	listen("input", values, show) { change(read()) }
+}
+
+/**
+ * The browser picks on its own when options come, go or get another value, which the text is for one without a `value` attribute. [show] then picks
+ * what the state holds again. It writes properties only, which the observer doesn't see.
+ */
+private fun ElementScope.followOptions(control: HTMLSelectElement, show: () -> Unit) {
+	val observer: dynamic = js("new MutationObserver(show)")
+	observer.observe(control, js("({ childList: true, subtree: true, characterData: true, attributeFilter: ['value'] })"))
+	onDispose { observer.disconnect() }
 }
 
 private fun <T : web.dom.Element> HTMLCollection<T>.toList() = (0 until length).map { item(it).known() }

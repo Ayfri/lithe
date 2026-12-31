@@ -51,13 +51,14 @@ These are bound on an element:
 
 - A radio or checkbox that binds a `group` needs a `value`, which is what the group holds for it.
 - The server writes `checked` for the ones the state holds, and `selected` for the options of a `<select>` whose `value` the state holds, the text of an
-  option without a `value` attribute. A select whose options change later keeps the pick of the browser until the state changes.
+  option without a `value` attribute.
+- A select whose options change, or arrive later, shows the state again. While no option holds its value, none is picked and the state keeps it.
 - What the user typed or checked in a server rendered control before the page hydrated is written to the state instead of being replaced.
 - While an input method composes text, the control is left alone. It shows the state once the composition ends.
 - A reset of their form writes what the controls go back to into the state: what the server wrote, or empty and unchecked for the ones the browser built.
   A state that an `@reset` handler changes keeps its new value, and a bound `<textarea>` keeps its text.
 - A handler of the event that writes a binding back runs after it, so it reads the new value: `<input value={::name} @input={save(name)}>`. The events are
-  `input` for `value`, `change` for `checked`, a group and a `<select>`, and `toggle` for `open`.
+  `input` for `value`, that of a `<select>` included, `change` for `checked` and a group, and `toggle` for `open`.
 
 ## What can be bound
 

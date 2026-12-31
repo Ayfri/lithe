@@ -58,6 +58,9 @@
 	var wide by state(true)
 	var holder by state("")
 	var caps by state("")
+	var countries by state(emptyList<String>())
+	var country by state("ca")
+	var visited by state(listOf("ca"))
 </script>
 
 <!-- A handler of the event a binding listens to reads the value it wrote -->
@@ -83,6 +86,22 @@
 	}
 </select>
 <button id="medium" type="button" @click={size = "m"}>Medium</button>
+
+<!-- A bound select shows its state again when its options change, or arrive after it: an option without a value holds its text -->
+<select id="country" aria-label="Country" value={::country}>
+	@for (option in countries) {
+		<option>{option}</option>
+	}
+</select>
+<select id="visited" aria-label="Visited" multiple value={::visited}>
+	@for (option in countries, key = option) {
+		<option value={option}>{option}</option>
+	}
+</select>
+<button id="some-countries" type="button" @click={countries = listOf("be", "fr")}>Some</button>
+<button id="all-countries" type="button" @click={countries = listOf("be", "fr", "ca")}>All</button>
+<button id="turn-countries" type="button" @click={countries = listOf("ca", "be", "fr")}>Turn</button>
+<p id="country-state">{country}|{visited.joinToString(",")}</p>
 
 <!-- An input method composes text in its control, which is only written once it is done -->
 <input id="caps" aria-label="Capitals" value={::caps} @input={caps = caps.uppercase()}>
