@@ -77,13 +77,26 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		assertEquals("20", string("document.querySelector('#price').value"))
 	}
 
+	/** Loads the page again and runs [script] once it is parsed, before the client runs. */
+	private fun Page.beforeHydration(script: String) {
+		beforeEveryLoad("document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') { $script } })")
+		navigate(string("location.href")!!)
+	}
+
 	/** A radio checked before the client runs is the pick, also when it comes before the one the server checked, which loses it. */
 	@Test
 	fun aRadioCheckedBeforeHydrationKeepsThePick() = page {
-		beforeEveryLoad("document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') document.querySelector('#plan-free').click() })")
-		navigate(string("location.href")!!)
+		beforeHydration("document.querySelector('#plan-free').click()")
 		assertEquals("free", groups()?.substringBefore(" |"))
 		assertEquals("true|false", string("[document.querySelector('#plan-free').checked, document.querySelector('#plan-pro').checked].join('|')"))
+	}
+
+	/** The radio the server checked is bound before this one, and must not take the pick back. */
+	@Test
+	fun aRadioAfterTheCheckedOnePickedBeforeHydrationKeepsThePick() = page {
+		beforeHydration("document.querySelector('#plan-team').click()")
+		assertEquals("team", groups()?.substringBefore(" |"))
+		assertEquals("true|false", string("[document.querySelector('#plan-team').checked, document.querySelector('#plan-pro').checked].join('|')"))
 	}
 
 	@Test
