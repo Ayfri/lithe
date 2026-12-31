@@ -90,8 +90,11 @@ internal class IslandDecoder(root: JsAny?) : AbstractDecoder() {
 			?: throw SerializationException("`$name` isn't one of the values of ${enumDescriptor.serialName}.")
 	}
 
-	/** A JavaScript number is not a `Long`, which is a `bigint` in the client, nor a `Short` or a `Float`: they are converted. */
-	override fun decodeLong() = decodeValue().unsafeCast<Double>().toLong()
+	/**
+	 * A JavaScript number is not a `Long`, which is a `bigint` in the client, nor a `Short` or a `Float`: they are converted. `BigInt` takes the text of a
+	 * `Long` too big for a number as well, see `IslandProps`.
+	 */
+	override fun decodeLong() = js("BigInt")(decodeValue()).unsafeCast<Long>()
 	override fun decodeShort() = decodeValue().unsafeCast<Double>().toInt().toShort()
 	override fun decodeByte() = decodeValue().unsafeCast<Double>().toInt().toByte()
 	override fun decodeFloat() = decodeValue().unsafeCast<Double>().toFloat()

@@ -2,9 +2,13 @@ package io.github.ayfri.lithe
 
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+
+/** The biggest integer from which a double still holds every one below it. */
+private const val EXACT = 1L shl 53
 
 /**
  * The props an island gets from a server render, written as the JSON object the browser reads them from. A generated function per island lists its props
@@ -16,7 +20,14 @@ class IslandProps internal constructor(private val component: String, private va
 	@Suppress("UNCHECKED_CAST")
 	fun <T> prop(name: String, serializer: KSerializer<T>) {
 		val value = values[name] ?: return
-		written[name] = Json.encodeToJsonElement(serializer, value() as T)
+		written[name] = Json.encodeToJsonElement(serializer, value() as T).exact()
+	}
+
+	/** The browser reads a JSON number as a double, exact up to 2^53, so a bigger integer is written as text, which `IslandDecoder` reads back. */
+	private fun JsonElement.exact(): JsonElement = when (this) {
+		is JsonObject -> JsonObject(mapValues { it.value.exact() })
+		is JsonArray -> JsonArray(map { it.exact() })
+		is JsonPrimitive -> if (!isString && content.toLongOrNull()?.let { it < -EXACT || it > EXACT } == true) JsonPrimitive(content) else this
 	}
 
 	/** Markup without parameters, which the page holds as HTML: the props only tell that the parent gave some. */

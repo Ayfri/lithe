@@ -1,6 +1,7 @@
 package io.github.ayfri.lithe
 
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.serializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -77,6 +78,31 @@ class IslandTest {
 			Island("Counter", mapOf("start" to { 1 })) { counter(start = { 2 }) }
 		}
 		assertEquals("<!--lithe:Counter {\"start\":1}--><button>count</button><!--/lithe-->", page.body)
+	}
+
+	/** A JavaScript number is exact up to 2^53, so a bigger `Long` crosses as text, wherever it sits. */
+	@Test
+	fun aLongAJavaScriptNumberCantHoldIsWrittenAsText() {
+		val longs: Map<String, (IslandProps) -> Unit> = mapOf("Counter" to { props ->
+			props.prop("start", serializer<Long>())
+			props.prop("tags", ListSerializer(serializer<Long?>()))
+			props.prop("byId", MapSerializer(serializer<Long>(), ListSerializer(serializer<Long>())))
+			props.prop("ratio", serializer<Double>())
+		})
+		val page = renderPage(longs) {
+			val values = mapOf(
+				"start" to { 9_007_199_254_740_993L },
+				"tags" to { listOf(9_007_199_254_740_992L, -9_007_199_254_740_993L, null) },
+				"byId" to { mapOf(9_007_199_254_740_993L to listOf(Long.MAX_VALUE, 1L)) },
+				"ratio" to { 1.0e20 },
+			)
+			Island("Counter", values) {}
+		}
+		assertEquals(
+			"<!--lithe:Counter {\"start\":\"9007199254740993\",\"tags\":[9007199254740992,\"-9007199254740993\",null]," +
+				"\"byId\":{\"9007199254740993\":[\"9223372036854775807\",1]},\"ratio\":1.0E20}--><!--/lithe-->",
+			page.body,
+		)
 	}
 
 	context(_: Ui)

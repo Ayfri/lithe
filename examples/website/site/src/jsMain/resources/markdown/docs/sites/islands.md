@@ -77,7 +77,6 @@ variable of a `.kt` file, which both read.
 ## Limits
 
 - A sealed or open class isn't read as a prop of an island, because it needs a class discriminator.
-- A `Long` above 2^53 loses its low digits as a prop of an island, since the page parses the JSON into JavaScript numbers.
 - The compiler sees a component read a state of a `.kt` file only when its Kotlin names the state, or calls a top-level function that reads it. A method of
   a class that reads state isn't seen, since the compiler doesn't know the type of a value, so a component that only calls one stays static. The text of the
   markup, the CSS and the comments never count: `<h1>Settings</h1>` doesn't name the object `Settings`.

@@ -23,7 +23,7 @@ class IslandsTest : ExampleTest("examples/features/islands") {
 		assertEquals("Ana gave 5", text(".review"))
 		assertEquals("Featured: Ana", text(".featured"))
 		/** An enum, a `Long` that a JavaScript number can't hold exactly, a list inside a class and a map. */
-		assertEquals("High 9000000001 fast+kind", text(".detail"))
+		assertEquals("High 9007199254740993 fast+kind", text(".detail"))
 		assertEquals("a=1,b=2", text(".counts"))
 		click("#quote button")
 		assertEquals("Bo --> <b> gave 4", text(".review"))
