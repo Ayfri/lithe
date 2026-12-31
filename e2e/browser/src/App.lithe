@@ -1,0 +1,10 @@
+<script kotlin>
+	import parity.results
+
+	var computed by state("")
+
+	mount { computed = results() }
+</script>
+
+<pre id="server">{results()}</pre>
+<pre id="browser">{computed}</pre>

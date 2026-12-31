@@ -6,6 +6,7 @@ modules:
   - compiler
   - devserver
   - e2e
+  - e2e/browser
   - examples/features/await
   - examples/features/bindings
   - examples/features/blocks

@@ -15,9 +15,20 @@ internal actual fun percentDecode(text: String): String {
 		}
 		val bytes = ArrayList<Byte>()
 		while (true) bytes.add(hexByte(text, index)?.also { index += 3 } ?: break)
-		decoded.append(bytes.toByteArray().decodeToString())
+		decoded.append(decodeUtf8(bytes.toByteArray()))
 	}
 	return decoded.toString()
+}
+
+/** Java reads an encoded surrogate, `ED A0 80`, as one replacement character, the browser as one for each of its bytes. */
+private fun decodeUtf8(bytes: ByteArray): String {
+	val text = StringBuilder()
+	var from = 0
+	for (index in 0..<bytes.lastIndex) if (bytes[index] == 0xED.toByte() && bytes[index + 1] in 0xA0.toByte()..0xBF.toByte()) {
+		text.append(bytes.decodeToString(from, index)).append('\uFFFD')
+		from = index + 1
+	}
+	return text.append(bytes.decodeToString(from)).toString()
 }
 
 private fun hexByte(text: String, index: Int): Byte? {
