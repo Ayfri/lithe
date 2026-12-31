@@ -3,6 +3,7 @@ package io.github.ayfri.lithe
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertTrue
 
 /** Orders of runs, disposals and writes that a page rarely makes, which the reactivity still has to get right. */
 class EdgeCaseTest {
@@ -147,6 +148,76 @@ class EdgeCaseTest {
 		count = 1
 		flush()
 		assertEquals(listOf("caught effect"), log)
+	}
+
+	/** A `@for` gives a row its new item while the page updates, which an `@if` of the row follows: what the `@if` shows must not see that item first. */
+	@Test
+	fun aBlockEmptiedDuringThePassGoesBeforeTheEffectsInsideItRun() {
+		var name by state<String?>("a")
+		val item = state<String?>(null)
+		var count by state(0)
+		effect { item.value = name }
+		effect { if (item.value != null) Effect { log += "$count ${item.value!!}" } }
+		count = 1
+		name = null
+		flush()
+		count = 2
+		name = "b"
+		flush()
+		assertEquals(listOf("0 a", "2 b"), log)
+	}
+
+	@Test
+	fun aBlockEmptiedByAnEffectOrAMountBlockGoesBeforeTheNextOnesInsideItRun() {
+		var name by state<String?>("a")
+		var count by state(0)
+		scope.run { Effect(deferred = true) { if (count == 1) name = null } }
+		effect {
+			if (name != null) {
+				Effect(deferred = true) { log += "$count ${name!!}" }
+				afterRender { log += "mount ${name!!}" }
+			}
+		}
+		flush()
+		count = 1
+		flush()
+		scope.run { afterRender { name = null } }
+		name = "b"
+		flush()
+		assertEquals(listOf("0 a", "mount a"), log)
+	}
+
+	/** `@key(version)` around a component whose `effect` writes `version`, next to a `mount` block, which brings the `@key` up to date before it runs. */
+	@Test
+	fun aBlockItsOwnContentKeepsRebuildingFailsInsteadOfLooping() {
+		var version by state(0)
+		effect {
+			version
+			Effect(deferred = true) { untracked { if (version < 10_000) version++ } }
+			afterRender {}
+		}
+		assertEquals("An effect keeps changing the state it reads.", assertFails { flush() }.message)
+		assertTrue(version < 2000, "stopped after $version")
+	}
+
+	@Test
+	fun anEffectAroundAnotherOneRunsOnceForAChangeOfBoth() {
+		var source by state(0)
+		val copy = state(0)
+		var other by state(0)
+		effect { copy.value = source }
+		scope.run {
+			Effect(deferred = true) {
+				log += "outer ${copy.value}"
+				Effect { log += "inner $other" }
+			}
+		}
+		flush()
+		log.clear()
+		source = 1
+		other = 1
+		flush()
+		assertEquals(1, log.count { it == "outer 1" }, "$log")
 	}
 
 	@Test

@@ -33,6 +33,9 @@ internal class ReactiveContext {
 	/** The `mount`, `effect` and `@mount` blocks that run once the queued effects ran. */
 	var after = Pile<() -> Unit>()
 	var scheduled = false
+
+	/** Set once a flush went over [MAX_ROUNDS], whose blocks then run without [Scope.settleAround], which would go round without counting. */
+	var runaway = false
 	var nextId = 0
 
 	/**
@@ -449,6 +452,20 @@ internal open class Scope {
 		return false
 	}
 
+	/**
+	 * Settles the closest queued block around this scope, which first settles the ones around it. What already ran in the pass may have queued it, as a
+	 * `@for` that gives a row its new item does: an `@if` that now shows nothing has to dispose what it holds before that reads the item. A deferred
+	 * effect would only be put off once more, and run twice.
+	 */
+	fun settleAround() {
+		val context = reactive
+		var scope = if (context.queue.isNotEmpty() && !context.runaway) parent else null
+		while (scope != null) {
+			if (scope is Effect && scope.queued && !scope.deferred) return scope.settle()
+			scope = scope.parent
+		}
+	}
+
 	/** A disposed scope owns nothing anymore: what is created after that, by a block that disposed its own scope, goes at once. */
 	fun adopt(dispose: () -> Unit) {
 		if (disposed) untracked(dispose)
@@ -487,7 +504,7 @@ internal open class Scope {
  * Runs [block] now and again whenever what it read changes. Each run first disposes what the previous one created. A [deferred] one runs, the first time
  * too, once the page is up to date, so its block sees the elements of the new state.
  */
-internal class Effect(private val deferred: Boolean, private val block: () -> Unit) : Scope(), Reaction {
+internal class Effect(val deferred: Boolean, private val block: () -> Unit) : Scope(), Reaction {
 	constructor(block: () -> Unit) : this(false, block)
 
 	/** The creation order. */
@@ -496,7 +513,8 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 	override var firstSource: Link? = null
 	override var lastRead: Link? = null
 	override var generation = 0
-	private var queued = false
+	var queued = false
+		private set
 
 	init {
 		/** A lambda here and below: a function reference builds a reflection object, which brings reflection support into a client. */
@@ -507,7 +525,10 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 	private fun start() {
 		val context = reactive
 		if (deferred) {
-			context.after.add { if (!disposed) attemptUpdate() }
+			context.after.add {
+				settleAround()
+				if (!disposed) attemptUpdate()
+			}
 			requestFlush()
 		} else if (context.building) attemptUpdate()
 		else update()
@@ -547,6 +568,7 @@ internal class Effect(private val deferred: Boolean, private val block: () -> Un
 	/** Runs the block again if what it read really changed. */
 	fun settle() {
 		queued = false
+		settleAround()
 		if (disposed) return
 		if (sourcesChanged()) start() else status = CLEAN
 	}
@@ -605,6 +627,7 @@ internal fun flush() {
 				val effects = Effect.takeQueued()
 				if (rounds++ < MAX_ROUNDS) effects.forEach { effect -> context.attempt(effect) { effect.settle() } }
 				else {
+					context.runaway = true
 					if (context.failure == null) context.failure = failure("An effect keeps changing the state it reads.")
 					effects.forEach { it.skip() }
 				}
@@ -615,6 +638,7 @@ internal fun flush() {
 			}
 		}
 		context.scheduled = false
+		context.runaway = false
 	}
 }
 
@@ -671,7 +695,10 @@ internal fun afterRender(block: () -> Unit) {
 	val scope = Scope()
 	val context = reactive
 	context.owner?.adopt { scope.dispose() }
-	context.after.add { if (!scope.disposed) scope.run(block) }
+	context.after.add {
+		scope.settleAround()
+		if (!scope.disposed) scope.run(block)
+	}
 	requestFlush()
 }
 
