@@ -123,7 +123,13 @@ are served with a name that changes with their content, so the browser keeps the
 ```
 
 The client is linked with the flags of a [site build](/docs/reference/optimizations) and minified by the same esbuild, so it has the same size: the like
-button of `examples/ktor` gives 24,488 bytes, 8,033 with Brotli, against 24,505 and 8,039 for the same island in a site build (2026-12-03).
+button of `examples/ktor` gives 25,111 bytes, 8,246 with Brotli, against 25,107 and 8,234 for the same island in a site build (2026-12-31).
+
+## Routes
+
+Ktor owns the routes, so every move loads its page: a link, back and forward, [`navigate(to)`](/docs/sites/routing#moving) and a write of
+`window.route()` ask the server again, since nothing outside the islands renders after a move that stays in the page. An island reads the path of its page
+from `window.route()`, which also follows a `history.pushState` of its own, without a load.
 
 ## Development
 

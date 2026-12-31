@@ -1,5 +1,6 @@
 package io.github.ayfri.lithe
 
+import io.github.ayfri.lithe.dom.BrowserRoute
 import js.collections.JsMap
 import js.json.parse
 import js.objects.Object
@@ -96,6 +97,15 @@ fun hydrateIslands(register: IslandRegistry.() -> Unit) {
 		if (failure == null) failure = error
 	}
 	failure?.let { throw it }
+}
+
+/**
+ * [hydrateIslands] for the pages a server renders on each request, which the `main` of the Gradle plugin calls: every move loads its page there, where a
+ * static site may route within an island.
+ */
+fun hydrateServerIslands(register: IslandRegistry.() -> Unit) {
+	BrowserRoute.serverPages = true
+	hydrateIslands(register)
 }
 
 private const val START = "lithe:"

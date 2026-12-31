@@ -141,10 +141,10 @@ abstract class CompileLitheServer : DefaultTask() {
 		js.resolve("LitheClient.kt").writeText(
 			if (islands.isEmpty()) "fun main() {}\n"
 			else """
-				|import io.github.ayfri.lithe.hydrateIslands
+				|import io.github.ayfri.lithe.hydrateServerIslands
 				|
 				|fun main() {
-				|	hydrateIslands {${islands.joinToString("") { (source) -> "\n|\t\tisland(\"${source.qualifiedName}\") { props -> ${islandCall(source)}(props) }" }}
+				|	hydrateServerIslands {${islands.joinToString("") { (source) -> "\n|\t\tisland(\"${source.qualifiedName}\") { props -> ${islandCall(source)}(props) }" }}
 				|	}
 				|}
 				|

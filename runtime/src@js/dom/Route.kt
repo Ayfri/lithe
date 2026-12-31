@@ -55,13 +55,21 @@ private fun hasNavigation() = jsTypeOf(navigation) != "undefined"
 /**
  * The routes of the browser: the path of the URL, followed through the Navigation API, which turns the links of the page into moves that keep it loaded.
  * Where the browser lacks it, a link loads its page as usual, so the host has to answer every route with the page of the app. A link to a file (a name
- * with an extension), a download, a form, a reload and a move to a hash are left to the browser.
+ * with an extension), a download, a form, a reload and a move to a hash are left to the browser. On the pages of a Ktor server, every move loads its page.
  */
 object BrowserRoute : RouteSource {
+	/**
+	 * Set by `hydrateServerIslands` when a server renders each page of the site: nothing outside the islands would render after a move kept in the page. A
+	 * field of this object, since a top-level variable would be in the client of every site.
+	 */
+	internal var serverPages = false
+
 	override fun path(): String = window.location.pathname
 
 	override fun listen(change: () -> Unit): () -> Unit {
 		if (!hasNavigation()) return {}
+		val moved = navigation.addEventHandler(NavigationCurrentEntryChangeEvent.CURRENT_ENTRY_CHANGE, handler<NavigationCurrentEntryChangeEvent> { change() })
+		if (serverPages) return moved
 		val intercept = navigation.addEventHandler(NavigateEvent.NAVIGATE, handler<NavigateEvent> { event ->
 			/**
 			 * A move within the document that isn't a traversal is `pushState` or `replaceState`, which the route follows without this: intercepting one would
@@ -73,7 +81,6 @@ object BrowserRoute : RouteSource {
 				event.sourceElement?.matches("form, button, input") != true && !isFile(event.destination.url)
 			) event.intercept()
 		})
-		val moved = navigation.addEventHandler(NavigationCurrentEntryChangeEvent.CURRENT_ENTRY_CHANGE, handler<NavigationCurrentEntryChangeEvent> { change() })
 		return {
 			intercept()
 			moved()
@@ -134,7 +141,8 @@ fun Window.route(source: RouteSource = BrowserRoute): State<String> {
 }
 
 /**
- * Moves to [to], keeping the page loaded where the browser has the Navigation API, and loading it otherwise. [state] is kept with the entry of the history,
+ * Moves to [to], keeping the page loaded where the browser has the Navigation API and a component follows the route, and loading it otherwise, as on the
+ * pages of a Ktor server. [state] is kept with the entry of the history,
  * the browser copies it with `structuredClone`: a `String`, a `Boolean`, an `Int` or a `Double` come back as they were, and a Kotlin class, list or function
  * doesn't, since the copy keeps the fields and not the type. Read it back with [navigationState].
  *
