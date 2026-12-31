@@ -38,7 +38,8 @@ internal class Statements(private val text: String, private val scanner: KotlinS
 	}
 }
 
-private val PREFIX = Regex("(?:\\s*(?://[^\\n]*|/\\*[\\s\\S]*?\\*/|@[\\w.:]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?))*\\s*")
+/** Possessive, since Java matches a repeated group by recursion, which a long commented out section overflowed. */
+private val PREFIX = Regex("(?:\\s*(?://[^\\n]*|/\\*[\\s\\S]*?\\*/|@[\\w.:]+(?:\\((?:[^()]++|\\([^()]*\\))*+\\))?))*+\\s*")
 private val DECLARATION = Regex(
 	"(?:(?:public|private|internal|protected|open|final|abstract|sealed|data|value|inline|suspend|operator|infix|tailrec|const|lateinit|enum|annotation|inner)\\s+)*" +
 		"(val|var|fun|class|object|interface|typealias)\\b\\s*([\\s\\S]*)",

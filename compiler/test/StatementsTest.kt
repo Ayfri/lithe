@@ -22,6 +22,14 @@ class StatementsTest {
 		)
 	}
 
+	/** A large commented out section overflowed the stack, as did a long annotation. */
+	@Test
+	fun longCommentsAndAnnotationsStayWithTheirStatement() {
+		val comments = "// val gone = 1\n".repeat(5_000)
+		val split = statements("$comments@Suppress(\"${"a".repeat(20_000)}\")\nval kept = 2")
+		assertEquals(listOf(listOf("kept")), split.map { it.declares })
+	}
+
 	@Test
 	fun declarationsGiveTheirNames() {
 		val split = statements(
