@@ -129,7 +129,7 @@ internal class StyleCompiler(
 		} else {
 			if (head.isEmpty()) diagnostics.error(rule.span, "a rule of the style block has no selector")
 			val list = collapse(head).replace(COMBINATOR_SPACES, "$1")
-			constantsOnly(prelude, if (context.global || context.keyframes) list else scopeList(list, selectorSpans(text, scanner, rule)))
+			constantsOnly(prelude, if (context.keyframes) list else scopeList(list, selectorSpans(text, scanner, rule), context.global))
 			literal("{")
 			/** A nested rule can select anything around its parent, so only a top level or grouped one tells what it styles. */
 			val selecting = !context.global && (!context.nested || context.grouped)
@@ -252,37 +252,84 @@ internal class StyleCompiler(
 		}
 	}
 
-	/** [spans] tell where each selector of the list is written, in the order of the list. */
-	private fun scopeList(list: String, spans: List<Span>) = splitTopLevel(list, ",").withIndex().joinToString(",") { (index, complex) ->
-		val targets = ArrayList<SelectorTarget>()
-		val scoped = splitTopLevel(complex.trim(), " >+~", keep = true)
-			.joinToString("") { if (it.length == 1 && it[0] in " >+~") it else scopeCompound(it, targets) }
-		if (targets.isNotEmpty()) selectors += ScopedSelector(spans[index], targets)
-		scoped
+	/** [spans] tell where each selector of the list is written, in the order of the list. A [global] list is only rid of its `:global(...)`. */
+	private fun scopeList(list: String, spans: List<Span>, global: Boolean) = splitTopLevel(list, ",").withIndex().flatMap { (index, written) ->
+		writtenOut(written.trim()).map { complex ->
+			val targets = ArrayList<SelectorTarget>()
+			val scoped = splitTopLevel(complex, " >+~", keep = true).joinToString("") {
+				when {
+					it.length == 1 && it[0] in " >+~" -> it
+					global -> unglobal(it, spans[index])
+					else -> scopeCompound(it, targets, spans[index])
+				}
+			}
+			if (targets.isNotEmpty()) selectors += ScopedSelector(spans[index], targets)
+			scoped
+		}
+	}.joinToString(",")
+
+	/**
+	 * [complex] as one selector per entry of each `:global` list outside parentheses, so each keeps its own specificity. Inside `:not()` and the like, the
+	 * list stays one selector, see [unglobal].
+	 */
+	private fun writtenOut(complex: String): List<String> {
+		/** Where the colon before each part is, none of which sits inside parentheses. */
+		var colon = -1
+		for (part in splitTopLevel(complex, ":")) {
+			if (colon >= 0 && part.startsWith("global(")) {
+				val end = globalEnd(complex, colon) ?: break
+				val entries = splitTopLevel(complex.substring(colon + GLOBAL.length, end), ",")
+				if (entries.size > 1) return entries.flatMap { writtenOut(complex.replaceRange(colon + GLOBAL.length, end, it.trim())) }
+			}
+			colon += part.length + 1
+		}
+		return listOf(complex)
 	}
 
-	private fun scopeCompound(compound: String, targets: MutableList<SelectorTarget>): String {
-		if (compound.isEmpty() || compound.startsWith('&')) return compound
-		var rest = compound
-		val globals = StringBuilder()
-		while (true) {
-			val start = rest.indexOf(":global(")
-			if (start < 0) break
-			val open = start + ":global".length
-			var depth = 0
-			val close = (open until rest.length).firstOrNull {
-				if (rest[it] == '(') depth++ else if (rest[it] == ')') depth--
-				depth == 0
-			} ?: break
-			globals.append(rest, open + 1, close)
-			rest = rest.removeRange(start, close + 1)
-		}
-		if (rest.isEmpty()) return globals.toString()
-		val pseudo = PSEUDO.find(rest)?.range?.first ?: rest.length
-		val head = rest.take(pseudo)
+	/** The `:global(...)` that open a compound take no scope class, nor does a compound that only adds pseudo-classes to them. */
+	private fun scopeCompound(compound: String, targets: MutableList<SelectorTarget>, span: Span): String {
+		if (compound.isEmpty() || compound.startsWith('&')) return unglobal(compound, span)
+		var from = 0
+		while (compound.startsWith(GLOBAL, from)) from = (globalEnd(compound, from) ?: break) + 1
+		/** A later `:global(...)` is one of the colons too, so the scope class goes before it. */
+		val pseudo = PSEUDO.find(compound, from)?.range?.first ?: compound.length
+		if (from > 0 && from == pseudo) return unglobal(compound, span)
 		/** `:root` is the element of the page, which no component writes, so a scoped selector with it never applies. */
-		targets += if (ROOT.containsMatchIn(rest)) SelectorTarget("html", emptyList(), emptyList()) else target(head)
-		return "$head.$scope$globals${rest.substring(pseudo)}"
+		targets += if (ROOT.matchesAt(compound, pseudo)) SelectorTarget("html", emptyList(), emptyList()) else target(compound.substring(from, pseudo))
+		return unglobal("${compound.take(pseudo)}.$scope${compound.substring(pseudo)}", span)
+	}
+
+	/** [compound] with what each `:global(...)` holds in its place. A list left here sits inside parentheses, where `:is()` keeps it one selector. */
+	private fun unglobal(compound: String, span: Span): String {
+		var css = compound
+		while (true) {
+			val start = css.indexOf(GLOBAL)
+			if (start < 0) return css
+			val end = globalEnd(css, start) ?: return css
+			var inside = css.substring(start + GLOBAL.length, end).trim()
+			if (splitTopLevel(inside, ",").size > 1) inside = ":is($inside)"
+			/** Glued to a name, an element name would only make that name longer. */
+			else if (start > 0 && css[start - 1] !in "( ,>+~" && (inside.startsWith('*') || TAG.matchesAt(inside, 0))) diagnostics.error(
+				span,
+				"`:global($inside)` can't follow another selector without a space because an element name only comes first",
+			)
+			css = css.replaceRange(start, end + 1, inside)
+		}
+	}
+
+	/** Where the `:global(` at [start] of [css] closes, escaped parentheses aside, or null when it doesn't. */
+	private fun globalEnd(css: String, start: Int): Int? {
+		var depth = 0
+		var index = start + GLOBAL.length - 1
+		while (index < css.length) {
+			when (css[index]) {
+				'\\' -> index++
+				'(' -> depth++
+				')' -> if (--depth == 0) return index
+			}
+			index++
+		}
+		return null
 	}
 
 	private fun target(head: String): SelectorTarget {
@@ -346,6 +393,7 @@ internal class StyleCompiler(
 		/** The first character of a private use area, no stylesheet holds it. */
 		const val PLACEHOLDER = 0xE000.toChar()
 		const val TOKEN_DELIMITERS = " ,(){}"
+		const val GLOBAL = ":global("
 
 		/** At-rules whose declarations are descriptors, which never read the custom properties of an element. */
 		val DESCRIPTOR_RULES = setOf("font-face", "property", "counter-style", "font-palette-values")

@@ -218,6 +218,7 @@ These don't have that ending:
 | stray `}` in the style block | A `}` closes nothing. |
 | a string of the style block is never closed | A quote has no end. |
 | a rule of the style block has no selector | `{ ... }` alone. |
+| `:global(name)` can't follow another selector without a space because an element name only comes first | `.card:global(div)` in a selector. |
 | expected a rule, a declaration must sit inside a rule and read `property: value` | A declaration outside a rule, or without `:`. |
 | only a `const val` can go in a selector, an at-rule or a property name because custom properties don't work there | A runtime value in those places. |
 | only a `const val` can go in a CSS string because `var()` isn't read there | A runtime value in quotes. |

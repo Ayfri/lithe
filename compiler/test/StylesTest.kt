@@ -29,6 +29,44 @@ class StylesTest {
 		assertEquals("input[type=\\\"a, b\\\"].S:not(.x,.y){a:b}", css("input[type=\"a, b\"]:not(.x, .y) { a: b }"))
 	}
 
+	@Test
+	fun whatAGlobalHoldsStaysWhereItIsWritten() {
+		assertEquals(
+			".a.S a:hover,body::before{b:c}.a.S:has(img),p.S:not(.b),p.S:is(.x,.a),.c.a.S{d:e}",
+			css(
+				".a :global(a):hover, :global( body )::before { b: c } " +
+					".a:has(:global(img)), p:not(:global(.b)), p:is(:global(.x), .a), :global(.c).a { d: e }",
+			),
+		)
+		assertEquals(
+			".a.S{&.open:hover{b:c}& em{d:e}&:has(i){f:g}}",
+			css(".a { &:global(.open):hover { b: c } & :global(em) { d: e } &:has(:global(i)) { f: g } }"),
+		)
+		assertContains(compiled("<style global>.a :global(em) { b: c }</style>").component!!.jvm, "\".a em{b:c}\"")
+	}
+
+	/** One selector per entry, so each keeps the scope around the list and its own specificity, which `:is()` would level up. */
+	@Test
+	fun aListInAGlobalKeepsTheSelectorsAroundIt() {
+		assertEquals(
+			"h1,.title{a:b}.a.S h1,.a.S h2,h3 p.S,h4 p.S{b:c}",
+			css(":global(h1, .title) { a: b } .a :global(h1, h2), :global(h3, h4) p { b: c }"),
+		)
+		assertEquals(".a.S a::before,.a.S b:after{c:d}", css(".a :global(a::before, b:after) { c: d }"))
+		/** Written out, the entries of a list inside `:not()` would match what the list excludes. */
+		assertEquals("p.S:not(:is(.x,.y)):has(em :is(.z,i)){c:d}", css("p:not(:global(.x, .y)):has(em :global(.z, i)) { c: d }"))
+		val unused = compiled("<p>x</p>\n<style>.a :global(em, i) { c: d }</style>")
+		assertEquals(1, unused.diagnostics.size, unused.diagnostics.toString())
+	}
+
+	@Test
+	fun aGlobalElementNameCantBeGluedToTheSelectorBeforeIt() {
+		val message = "`:global(div)` can't follow another selector without a space because an element name only comes first"
+		for (style in listOf(".a:global(div) { b: c }", "p:hover:global(div) { b: c }", ".a { &:global(div) { b: c } }", ".a:global(div, .b) { b: c }")) {
+			assertEquals(listOf(message), compiled("<p class=\"a\">x</p>\n<style>$style</style>").diagnostics.filterNot { it.warning }.map { it.message }, style)
+		}
+	}
+
 	/** Utility class names hold characters that separate selectors when they are not escaped. */
 	@Test
 	fun aCustomPropertyGoesToTheRootsThatHoldWhatItStyles() {
