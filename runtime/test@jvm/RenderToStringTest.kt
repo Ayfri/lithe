@@ -71,7 +71,7 @@ class RenderToStringTest {
 	@Test
 	fun aTryWritesItsContentOrTheFallbackInItsPlace() {
 		val fine = renderToString { Element("main") { Try({ Element("p") { Text("ok") } }) { _, _ -> Text("caught") } } }
-		assertEquals("<main><p>ok</p></main>", fine)
+		assertEquals("<main><!--[--><p>ok</p><!--]--></main>", fine)
 		/** What the content wrote before it threw is taken back, and the page goes on after the fallback. */
 		val thrown = renderToString {
 			Element("main") {
@@ -85,16 +85,27 @@ class RenderToStringTest {
 				Element("i") { Text("after") }
 			}
 		}
-		assertEquals("<main><b>boom</b><i>after</i></main>", thrown)
+		assertEquals("<main><!--[--><b>boom</b><!--]--><i>after</i></main>", thrown)
 		/** Without a fallback nothing takes the place of the content. */
 		val skipped = renderToString { Element("main") { Try({ Element("p") { Text("partial") }; error("boom") }); Element("i") { Text("after") } } }
-		assertEquals("<main><i>after</i></main>", skipped)
+		assertEquals("<main><!--[--><!--]--><i>after</i></main>", skipped)
 		/** A fallback that throws goes up to the next `Try`. */
 		val nested = renderToString {
 			Try({ Try({ error("inner") }) { _, _ -> error("fallback") } }) { failure, _ -> Text(failure().message.orEmpty()) }
 		}
-		assertEquals("fallback", nested)
+		assertEquals("<!--[-->fallback<!--]-->", nested)
 		assertFailsWith<IllegalStateException> { renderToString { Try({ error("a") }) { _, _ -> error("b") } } }
+	}
+
+	/** The parser reads the content of these as text, where the comments that mark a `Try` would show, until the element ends. */
+	@Test
+	fun aTryInAnElementThatOnlyHoldsTextIsNotMarked() {
+		val html = renderToString {
+			Element("textarea") { Try({ Text("a") }) }
+			Element("title") { Try({ error("x") }) { _, _ -> Text("b") } }
+			Try({ Element("p") {} })
+		}
+		assertEquals("<textarea>a</textarea><title>b</title><!--[--><p></p><!--]-->", html)
 	}
 
 	/** Like in the browser, any error shows the fallback, a `TODO()` included, and the `<head>` elements of the content that failed go with it. */
@@ -107,7 +118,7 @@ class RenderToStringTest {
 				TODO()
 			}) { _, _ -> Text("caught") }
 		}
-		assertEquals("caught", page.body)
+		assertEquals("<!--[-->caught<!--]-->", page.body)
 		assertEquals("<title>Page</title>\n", page.head)
 	}
 

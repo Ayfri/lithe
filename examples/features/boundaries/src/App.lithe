@@ -1,6 +1,7 @@
 <script kotlin>
 	var broken by state(false)
 	var tries by state(0)
+	var rows by state(listOf("a", "b", "c"))
 </script>
 
 <button id="break" type="button" @click={broken = true}>Break</button>
@@ -17,9 +18,53 @@
 }
 
 @try {
-	<Titled /><Boom />
+	<Titled />
+	<p>Partial</p>
+	<Boom />
 } @catch { error ->
+	<Counted />
 	<p id="static">Caught: {error.message}</p>
 }
 
 <p id="after">after</p>
+
+<section id="nested">
+	@try {
+		<p>Outer</p>
+		@try {
+			<p>Server</p>
+			<BrowserBoom />
+		} @catch {
+			<p>Inner caught</p>
+		}
+		<p>between</p>
+	} @catch {
+		<p>never</p>
+	}
+</section>
+
+<section id="outer">
+	@try {
+		@try {
+			<p>Kept</p>
+		} @catch {
+			<p>never</p>
+		}
+		<BrowserBoom />
+	} @catch {
+		<p>Outer caught</p>
+	}
+	<p>next</p>
+</section>
+
+<div id="rows">
+	@for (row in rows, key = row) {
+		@try {
+			<p>{row}</p>
+			<BrowserBoom fails={row == "b"} />
+		} @catch {
+			<p>no {row}</p>
+		}
+	}
+</div>
+<button id="reverse" type="button" @click={rows = rows.reversed()}>Reverse</button>

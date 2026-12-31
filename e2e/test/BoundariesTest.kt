@@ -6,8 +6,13 @@ import kotlin.test.assertEquals
 class BoundariesTest : ExampleTest("examples/features/boundaries") {
 	private fun Page.present(selector: String) = string("String(document.querySelector(${quote(selector)}) !== null)")
 
+	private fun Page.texts(selector: String) = string("[...document.querySelectorAll('$selector')].map(node => node.textContent).join('|')")
+
+	/** A content that throws while the page hydrates loses the server's nodes, and its fallback is built anew. */
+	private fun boundaries(test: Page.() -> Unit) = page(hydrationChanges = null, hydratedText = null, replacedNodes = REPLACED, test = test)
+
 	@Test
-	fun aBoundaryShowsItsFallbackWhenTheContentThrowsAndTriesAgain() = page {
+	fun aBoundaryShowsItsFallbackWhenTheContentThrowsAndTriesAgain() = boundaries {
 		assertEquals("ok", text("#risky"))
 		click("#break")
 		/** An effect of the content threw while the page updated: the fallback takes its place, and nothing around it moves. */
@@ -25,11 +30,28 @@ class BoundariesTest : ExampleTest("examples/features/boundaries") {
 	}
 
 	@Test
-	fun aBoundaryTakesWhatThrowsWhileThePageIsRenderedAtBuildTime() = page {
-		/** The server wrote the fallback and the browser built it again, so the page is as it was. */
+	fun aBoundaryTakesWhatThrowsWhileThePageIsRenderedAtBuildTime() = boundaries {
+		/** The content adopted a paragraph of the fallback before it threw, and what follows the boundary stays. */
 		assertEquals("Caught: always", text("#static"))
+		assertEquals("after", text("#after"))
 		assertEquals("false", present("#never"))
 		/** The title the content set before it failed went with it, on the server and in the browser. */
 		assertEquals("Lithe - Error boundaries", string("document.title"))
+		/** The fallback is built anew and still takes over its head elements. */
+		assertEquals("1 1", string("window.__caught + ' ' + [...document.head.querySelectorAll('script')].filter(it => it.text.includes('__caught')).length"))
+	}
+
+	@Test
+	fun aContentThatThrowsInTheBrowserOnlyTakesNothingOfWhatFollows() = boundaries {
+		assertEquals("Outer|Inner caught|between", texts("#nested p"))
+		assertEquals("Outer caught|next", texts("#outer p"))
+		assertEquals("a|Rendered|no b|c|Rendered", texts("#rows p"))
+		click("#reverse")
+		assertEquals("c|Rendered|no b|a|Rendered", texts("#rows p"))
+	}
+
+	private companion object {
+		/** What the four contents that throw hold between their marks: `#static`, the inner one of `#nested`, `#outer` and the second row. */
+		val REPLACED = List(10) { "#comment" } + List(7) { "<p>" } + List(8) { "#text" }
 	}
 }

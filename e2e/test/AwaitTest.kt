@@ -18,7 +18,7 @@ class AwaitTest : ExampleTest("examples/features/await") {
 
 	@Test
 	fun theServerContentStaysUntilTheBrowserHasTheValue() = page {
-		assertEquals("1;11;30;40;50;", loads())
+		assertEquals("1;11;30;40;50;60;61;", loads())
 		assertEquals("built 1: 0|after", texts("#reloading > *"))
 		assertEquals("kept built 11", texts("#keeping p"))
 		assertEquals("built 30", texts("tbody td"))
@@ -99,6 +99,15 @@ class AwaitTest : ExampleTest("examples/features/await") {
 		assertEquals("saved", text("#saved p"))
 		answer(50, null)
 		assertEquals("not saved", text("#saved p"))
+	}
+
+	/** A boundary around an `@await` keeps the server nodes of both, and one inside its content works once the value replaced them. */
+	@Test
+	fun boundariesAndAwaitNest() = page {
+		assertEquals("built 60|behind|built 61|end", texts("#guarded p"))
+		answer(60, "ada")
+		answer(61, "bad")
+		assertEquals("ada|behind|bad name|end", texts("#guarded p"))
 	}
 
 	@Test

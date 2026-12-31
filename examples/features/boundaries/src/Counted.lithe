@@ -1,0 +1,3 @@
+<head>
+	<script>window.__caught = (window.__caught ?? 0) + 1</script>
+</head>

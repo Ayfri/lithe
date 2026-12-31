@@ -9,6 +9,8 @@ private val VOID_ELEMENTS = setOf("area", "base", "br", "col", "embed", "hr", "i
 /** What ends each raw text element in HTML: its name followed by whitespace, `/` or `>`. One at the very end is refused too. */
 private val RAW_TEXT_END_TAGS = listOf("script", "style").associateWith { Regex("</$it(?![^\\t\\n\\u000C\\r />])", RegexOption.IGNORE_CASE) }
 private val NEWLINE_DROPPING_ELEMENTS = setOf("pre", "textarea", "listing")
+/** The elements whose content the parser reads as text, where a comment would show. */
+private val TEXT_ONLY_ELEMENTS = RAW_TEXT_END_TAGS.keys + "textarea" + "title"
 private const val FORBIDDEN_IN_NAMES = "\"'<>/="
 /** The comments and tags of written HTML, whose attribute values may hold a `>`, and the blanks HTML collapses. */
 private val MARKUP = Regex("<!--[\\s\\S]*?-->|<(?:\"[^\"]*\"|[^>\"])*+>")
@@ -36,6 +38,9 @@ internal class HtmlUi(
 ) : Ui() {
 	/** Text is not escaped inside `<script>` and `<style>`. */
 	private var inRawText = false
+
+	/** Set inside one of [TEXT_ONLY_ELEMENTS]. */
+	private var inTextOnly = false
 
 	/** Islands don't nest: what an island renders is hydrated with it. */
 	private var inIsland = false
@@ -96,11 +101,16 @@ internal class HtmlUi(
 	/**
 	 * What the content wrote before it threw is taken back, its `<head>` elements included, so the page holds the fallback alone. Any [Throwable] is taken,
 	 * like the browser does, so a `TODO()` shows the fallback on both sides.
+	 *
+	 * Comments around what shows keep the hydration of the content inside it. A page of islands has none outside them, which nothing hydrates.
 	 */
 	override fun tryBlock(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit) {
+		val marked = (this.islands.isEmpty() || inIsland) && !inTextOnly
+		if (marked) comment("[")
 		val mark = out.length
 		val headMark = pageHead.mark()
 		val rawText = inRawText
+		val textOnly = inTextOnly
 		val islands = hasIslands
 		val slotsWritten = writtenSlots
 		try {
@@ -109,10 +119,12 @@ internal class HtmlUi(
 			out.setLength(mark)
 			pageHead.rollBack(headMark)
 			inRawText = rawText
+			inTextOnly = textOnly
 			hasIslands = islands
 			writtenSlots = slotsWritten
 			catch({ error }) {}
 		}
+		if (marked) comment("]")
 	}
 
 	/** The markup props of the island being written, by name, null outside one and inside a component it renders. */
@@ -203,10 +215,13 @@ internal class HtmlUi(
 
 		val start = out.length
 		val outer = inRawText
+		val outerTextOnly = inTextOnly
 		val endTag = RAW_TEXT_END_TAGS[tag]
 		if (endTag != null) inRawText = true
+		if (tag in TEXT_ONLY_ELEMENTS) inTextOnly = true
 		content()
 		inRawText = outer
+		inTextOnly = outerTextOnly
 		if (tag == "option" && picked != null && "value" !in attributes && "selected" !in attributes) pickByText(start)
 		/** The whole content, since several texts can spell the end tag together. */
 		if (endTag != null) require(endTag.find(out, start) == null) { "The content of <$tag> can't contain its own end tag." }

@@ -1,0 +1,7 @@
+<script kotlin>
+	prop val name: String
+
+	check(name != "bad") { "bad name" }
+</script>
+
+<p>{name}</p>

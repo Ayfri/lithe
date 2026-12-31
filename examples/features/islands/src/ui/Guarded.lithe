@@ -1,0 +1,15 @@
+<script kotlin>
+	var count by state(0)
+</script>
+
+<div id="guarded">
+	@try {
+		<p>Partial</p>
+		<p>Partial</p>
+		<Boom />
+	} @catch {
+		<p>Caught</p>
+	}
+	<p>after</p>
+	<button type="button" @click={count++}>{count}</button>
+</div>

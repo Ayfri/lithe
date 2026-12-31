@@ -55,9 +55,9 @@ internal open class NodeRange {
 /**
  * Builds the DOM. While hydrating, it adopts the server's nodes in document order instead of creating them: [next] is the next node to claim in the
  * current parent, and after hydration the node new ones are inserted before. A branch or a list, whose nodes can change, sits between two empty text
- * nodes that stay in place.
+ * nodes that stay in place. Hydration stops before [end]: the comment that ends an island, or the `]` of a `@try` while its content hydrates.
  */
-internal class DomUi private constructor(private var parent: Node, first: Node?, private val end: Node?) : Ui() {
+internal class DomUi private constructor(private var parent: Node, first: Node?, private var end: Node?) : Ui() {
 	/** Hydrates the children of [root]. */
 	constructor(root: Element) : this(root, root.firstChild, null)
 
@@ -254,18 +254,44 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 				version.value++
 			}
 			val before = lastNode()
+			/** The `]` after what the server wrote here: the content adopts nothing past it, and all of it goes when the content throws. */
+			val closing = if (hydrating) closingMark() else null
+			val outerEnd = end
+			if (closing != null) {
+				next = next.known().nextSibling
+				end = closing
+			}
 			/** Owns what the content creates, so that a content that throws takes its effects and its `<head>` elements away with it. */
 			val attempt = Scope()
 			owner?.adopt { attempt.dispose() }
 			try {
 				attempt.run(content)
+				if (closing != null) {
+					removeUntil(next, closing)
+					next = closing.nextSibling
+				}
 			} catch (thrown: Throwable) {
 				/** What the content built or adopted before it threw goes, the fallback takes the place. */
 				attempt.dispose()
+				if (closing != null) next = closing.nextSibling
 				removeUntil(if (before == null) parent.firstChild else before.nextSibling, next)
 				failure = thrown
 				owner?.onError = null
-				catch({ thrown }, ::again)
+				val outerHydrating = hydrating
+				val outerReplacing = replacing
+				if (closing != null) {
+					/** With the server's nodes gone, the fallback is built anew, and takes over the server's head elements. */
+					hydrating = false
+					replacing = true
+				}
+				try {
+					catch({ thrown }, ::again)
+				} finally {
+					hydrating = outerHydrating
+					replacing = outerReplacing
+				}
+			} finally {
+				end = outerEnd
 			}
 		}
 	}
@@ -290,8 +316,15 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 	}
 
 	override fun <T> await(load: suspend () -> T, pending: (() -> Unit)?, catch: ((() -> Throwable) -> Unit)?, content: (() -> T) -> Unit) {
-		var server = if (hydrating) skipAwait() else null
-		/** What shows: [SERVER] is the server's nodes, which stay until there is something to put in their place. */
+		val closing = if (hydrating) closingMark() else null
+		/** The `[` of what the server wrote, whose nodes stay until there is something to put in their place. */
+		var server = if (closing == null) null else next
+		if (closing != null) {
+			/** The server nodes go away later, so a range that starts here, like a list row, needs a first node that stays. */
+			anchor()
+			next = closing.nextSibling
+		}
+		/** What shows, [SERVER] for the server's nodes. */
 		val shown = State(if (server == null) PENDING else SERVER)
 		val value = State<Any?>(null)
 		val failure = State<Throwable?>(null)
@@ -317,10 +350,9 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 		if (server == null) start() else afterRender { start() }
 		rebuild({ shown.value }) { state ->
 			if (state == SERVER) return@rebuild
-			val replaced = server
+			replacing = server != null
+			server?.let { removeUntil(it, closing.known().nextSibling) }
 			server = null
-			replaced?.forEach { it.unsafeCast<ChildNode>().remove() }
-			replacing = replaced != null
 			try {
 				when (state) {
 					PENDING -> pending?.invoke()
@@ -336,24 +368,18 @@ internal class DomUi private constructor(private var parent: Node, first: Node?,
 	/** The `<head>` blocks built in place of server nodes take over the server's head elements, as the ones built while hydrating do. */
 	override fun head(content: context(Ui) () -> Unit) = content(DocumentHead.block { (hydrating || replacing) && serverRendered })
 
-	/** Moves past the nodes the server wrote for an `@await`, from its `[` comment to the matching `]`, and gives them. */
-	private fun skipAwait(): List<Node>? {
+	/** When the server wrote a `[` comment at [next], for an `@await` or a `@try`, the `]` comment that ends what starts there. */
+	private fun closingMark(): Node? {
 		var node = next
 		if (node !is DomComment || node.data != "[") return null
-		/** The server nodes go away later, so a range that starts here, like a list row, needs a first node that stays. */
-		anchor()
-		val nodes = ArrayList<Node>()
 		var depth = 0
-		do {
-			val current = node ?: break
-			if (current is DomComment) {
-				if (current.data == "[") depth++ else if (current.data == "]") depth--
+		while (node != null) {
+			if (node is DomComment) {
+				if (node.data == "[") depth++ else if (node.data == "]" && --depth == 0) return node
 			}
-			nodes.add(current)
-			node = current.nextSibling
-		} while (depth > 0)
-		next = node
-		return nodes
+			node = node.nextSibling
+		}
+		return null
 	}
 
 	/**

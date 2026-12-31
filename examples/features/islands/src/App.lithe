@@ -2,6 +2,7 @@
 	import model.keys
 	import model.reviews
 	import ui.Counter
+	import ui.Guarded
 	import ui.Panel
 	import ui.Quote
 	import ui.Silent
@@ -23,4 +24,10 @@
 	@footer { <em>Footer of the page</em> }
 </Panel>
 <Silent />
+<Guarded />
+@try {
+	<p id="plain">Never hydrated, though a boundary holds it</p>
+} @catch {
+	<p>never</p>
+}
 <footer>Static footer</footer>

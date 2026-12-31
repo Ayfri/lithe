@@ -14,8 +14,8 @@ renders are independent.
 - `script` and `style` text is not escaped, so it can't contain its own end tag (`</script`, `</style`, any case): rendering fails.
 - An attribute name, which a spread map can take from data, can't be empty or hold whitespace, a control character, `"`, `'`, `<`, `>`, `/` or `=`:
   rendering fails, since the name would start more markup.
-- There is no whitespace between nodes, and the only markers are the comments `<!--[-->` and `<!--]-->` around the content of an `@await`, and those of
-  [islands](/docs/sites/islands).
+- There is no whitespace between nodes, and the only markers are the comments `<!--[-->` and `<!--]-->` around the content of an `@await` and around what a
+  `@try` shows, and those of [islands](/docs/sites/islands). A `@try` outside the islands of a page of islands has none, since nothing hydrates it.
 
 The server writes the HTML a person would write, and the client matches it by walking the tree: markers on every node would add bytes to every page.
 
@@ -42,7 +42,10 @@ different pages, like a page that reads the clock or the storage of the browser 
 A text, an attribute or a block that throws while the page is hydrated doesn't stop it: the text is empty, the attribute is the one the server wrote, the
 block holds what it built so far, each at its place, and the rest of the page is hydrated, listeners included. The first failure is thrown once the page is
 up, and what failed runs again when the state it read changes. Code that throws outside of those, like the script of a component, stops the hydration
-where it is. An [error boundary](/docs/components/async#error-boundaries) shows a fallback in place of what fails.
+where it is.
+
+An [error boundary](/docs/components/async#error-boundaries) shows a fallback in place of what fails. A content that throws while the page is hydrated leaves
+with everything the server wrote for its `@try`, and the fallback is built anew: nothing outside the boundary is touched.
 
 ## HTML that parses back to the same tree
 

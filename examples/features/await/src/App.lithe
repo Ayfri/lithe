@@ -58,3 +58,22 @@
 		<p>not saved</p>
 	}
 </section>
+
+<section id="guarded">
+	@try {
+		@await (val name = loadUser(60)) {
+			<p>{name}</p>
+		}
+		<p>behind</p>
+	} @catch {
+		<p>never</p>
+	}
+	@await (val name = loadUser(61)) {
+		@try {
+			<Checked {name} />
+		} @catch { error ->
+			<p>{error.message}</p>
+		}
+	}
+	<p>end</p>
+</section>

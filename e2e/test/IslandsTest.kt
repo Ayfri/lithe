@@ -6,8 +6,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 class IslandsTest : ExampleTest("examples/features/islands") {
+	/**
+	 * The `@try` of `Guarded` throws while its island hydrates, after its content adopted the server's paragraph and added the one it lacks, so both go
+	 * and the fallback is built anew.
+	 */
+	private fun islands(test: Page.() -> Unit) = page(
+		hydrationChanges = listOf("added <p>", "removed <p>", "removed <p>", "removed #comment", "removed #comment", "added <p>"),
+		replacedNodes = listOf("#comment", "<p>", "#text", "#comment"),
+		test = test,
+	)
+
 	@Test
-	fun onlyTheComponentsThatNeedTheBrowserAreHydrated() = page {
+	fun onlyTheComponentsThatNeedTheBrowserAreHydrated() = islands {
 		assertEquals("Clicks: 2", text("#first"))
 		assertEquals("Count: 0", text("#second"))
 		click("#first")
@@ -18,7 +28,7 @@ class IslandsTest : ExampleTest("examples/features/islands") {
 	}
 
 	@Test
-	fun propsCrossAsDataWhateverTheirType() = page {
+	fun propsCrossAsDataWhateverTheirType() = islands {
 		/** A list of classes, text that could end the comment that holds it included, and a nullable class. */
 		assertEquals("Ana gave 5", text(".review"))
 		assertEquals("Featured: Ana", text(".featured"))
@@ -38,7 +48,7 @@ class IslandsTest : ExampleTest("examples/features/islands") {
 	}
 
 	@Test
-	fun markupThePageGivesAnIslandStaysHtmlOfThePage() = page {
+	fun markupThePageGivesAnIslandStaysHtmlOfThePage() = islands {
 		assertEquals("Markup of the page, 2 reviews ★★★", text("#panel .static"))
 		click("#panel button")
 		/** The island didn't render the footer on the server, the page holds it in a template. */
@@ -49,12 +59,19 @@ class IslandsTest : ExampleTest("examples/features/islands") {
 
 	/** The server wrote its head elements like those of the other islands, so hydration takes them over and the script doesn't run again. */
 	@Test
-	fun anIslandThatRendersNoNodeTakesOverItsHeadElements() = page {
+	fun anIslandThatRendersNoNodeTakesOverItsHeadElements() = islands {
 		assertEquals("1 1", string("window.__silent + ' ' + [...document.head.querySelectorAll('script')].filter(it => it.text.includes('__silent')).length"))
 	}
 
 	@Test
-	fun theClientHoldsTheCodeOfTheIslandsOnly() = page {
+	fun aBoundaryInAnIslandShowsItsFallbackAndTheRestOfTheIsland() = islands {
+		assertEquals("Caught|after", string("[...document.querySelectorAll('#guarded p')].map(node => node.textContent).join('|')"))
+		click("#guarded button")
+		assertEquals("1", text("#guarded button"))
+	}
+
+	@Test
+	fun theClientHoldsTheCodeOfTheIslandsOnly() = islands {
 		val client = Site.of("examples/features/islands").dist.resolve("app.mjs").readText()
 		for (text in listOf("Never hydrated", "Static footer", "This page is written once", "Markup of the page", "Footer of the page")) {
 			assertFalse(text in client, "`$text` is never hydrated")

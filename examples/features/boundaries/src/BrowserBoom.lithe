@@ -1,0 +1,8 @@
+<script kotlin>
+	prop val fails: Boolean = true
+
+	/** The server renders it, the browser throws while it builds it. */
+	check(!fails || !inBrowser) { "browser only" }
+</script>
+
+<p>Rendered</p>

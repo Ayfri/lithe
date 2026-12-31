@@ -147,7 +147,7 @@ class IslandTest {
 				}) { _, _ -> Text("fallback") }
 			}
 		}
-		assertEquals("<!--lithe:Card {\"children\":1}-->fallback<!--/lithe--><template lithe-slot=\"children\">x</template>", page.body)
+		assertEquals("<!--lithe:Card {\"children\":1}--><!--[-->fallback<!--]--><!--/lithe--><template lithe-slot=\"children\">x</template>", page.body)
 	}
 
 	@Test
