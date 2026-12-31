@@ -831,7 +831,13 @@ internal class Emitter(
 
 		var classWritten = scope == null || "class" in baked
 		var styleWritten = declarations.isEmpty()
-		for (attribute in element.attributes) {
+		/**
+		 * The browser clamps the value of an input it creates to the `min`, `max` and `step` it has then, so `value` is written last. A spread keeps the order,
+		 * where the later of two values wins, and the runtime writes its `value` last.
+		 */
+		val attributes = if (platform == Platform.Js && element.tag == "input" && !spread) element.attributes.sortedBy { it.name == "value" }
+		else element.attributes
+		for (attribute in attributes) {
 			val name = attribute.name
 			val dynamic = !Constants.isConstant(attribute, ::isScriptConstant)
 			when {

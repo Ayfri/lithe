@@ -119,6 +119,15 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 	}
 
 	@Test
+	fun aRangeTheBrowserCreatesHasItsBoundsBeforeItsValue() = page {
+		click("#more")
+		fun values() = string("['#late-scrub', '#late-step', '#late-spread'].map(s => document.querySelector(s).value).join('|')")
+		assertEquals("150|0.5|150", values())
+		click("#longer")
+		assertEquals("250|0.8|150", values())
+	}
+
+	@Test
 	fun aRangeOrColorInputTheBrowserCreatesShowsTheState() = page {
 		click("#more")
 		assertEquals("30|#336699", string("['#late-volume', '#tint'].map(s => document.querySelector(s).value).join('|')"))

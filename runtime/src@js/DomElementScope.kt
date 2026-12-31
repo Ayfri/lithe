@@ -31,7 +31,10 @@ internal class DomElementScope(val element: Element, private val tag: String, va
 		Effect {
 			val next = SpreadValues().apply(values)
 			previous?.forEach { if (it !in next.names) element.removeAttribute(it) }
-			for (index in next.names.indices) update(next.names[index], next.values[index])
+			/** `value` is written last, since the browser clamps it to the `min`, `max` and `step` the input has then. */
+			var value = -1
+			for (index in next.names.indices) if (next.names[index] == "value") value = index else update(next.names[index], next.values[index])
+			if (value >= 0) update("value", next.values[value])
 			previous = next.names
 		}
 	}
