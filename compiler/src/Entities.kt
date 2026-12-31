@@ -21,6 +21,15 @@ object Entities {
 			name.startsWith('#') -> name.drop(1).toIntOrNull()
 			else -> NAMED[name]
 		}
-		return Reference(match.value.length, codePoint?.takeIf { Character.isValidCodePoint(it) }?.let { String(Character.toChars(it)) })
+		return Reference(match.value.length, codePoint?.let(::characters))
+	}
+
+	/** As a browser reads a number: 128 to 159 are those of windows-1252, 0 and the surrogates are no character. */
+	private fun characters(codePoint: Int) = when (codePoint) {
+		0, in 0xD800..0xDFFF -> "\uFFFD"
+		/** windows-1252 has no character for these, so they stay as they are. */
+		0x81, 0x8D, 0x8F, 0x90, 0x9D -> Character.toString(codePoint)
+		in 0x80..0x9F -> String(byteArrayOf(codePoint.toByte()), charset("windows-1252"))
+		else -> codePoint.takeIf(Character::isValidCodePoint)?.let(Character::toString)
 	}
 }

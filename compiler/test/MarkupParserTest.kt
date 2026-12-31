@@ -184,6 +184,10 @@ class MarkupParserTest {
 	@Test
 	fun characterReferences() {
 		assertEquals("'& < Tom & Jerry ${Char(0xA9)}'", markup("&amp; &#x3C; Tom & Jerry &copy;"))
+		/** The numbers a browser reads as other characters: those of windows-1252, and those that are none. */
+		assertEquals("'\u2019 \u20AC \uFFFD \uFFFD'", markup("&#146; &#x80; &#0; &#xD800;"))
+		/** windows-1252 has no character for these five, which a browser keeps as they are. */
+		assertEquals("'\u0081\u008D\u008F\u0090\u009D'", markup("&#129;&#x8D;&#143;&#x90;&#157;"))
 		val unknown = Parsed("a &foo; b")
 		assertEquals(listOf("1:3: unknown character reference `&foo;`"), unknown.errors)
 		assertEquals("'a &foo; b'", unknown.markup)
