@@ -36,9 +36,13 @@ private const val MATHML = "http://www.w3.org/1998/Math/MathML"
 private const val SLOT = "lithe-slot"
 
 /** Not `by lazy`, which brings Kotlin's property references into a client that has no other. */
+@OptIn(ExperimentalStdlibApi::class)
+@EagerInitialization
 private val template = document.createElement("template").unsafeCast<HTMLTemplateElement>()
 
 /** The node of each static chunk parsed so far: cloning it is cheaper than parsing it again, and a list uses a chunk once per row. */
+@OptIn(ExperimentalStdlibApi::class)
+@EagerInitialization
 private val chunks = JsMap<String, Node>()
 
 /** A template parses any context, including table rows. */

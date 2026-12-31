@@ -2,6 +2,9 @@ package io.github.ayfri.lithe
 
 private external fun queueMicrotask(callback: () -> Unit)
 
+/** Eager, so no reader checks that the file is initialized, and the client needs none of the errors that check throws. */
+@OptIn(ExperimentalStdlibApi::class)
+@EagerInitialization
 internal actual val reactive = ReactiveContext()
 
 private external object performance {

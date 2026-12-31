@@ -8,6 +8,8 @@ import web.dom.Node
  * `moveBefore` keeps what a node holds while it moves, its focus, selection, animations or a loading `<iframe>`, which `insertBefore` loses. It only
  * moves a node within the document it is in, which a row staying in its parent always does. Safari lacks it.
  */
+@OptIn(ExperimentalStdlibApi::class)
+@EagerInitialization
 private val MOVE: String = if (js("'moveBefore' in Element.prototype").unsafeCast<Boolean>()) "moveBefore" else "insertBefore"
 
 /**

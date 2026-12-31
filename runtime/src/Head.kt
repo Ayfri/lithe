@@ -36,12 +36,10 @@ internal abstract class HeadUi : Ui() {
 		error("`<head>` takes no `Try`, put the `<head>` in a component inside it.")
 }
 
-private val META_KEYS = arrayOf("name", "property", "http-equiv")
-
 /** What makes two head elements replace one another, from their tag and constant attributes, null for the elements that all stay. */
 internal fun headKey(tag: String, attribute: (String) -> String?): String? = when (tag) {
 	"title" -> tag
-	"meta" -> META_KEYS.firstNotNullOfOrNull { name -> attribute(name)?.let { "meta $name=$it" } }
+	"meta" -> arrayOf("name", "property", "http-equiv").firstNotNullOfOrNull { name -> attribute(name)?.let { "meta $name=$it" } }
 	"link" -> "link canonical".takeIf { attribute("rel")?.lowercase() == "canonical" }
 	else -> null
 }
