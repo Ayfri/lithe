@@ -57,18 +57,18 @@ internal open class NodeRange {
 	lateinit var last: Node
 }
 
+/** Hydrates the children of [root]. Factories, since a second constructor makes Kotlin/JS build the class through static functions. */
+internal fun DomUi(root: Element) = DomUi(root, root.firstChild, null)
+
+/** Hydrates the siblings between [start] and [end], the comments that mark an island: nothing outside them is read or removed. */
+internal fun DomUi(start: Node, end: Node) = DomUi(start.parentNode.known(), start.nextSibling, end)
+
 /**
  * Builds the DOM. While hydrating, it adopts the server's nodes in document order instead of creating them: [next] is the next node to claim in the
  * current parent, and after hydration the node new ones are inserted before. A branch or a list, whose nodes can change, sits between two empty text
  * nodes that stay in place. Hydration stops before [end]: the comment that ends an island, or the `]` of a `@try` while its content hydrates.
  */
-internal class DomUi private constructor(private var parent: Node, first: Node?, private var end: Node?) : Ui() {
-	/** Hydrates the children of [root]. */
-	constructor(root: Element) : this(root, root.firstChild, null)
-
-	/** Hydrates the siblings between [start] and [end], the comments that mark an island: nothing outside them is read or removed. */
-	constructor(start: Node, end: Node) : this(start.parentNode.known(), start.nextSibling, end)
-
+internal class DomUi(private var parent: Node, first: Node?, private var end: Node?) : Ui() {
 	private var hydrating = true
 	private var replacing = false
 	/** An empty root is rendered from scratch, so nothing of the page was written for it. An island always was, even when it holds no node. */

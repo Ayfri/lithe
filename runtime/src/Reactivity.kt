@@ -513,13 +513,14 @@ internal open class Scope {
 	}
 }
 
+/** A factory and not a second constructor, which makes Kotlin/JS build the class and its base through static functions and `Object.create`. */
+internal fun Effect(block: () -> Unit) = Effect(false, block)
+
 /**
  * Runs [block] now and again whenever what it read changes. Each run first disposes what the previous one created. A [deferred] one runs, the first time
  * too, once the page is up to date, so its block sees the elements of the new state.
  */
 internal class Effect(val deferred: Boolean, private val block: () -> Unit) : Scope(), Reaction {
-	constructor(block: () -> Unit) : this(false, block)
-
 	/** The creation order. */
 	val id = reactive.nextId++
 	override var status = DIRTY
