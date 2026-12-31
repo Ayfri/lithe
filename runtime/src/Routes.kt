@@ -29,15 +29,17 @@ package io.github.ayfri.lithe
  * @return the captured values by name, or null when [path] doesn't match.
  */
 fun matchRoute(pattern: String, path: String): Map<String, String>? {
-	val wanted = pattern.split('/').filter { it.isNotEmpty() }
-	val given = path.split('/').filter { it.isNotEmpty() }
+	val wanted = segments(pattern)
+	val given = segments(path)
 	val values = LinkedHashMap<String, String>()
-	for ((index, segment) in wanted.withIndex()) {
-		if (segment == "*" && index == wanted.lastIndex) {
-			values["*"] = given.drop(index).joinToString("/") { percentDecode(it) }
+	for (index in wanted.indices) {
+		val segment = wanted[index]
+		if (segment == "*" && index == wanted.size - 1) {
+			values["*"] = restOf(given, index)
 			return values
 		}
-		val actual = given.getOrNull(index) ?: return null
+		if (index >= given.size) return null
+		val actual = given[index]
 		if (segment.startsWith(':')) values[segment.substring(1)] = percentDecode(actual)
 		/** The browser gives an encoded path, so `/à-propos` arrives as `/%C3%A0-propos`, and a pattern may be written either way. */
 		else if (segment != actual && segment != percentDecode(actual)) return null
@@ -45,26 +47,11 @@ fun matchRoute(pattern: String, path: String): Map<String, String>? {
 	return values.takeIf { given.size == wanted.size }
 }
 
-/** [text] with its runs of `%xx` read as UTF-8 bytes, a `%` that doesn't start one stays. */
-private fun percentDecode(text: String): String {
-	if ('%' !in text) return text
-	val decoded = StringBuilder()
-	var index = 0
-	while (index < text.length) {
-		if (hexByte(text, index) == null) {
-			decoded.append(text[index++])
-			continue
-		}
-		val bytes = ArrayList<Byte>()
-		while (true) bytes.add(hexByte(text, index)?.also { index += 3 } ?: break)
-		decoded.append(bytes.toByteArray().decodeToString())
-	}
-	return decoded.toString()
-}
+/** The non-empty segments of [path]. */
+internal expect fun segments(path: String): Array<String>
 
-private fun hexByte(text: String, index: Int): Byte? {
-	if (index + 2 >= text.length || text[index] != '%') return null
-	val pair = text.substring(index + 1, index + 3)
-	/** `toIntOrNull` takes a sign, which `%+1` has no business being. */
-	return if (pair.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) pair.toInt(16).toByte() else null
-}
+/** The segments from [from] on, decoded and joined with `/`. */
+internal expect fun restOf(segments: Array<String>, from: Int): String
+
+/** [text] with its runs of `%xx` read as UTF-8 bytes, a `%` that doesn't start one stays. */
+internal expect fun percentDecode(text: String): String
