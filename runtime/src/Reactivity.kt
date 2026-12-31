@@ -657,7 +657,7 @@ internal fun flush() {
 }
 
 /** Runs [block] as a pass: what fails in it waits in [ReactiveContext.failure], and the outermost pass throws the first failure once it ran. */
-private inline fun pass(block: () -> Unit) {
+private fun pass(block: () -> Unit) {
 	val context = reactive
 	val outer = context.building
 	building(block)
@@ -671,7 +671,7 @@ private inline fun pass(block: () -> Unit) {
  * Runs [block], which builds a page: an effect that fails in it waits for the next [flush], so the rest of the page is built. When [block] itself
  * throws, as the script of a component does, that failure is the one thrown, and the outermost build forgets the ones that waited.
  */
-internal inline fun building(block: () -> Unit) {
+internal fun building(block: () -> Unit) {
 	val context = reactive
 	val outer = context.building
 	context.building = true
