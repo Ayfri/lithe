@@ -95,8 +95,6 @@ internal class EachBlock<T>(
 		/** Where each item between those ends was, or -1 for a new one. */
 		val positions = IntArray(keys.size - tail - head) { -1 }
 		if (positions.isNotEmpty()) {
-			/** Before the page changes. With nothing in between, the keys are some of the old ones. */
-			checkUnique(keys)
 			val before = keyMap<Int>()
 			for (index in head..<oldEnd) before.add(old[index].key, index)
 			for (offset in positions.indices) positions[offset] = before[keys[head + offset]] ?: -1
@@ -105,12 +103,17 @@ internal class EachBlock<T>(
 		val kept = IntArray(oldEnd - head)
 		var ordered = true
 		var last = -1
+		/** Each item found an old row of its own, as on a swap or a sort, so no two share a key and [checkUnique] needs no map. */
+		var distinct = true
 		for (position in positions) {
+			if (position < 0 || kept[position - head] == 1) distinct = false
 			if (position < 0) continue
 			kept[position - head] = 1
 			if (position < last) ordered = false
 			last = position
 		}
+		/** Before the page changes. */
+		if (!distinct) checkUnique(keys)
 		/** Every row of a list goes at once, an empty list has nothing to remove. */
 		if (last < 0 && head == 0 && tail == 0 && old.isNotEmpty()) clear(end)
 		else for (index in head..<oldEnd) {
