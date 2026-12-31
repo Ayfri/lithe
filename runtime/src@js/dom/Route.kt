@@ -18,6 +18,7 @@ import web.navigation.NavigationNavigateOptions
 import web.navigation.NavigationType
 import web.navigation.CURRENT_ENTRY_CHANGE
 import web.navigation.NAVIGATE
+import web.navigation.auto
 import web.navigation.navigation
 import web.navigation.push
 import web.navigation.reload
@@ -147,7 +148,7 @@ fun Window.route(source: RouteSource = BrowserRoute): State<String> {
  * doesn't, since the copy keeps the fields and not the type. Read it back with [navigationState].
  *
  * Links need no code, the Navigation API turns them into moves that keep the page loaded while a component follows `window.route()`. This is for a move from
- * a handler.
+ * a handler. Like a link, a move to the current URL replaces its entry of the history, unless it has a [state] to keep.
  *
  * ```kotlin
  * navigate("/blog/hello", replace = true, state = 3)
@@ -166,7 +167,12 @@ fun navigate(to: String, replace: Boolean = false, state: Any? = null) {
 		return
 	}
 	navigation.navigate(to, unsafeJso<NavigationNavigateOptions> {
-		history = if (replace) NavigationHistoryBehavior.replace else NavigationHistoryBehavior.push
+		/** `auto` replaces the entry of a move to the current URL, however its path is encoded, as a link does. A state is kept in an entry of its own. */
+		history = when {
+			replace -> NavigationHistoryBehavior.replace
+			state != null -> NavigationHistoryBehavior.push
+			else -> NavigationHistoryBehavior.auto
+		}
 		this.state = state.unsafeCast<JsAny?>()
 	})
 }

@@ -84,6 +84,24 @@ class RoutesTest : ExampleTest("examples/features/routes") {
 	}
 
 	@Test
+	fun aMoveToTheCurrentUrlReplacesItsEntry() = page {
+		fun entries() = string("String(navigation.entries().length)")!!.toInt()
+		click("#post")
+		val moved = entries()
+		click("#again")
+		assertEquals(moved, entries())
+		/** The URL encodes the accent, so the route never equals what is written, which is still the same place. */
+		click("#accent")
+		click("#accent")
+		assertEquals("/blog/%C3%A0", location())
+		assertEquals(moved + 1, entries())
+		/** A state is kept in an entry of its own. */
+		click("#state")
+		click("#state")
+		assertEquals(moved + 3, entries())
+	}
+
+	@Test
 	fun theStateOfAMoveComesBackWithItsEntry() = page {
 		click("#state")
 		assertEquals("State 2", text("#page"))

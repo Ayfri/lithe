@@ -40,6 +40,7 @@ rendering takes it as `/` and the browser gives the real one once the page is hy
 - `navigate(to, replace, state)` moves to a path from a handler. `state` is kept with the entry of the history and copied by the browser with
   `structuredClone`: a `String`, a `Boolean`, an `Int` or a `Double` come back as they were, and a Kotlin class, list or function doesn't, since the copy
   keeps the fields and not the type. `navigationState<Int>()` reads it back.
+- Like a link, a move to the current URL replaces its entry of the history, unless it has a `state` to keep.
 - Links need **no code**: the [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API) turns every same-origin link, back and
   forward into a move that keeps the page loaded. A link to a file (a name with an extension), a download, a form, a reload and a move to a hash are left to
   the browser.

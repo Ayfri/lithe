@@ -18,6 +18,8 @@
 	<a id="post" href="/blog/hello%20you">Post</a>
 	<button id="write" type="button" @click={path = "/blog/written"}>Write</button>
 	<button id="state" type="button" @click={navigate("/state", state = 2)}>State</button>
+	<button id="again" type="button" @click={navigate(path)}>Again</button>
+	<button id="accent" type="button" @click={path = "/blog/à"}>Accent</button>
 </nav>
 <p id="path">{path}</p>
 @if (val post = matchRoute("/blog/:slug", path)) {
