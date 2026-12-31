@@ -52,7 +52,8 @@ val Lithe = createApplicationPlugin("Lithe", ::LitheConfig) {
 		?: error("No Lithe components on the classpath: the Gradle plugin `io.github.ayfri.lithe` compiles the .lithe files of commonMain to them")
 	val template = loader.getResource(pluginConfig.template.removePrefix("/"))?.readText()
 		?: error("The template `${pluginConfig.template}` isn't a resource of the server")
-	val path = pluginConfig.path.trimEnd('/')
+	/** From the root of the site, since a page at `/blog/a` would look a relative link up under `/blog`. Empty for the root itself. */
+	val path = "/${pluginConfig.path.trim('/')}".trimEnd('/')
 	val stylesheet = components.stylesheet.encodeToByteArray().takeIf { it.isNotEmpty() }?.let { Asset(it, path, "css", ContentType.Text.CSS) }
 	val client = loader.getResource(CLIENT)?.readBytes()?.let { Asset(it, path, "mjs", ContentType.Text.JavaScript) }
 	val development = application.developmentMode

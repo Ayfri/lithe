@@ -33,9 +33,9 @@ private fun Counter(start: () -> Int) = Island("Counter", mapOf("start" to start
 
 class LitheTest {
 	/** Outside development mode unless [development], which a test application is in by default. */
-	private fun ApplicationTestBuilder.serve(development: Boolean = false) {
+	private fun ApplicationTestBuilder.serve(development: Boolean = false, path: String = "/lithe") {
 		serverConfig { developmentMode = development }
-		install(Lithe)
+		install(Lithe) { this.path = path }
 		routing {
 			get("/") {
 				call.respondLithe {
@@ -63,6 +63,17 @@ class LitheTest {
 		val response = client.get(css)
 		assertEquals("p{color:red}", response.bodyAsText())
 		assertEquals("public, max-age=31536000, immutable", response.headers[HttpHeaders.CacheControl])
+	}
+
+	/** A link without a leading slash would be looked up beside the page, `/blog/assets` from `/blog/a`. */
+	@Test
+	fun theAssetsAreLinkedFromTheRootHoweverThePathIsWritten() {
+		for ((written, served) in listOf("assets" to "/assets", "" to "")) testApplication {
+			serve(path = written)
+			val css = Regex("href=\"([^\"]*\\.css)\"").find(client.get("/").bodyAsText())!!.groupValues[1]
+			assertTrue(css.startsWith("$served/app."), css)
+			assertEquals("p{color:red}", client.get(css).bodyAsText())
+		}
 	}
 
 	@Test
