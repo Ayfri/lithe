@@ -21,6 +21,15 @@ class RoutesTest {
 		assertNull(matchRoute("/docs/*", "/other/a"))
 	}
 
+	/** The browser gives an encoded path, whatever the pattern is written with. */
+	@Test
+	fun aLiteralSegmentMatchesItsEncodedForm() {
+		assertEquals(emptyMap(), matchRoute("/à-propos", "/%C3%A0-propos"))
+		assertEquals(emptyMap(), matchRoute("/a b", "/a%20b"))
+		assertEquals(emptyMap(), matchRoute("/a%20b", "/a%20b"))
+		assertNull(matchRoute("/a%2520b", "/a%20b"))
+	}
+
 	@Test
 	fun aCapturedValueIsDecoded() {
 		assertEquals("hello you", matchRoute("/blog/:slug", "/blog/hello%20you")?.get("slug"))

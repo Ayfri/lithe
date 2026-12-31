@@ -38,7 +38,9 @@ fun matchRoute(pattern: String, path: String): Map<String, String>? {
 			return values
 		}
 		val actual = given.getOrNull(index) ?: return null
-		if (segment.startsWith(':')) values[segment.substring(1)] = percentDecode(actual) else if (segment != actual) return null
+		if (segment.startsWith(':')) values[segment.substring(1)] = percentDecode(actual)
+		/** The browser gives an encoded path, so `/à-propos` arrives as `/%C3%A0-propos`, and a pattern may be written either way. */
+		else if (segment != actual && segment != percentDecode(actual)) return null
 	}
 	return values.takeIf { given.size == wanted.size }
 }
