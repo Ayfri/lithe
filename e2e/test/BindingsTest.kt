@@ -174,6 +174,18 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 	}
 
 	@Test
+	fun aNameASpreadDropsTakesItsPropertyWithIt() = page {
+		fun shown() = string(
+			"(() => { const [t, b] = ['#gone-text', '#gone-box'].map(s => document.querySelector(s)); " +
+				"return [t.value, b.checked, b.value, b.hasAttribute('value')].join('|') })()"
+		)
+		assertEquals("draft|true|yes|true", shown())
+		type("#gone-text", "typed")
+		click("#drop")
+		assertEquals("|false|on|false", shown())
+	}
+
+	@Test
 	fun aSelectNobodyPickedKeepsItsState() = page {
 		assertEquals("|none", text("#unpicked"))
 	}

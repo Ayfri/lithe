@@ -35,11 +35,11 @@ internal class DomElementScope(val element: Element, private val tag: String, va
 		Effect {
 			val before = previous
 			val next = SpreadValues().apply(values)
-			before?.names?.forEach { if (it !in next.names) element.removeAttribute(it) }
 			/** Like [attr], a name that keeps its value isn't written. */
 			fun change(name: String, value: String?) {
 				if (before == null || before[name] != value) update(name, value)
 			}
+			before?.names?.forEach { if (it !in next.names) change(it, null) }
 			/** `value` is written last, since the browser clamps it to the `min`, `max` and `step` the input has then. */
 			var value = -1
 			for (index in next.names.indices) if (next.names[index] == "value") value = index else change(next.names[index], next.values[index])
@@ -59,8 +59,10 @@ internal class DomElementScope(val element: Element, private val tag: String, va
 	}
 
 	private fun write(name: String, value: String?) {
-		if (value == null) element.removeAttribute(name) else element.setAttribute(name, value)
+		if (value != null) element.setAttribute(name, value)
 		syncControl(name, value)
+		/** Removed after the property is written, which sets the attribute itself on a checkbox or radio. */
+		if (value == null) element.removeAttribute(name)
 	}
 
 	/** The `value`, `checked` and `selected` attributes are only defaults once the user touched a control, so the property follows them. */

@@ -50,6 +50,7 @@
 	var reach by state(100)
 	var clip by state(150 to 100)
 	var chosen by state(30.0)
+	var full by state(true)
 </script>
 
 <!-- A handler of the event a binding listens to reads the value it wrote -->
@@ -210,6 +211,11 @@
 	reach = 200
 	clip = clip.first to 200
 }>Extend</button>
+
+<!-- A name a spread stops giving takes what it set with it, the property of a control included -->
+<input id="gone-text" aria-label="Gone text" {*if (full) mapOf("value" to "draft") else emptyMap<String, String>()}>
+<input id="gone-box" type="checkbox" aria-label="Gone box" {*if (full) mapOf("value" to "yes", "checked" to "") else emptyMap<String, String>()}>
+<button id="drop" type="button" @click={full = false}>Drop</button>
 
 <!-- A number input binds its number, a details its open state -->
 <input id="price" type="number" step="0.5" aria-label="Price" valueAsNumber={::price}>
