@@ -106,6 +106,9 @@ class StylesTest {
 		assertEquals(".a\\ b.S{c:d}", css(".a\\ b { c: d }").unescaped())
 		assertEquals(".w-\\[2px\\].S p.S{c:d}", css(".w-\\[2px\\] p { c: d }").unescaped())
 		assertEquals(".\\(.S>p.S{c:d}", css(".\\( > p { c: d }").unescaped())
+		/** A hexadecimal escape takes the space after it, so only a second one separates two compounds. */
+		assertEquals(".\\31 23.S p.S{c:d}", css(".\\31 23 p { c: d }").unescaped())
+		assertEquals(".\\31 .S p.S{c:d}", css(".\\31 \n p { c: d }").unescaped())
 	}
 
 	@Test

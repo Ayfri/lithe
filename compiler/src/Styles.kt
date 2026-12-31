@@ -353,10 +353,10 @@ internal class StyleCompiler(
 		val parts = ArrayList<String>()
 		var depth = 0
 		var start = 0
-		var escaped = false
+		var escapeEnd = 0
 		for ((index, char) in css.withIndex()) {
-			if (escaped) escaped = false
-			else if (char == '\\') escaped = true
+			if (index < escapeEnd) continue
+			if (char == '\\') escapeEnd = ESCAPE.matchAt(css, index)?.range?.last?.plus(1) ?: css.length
 			else if (char == '(' || char == '[') depth++
 			else if (char == ')' || char == ']') depth--
 			else if (depth == 0 && char in separators) {
@@ -401,7 +401,10 @@ internal class StyleCompiler(
 		val DESCRIPTOR_RULES = setOf("font-face", "property", "counter-style", "font-palette-values")
 		/** The at-rules whose rules select from the whole document, as the rules of the top level do. */
 		val GROUPING_RULES = setOf("media", "supports", "container", "layer", "starting-style")
-		val WHITESPACE = Regex("\\s+")
+		/** The blank that ends a hexadecimal escape is left out: collapsed with the next one, a combinator would be lost. */
+		val WHITESPACE = Regex("(?<!\\\\[0-9a-fA-F]{1,6})\\s+")
+		/** A hexadecimal escape takes one blank after it, which is then no combinator. */
+		val ESCAPE = Regex("\\\\(?:[0-9a-fA-F]{1,6}\\s?|[\\s\\S])")
 		/** The spaces around a combinator or a comma, not around an escaped one, which is part of a name. */
 		val COMBINATOR_SPACES = Regex("(?:(?<!\\\\) )?(?<!\\\\)([>+~,]) ?")
 		val COMMA_SPACES = Regex(" ?, ?")
