@@ -754,10 +754,11 @@ fun <T> untracked(block: () -> T): T {
  *
  * See [Effects](https://lithe.ayfri.com/docs/components/state#effects).
  *
- * @throws IllegalStateException outside of those, in an event handler for instance, where nothing would ever run [cleanup].
+ * @throws Throwable outside of those, in an event handler for instance, where nothing would ever run [cleanup]: an `IllegalStateException` in static
+ * rendering, a JavaScript `Error` in the browser.
  */
 fun onDispose(cleanup: () -> Unit) {
-	checkNotNull(reactive.owner) {
-		"`onDispose`, event listeners and page values only work in `mount`, `effect`, `@mount` or the body of a component."
-	}.adopt(cleanup)
+	val owner = reactive.owner
+		?: throw failure("`onDispose`, event listeners and page values only work in `mount`, `effect`, `@mount` or the body of a component.")
+	owner.adopt(cleanup)
 }

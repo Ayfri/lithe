@@ -110,7 +110,8 @@ class Bindable<T> internal constructor(private val read: () -> T, private val ch
 	internal var value: T
 		get() = if (local != null) local.value else read()
 		set(value) {
-			if (local != null) local.value = value else change!!.invoke().invoke(value)
+			/** [change] isn't null without [local]: a safe call, since `!!` brings `NullPointerException` into the client. */
+			if (local != null) local.value = value else change?.invoke()?.invoke(value)
 		}
 
 	@Suppress("NOTHING_TO_INLINE")

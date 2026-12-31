@@ -39,7 +39,7 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 		return { read }
 	}
 
-	fun <T> plainRequired(name: String): () -> T = plain<T>(name) ?: error("The island has no prop `$name`.")
+	fun <T> plainRequired(name: String): () -> T = plain<T>(name) ?: throw failure("The island has no prop `$name`.")
 
 	/** A `List` of such a type, which JSON holds as an array. */
 	fun <T> plainList(name: String): (() -> List<T>)? {
@@ -48,7 +48,7 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 		return { read }
 	}
 
-	fun <T> plainListRequired(name: String): () -> List<T> = plainList<T>(name) ?: error("The island has no prop `$name`.")
+	fun <T> plainListRequired(name: String): () -> List<T> = plainList<T>(name) ?: throw failure("The island has no prop `$name`.")
 
 	/** A `Double` or a `Float`, which crosses as text when it is `NaN` or infinite, since JSON has no such number. */
 	fun <T> number(name: String): (() -> T)? {
@@ -57,7 +57,7 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 		return { read }
 	}
 
-	fun <T> numberRequired(name: String): () -> T = number<T>(name) ?: error("The island has no prop `$name`.")
+	fun <T> numberRequired(name: String): () -> T = number<T>(name) ?: throw failure("The island has no prop `$name`.")
 
 	/** A `List` of them. */
 	fun <T> numberList(name: String): (() -> List<T>)? {
@@ -66,7 +66,7 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 		return { read }
 	}
 
-	fun <T> numberListRequired(name: String): () -> List<T> = numberList<T>(name) ?: error("The island has no prop `$name`.")
+	fun <T> numberListRequired(name: String): () -> List<T> = numberList<T>(name) ?: throw failure("The island has no prop `$name`.")
 
 	/** Leaves the `null` of a nullable one, which `Number` would turn into 0. */
 	private fun numberOf(value: JsAny?): JsAny? = js("typeof value === 'string' ? Number(value) : value")
@@ -77,7 +77,7 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 		return { read }
 	}
 
-	fun <T> required(name: String, serializer: KSerializer<T>): () -> T = prop(name, serializer) ?: error("The island has no prop `$name`.")
+	fun <T> required(name: String, serializer: KSerializer<T>): () -> T = prop(name, serializer) ?: throw failure("The island has no prop `$name`.")
 
 	/** Markup without parameters, which the page holds as HTML: rendering it takes that HTML, see [DomUi.slot]. */
 	context(ui: Ui)
@@ -89,7 +89,7 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 	}
 
 	context(_: Ui)
-	fun slotRequired(name: String): () -> () -> Unit = slot(name) ?: error("The island has no prop `$name`.")
+	fun slotRequired(name: String): () -> () -> Unit = slot(name) ?: throw failure("The island has no prop `$name`.")
 }
 
 /** The HTML of a markup prop of an island: the nodes the server wrote, kept untouched once adopted, or the `<template>` it wrote when it rendered none. */
@@ -144,10 +144,10 @@ private fun collect(parent: Node, starts: MutableList<DomComment>) {
 private fun hydrateIsland(start: DomComment, registry: IslandRegistry) {
 	val separator = start.data.indexOf(' ')
 	val name = start.data.substring(START.length, separator)
-	val content = registry.contents.get(name) ?: error("The page holds the island `$name`, which the client doesn't know.")
+	val content = registry.contents.get(name) ?: throw failure("The page holds the island `$name`, which the client doesn't know.")
 	var end = start.nextSibling
 	while (end != null && !(end is DomComment && end.data == END)) end = end.nextSibling
-	check(end != null) { "The island `$name` has no end mark." }
+	if (end == null) throw failure("The island `$name` has no end mark.")
 	/** The markup the island didn't render on the server follows its end mark, in templates that stay there, inert. */
 	val templates = JsMap<String, DocumentFragment>()
 	var following = end.nextSibling

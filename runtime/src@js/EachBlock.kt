@@ -61,7 +61,7 @@ internal class EachBlock<T>(
 		if (key == null) return
 		val seen = keyMap<Unit>()
 		for (each in keys) {
-			check(seen[each] == null) { "Two items of a `@for` have the same key." }
+			if (seen[each] != null) throw failure("Two items of a `@for` have the same key.")
 			seen.add(each, Unit)
 		}
 	}

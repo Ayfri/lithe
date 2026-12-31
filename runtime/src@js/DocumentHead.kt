@@ -84,7 +84,7 @@ internal object DocumentHead {
 	/** Builds the elements apart from the page, each one updates itself whether it is in the head or not. */
 	private class BlockUi(private val block: Int, private val hydrating: () -> Boolean) : HeadUi() {
 		/** The element being built, which receives its text. */
-		private lateinit var current: Element
+		private var current: Element = null.unsafeCast<Element>()
 
 		override fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) = build(tag, attrs) { content() }
 

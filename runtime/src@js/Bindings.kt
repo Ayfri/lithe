@@ -43,7 +43,7 @@ fun ElementScope.bindValue(value: () -> String, change: (String) -> Unit) {
 	 * What the user typed in a server rendered control before the page hydrated is kept, writing the state over it would lose it. A created control
 	 * has nothing typed, and a range or color input already shows the default of its type, which would replace the state.
 	 */
-	if (!(this as DomElementScope).created && control.value != control.defaultValue) change(control.value)
+	if (!unsafeCast<DomElementScope>().created && control.value != control.defaultValue) change(control.value)
 	/** While an input method composes text, a write would add what it composes to what it already put there, `n`, `ni`, `nih` giving `nninih`. */
 	var composing = false
 	/** A write with the same text would move the caret to the end. */
@@ -65,7 +65,7 @@ fun ElementScope.bindValue(value: () -> String, change: (String) -> Unit) {
 fun ElementScope.bindNumber(value: () -> Double, change: (Double) -> Unit) {
 	val control = element.unsafeCast<HTMLInputElement>()
 	/** Like [bindValue], what the user typed in a server rendered input is kept. */
-	if (!(this as DomElementScope).created && control.value != control.defaultValue) change(control.valueAsNumber)
+	if (!unsafeCast<DomElementScope>().created && control.value != control.defaultValue) change(control.valueAsNumber)
 	/** A write with the same number would move the caret: `1.` reads as 1, and must stay `1.`. */
 	val show = {
 		val current = value()
@@ -86,7 +86,7 @@ fun ElementScope.bindSelect(value: () -> String, change: (String) -> Unit) {
 	 * A clone shows what the HTML alone picks: its marked option, else the first one that isn't disabled, none in a list box. Anything else is the pick of
 	 * the user.
 	 */
-	if (!(this as DomElementScope).created && control.selectedIndex != control.cloneNode(true).unsafeCast<HTMLSelectElement>().selectedIndex) {
+	if (!unsafeCast<DomElementScope>().created && control.selectedIndex != control.cloneNode(true).unsafeCast<HTMLSelectElement>().selectedIndex) {
 		change(control.value)
 	}
 	val show = {
@@ -103,7 +103,7 @@ fun ElementScope.bindSelect(value: () -> String, change: (String) -> Unit) {
 fun ElementScope.bindSelectMany(values: () -> List<String>, change: (List<String>) -> Unit) {
 	val control = element.unsafeCast<HTMLSelectElement>()
 	fun read() = control.options.toList().filter { it.selected }.map { it.value }
-	if (!(this as DomElementScope).created && control.options.toList().any { it.selected != it.defaultSelected }) change(read())
+	if (!unsafeCast<DomElementScope>().created && control.options.toList().any { it.selected != it.defaultSelected }) change(read())
 	val show = {
 		val current = values()
 		for (option in control.options.toList()) option.selected = option.value in current
@@ -128,7 +128,7 @@ private fun <T : web.dom.Element> HTMLCollection<T>.toList() = (0 until length).
 /** `group={::name}` on a radio: it is checked when [group] is its value, and writes its value there when it gets checked. */
 fun ElementScope.bindRadio(group: () -> String, change: (String) -> Unit) {
 	val control = element.unsafeCast<FormControl>()
-	val created = (this as DomElementScope).created
+	val created = unsafeCast<DomElementScope>().created
 	/** Only the radio the user checked tells the pick: the one the HTML checked lost it, and writing its value would undo the pick. */
 	if (!created && control.checked && !control.defaultChecked) change(control.value)
 	val show = { control.checked = group() == control.value }
@@ -154,7 +154,7 @@ fun ElementScope.bindCheckboxes(group: () -> List<String>, change: (List<String>
 		val value = control.value
 		if (control.checked != value in values) change(if (control.checked) values + value else values - value)
 	}
-	if (!(this as DomElementScope).created && control.checked != control.defaultChecked) read()
+	if (!unsafeCast<DomElementScope>().created && control.checked != control.defaultChecked) read()
 	val show = { control.checked = control.value in group() }
 	Effect(show)
 	listen("change", group, show) { read() }

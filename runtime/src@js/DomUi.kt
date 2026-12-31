@@ -53,8 +53,9 @@ private fun parsed(html: String): Node = chunks.get(html) ?: run {
 
 /** The nodes from [first] to [last] included, set by [DomUi.range]. */
 internal open class NodeRange {
-	lateinit var first: Node
-	lateinit var last: Node
+	/** Not `lateinit`, whose check brings `UninitializedPropertyAccessException` into the client. */
+	var first: Node = null.unsafeCast<Node>()
+	var last: Node = null.unsafeCast<Node>()
 }
 
 /** Hydrates the children of [root]. Factories, since a second constructor makes Kotlin/JS build the class through static functions. */
@@ -417,7 +418,7 @@ internal class DomUi(private var parent: Node, first: Node?, private var end: No
 		if (hydrating && start is DomComment && start.data == SLOT) {
 			var end = start.nextSibling
 			while (end != null && !(end is DomComment && end.data == "/$SLOT")) end = end.nextSibling
-			check(end != null) { "The markup given to an island has no end mark." }
+			if (end == null) throw failure("The markup given to an island has no end mark.")
 			if (slot.nodes == null) {
 				val copy = document.createDocumentFragment()
 				var node = start.nextSibling

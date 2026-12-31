@@ -9,7 +9,7 @@ import web.dom.Text as DomText
  * one call, so the compiler writes the rows of a `@for` this way in the browser, when they are made of elements and texts.
  */
 context(ui: Ui)
-fun ClonedElement(html: String, wire: TemplateNode.() -> Unit) = (ui as DomUi).clone(html, wire)
+fun ClonedElement(html: String, wire: TemplateNode.() -> Unit) = ui.unsafeCast<DomUi>().clone(html, wire)
 
 /** An element of a [ClonedElement], [created] is false for one adopted from the server HTML. Children are counted as the template holds them. */
 class TemplateNode internal constructor(private val element: Element, private val created: Boolean) {

@@ -101,7 +101,7 @@ internal class DomElementScope(val element: Element, private val tag: String, va
 	}
 }
 
-internal val ElementScope.element get() = (this as DomElementScope).element
+internal val ElementScope.element get() = unsafeCast<DomElementScope>().element
 
 /**
  * Like [ElementScope.on], the listener receives the event, which is typed by [E]: `onEvent<MouseEvent>("click") { event -> x = event.clientX }`.
