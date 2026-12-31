@@ -57,6 +57,7 @@
 	var field by ref<HTMLInputElement>()
 	var wide by state(true)
 	var holder by state("")
+	var caps by state("")
 </script>
 
 <!-- A handler of the event a binding listens to reads the value it wrote -->
@@ -82,6 +83,10 @@
 	}
 </select>
 <button id="medium" type="button" @click={size = "m"}>Medium</button>
+
+<!-- An input method composes text in its control, which is only written once it is done -->
+<input id="caps" aria-label="Capitals" value={::caps} @input={caps = caps.uppercase()}>
+<p id="caps-state">{caps}</p>
 
 <!-- Controls the browser creates show the state, not the default of their type -->
 <button id="more" type="button" @click={more = !more}>More</button>

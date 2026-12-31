@@ -172,6 +172,21 @@ class Page internal constructor(http: HttpClient, uri: URI) : AutoCloseable {
 		frame()
 	}
 
+	/** Composes [text] in what has the focus, as an input method does: [insert] ends the composition with what was picked. */
+	fun compose(text: String) {
+		send("Input.imeSetComposition", buildJsonObject {
+			put("text", text)
+			put("selectionStart", text.length)
+			put("selectionEnd", text.length)
+		})
+		frame()
+	}
+
+	fun insert(text: String) {
+		send("Input.insertText", buildJsonObject { put("text", text) })
+		frame()
+	}
+
 	/**
 	 * Clicks like a user, with the mouse: unlike [click], no script is on the stack, so the microtasks of a listener run before the default action of the
 	 * event, such as the reset of a form.

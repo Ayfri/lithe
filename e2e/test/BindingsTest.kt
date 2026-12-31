@@ -244,4 +244,24 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		assertEquals("30|#336699", string("['#late-volume', '#tint'].map(s => document.querySelector(s).value).join('|')"))
 		assertEquals("Ada | First line | true | 30", text("#summary"))
 	}
+
+	@Test
+	fun textBeingComposedIsNotWrittenOver() = page {
+		fun shown() = string("document.querySelector('#caps').value")
+		eval("document.querySelector('#caps').focus()")
+		for (text in listOf("n", "ni", "nih", "niho")) compose(text)
+		assertEquals("NIHO", text("#caps-state"))
+		assertEquals("niho", shown())
+		insert("nihon")
+		assertEquals("NIHON", text("#caps-state"))
+		assertEquals("NIHON", shown())
+		/** A browser may send the `input` of the picked text after `compositionend`. */
+		eval(
+			"(() => { const input = document.querySelector('#caps'); input.dispatchEvent(new CompositionEvent('compositionstart')); input.value = 'osaka'; " +
+				"input.dispatchEvent(new CompositionEvent('compositionend')); input.dispatchEvent(new InputEvent('input')) })()",
+		)
+		frame()
+		assertEquals("OSAKA", text("#caps-state"))
+		assertEquals("OSAKA", shown())
+	}
 }

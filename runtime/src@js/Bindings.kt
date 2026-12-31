@@ -44,12 +44,20 @@ fun ElementScope.bindValue(value: () -> String, change: (String) -> Unit) {
 	 * has nothing typed, and a range or color input already shows the default of its type, which would replace the state.
 	 */
 	if (!(this as DomElementScope).created && control.value != control.defaultValue) change(control.value)
+	/** While an input method composes text, a write would add what it composes to what it already put there, `n`, `ni`, `nih` giving `nninih`. */
+	var composing = false
 	/** A write with the same text would move the caret to the end. */
 	val show = {
 		val current = value()
-		if (control.value != current) control.value = current
+		if (!composing && control.value != current) control.value = current
 	}
 	Effect(show)
+	addListener<Event>("compositionstart") { composing = true }
+	addListener<Event>("compositionend") {
+		composing = false
+		/** Later, so that an `input` sent after this event is read before the state shows. */
+		setTimeout(show)
+	}
 	listen("input", value, show) { change(control.value) }
 }
 
