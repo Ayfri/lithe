@@ -130,6 +130,8 @@ This component reads the size and the scroll of the window and the last key pres
 - A block calls the function, and `=` writes the property of the same name: `window.onclick = ...` is a single handler that never leaves on its own.
 - They work in the script of a component, `mount`, `effect` and `@mount`. Elsewhere, such as in an event handler, nothing would remove the listener, so
   calling one is an error.
+- A listener that a change of the state adds, such as one of a menu an `@if` shows, doesn't hear the event that made the change: the click that opens a
+  menu doesn't close it at once.
 - A `.kt` file of the browser sources imports them from `io.github.ayfri.lithe.dom`. A component has that import already.
 
 ### Page values

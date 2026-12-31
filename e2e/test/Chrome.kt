@@ -161,6 +161,17 @@ class Page internal constructor(http: HttpClient, uri: URI) : AutoCloseable {
 		frame()
 	}
 
+	/** Presses [key] on what has the focus, like a user: [code] is its `keyCode` and [text] what it types, which Enter needs to press a button. */
+	fun press(key: String, code: Int, text: String = key) {
+		for (type in listOf("keyDown", "keyUp")) send("Input.dispatchKeyEvent", buildJsonObject {
+			put("type", type)
+			put("key", key)
+			put("windowsVirtualKeyCode", code)
+			if (type == "keyDown") put("text", text)
+		})
+		frame()
+	}
+
 	/**
 	 * Clicks like a user, with the mouse: unlike [click], no script is on the stack, so the microtasks of a listener run before the default action of the
 	 * event, such as the reset of a form.

@@ -123,4 +123,49 @@ class StressTest : ExampleTest("examples/features/stress") {
 		answer(11, "late")
 		assertEquals("10:ten", texts("#loads li"))
 	}
+
+	@Test
+	fun aListenerAddedByAnUpdateIgnoresTheEventThatCausedIt() = page(hydrationChanges = null, hydratedText = null) {
+		mouseClick("#menu-open")
+		assertEquals("Menu shown, a click anywhere closes it.", text("#menu"))
+		mouseClick("#confirmed")
+		assertEquals(null, text("#menu"))
+		/** A button pressed with the keyboard clicks itself, which is the same case. */
+		eval("document.querySelector('#menu-open').focus()")
+		press("Enter", 13, "\r")
+		assertEquals("Menu shown, a click anywhere closes it.", text("#menu"))
+
+		eval("document.querySelector('#ask').focus()")
+		press("Enter", 13, "\r")
+		assertEquals("0", text("#confirmed"))
+		press("Enter", 13, "\r")
+		assertEquals("1", text("#confirmed"))
+
+		/** A listener the hydration added hears what the browser delivers after it, however old. */
+		eval("document.body.dispatchEvent(__early)")
+		frame()
+		assertEquals("1", text("#early"))
+	}
+
+	/** The time of an event tells nothing once the event that caused the update is through: it may come from another document, or be dispatched again. */
+	@Test
+	fun aListenerHearsAnOlderEventOnceTheUpdateThatAddedItIsOver() = page(hydrationChanges = null, hydratedText = null) {
+		eval("window.__old = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })")
+		eval("document.querySelector('#ask').focus()")
+		press("Enter", 13, "\r")
+		for (heard in 1..2) {
+			eval("document.body.dispatchEvent(__old)")
+			frame()
+			assertEquals("$heard", text("#confirmed"))
+		}
+	}
+
+	@Test
+	fun aFunctionGivenToTwoListenersIsHeardByBoth() = page(hydrationChanges = null, hydratedText = null) {
+		press("a", 65)
+		assertEquals("2", text("#heard"))
+		click("#one")
+		press("a", 65)
+		assertEquals("3", text("#heard"))
+	}
 }

@@ -17,6 +17,8 @@ import kotlin.test.fail
  */
 private const val HARNESS = """
 window.__errors = [];
+/* An event older than the page's code, which a test dispatches once it is hydrated, like a click the browser delivers late. */
+window.__early = new MouseEvent('auxclick', { bubbles: true });
 addEventListener('error', event => __errors.push(event.message));
 addEventListener('unhandledrejection', event => __errors.push(String(event.reason)));
 const consoleError = console.error;

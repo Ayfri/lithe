@@ -1,10 +1,9 @@
 package io.github.ayfri.lithe
 
 import web.events.Event
-import web.events.EventHandler
 import web.events.EventTarget
-import web.events.EventType
-import web.events.addEventHandler
+
+private external fun setTimeout(callback: () -> Unit)
 
 /**
  * Listens to [type] on any event target until what is running goes, like [onDispose]. The functions of `io.github.ayfri.lithe.dom`, such as
@@ -12,6 +11,8 @@ import web.events.addEventHandler
  *
  * It works in the script of a component, `mount`, `effect` and `@mount`, and throws elsewhere, in an event handler for instance, where nothing would
  * remove the listener.
+ *
+ * A listener that a change of the state adds, such as one of a menu an `@if` shows, doesn't hear the event that made the change.
  *
  * ```kotlin
  * document.body.addListener<CustomEvent<*>>("item-picked") { picked++ }
@@ -23,6 +24,15 @@ import web.events.addEventHandler
  * @param type the name of the event, as it is dispatched.
  */
 fun <E : Event> EventTarget.addListener(type: String, listener: (E) -> Unit) {
-	/** The handler comes with the function that removes it, which wraps an `AbortController`. */
-	onDispose(addEventHandler(EventType<E>(type), listener.unsafeCast<EventHandler<E, EventTarget, EventTarget>>()))
+	/** The event that caused the update which adds this listener is still on its way up: a menu opened by a click would close at once. */
+	var since = updating
+	/**
+	 * Once that event is through, every event is heard: the time of one of another document starts elsewhere, and one dispatched again keeps its first.
+	 */
+	if (since > 0) setTimeout { since = 0.0 }
+	/** A function of its own for each call: the browser adds a function once, and the first component that leaves would remove it for the others. */
+	val heard = { event: E -> if (event.asDynamic().timeStamp.unsafeCast<Double>() >= since) listener(event) }
+	val target = asDynamic()
+	target.addEventListener(type, heard)
+	onDispose { target.removeEventListener(type, heard) }
 }

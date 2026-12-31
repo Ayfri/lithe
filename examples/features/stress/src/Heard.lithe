@@ -1,0 +1,11 @@
+<script kotlin>
+	import web.keyboard.KeyboardEvent
+	import web.window.window
+
+	/** Listened to as it is given: a lambda around it would be another listener. */
+	prop val hear: () -> Unit
+
+	mount { window.onkeyup(hear.unsafeCast<(KeyboardEvent) -> Unit>()) }
+</script>
+
+<p class="heard">listening</p>

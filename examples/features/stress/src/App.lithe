@@ -1,4 +1,16 @@
 <script kotlin>
+	import web.window.window
+
+	var menu by state(false)
+	var asking by state(false)
+	var confirmed by state(0)
+	var both by state(true)
+	var heard by state(0)
+	/** One function for two listeners. */
+	val hear: () -> Unit = { heard++ }
+	var early by state(0)
+	window.onauxclick { early++ }
+
 	var rows by state(listOf(1, 2, 3))
 	var shown by state(true)
 	var key by state(0)
@@ -37,7 +49,6 @@
 <button id="forget" type="button" @click={loaded = loaded.drop(1)}>Forget</button>
 <button id="rehtml" type="button" @click={html = if (html == "<b>one</b>") "<i>two</i> three" else "<b>one</b>"}>Html</button>
 <button id="pick" type="button" @click={picked = 99}>Pick</button>
-
 <ul id="rows">
 	@for (row in rows, key = row) {
 		<Row id={row} gone={{ removed++ }} />
@@ -80,3 +91,23 @@
 		</li>
 	}
 </ol>
+
+<!-- What the page renders in answer to an event listens to the window further up the path of that event -->
+<button id="menu-open" type="button" @click={menu = true}>Menu</button>
+@if (menu) {
+	<Menu close={{ menu = false }} />
+}
+<input id="ask" aria-label="Ask" @keydown={ if (it.key == "Enter") asking = true }>
+@if (asking) {
+	<Confirm confirm={{ confirmed++ }} />
+}
+<p id="confirmed">{confirmed}</p>
+<p id="early">{early}</p>
+
+<!-- Two components listening with the same function -->
+<Heard {hear} />
+@if (both) {
+	<Heard {hear} />
+}
+<button id="one" type="button" @click={both = false}>One</button>
+<p id="heard">{heard}</p>
