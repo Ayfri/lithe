@@ -45,6 +45,15 @@ class StylesTest {
 		assertContains(compiled("<style global>.a :global(em) { b: c }</style>").component!!.jvm, "\".a em{b:c}\"")
 	}
 
+	/** They belong to the root element of the page, which no component writes, so a scope class on them matches nothing. */
+	@Test
+	fun viewTransitionPseudoElementsTakeNoScope() {
+		assertEquals(
+			"::view-transition-old(card){a:b}::view-transition-group(*),::view-transition{c:d}.a.S ::view-transition{e:f}",
+			css("::view-transition-old(card) { a: b } ::view-transition-group(*), ::view-transition { c: d } .a ::view-transition { e: f }"),
+		)
+	}
+
 	/** One selector per entry, so each keeps the scope around the list and its own specificity, which `:is()` would level up. */
 	@Test
 	fun aListInAGlobalKeepsTheSelectorsAroundIt() {

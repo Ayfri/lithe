@@ -290,7 +290,8 @@ internal class StyleCompiler(
 
 	/** The `:global(...)` that open a compound take no scope class, nor does a compound that only adds pseudo-classes to them. */
 	private fun scopeCompound(compound: String, targets: MutableList<SelectorTarget>, span: Span): String {
-		if (compound.isEmpty() || compound.startsWith('&')) return unglobal(compound, span)
+		/** A view transition hangs off the root element of the page, which no component writes, so a scope class would match nothing. */
+		if (compound.isEmpty() || compound.startsWith('&') || compound.startsWith("::view-transition")) return unglobal(compound, span)
 		var from = 0
 		while (compound.startsWith(GLOBAL, from)) from = (globalEnd(compound, from) ?: break) + 1
 		/** A later `:global(...)` is one of the colons too, so the scope class goes before it. */

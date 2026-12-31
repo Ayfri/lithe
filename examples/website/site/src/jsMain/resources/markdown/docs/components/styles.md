@@ -108,7 +108,8 @@ property, and an error where custom properties don't work.
 ## Scope escapes
 
 `:global(...)` opts a selector out of scoping, to style children or the page. A `<style global>` block is not scoped at all, every selector in it applies to
-the whole page, and it goes to the same static stylesheet, which a static site writes for the components its page shows only. `@keyframes` aren't scoped either.
+the whole page, and it goes to the same static stylesheet, which a static site writes for the components its page shows only. `@keyframes` aren't scoped either,
+nor are the `::view-transition` pseudo-elements, which belong to the root of the page.
 
 ```html
 <p>Scoped paragraph</p>
