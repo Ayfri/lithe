@@ -164,6 +164,16 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 	}
 
 	@Test
+	fun aChangeThatKeepsTheValueOfAControlLeavesWhatTheUserDidThere() = page {
+		type("#own-name", "typed")
+		type("#own-spread", "typed")
+		click("#own-box")
+		click("#revise")
+		assertEquals("1", string("document.querySelector('#own-spread').dataset.revision"))
+		assertEquals("typed|typed|false", string("['#own-name', '#own-spread'].map(s => document.querySelector(s).value).join('|') + '|' + document.querySelector('#own-box').checked"))
+	}
+
+	@Test
 	fun aSelectNobodyPickedKeepsItsState() = page {
 		assertEquals("|none", text("#unpicked"))
 	}
@@ -181,6 +191,16 @@ class BindingsTest : ExampleTest("examples/features/bindings") {
 		assertEquals("150|0.5|150", values())
 		click("#longer")
 		assertEquals("250|0.8|150", values())
+	}
+
+	@Test
+	fun aRangeGetsItsValueAgainWithNewBounds() = page {
+		fun values() = string("['#short-spread', '#short-scrub', '#bound-scrub'].map(s => document.querySelector(s).value).join('|')")
+		assertEquals("100|100|30", values())
+		/** What a user drags on a bound range is in its state, which new bounds leave alone. */
+		eval("(() => { const range = document.querySelector('#bound-scrub'); range.value = '80'; range.dispatchEvent(new Event('input')) })()")
+		click("#extend")
+		assertEquals("150|150|80", values())
 	}
 
 	@Test

@@ -28,6 +28,9 @@ With `ready = true`, `open = false` and `url = null`, this renders:
 <button aria-expanded="false">Menu</button> <a>Docs</a>
 ```
 
+A one-way `value={...}` or `checked={...}` is written when its value changes, so what the user typed or checked stays until then. A range also gets its
+`value` again when its `min`, `max` or `step` change. To read what the user does, [bind](/docs/components/bindings) it.
+
 ## Attribute shorthand
 
 `{name}` alone in a tag is short for `name={name}`, and `{::name}` for `name={::name}`, which is how a [binding](/docs/components/bindings) of a variable

@@ -5,6 +5,9 @@ import web.events.Event
 
 /** The attributes of a DOM element of the tag [tag], [created] is false for one adopted from the server HTML. */
 internal class DomElementScope(val element: Element, private val tag: String, val created: Boolean) : ElementScope() {
+	/** Whether a `value` attribute of the markup drives the control. A binding writes none: the one in the server HTML is only what it started with. */
+	private var drivesValue = false
+
 	override fun attr(name: String, value: String?) {
 		if (created) write(name, value)
 	}
@@ -16,7 +19,8 @@ internal class DomElementScope(val element: Element, private val tag: String, va
 		Effect {
 			val next = value()
 			when {
-				!first -> if (next != written) write(name, next) else syncControl(name, next)
+				/** Only a value that changes is written, so what the user typed or checked in a control stays until it does. */
+				!first -> if (next != written) write(name, next)
 				/** A new element has no attribute to compare with or to remove. */
 				created -> if (next != null) write(name, next)
 				else -> update(name, next)
@@ -27,15 +31,20 @@ internal class DomElementScope(val element: Element, private val tag: String, va
 	}
 
 	override fun attributes(values: SpreadValues.() -> Unit) {
-		var previous: List<String>? = null
+		var previous: SpreadValues? = null
 		Effect {
+			val before = previous
 			val next = SpreadValues().apply(values)
-			previous?.forEach { if (it !in next.names) element.removeAttribute(it) }
+			before?.names?.forEach { if (it !in next.names) element.removeAttribute(it) }
+			/** Like [attr], a name that keeps its value isn't written. */
+			fun change(name: String, value: String?) {
+				if (before == null || before[name] != value) update(name, value)
+			}
 			/** `value` is written last, since the browser clamps it to the `min`, `max` and `step` the input has then. */
 			var value = -1
-			for (index in next.names.indices) if (next.names[index] == "value") value = index else update(next.names[index], next.values[index])
-			if (value >= 0) update("value", next.values[value])
-			previous = next.names
+			for (index in next.names.indices) if (next.names[index] == "value") value = index else change(next.names[index], next.values[index])
+			if (value >= 0) change("value", next.values[value])
+			previous = next
 		}
 	}
 
@@ -60,8 +69,14 @@ internal class DomElementScope(val element: Element, private val tag: String, va
 		val control = element.unsafeCast<FormControl>()
 		when {
 			tag == "option" -> if (name == "selected") control.selected = value != null
-			name == "value" -> if (control.type != "file" && control.value != value.orEmpty()) control.value = value.orEmpty()
+			name == "value" -> {
+				drivesValue = true
+				if (control.type != "file" && control.value != value.orEmpty()) control.value = value.orEmpty()
+			}
 			name == "checked" -> control.checked = value != null
+			/** A range clamped the value to the bounds it had, so it gets the attribute again with the new ones. */
+			drivesValue && control.type == "range" && (name == "min" || name == "max" || name == "step") ->
+				element.getAttribute("value")?.let { control.value = it }
 		}
 	}
 }

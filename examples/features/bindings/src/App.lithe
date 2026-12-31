@@ -46,6 +46,10 @@
 		val radios = if (more) "$plan:${checked("plan")} $side:${checked("side")}" else "$plan:${checked("plan")}"
 		document.body.setAttribute("data-radios", radios)
 	}
+	var account by state("Ada" to 0)
+	var reach by state(100)
+	var clip by state(150 to 100)
+	var chosen by state(30.0)
 </script>
 
 <!-- A handler of the event a binding listens to reads the value it wrote -->
@@ -191,6 +195,21 @@
 	<button id="restore" type="reset">Restore</button>
 </form>
 <p id="kept">{keptText} | {keptBox} | {keptList.joinToString(",")} | {keptRadio} | {keptSelect} | {keptNumber}</p>
+
+<!-- A control is written when the value of its attribute changes, not each time what the attribute reads does -->
+<input id="own-name" aria-label="Own name" value={account.first}>
+<input id="own-spread" aria-label="Own spread" value="draft" {*mapOf("data-revision" to "${account.second}")}>
+<input id="own-box" type="checkbox" aria-label="Own box" checked {*mapOf("data-revision" to "${account.second}")}>
+<button id="revise" type="button" @click={account = account.first to account.second + 1}>Revise</button>
+
+<!-- A range clamps to the bounds it has, and gets its value again with new ones, unless a binding holds what it shows -->
+<input id="short-spread" type="range" aria-label="Short spread" {*mapOf("value" to "150", "max" to "$reach")}>
+<input id="short-scrub" type="range" aria-label="Short scrub" value={clip.first} max={clip.second}>
+<input id="bound-scrub" type="range" aria-label="Bound scrub" valueAsNumber={::chosen} max={reach}>
+<button id="extend" type="button" @click={
+	reach = 200
+	clip = clip.first to 200
+}>Extend</button>
 
 <!-- A number input binds its number, a details its open state -->
 <input id="price" type="number" step="0.5" aria-label="Price" valueAsNumber={::price}>
