@@ -29,6 +29,15 @@ class ConstantsTest {
 		for (code in changing) assertEquals(false, Constants.isConstant(code, names::contains), code)
 	}
 
+	/** Java matches a repeated group by recursion, which a long SVG path or data URI overflowed. */
+	@Test
+	fun aLongStringCompiles() {
+		val path = "M0 0L1 1".repeat(20_000)
+		assertEquals(true, Constants.isConstant("\"$path\"") { false })
+		assertEquals(true, Constants.isConstant("\"${"\\n".repeat(20_000)}\"") { false })
+		compiled("<script kotlin>\n\tval path = \"$path\"\n</script>\n<p title={\"$path\"}>{path}</p>")
+	}
+
 	@Test
 	fun onlyConstantTextsAndAttributesLoseTheirLambda() {
 		val component = compiled(

@@ -8,8 +8,9 @@ package io.github.ayfri.lithe.compiler
  * constant, whatever it does.
  */
 internal object Constants {
+	/** The groups that repeat are possessive: Java matches the others by recursion, which overflows the stack on a string of a few KB. */
 	private val TOKEN = Regex(
-		"(?<space>\\s+)|(?<literal>\"(?:[^\"\\\\$\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)+'|0[xXbB]\\w+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?[fFLuU]*)|" +
+		"(?<space>\\s+)|(?<literal>\"(?:[^\"\\\\$\\n]++|\\\\.)*+\"|'(?:[^'\\\\\\n]++|\\\\.)++'|0[xXbB]\\w+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?[fFLuU]*)|" +
 			"(?<name>[A-Za-z_]\\w*)|(?<symbol>\\?:|==|!=|<=|>=|&&|\\|\\||[-+*/%<>!(),])",
 	)
 	private val LITERAL_NAMES = setOf("true", "false", "null")
