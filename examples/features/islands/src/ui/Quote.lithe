@@ -7,6 +7,8 @@
 	prop val featured: Review? = null
 	prop val counts: Map<String, Int> = emptyMap()
 	prop val keys: Keys = Keys()
+	prop val ratio: Double = 0.0
+	prop val scores: List<Double> = emptyList()
 
 	var index by state(0)
 	val current by derived { reviews[index] }
@@ -18,6 +20,7 @@
 	<p class="detail">{current.level} {current.id} {current.tags.joinToString("+")}</p>
 	<p class="counts">{counts.entries.joinToString(",") { "${it.key}=${it.value}" }}</p>
 	<p class="keys">{keys} {keys == written}</p>
+	<p class="numbers">{ratio.isNaN()} {scores.sum()}</p>
 	@if (featured != null) {
 		<p class="featured">Featured: {featured.author}</p>
 	}

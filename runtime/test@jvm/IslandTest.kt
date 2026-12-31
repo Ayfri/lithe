@@ -107,6 +107,19 @@ class IslandTest {
 		)
 	}
 
+	/** JSON has no `NaN` nor infinities, so they cross as text, which the browser reads back as numbers. */
+	@Test
+	fun numbersJsonHasNoneForAreWrittenAsText() {
+		val numbers: Map<String, (IslandProps) -> Unit> = mapOf("Counter" to { props ->
+			props.prop("ratio", serializer<Double>())
+			props.prop("ratios", ListSerializer(serializer<Float?>()))
+		})
+		val page = renderPage(numbers) {
+			Island("Counter", mapOf("ratio" to { Double.NaN }, "ratios" to { listOf(Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, null) })) {}
+		}
+		assertEquals("<!--lithe:Counter {\"ratio\":\"NaN\",\"ratios\":[\"Infinity\",\"-Infinity\",null]}--><!--/lithe-->", page.body)
+	}
+
 	context(_: Ui)
 	private fun card(open: Boolean, children: () -> () -> Unit, footer: (() -> (() -> Unit)?)? = null) {
 		Island("Card", mapOf("children" to children, "footer" to footer)) {

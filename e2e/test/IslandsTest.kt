@@ -35,6 +35,8 @@ class IslandsTest : ExampleTest("examples/features/islands") {
 		/** An enum, a `Long` that a JavaScript number can't hold exactly, a list inside a class and a map. */
 		assertEquals("High 9007199254740993 fast+kind", text(".detail"))
 		assertEquals("a=1,b=2", text(".counts"))
+		/** `NaN` and the infinities, which JSON has no number for, as a `Double` and in a list. */
+		assertEquals("true -Infinity", text(".numbers"))
 		assertEquals(
 			"Keys(ints={1=9007199254740993, 2=null}, longs={9007199254740993=[-9007199254740993, 1]}, shorts={3=4}, bytes={5=6}, " +
 				"booleans={true=0.5, false=1.5}, doubles={2.5=3.5}, floats={4.5=true}, chars={a=b}, levels={High=7}, " +

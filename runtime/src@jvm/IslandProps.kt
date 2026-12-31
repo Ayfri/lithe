@@ -10,6 +10,8 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The biggest integer from which a double still holds every one below it. */
 private const val EXACT = 1L shl 53
 
+private val json = Json { allowSpecialFloatingPointValues = true }
+
 /**
  * The props an island gets from a server render, written as the JSON object the browser reads them from. A generated function per island lists its props
  * with their serializers: [prop] writes the ones the parent gave, [slot] the markup it gave, [unsupported] the ones that can't cross to the browser.
@@ -20,15 +22,21 @@ class IslandProps internal constructor(private val component: String, private va
 	@Suppress("UNCHECKED_CAST")
 	fun <T> prop(name: String, serializer: KSerializer<T>) {
 		val value = values[name] ?: return
-		written[name] = Json.encodeToJsonElement(serializer, value() as T).exact()
+		written[name] = json.encodeToJsonElement(serializer, value() as T).exact()
 	}
 
-	/** The browser reads a JSON number as a double, exact up to 2^53, so a bigger integer is written as text, which `IslandDecoder` reads back. */
+	/**
+	 * The browser reads a JSON number as a double, exact up to 2^53, so a bigger integer is written as text, as are `NaN` and the infinities, which JSON
+	 * has no number for. `IslandDecoder` and `IslandData.number` read them back.
+	 */
 	private fun JsonElement.exact(): JsonElement = when (this) {
 		is JsonObject -> JsonObject(mapValues { it.value.exact() })
 		is JsonArray -> JsonArray(map { it.exact() })
 		/** An integer that no `Long` reads is a `ULong` above `Long.MAX_VALUE`. */
-		is JsonPrimitive -> if (!isString && (content.toLongOrNull()?.let { it < -EXACT || it > EXACT } ?: (content.toULongOrNull() != null))) JsonPrimitive(content) else this
+		is JsonPrimitive -> {
+			val asText = content.toLongOrNull()?.let { it < -EXACT || it > EXACT } ?: (content.toULongOrNull() != null || content.toDoubleOrNull()?.isFinite() == false)
+			if (!isString && asText) JsonPrimitive(content) else this
+		}
 	}
 
 	/** Markup without parameters, which the page holds as HTML: the props only tell that the parent gave some. */

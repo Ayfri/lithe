@@ -198,6 +198,10 @@ class ClientTest {
 		val lists = compiled("<script kotlin>\nprop val tags: List<String>\nprop val maybe: List<Int>? = null\n</script>\n<button @click={ }>x</button>").island!!
 		assertContains(lists.js, "tags = props.plainListRequired<String>(\"tags\")")
 		assertContains(lists.js, "maybe = props.prop(\"maybe\", ListSerializer(Int.serializer()).nullable)")
+		/** `NaN` and the infinities cross as text, so what can hold them is read as a number. */
+		val numbers = compiled("<script kotlin>\nprop val ratio: Double\nprop val points: List<Float?>\n</script>\n<button @click={ }>x</button>").island!!
+		assertContains(numbers.js, "ratio = props.numberRequired<Double>(\"ratio\")")
+		assertContains(numbers.js, "points = props.numberListRequired<Float?>(\"points\")")
 		/** The browser gets the serializers written out, since `serializer<T>()` looks one up when the page runs, which brings the whole library in. */
 		for ((type, code) in listOf(
 			"Item" to "Item.serializer()", "model.Item" to "model.Item.serializer()", "List<Item>" to "ListSerializer(Item.serializer())",

@@ -22,6 +22,8 @@ private val PLAIN_TYPE = Regex("(?:String|Int|Double|Float|Short|Byte|Boolean)\\
 /** A list of those, JSON holds it as an array. A nullable list is left to the serializer, since an array can't tell `null` from a missing prop. */
 private val PLAIN_LIST = Regex("List\\s*<\\s*((?:String|Int|Double|Float|Short|Byte|Boolean)\\??)\\s*>")
 
+private val FRACTIONS = setOf("Double", "Float")
+
 private val COLLECTION = Regex("^(?:kotlin\\.collections\\.)?(List|MutableList|Collection|Iterable|Set|MutableSet|Map|MutableMap)\\s*<(.*)>$")
 private val PRIMITIVES = setOf("String", "Int", "Long", "Double", "Float", "Boolean", "Short", "Byte", "Char")
 private val CLASS_NAME = Regex("^(?:[a-z]\\w*\\.)*[A-Z]\\w*(?:\\.[A-Z]\\w*)*$")
@@ -106,9 +108,11 @@ internal fun islandCode(source: LitheSource, file: LitheFile, browser: BrowserCo
 			val type = prop.type.code.trim()
 			val required = if (prop.default == null) "Required" else ""
 			val item = PLAIN_LIST.matchEntire(type)?.groupValues?.get(1)
+			/** `NaN` and the infinities cross as text, which only these types hold. */
+			val plain = if ((item ?: type).removeSuffix("?") in FRACTIONS) "number" else "plain"
 			val read = when {
-				PLAIN_TYPE.matches(type) -> "props.plain$required<$type>(${literal(prop.name)})"
-				item != null -> "props.plainList$required<$item>(${literal(prop.name)})"
+				PLAIN_TYPE.matches(type) -> "props.$plain$required<$type>(${literal(prop.name)})"
+				item != null -> "props.${plain}List$required<$item>(${literal(prop.name)})"
 				else -> "props.${if (required.isEmpty()) "prop" else "required"}(${literal(prop.name)}, ${serializerCode(type)})"
 			}
 			"${identifier(prop.name)} = $read"

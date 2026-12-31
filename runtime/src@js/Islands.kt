@@ -50,6 +50,27 @@ class IslandData internal constructor(private val data: ReadonlyRecord<JsString,
 
 	fun <T> plainListRequired(name: String): () -> List<T> = plainList<T>(name) ?: error("The island has no prop `$name`.")
 
+	/** A `Double` or a `Float`, which crosses as text when it is `NaN` or infinite, since JSON has no such number. */
+	fun <T> number(name: String): (() -> T)? {
+		if (!has(name)) return null
+		val read = numberOf(data[name]).unsafeCast<T>()
+		return { read }
+	}
+
+	fun <T> numberRequired(name: String): () -> T = number<T>(name) ?: error("The island has no prop `$name`.")
+
+	/** A `List` of them. */
+	fun <T> numberList(name: String): (() -> List<T>)? {
+		if (!has(name)) return null
+		val read = data[name].unsafeCast<Array<JsAny?>>().map { numberOf(it).unsafeCast<T>() }
+		return { read }
+	}
+
+	fun <T> numberListRequired(name: String): () -> List<T> = numberList<T>(name) ?: error("The island has no prop `$name`.")
+
+	/** Leaves the `null` of a nullable one, which `Number` would turn into 0. */
+	private fun numberOf(value: JsAny?): JsAny? = js("typeof value === 'string' ? Number(value) : value")
+
 	fun <T> prop(name: String, serializer: KSerializer<T>): (() -> T)? {
 		if (!has(name)) return null
 		val read = serializer.deserialize(IslandDecoder(data[name]))
