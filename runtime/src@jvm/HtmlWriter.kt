@@ -14,8 +14,12 @@ private const val FORBIDDEN_IN_NAMES = "\"'<>/="
 private val MARKUP = Regex("<!--[\\s\\S]*?-->|<(?:\"[^\"]*\"|[^>\"])*+>")
 private val BLANKS = Regex("[\\t\\n\\u000C\\r ]+")
 
-/** The attribute a compiled bound `<select>` gives the render, and what joins the values of a `<select multiple>`: the unit separator, which no value holds. */
+/**
+ * The attributes a compiled bound `<select>` gives the render, a `<select multiple>` the second one. Each of its values is ended by the unit separator,
+ * which no value holds, so an empty list and a list of the empty value differ.
+ */
 private const val SELECT_VALUE = "lithe:value"
+private const val SELECT_VALUES = "lithe:values"
 private const val SEPARATOR = "\u001f"
 
 /** The comment before the markup an island is given, `/lithe-slot` after it, see `DomUi.slot`. */
@@ -164,9 +168,9 @@ internal class HtmlUi(
 		val outerPicked = picked
 		/** A bound select gives its value in an attribute of its own, which the HTML never sees. */
 		val attributes = when {
-			tag == "select" && SELECT_VALUE in given -> {
-				picked = given.getValue(SELECT_VALUE).split(SEPARATOR)
-				given - SELECT_VALUE
+			tag == "select" && (SELECT_VALUE in given || SELECT_VALUES in given) -> {
+				picked = given[SELECT_VALUES]?.split(SEPARATOR)?.dropLast(1) ?: listOf(given.getValue(SELECT_VALUE))
+				given - SELECT_VALUE - SELECT_VALUES
 			}
 			tag == "option" && picked?.contains(given["value"]) == true && "selected" !in given -> given + ("selected" to "")
 			else -> given

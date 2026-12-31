@@ -931,8 +931,9 @@ internal class Emitter(
 		return when (bind.property) {
 			"value" -> when {
 				element.tag == "textarea" -> null
-				/** The render marks the options that hold it, see `HtmlUi`: a list is joined with a unit separator. */
-				element.tag == "select" -> SELECT_VALUE to if (element.attributes.any { it.name == "multiple" }) "$target.joinToString(\"\\u001f\")" else target
+				/** The render marks the options that hold it, see `HtmlUi`: each value of a list is ended by a unit separator. */
+				element.tag == "select" ->
+					if (element.attributes.any { it.name == "multiple" }) SELECT_VALUES to "$target.joinToString(\"\") { it + \"\\u001f\" }" else SELECT_VALUE to target
 				else -> "value" to target
 			}
 			"valueAsNumber" -> "value" to target
@@ -1168,8 +1169,9 @@ internal class Emitter(
 		/** What a row key is written as to check whether an expression only reads constants and keys. */
 		const val ROW_KEY = "__key"
 
-		/** The attribute a bound `<select>` gives the render, which the runtime reads and never writes: `HtmlUi` has the same name. */
+		/** The attributes a bound `<select>` gives the render, which the runtime reads and never writes: `HtmlUi` has the same names. */
 		const val SELECT_VALUE = "lithe:value"
+		const val SELECT_VALUES = "lithe:values"
 		val MEMBER_PATH = Regex("[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*")
 		/** What can come before and after a comparison that is a whole operand. */
 		val OPERAND_OPENINGS = listOf("(", "&&", "||", ",")

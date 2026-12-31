@@ -28,7 +28,7 @@ class RenderToStringTest {
 		}
 		assertEquals("""<select id="city"><option value="paris">paris</option><option value="lyon" selected>lyon</option><option value="nice">nice</option></select>""", single)
 		val many = renderToString {
-			Element("select", { attr("multiple", ""); attr("lithe:value", "paris\u001fnice") }) { options("paris", "lyon", "nice") }
+			Element("select", { attr("multiple", ""); attr("lithe:values", "paris\u001fnice\u001f") }) { options("paris", "lyon", "nice") }
 			Element("option", { attr("value", "paris") })
 		}
 		assertEquals(
@@ -36,6 +36,11 @@ class RenderToStringTest {
 				"""<option value="paris"></option>""",
 			many,
 		)
+		/** An empty list picks nothing, a list of the empty value picks it: `joinToString` alone writes both as an empty text. */
+		val none = renderToString { Element("select", { attr("multiple", ""); attr("lithe:values", "") }) { options("", "a") } }
+		assertEquals("""<select multiple><option value></option><option value="a">a</option></select>""", none)
+		val empty = renderToString { Element("select", { attr("multiple", ""); attr("lithe:values", "\u001f") }) { options("", "a") } }
+		assertEquals("""<select multiple><option value selected></option><option value="a">a</option></select>""", empty)
 		/** Nothing is picked, or the option marks itself: the server writes what it is given. */
 		assertEquals("""<select><option value="a"></option></select>""", renderToString { Element("select") { Element("option", { attr("value", "a") }) } })
 		assertEquals(
