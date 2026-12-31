@@ -92,13 +92,28 @@ internal class IslandDecoder(root: JsAny?) : AbstractDecoder() {
 
 	/**
 	 * A JavaScript number is not a `Long`, which is a `bigint` in the client, nor a `Short` or a `Float`: they are converted. `BigInt` takes the text of a
-	 * `Long` too big for a number as well, see `IslandProps`.
+	 * `Long` too big for a number as well, see `IslandProps`. The unsigned serializers read their bits through `decodeLong` and `decodeInt`, so both wrap
+	 * a value above the signed range instead of keeping or capping it.
 	 */
-	override fun decodeLong() = js("BigInt")(decodeValue()).unsafeCast<Long>()
-	override fun decodeShort() = decodeValue().unsafeCast<Double>().toInt().toShort()
-	override fun decodeByte() = decodeValue().unsafeCast<Double>().toInt().toByte()
-	override fun decodeFloat() = decodeValue().unsafeCast<Double>().toFloat()
+	override fun decodeLong(): Long {
+		val read = decodeValue()
+		return js("BigInt.asIntN(64, BigInt(read))").unsafeCast<Long>()
+	}
+
+	override fun decodeInt(): Int {
+		val number = number()
+		return js("number | 0").unsafeCast<Int>()
+	}
+
+	override fun decodeShort() = number().toInt().toShort()
+	override fun decodeByte() = number().toInt().toByte()
+	override fun decodeFloat() = number().toFloat()
+	override fun decodeDouble() = number()
+	override fun decodeBoolean() = "${decodeValue()}" == "true"
 	override fun decodeChar() = decodeValue().unsafeCast<String>().single()
+
+	/** The keys of a map are text in JSON whatever their type, so numbers and booleans are converted from either form. */
+	private fun number() = js("Number")(decodeValue()).unsafeCast<Double>()
 
 	/** Without `ignoreUnknownKeys` an element the class doesn't have would fail: the server wrote only the ones it has. */
 	override fun <T> decodeSerializableValue(deserializer: DeserializationStrategy<T>, previousValue: T?): T = deserializer.deserialize(this)

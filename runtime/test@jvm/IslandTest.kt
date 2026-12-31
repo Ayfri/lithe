@@ -88,6 +88,7 @@ class IslandTest {
 			props.prop("tags", ListSerializer(serializer<Long?>()))
 			props.prop("byId", MapSerializer(serializer<Long>(), ListSerializer(serializer<Long>())))
 			props.prop("ratio", serializer<Double>())
+			props.prop("unsigned", serializer<ULong>())
 		})
 		val page = renderPage(longs) {
 			val values = mapOf(
@@ -95,12 +96,13 @@ class IslandTest {
 				"tags" to { listOf(9_007_199_254_740_992L, -9_007_199_254_740_993L, null) },
 				"byId" to { mapOf(9_007_199_254_740_993L to listOf(Long.MAX_VALUE, 1L)) },
 				"ratio" to { 1.0e20 },
+				"unsigned" to { ULong.MAX_VALUE },
 			)
 			Island("Counter", values) {}
 		}
 		assertEquals(
 			"<!--lithe:Counter {\"start\":\"9007199254740993\",\"tags\":[9007199254740992,\"-9007199254740993\",null]," +
-				"\"byId\":{\"9007199254740993\":[\"9223372036854775807\",1]},\"ratio\":1.0E20}--><!--/lithe-->",
+				"\"byId\":{\"9007199254740993\":[\"9223372036854775807\",1]},\"ratio\":1.0E20,\"unsigned\":\"18446744073709551615\"}--><!--/lithe-->",
 			page.body,
 		)
 	}

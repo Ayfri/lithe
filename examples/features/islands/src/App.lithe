@@ -1,4 +1,5 @@
 <script kotlin>
+	import model.keys
 	import model.reviews
 	import ui.Counter
 	import ui.Panel
@@ -15,7 +16,7 @@
 </ul>
 <Counter id="first" label="Clicks" start={2} />
 <Counter id="second" />
-<Quote {reviews} featured={reviews.first()} counts={mapOf("a" to 1, "b" to 2)} />
+<Quote {reviews} featured={reviews.first()} counts={mapOf("a" to 1, "b" to 2)} {keys} />
 <Panel title="Toggle">
 	<p class="static">Markup of the page, {reviews.size} reviews <Stars count={3} /></p>
 	@footer { <em>Footer of the page</em> }

@@ -25,6 +25,12 @@ class IslandsTest : ExampleTest("examples/features/islands") {
 		/** An enum, a `Long` that a JavaScript number can't hold exactly, a list inside a class and a map. */
 		assertEquals("High 9007199254740993 fast+kind", text(".detail"))
 		assertEquals("a=1,b=2", text(".counts"))
+		assertEquals(
+			"Keys(ints={1=9007199254740993, 2=null}, longs={9007199254740993=[-9007199254740993, 1]}, shorts={3=4}, bytes={5=6}, " +
+				"booleans={true=0.5, false=1.5}, doubles={2.5=3.5}, floats={4.5=true}, chars={a=b}, levels={High=7}, " +
+				"unsigned={4000000000=18446744073709551615}) true",
+			text(".keys"),
+		)
 		click("#quote button")
 		assertEquals("Bo --> <b> gave 4", text(".review"))
 		/** What the server left out because it is the default comes back as the default. */

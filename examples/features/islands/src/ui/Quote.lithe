@@ -1,9 +1,12 @@
 <script kotlin>
+	import model.Keys
 	import model.Review
+	import model.keys as written
 
 	prop val reviews: List<Review>
 	prop val featured: Review? = null
 	prop val counts: Map<String, Int> = emptyMap()
+	prop val keys: Keys = Keys()
 
 	var index by state(0)
 	val current by derived { reviews[index] }
@@ -14,6 +17,7 @@
 	<p class="review">{current.author} gave {current.stars}</p>
 	<p class="detail">{current.level} {current.id} {current.tags.joinToString("+")}</p>
 	<p class="counts">{counts.entries.joinToString(",") { "${it.key}=${it.value}" }}</p>
+	<p class="keys">{keys} {keys == written}</p>
 	@if (featured != null) {
 		<p class="featured">Featured: {featured.author}</p>
 	}

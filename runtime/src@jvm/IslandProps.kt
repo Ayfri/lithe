@@ -27,7 +27,8 @@ class IslandProps internal constructor(private val component: String, private va
 	private fun JsonElement.exact(): JsonElement = when (this) {
 		is JsonObject -> JsonObject(mapValues { it.value.exact() })
 		is JsonArray -> JsonArray(map { it.exact() })
-		is JsonPrimitive -> if (!isString && content.toLongOrNull()?.let { it < -EXACT || it > EXACT } == true) JsonPrimitive(content) else this
+		/** An integer that no `Long` reads is a `ULong` above `Long.MAX_VALUE`. */
+		is JsonPrimitive -> if (!isString && (content.toLongOrNull()?.let { it < -EXACT || it > EXACT } ?: (content.toULongOrNull() != null))) JsonPrimitive(content) else this
 	}
 
 	/** Markup without parameters, which the page holds as HTML: the props only tell that the parent gave some. */
