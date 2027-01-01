@@ -98,6 +98,7 @@ private val footerLinks = listOf(
 	"Reference" to listOf("Compile errors and warnings" to "/docs/reference/errors", "Runtime API" to "/docs/reference/runtime-api", "Performance" to "/performance"),
 	"Project" to listOf(
 		"GitHub" to "https://github.com/Ayfri/lithe",
+		"Changelog" to "https://github.com/Ayfri/lithe/releases",
 		"This site's sources" to "https://github.com/Ayfri/lithe/tree/main/examples/website",
 		"Playground" to "/playground",
 		"Legal notice" to "/legal-notice",

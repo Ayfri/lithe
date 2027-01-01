@@ -104,7 +104,7 @@
 			<li><b>Write a component</b><p>An <code>App.lithe</code> with a <code>&lt;script kotlin&gt;</code>, some markup and, if you like, a <code>&lt;style&gt;</code>.</p></li>
 			<li><b>Run the dev server</b><p>It rebuilds on save, and edits to the markup text show up without a Kotlin compile.</p></li>
 		</ol>
-		<p class="meta">Lithe <b>{LITHE_VERSION}</b> is on Maven Central. The plugin has no marker artifact yet, so <code>settings.gradle.kts</code> maps its id to its module: <a href="/docs/sites/kobweb#settings">Kobweb</a> shows how.</p>
+		<p class="meta">Lithe <b>{LITHE_VERSION}</b> is on Maven Central, and the <a href="https://github.com/Ayfri/lithe/releases">changelog</a> tells what each version brings. The plugin has no marker artifact yet, so <code>settings.gradle.kts</code> maps its id to its module: <a href="/docs/sites/kobweb#settings">Kobweb</a> shows how.</p>
 		<p class="meta"><a href="/docs/getting-started"><b>Getting started</b></a>: run an example, then write an app of your own.</p>
 	</div>
 	<div class="setup-side">
