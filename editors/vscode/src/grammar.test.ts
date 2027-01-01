@@ -21,7 +21,13 @@ const STUBS: Record<string, object> = {
 	},
 	"text.html.derivative": {
 		scopeName: "text.html.derivative",
-		patterns: [{ match: "(</?)([a-z][\\w-]*)", captures: { 1: { name: "punctuation.definition.tag.begin.html" }, 2: { name: "entity.name.tag.html" } } }],
+		patterns: [{
+			name: "meta.tag.html",
+			begin: "(</?)([a-z][\\w-]*)",
+			beginCaptures: { 1: { name: "punctuation.definition.tag.begin.html" }, 2: { name: "entity.name.tag.html" } },
+			end: "/?>",
+			patterns: [{ match: "on\\w+", name: "entity.other.attribute-name.html" }],
+		}],
 	},
 	"source.css.scss": { scopeName: "source.css.scss", patterns: [] },
 };
@@ -107,8 +113,21 @@ test("@fun and @catch take parameters like a Kotlin function", () => {
 test("markup that takes parameters and an event handler that names its event color them as parameters", () => {
 	expect(scopesOf("\t{ user ->\n\t\t<p />", "user")).toContain("variable.parameter.lithe");
 	expect(scopesOf("@catch { error, retry -> <p />", "retry")).toContain("variable.parameter.lithe");
-	expect(scopesOf("<li @click={e -> pick(e)}>", "e ->")).toContain("variable.parameter.lithe");
-	expect(scopesOf("<li @click={e -> pick(e)}>", "pick")).toContain("entity.name.function.call.lithe");
+	expect(scopesOf("<li onclick { e -> pick(e) }>", "e ->")).toContain("variable.parameter.lithe");
+	expect(scopesOf("<li onclick { e -> pick(e) }>", "pick")).toContain("entity.name.function.call.lithe");
+});
+
+test("the block of an event is Kotlin on elements and components, and no word of the text is an event", () => {
+	for (const tag of ["li", "Item"]) {
+		const source = `<${tag} onclick { pick(1) } class={on} onitem-picked {\n\tval a = { 1 }\n} id="x">{count}</${tag}>`;
+		expect(scopesOf(source, "onclick")).toContain("entity.other.attribute-name.html");
+		expect(scopesOf(source, "pick(")).toContain("meta.embedded.expression.lithe entity.name.function.call.lithe");
+		expect(scopesOf(source, "onitem-picked")).toContain("entity.other.attribute-name.html");
+		expect(scopesOf(source, "val a")).toContain("storage.type.kotlin");
+		expect(scopesOf(source, "id=")).not.toContain("meta.embedded");
+	}
+	expect(scopesOf("<li onclick={e -> pick(e)}>", "e ->")).toContain("variable.parameter.lithe");
+	expect(scopesOf("<p>go onwards {name}</p>", "onwards")).not.toContain("attribute-name");
 });
 
 test("a name before = in the parentheses of a header is a named argument", () => {

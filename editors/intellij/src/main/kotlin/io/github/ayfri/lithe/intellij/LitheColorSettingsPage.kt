@@ -28,7 +28,7 @@ internal class LitheColorSettingsPage : ColorSettingsPage {
 			var <value>count</value> by state(0)
 		</script>
 
-		<<component>Button</component> @click={<value>count</value> += <prop>step</prop>}>{<value>count</value>}</<component>Button</component>>
+		<<component>Button</component> onclick { <value>count</value> += <prop>step</prop> }>{<value>count</value>}</<component>Button</component>>
 	""".trimIndent()
 
 	override fun getAdditionalHighlightingTagToDescriptorMap(): Map<String, TextAttributesKey> = mapOf(

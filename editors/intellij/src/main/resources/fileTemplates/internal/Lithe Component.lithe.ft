@@ -4,7 +4,7 @@
 	var count by state(start)
 </script>
 
-<button @click={count++}>{count}</button>
+<button onclick { count++ }>{count}</button>
 
 <style>
 	button { padding: .5rem 1rem; }

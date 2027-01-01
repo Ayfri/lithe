@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-private const val COUNTER = "<script kotlin>\n\tvar count by state(0)\n</script>\n\n<button @click={count++}>{count}</button>\n"
+private const val COUNTER = "<script kotlin>\n\tvar count by state(0)\n</script>\n\n<button onclick { count++ }>{count}</button>\n"
 
 @TestApplication
 class LitheFileTypeTest {
