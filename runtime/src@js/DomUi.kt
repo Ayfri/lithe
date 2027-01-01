@@ -35,6 +35,12 @@ private const val MATHML = "http://www.w3.org/1998/Math/MathML"
 /** The comment the server writes before the markup an island is given, `/lithe-slot` after it. */
 private const val SLOT = "lithe-slot"
 
+/** The ids [DomUi.uniqueId] gave, for every root of the page. An object, since a top-level variable would stay in every client. */
+private object UniqueIds {
+	var hydrated = 0
+	var created = 0
+}
+
 /** Not `by lazy`, which brings Kotlin's property references into a client that has no other. */
 @OptIn(ExperimentalStdlibApi::class)
 @EagerInitialization
@@ -393,6 +399,12 @@ internal class DomUi(private var parent: Node, first: Node?, private var end: No
 
 	/** The `<head>` blocks built in place of server nodes take over the server's head elements, as the ones built while hydrating do. */
 	override fun head(content: context(Ui) () -> Unit) = content(DocumentHead.block { (hydrating || replacing) && serverRendered })
+
+	/**
+	 * While hydrating, the ids come in the order the server gave them, so they are the same. The ones of anything else are spelled apart: the page may
+	 * still hold a server id that no component here drew.
+	 */
+	override fun uniqueId() = if (hydrating && serverRendered) "_${++UniqueIds.hydrated}" else "_c${++UniqueIds.created}"
 
 	/** When the server wrote a `[` comment at [next], for an `@await` or a `@try`, the `]` comment that ends what starts there. */
 	private fun closingMark(): Node? {

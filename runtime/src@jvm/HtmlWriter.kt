@@ -59,6 +59,24 @@ internal class HtmlUi(
 	var hasIslands = false
 		private set
 
+	/** Whether the browser runs what is being written again, in the same order, while it hydrates. */
+	private var replayed = islands.isEmpty()
+	private var replayedIds = 0
+	private var serverIds = 0
+
+	/** `_1` is an id the browser draws too, `_s1` one of code it never runs, so the two counts can't give the same. */
+	override fun uniqueId() = if (replayed) "_${++replayedIds}" else "_s${++serverIds}"
+
+	private inline fun replaying(value: Boolean, block: () -> Unit) {
+		val outer = replayed
+		replayed = value
+		try {
+			block()
+		} finally {
+			replayed = outer
+		}
+	}
+
 	override fun element(tag: String, attrs: ElementScope.() -> Unit, content: () -> Unit) = write(tag, attributesOf(attrs), content)
 
 	override fun rawElement(tag: String, attrs: ElementScope.() -> Unit, html: () -> String) = rawElement(tag, attributesOf(attrs), html)
@@ -102,7 +120,9 @@ internal class HtmlUi(
 		})
 		done.await()
 		comment("[")
-		result!!.fold({ value -> content { value } }) { error -> if (catch == null) throw error else catch { error } }
+		replaying(false) {
+			result!!.fold({ value -> content { value } }) { error -> if (catch == null) throw error else catch { error } }
+		}
 		comment("]")
 	}
 
@@ -132,7 +152,8 @@ internal class HtmlUi(
 			inTextOnly = textOnly
 			hasIslands = islands
 			writtenSlots = slotsWritten
-			catch({ error }) {}
+			/** The ids the content drew stay drawn: the browser draws the same ones before it throws, then builds the fallback apart. */
+			replaying(false) { catch({ error }) {} }
 		}
 		if (marked) comment("]")
 	}
@@ -160,7 +181,7 @@ internal class HtmlUi(
 		slots = given
 		writtenSlots = emptySet()
 		try {
-			content()
+			replaying(true) { content() }
 		} finally {
 			inIsland = false
 			slots = outerSlots
@@ -180,7 +201,7 @@ internal class HtmlUi(
 		return {
 			writtenSlots += name
 			comment(SLOT)
-			content()
+			replaying(false) { content() }
 			comment("/$SLOT")
 		}
 	}

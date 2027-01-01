@@ -32,6 +32,8 @@ internal abstract class HeadUi : Ui() {
 
 	override fun head(content: context(Ui) () -> Unit): Unit = throw failure("`Head` can't be inside another one.")
 
+	override fun uniqueId(): String = throw failure("`<head>` takes no `uniqueId`, call it in the script of the component.")
+
 	override fun tryBlock(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit): Unit =
 		throw failure("`<head>` takes no `Try`, put the `<head>` in a component inside it.")
 }

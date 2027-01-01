@@ -292,6 +292,13 @@ class EditorFeaturesTest {
 	}
 
 	@Test
+	fun aHoverShowsUniqueIdWithoutItsImport() {
+		val text = "<script kotlin>\n\tval id = uniqueId()\n</script>\n<input id={id}>"
+		val index = indexOf(text)
+		assertContains(hover(index, Project(listOf(Component(index.file))), text.indexOf("uniqueId"))!!.markdown, "fun uniqueId(): String")
+	}
+
+	@Test
 	fun namesTheFileDoesntImportCanBeImported() {
 		val badge = file("src/ui/Badge.lithe", "<span></span>").let { EditorFile(it.key, LitheSource("src/ui/Badge.lithe", "<span></span>")) }
 		val helpers = file("src/util/Format.kt", "package util\n\nfun format(value: Int) = \"\$value\"\n")

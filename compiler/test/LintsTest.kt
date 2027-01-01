@@ -57,6 +57,44 @@ class LintsTest {
 		}
 	}
 
+	/** Passed as a lambda or read again, the call gives another id than the one the label got. */
+	@Test
+	fun uniqueIdsTheMarkupReadsAgainWarn() {
+		val read = "`uniqueId()` gives a new id each time the markup reads it, call it in the script or in an `@val`"
+		for (markup in listOf(
+			"<Field id={uniqueId()} />", "<input id={uniqueId()}>", "<input id=\"a-{uniqueId()}\">", "<input {*mapOf(\"id\" to uniqueId())}>",
+			"<p class={\"a\", uniqueId()}></p>", "<p>{uniqueId()}</p>", "@fun row(id: String) { <p id={id}></p> }\n@row(uniqueId())", "@if (uniqueId() == \"\") { <p></p> }",
+		)) {
+			assertEquals(listOf(read), warnings(markup).map { it.substringAfter("warning: ") }.filter { "uniqueId" in it }, markup)
+		}
+		assertEquals(
+			listOf("2:22: warning: `uniqueId()` gives a new id each time this `derived` is computed, call it in the script or in an `@val`"),
+			warnings("<script kotlin>\n\tval id by derived { uniqueId() }\n</script>\n<input id={id}>"),
+		)
+		val once = """
+			<script kotlin>
+				prop val given: String = uniqueId()
+				val id = uniqueId()
+				var last by state("")
+			</script>
+			@for (item in listOf(1)) {
+				@val row = uniqueId()
+				<input id={row} title="{item} uniqueId() {id} {given} {last}">
+			}
+			<button @click={last = uniqueId()} @mount={ last = uniqueId() }>a</button>
+			<Field save={ { last = uniqueId() } } />
+		"""
+		assertEquals(emptyList(), warnings(once))
+		/** Another function of that name, and a member. */
+		for (own in listOf(
+			"<script kotlin>\nimport util.uniqueId\n</script>\n<p>{uniqueId()}</p>",
+			"<script kotlin>\nfun uniqueId() = \"a\"\n</script>\n<p>{uniqueId()}</p>",
+			"<script kotlin>\nprop val row: Row\n</script>\n<p>{row.uniqueId()}</p>",
+		)) {
+			assertEquals(emptyList(), warnings(own), own)
+		}
+	}
+
 	@Test
 	fun listenersOfEventsBrowsersDontSendWarn() {
 		assertEquals(

@@ -103,6 +103,39 @@ or from that `value`, not from both, and a `<select>` doesn't pick it again in o
 <input {*extra} type="text">
 ```
 
+## Unique ids
+
+`uniqueId()` gives an id for an element, another one at each call, which ties elements together: a label to its field, a field to its hint. Hydration keeps
+the ids of the server HTML.
+
+```html
+<script kotlin>
+	prop val label: String
+
+	val id = uniqueId()
+</script>
+
+<label for={id}>{label}</label>
+<input {id} aria-describedby="{id}-hint">
+<p id="{id}-hint">Required</p>
+```
+
+Call it in the script or in an `@val`: an expression of the markup, like `<Field id={uniqueId()} />`, is read again and gives another id each time, and so
+does a `derived` block, which static rendering computes at each read. The compiler warns about both. Each row of a list gets its own with
+[`@val`](/docs/components/control-flow#local-values):
+
+```html
+<script kotlin>
+	prop val names: List<String>
+</script>
+
+@for (name in names) {
+	@val id = uniqueId()
+	<label for={id}>{name}</label>
+	<input {id}>
+}
+```
+
 ## Whitespace and comments
 
 Runs of spaces, tabs and newlines in markup collapse to a single space in the output, and whitespace between block-level tags is removed. Indent your

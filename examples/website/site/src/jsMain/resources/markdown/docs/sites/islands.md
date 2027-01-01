@@ -41,7 +41,7 @@ The page holds an island between two comments, with the props its parent gave, s
 | Prop type | How it crosses | Cost |
 |-----------|----------------|------|
 | A `String`, a number, a `Boolean` or a `List` of those | Read as it is. | Nothing in the client. |
-| A class or an enum marked `@Serializable`, and lists, sets, maps and nullables of those and of the primitives | [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization). | About 46 KB more in the client. |
+| A class or an enum marked `@Serializable`, and lists, sets, maps and nullables of those and of the primitives | [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization). | About 54 KB more in the client. |
 | A generic class | `serializer<T>()`, which looks the serializer up when the page runs. | About 75 KB more. |
 | A function, markup with parameters or a rest prop | It can't cross. | The component that gives one needs the browser itself, and the island is that component then. |
 
@@ -61,8 +61,8 @@ settings:
 ```
 
 The server writes the JSON with the library, and the client reads it with the serializers of the plugin and a decoder of Lithe, without the JSON of the
-library. That adds about **46 KB** to the client of a page, **13 KB** with Brotli: `examples/features/islands` weighs **27 KB** with plain props only and
-**73 KB** once a prop is a data class (2026-12-03). Plain props are the cheap way.
+library. That adds about **54 KB** to the client of a page, **15 KB** with Brotli: `examples/features/islands` weighs **25 KB** with plain props only,
+**80 KB** once a prop is a data class, and **95 KB** as it is, with maps of every key type (2027-01-01). Plain props are the cheap way.
 
 Markup without parameters (`@Markup () -> Unit`, the children included) doesn't cross as JSON: it stays HTML of the page. The server writes it where
 the island renders it, or in a `<template>` after the island when it doesn't, and the browser takes it from there, so the code of the parent never reaches the
@@ -82,3 +82,5 @@ variable of a `.kt` file, which both read.
   markup, the CSS and the comments never count: `<h1>Settings</h1>` doesn't name the object `Settings`.
 - Giving an island a function or content with parameters from a component rendered at build time isn't possible, because they can't be written in the page.
   The component that gives them needs the browser itself.
+- The browser copies the markup given to an island as it is, ids included, so an island that shows the same one twice at once repeats its
+  [ids](/docs/components/markup#unique-ids).

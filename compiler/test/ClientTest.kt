@@ -25,6 +25,7 @@ class ClientTest {
 			"<script kotlin>\nval count by state(0)\n</script>\n<p>{count}</p>",
 			"<script kotlin>\nprop val title: String\n</script>\n<head><title>{title}</title></head>\n<Card title={title} />",
 			"<p>a</p>\n<style>\n\tp { color: red; }\n</style>",
+			"<script kotlin>\nval id = uniqueId()\n</script>\n<label for={id}>a</label>\n<input id={id}>",
 		)
 		for (text in server) {
 			val client = compiled(text).client

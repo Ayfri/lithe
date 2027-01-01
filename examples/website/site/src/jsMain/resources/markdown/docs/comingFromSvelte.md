@@ -31,6 +31,7 @@ block. What changes is that reactivity is explicit, `state` and `derived` instea
 | `let { ...rest } = $props()` and `{...rest}` | `*prop val attributes: Attributes<HTMLButtonElement>` and `{*attributes}` |
 | A shared `.svelte.js` state or a store | `state` in a `.kt` file, at the top level or in an `object` |
 | `untrack(() => x)` | `untracked { x }` |
+| `const id = $props.id()` | `val id = uniqueId()` |
 
 ## Markup
 

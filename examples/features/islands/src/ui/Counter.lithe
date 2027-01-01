@@ -7,3 +7,4 @@
 </script>
 
 <button {id} type="button" @click={count++}>{label}: {count}</button>
+<Field {label} />

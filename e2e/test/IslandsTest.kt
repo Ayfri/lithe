@@ -59,6 +59,17 @@ class IslandsTest : ExampleTest("examples/features/islands") {
 		assertEquals("Markup of the page, 2 reviews ★★★", text("#panel .static"))
 	}
 
+	/** The static part and the markup given to an island draw ids apart from those of the islands, which hydration writes no attribute of. */
+	@Test
+	fun idsStayApartBetweenThePageAndItsIslands() = islands {
+		val all = "Static=_s1 Clicks=_1 Count=_2 Given=_s2"
+		assertEquals(all, fields())
+		click("#panel button")
+		assertEquals("Static=_s1 Clicks=_1 Count=_2", fields())
+		click("#panel button")
+		assertEquals(all, fields())
+	}
+
 	/** The server wrote its head elements like those of the other islands, so hydration takes them over and the script doesn't run again. */
 	@Test
 	fun anIslandThatRendersNoNodeTakesOverItsHeadElements() = islands {

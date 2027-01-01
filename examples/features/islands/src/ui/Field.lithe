@@ -1,0 +1,10 @@
+<script kotlin>
+	prop val label: String
+
+	val id = uniqueId()
+</script>
+
+<p>
+	<label for={id}>{label}</label>
+	<input {id}>
+</p>

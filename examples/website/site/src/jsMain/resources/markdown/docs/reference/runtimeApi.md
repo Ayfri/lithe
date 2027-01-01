@@ -58,7 +58,10 @@ fun Counter() {
   `textarea`. A custom element name like `my-card` is one.
 - With a `key`, `Each` moves the nodes of as few items as possible (swapping two moves two), and a new value for the same key updates the item in place. Two
   items with the same key are an error, which leaves the list as it was. An item that fails is left out, and built again at the next change of the list.
-- `Key`, `Try` and `Await` can't be used inside `Head`.
+- [`uniqueId()`](/docs/components/markup#unique-ids) gives an id for an element, another one at each call. Write it with `attr("id") { id }`, not
+  `attr("id", id)`: the browser writes the first form again where its id isn't the one of the server. Ids are unique within a render, so two renders put
+  in one page can repeat them.
+- `Key`, `Try`, `Await` and `uniqueId` can't be used inside `Head`.
 - `@Markup` marks the type of a prop that receives markup.
 
 ## Attributes and listeners

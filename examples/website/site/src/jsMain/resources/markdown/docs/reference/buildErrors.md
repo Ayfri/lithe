@@ -57,4 +57,5 @@ Exceptions of the app while it runs, in the browser or during static rendering.
 | `<head>` takes elements, not `StaticHtml`, which has no key. | Hand-written Kotlin calls it inside `Head`. |
 | `<head>` takes no `Key`, its elements follow the state on their own. | Hand-written Kotlin calls it inside `Head`. |
 | `<head>` takes no `Await`, put the `<head>` in a component inside it. | Hand-written Kotlin calls it inside `Head`. |
+| `<head>` takes no `uniqueId`, call it in the script of the component. | The markup of a `<head>` calls it. An id of the script can be used there. |
 | `Head` can't be inside another one. | A component with a `<head>` renders inside another `<head>`. |

@@ -1,0 +1,11 @@
+<script kotlin>
+	prop val label: String
+
+	val id = uniqueId()
+</script>
+
+<p>
+	<label for={id}>{label}</label>
+	<input {id} aria-describedby="{id}-hint">
+	<span id="{id}-hint">Required</span>
+</p>

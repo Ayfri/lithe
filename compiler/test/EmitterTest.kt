@@ -127,6 +127,32 @@ class EmitterTest {
 		assertContains(component.js, "StaticHtml(\"<optgroup label=\\\"g\\\"><option>a</option></optgroup>\")")
 	}
 
+	/** The lambda form is what repairs an id the browser doesn't draw like the server. */
+	@Test
+	fun aUniqueIdIsImportedWhereItIsUsedAndFollowedInItsAttribute() {
+		val component = compiled("<script kotlin>\n\tval id = uniqueId()\n</script>\n<input id={id}>")
+		val unused = compiled("<p>a</p>")
+		for (code in listOf(component.jvm, component.js)) {
+			assertContains(code, "import io.github.ayfri.lithe.uniqueId\n")
+			assertContains(code, "attrValue(\"id\") { id }")
+		}
+		assertFalse("uniqueId" in unused.jvm || "uniqueId" in unused.js)
+		assertContains(compiled("<script kotlin>\n\tprop val id: String = uniqueId()\n</script>\n<input id={id}>").js, "import io.github.ayfri.lithe.uniqueId\n")
+	}
+
+	/** Two imports of one name don't compile, the file's own wins. */
+	@Test
+	fun anAutomaticImportIsLeftOutWhenTheFileImportsThatName() {
+		for (import in listOf("util.uniqueId", "util.newId as uniqueId")) {
+			val component = compiled("<script kotlin>\n\timport $import\n\timport util.effect\n\tval id = uniqueId()\n\teffect { }\n</script>\n<input id={id}>")
+			for (code in listOf(component.jvm, component.js)) {
+				assertContains(code, "import $import\n")
+				assertFalse("import io.github.ayfri.lithe.uniqueId\n" in code, code)
+			}
+			assertFalse("import io.github.ayfri.lithe.effect\n" in component.js, component.js)
+		}
+	}
+
 	@Test
 	fun listsJoinTheirEntriesAndQuotedValuesStayAsWritten() {
 		val js = compiled(

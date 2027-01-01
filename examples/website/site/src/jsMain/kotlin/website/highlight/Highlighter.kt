@@ -33,6 +33,7 @@ private val DOC_LINKS = mapOf(
 	"@try" to "/docs/components/async#error-boundaries",
 	"@catch" to "/docs/components/async#error-boundaries",
 	"@html" to "/docs/components/markup#raw-html",
+	"uniqueId" to "/docs/components/markup#unique-ids",
 	"state" to "$STATE#state",
 	"derived" to "$STATE#derived-values",
 	"mount" to "$STATE#effects",

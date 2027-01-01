@@ -1,0 +1,34 @@
+<script kotlin>
+	import ui.Boom
+	import ui.Field
+
+	var shown by state(false)
+	var rows by state(listOf("First row", "Second row"))
+</script>
+
+<Field label="Plain" />
+@await (val label = loadLabel()) {
+	<Field {label} />
+}
+@try {
+	<Field label="Tried" />
+	<Boom />
+} @catch {
+	<div><Field label="Caught" /></div>
+}
+<Field label="After" />
+
+<button type="button" id="show" @click={shown = true}>Show</button>
+@if (shown) {
+	<Field label="Shown" />
+	<!-- A root of its own, which the server didn't render, next to the hydrated one. -->
+	<div @mount={ io.github.ayfri.lithe.hydrate(it) { Field({ "Other root" }) } }></div>
+}
+
+<button type="button" id="add" @click={rows = rows + "Third row"}>Add</button>
+<ul>
+	@for (row in rows, key = row) {
+		@val id = uniqueId()
+		<li><label for={id}>{row}</label> <input {id}></li>
+	}
+</ul>

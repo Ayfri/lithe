@@ -2,6 +2,7 @@
 	import model.keys
 	import model.reviews
 	import ui.Counter
+	import ui.Field
 	import ui.Guarded
 	import ui.Panel
 	import ui.Quote
@@ -16,11 +17,13 @@
 		<li>{review.author} <Stars count={review.stars} /></li>
 	}
 </ul>
+<Field label="Static" />
 <Counter id="first" label="Clicks" start={2} />
 <Counter id="second" />
 <Quote {reviews} featured={reviews.first()} counts={mapOf("a" to 1, "b" to 2)} {keys} ratio={Double.NaN} scores={listOf(1.0, Double.NEGATIVE_INFINITY)} />
 <Panel title="Toggle">
 	<p class="static">Markup of the page, {reviews.size} reviews <Stars count={3} /></p>
+	<Field label="Given" />
 	@footer { <em>Footer of the page</em> }
 </Panel>
 <Silent />

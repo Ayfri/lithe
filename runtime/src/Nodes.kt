@@ -32,6 +32,7 @@ abstract class Ui internal constructor() {
 	internal abstract fun <T> each(items: () -> List<T>, key: ((T) -> Any?)?, content: (() -> T) -> Unit)
 	internal abstract fun <T> await(load: suspend () -> T, pending: (() -> Unit)?, catch: ((() -> Throwable) -> Unit)?, content: (() -> T) -> Unit)
 	internal abstract fun head(content: context(Ui) () -> Unit)
+	internal abstract fun uniqueId(): String
 
 	internal abstract fun tryBlock(content: () -> Unit, catch: (() -> Throwable, () -> Unit) -> Unit)
 
@@ -149,6 +150,26 @@ fun Text(value: () -> String) = ui.text(value)
 /** An HTML comment, [text] is what sits between `<!--` and `-->` and never changes. */
 context(ui: Ui)
 fun Comment(text: String) = ui.comment(text)
+
+/**
+ * An id for an element, another one at each call, which hydration keeps the same as in the server HTML. It ties elements together, such as a label and
+ * its field:
+ *
+ * ```kotlin
+ * val id = uniqueId()
+ * Element("label", { attr("for") { id } }) { Text("Name") }
+ * Element("input", { attr("id") { id } })
+ * ```
+ *
+ * In a `.lithe` file, call it in the script or in an `@val`: an expression of the markup is read again, and each call gives another id.
+ *
+ * Keep it in a plain `val`, not a `derived` one, which static rendering computes again at each read. Give it to an attribute as a lambda,
+ * `attr("id") { id }`, which the browser writes again where its id isn't the one of the server.
+ *
+ * See [Unique ids](https://lithe.ayfri.com/docs/components/markup#unique-ids).
+ */
+context(ui: Ui)
+fun uniqueId(): String = ui.uniqueId()
 
 /** A subtree that never changes, written as HTML, [html] holds exactly one top-level element. */
 context(ui: Ui)

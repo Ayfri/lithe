@@ -60,6 +60,7 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	val names = ReactiveNames(source.content, scanner, file.props, script)
 	names.warnings(diagnostics)
 	lint(source, file, script, diagnostics)
+	lintUniqueIds(source.content, scanner, file, script, diagnostics)
 	val stylesheet = if (file.styles.isEmpty()) null
 	else StyleCompiler(source.content, scanner, diagnostics, options.constants, scopeClass("${options.module}/${source.id}")).compile(file.styles)
 	if (diagnostics.hasErrors) return CompileResult(diagnostics.list, null)

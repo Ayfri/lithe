@@ -39,6 +39,9 @@ Structure is always repaired, and texts and attributes that follow state are rew
 HTML, and the content of a static chunk when another chunk with the same tag sits at the same position. Both mean that the server and the client rendered
 different pages, like a page that reads the clock or the storage of the browser while it builds.
 
+The ids of [`uniqueId()`](/docs/components/markup#unique-ids) are the same on both sides when both ran the same code in the same order. Where they aren't,
+like after a `@try` that fails on one side only, hydration writes the ones of the browser, except inside `@html`, which it doesn't rewrite.
+
 ### When something throws
 
 A text, an attribute or a block that throws while the page is hydrated doesn't stop it: the text is empty, the attribute is the one the server wrote, the

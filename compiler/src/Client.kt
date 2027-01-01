@@ -182,23 +182,33 @@ private fun readsSharedState(file: LitheFile, reads: Set<String>, states: StateD
  */
 internal fun markupReads(nodes: List<Node>, text: String, scanner: KotlinScanner): Set<String> {
 	val names = HashSet<String>()
-	fun kotlin(code: Kotlin?) {
-		if (code != null) scanner.references(code.span).mapTo(names) { text.at(it) }
+	walkMarkup(nodes, { names += it }) { code, _ -> scanner.references(code.span).mapTo(names) { text.at(it) } }
+	return names
+}
+
+/**
+ * Gives [read] each piece of Kotlin of [nodes], and [name] the names the markup reads without Kotlin, those of a variable tag, a render or a style
+ * shorthand. `once` is true for what doesn't run again each time the page reads it: a handler, a `@mount` block, the target of a binding and the value of a
+ * `@val`.
+ */
+internal fun walkMarkup(nodes: List<Node>, name: (String) -> Unit = {}, read: (code: Kotlin, once: Boolean) -> Unit) {
+	fun kotlin(code: Kotlin?, once: Boolean = false) {
+		if (code != null) read(code, once)
 	}
 	fun attributes(list: List<Attribute>) = list.forEach {
 		when (it) {
 			is StaticAttr, is RawAttr -> Unit
 			is ExprAttr -> kotlin(it.expr)
 			is InterpolatedAttr -> it.parts.forEach { part -> if (part is ValuePart.Expr) kotlin(part.expr) }
-			is ListAttr -> it.items.forEach(::kotlin)
+			is ListAttr -> it.items.forEach { item -> kotlin(item) }
 			is SpreadAttr -> kotlin(it.expr)
-			is EventAttr -> kotlin(it.body)
-			is BindAttr -> kotlin(it.target)
-			is ThisAttr -> kotlin(it.body)
+			is EventAttr -> kotlin(it.body, once = true)
+			is BindAttr -> kotlin(it.target, once = true)
+			is ThisAttr -> kotlin(it.body, once = true)
 			is StyleAttr -> it.entries.forEach { entry ->
 				when (entry) {
 					is StyleEntry.Expr -> kotlin(entry.expr)
-					is StyleEntry.Shorthand -> names += entry.ident
+					is StyleEntry.Shorthand -> name(entry.ident)
 				}
 			}
 		}
@@ -209,7 +219,7 @@ internal fun markupReads(nodes: List<Node>, text: String, scanner: KotlinScanner
 			is ExprNode -> kotlin(node.expr)
 			is HtmlNode -> kotlin(node.expr)
 			is RenderNode -> {
-				names += node.name
+				name(node.name)
 				kotlin(node.args)
 			}
 			is ElementNode -> {
@@ -223,7 +233,7 @@ internal fun markupReads(nodes: List<Node>, text: String, scanner: KotlinScanner
 				node.fills.forEach { walk(it.children) }
 			}
 			is VariableNode -> {
-				names += node.name
+				name(node.name)
 				attributes(node.attributes)
 			}
 			is IfNode -> node.branches.forEach {
@@ -247,7 +257,7 @@ internal fun markupReads(nodes: List<Node>, text: String, scanner: KotlinScanner
 					walk(it.children)
 				}
 			}
-			is ValNode -> kotlin(node.value)
+			is ValNode -> kotlin(node.value, once = true)
 			is FunNode -> {
 				node.params.forEach { kotlin(it.default) }
 				walk(node.children)
@@ -266,7 +276,6 @@ internal fun markupReads(nodes: List<Node>, text: String, scanner: KotlinScanner
 		}
 	}
 	walk(nodes)
-	return names
 }
 
 private fun childLists(node: Node): List<List<Node>> = when (node) {

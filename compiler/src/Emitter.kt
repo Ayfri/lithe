@@ -65,13 +65,14 @@ internal class Emitter(
 		if (platform == Platform.Jvm) stylesheet?.let(::styles)
 		component()
 		val body = writer.toString()
-		for (name in RUNTIME_NAMES) if (name in referenced) imports += "$RUNTIME.$name"
-		if (platform == Platform.Js) {
-			for (name in BROWSER_NAMES) if (name in referenced) imports += "$RUNTIME.$name"
-			/** The listeners and page values, `window.onkeydown { }`, are extensions: a star import brings them without telling their receivers apart. */
-			imports += "$RUNTIME.dom.*"
-		}
-		val kept = file.imports.filterNot { platform == Platform.Jvm && it in browser.browserImports }.map { it.code }
+		val own = file.imports.filterNot { platform == Platform.Jvm && it in browser.browserImports }
+		/** A name the file imports is the one it means: importing the one of the runtime too would make it ambiguous. */
+		val taken = own.mapTo(HashSet()) { it.simpleName }
+		val automatic = if (platform == Platform.Js) RUNTIME_NAMES + BROWSER_NAMES else RUNTIME_NAMES
+		for (name in automatic) if (name in referenced && name !in taken) imports += "$RUNTIME.$name"
+		/** The listeners and page values, `window.onkeydown { }`, are extensions: a star import brings them without telling their receivers apart. */
+		if (platform == Platform.Js) imports += "$RUNTIME.dom.*"
+		val kept = own.map { it.code }
 		val written = kept.mapTo(HashSet()) { it.code }
 		val generated = imports.map { "import $it" }.filterNot { it in written }
 		return buildString {
@@ -1220,7 +1221,7 @@ internal class Emitter(
 		val UNRENDERED = setOf("base", "link", "meta", "noscript", "script", "style", "template")
 
 		/** The runtime names a component can write in its own Kotlin. */
-		val RUNTIME_NAMES = listOf("state", "derived", "ref", "on", "untracked", "onDispose")
+		val RUNTIME_NAMES = listOf("state", "derived", "ref", "on", "untracked", "onDispose", "uniqueId")
 		val BROWSER_NAMES = listOf("mount", "effect")
 		val NAMED_ARGUMENT = Regex("^\\s*[A-Za-z_]\\w*\\s*=(?!=)")
 

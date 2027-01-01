@@ -28,6 +28,35 @@ internal fun lint(source: LitheSource, file: LitheFile, script: List<Statement>,
 }
 
 /**
+ * Warns about the calls of `uniqueId()` that give another id each time they run again: in an expression of the markup, which the page reads more than once,
+ * and in a `derived` block. A lambda runs when it is called, which is meant.
+ */
+internal fun lintUniqueIds(text: String, scanner: KotlinScanner, file: LitheFile, script: List<Statement>, diagnostics: Diagnostics) {
+	/** The file means its own function. */
+	if (file.imports.any { it.simpleName == UNIQUE_ID && it.path != UNIQUE_ID_PATH } || script.any { UNIQUE_ID in it.declares }) return
+	fun warn(code: Span, message: String) {
+		for (reference in scanner.references(code)) {
+			if (text.at(reference) == UNIQUE_ID && text.substring(reference.end, code.end).trimStart().startsWith('(')) {
+				diagnostics.warning(reference, message)
+			}
+		}
+	}
+	walkMarkup(file.markup) { code, once ->
+		if (!once && !code.code.trimStart().startsWith('{')) {
+			warn(code.span, "`uniqueId()` gives a new id each time the markup reads it, call it in the script or in an `@val`")
+		}
+	}
+	for (statement in script) {
+		if (!DERIVED.containsMatchIn(statement.declaration)) continue
+		warn(statement.code.span, "`uniqueId()` gives a new id each time this `derived` is computed, call it in the script or in an `@val`")
+	}
+}
+
+private const val UNIQUE_ID = "uniqueId"
+private const val UNIQUE_ID_PATH = "io.github.ayfri.lithe.uniqueId"
+private val DERIVED = Regex("^[^{=]*\\b(?:val|var)\\s+[^={]*?\\sby\\s+derived\\b")
+
+/**
  * Warns about the selectors of a `<style>` block that never apply: one of their parts matches no element the component writes, with the test that gives
  * elements the scope class. A part stays quiet when the Kotlin of the file may add its names while the page runs: it names one of them, or changes class
  * lists.

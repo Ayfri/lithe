@@ -18,6 +18,7 @@ modules:
   - examples/features/events
   - examples/features/flow
   - examples/features/head
+  - examples/features/ids
   - examples/features/islands
   - examples/features/lists
   - examples/features/markup
