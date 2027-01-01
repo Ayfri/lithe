@@ -5,6 +5,11 @@ import web.events.EventTarget
 
 private external fun setTimeout(callback: () -> Unit)
 
+/** The clock of `Event.timeStamp`. */
+private external object performance {
+	fun now(): Double
+}
+
 /**
  * Listens to [type] on any event target until what is running goes, like [onDispose]. The functions of `io.github.ayfri.lithe.dom`, such as
  * `window.onkeydown { }`, cover the typed events of the window, the document and elements, this one takes the custom ones.
@@ -24,8 +29,11 @@ private external fun setTimeout(callback: () -> Unit)
  * @param type the name of the event, as it is dispatched.
  */
 fun <E : Event> EventTarget.addListener(type: String, listener: (E) -> Unit) {
-	/** The event that caused the update which adds this listener is still on its way up: a menu opened by a click would close at once. */
-	var since = updating
+	/**
+	 * The event that caused the update which adds this listener is still on its way up: a menu opened by a click would close at once. The clock is read
+	 * here and not by every update, a fifth of the time of a small one.
+	 */
+	var since = if (updating) performance.now() else 0.0
 	/**
 	 * Once that event is through, every event is heard: the time of one of another document starts elsewhere, and one dispatched again keeps its first.
 	 */
