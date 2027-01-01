@@ -123,7 +123,7 @@ are served with a name that changes with their content, so the browser keeps the
 	var count by state(likes)
 </script>
 
-<button type="button" @click={count++}>Like {count}</button>
+<button type="button" onclick { count++ }>Like {count}</button>
 ```
 
 The client is linked with the flags of a [site build](/docs/reference/optimizations) and minified by the same esbuild, so it has the same size: the like

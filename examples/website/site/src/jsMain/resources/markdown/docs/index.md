@@ -11,7 +11,7 @@ component. It compiles to plain Kotlin on a small reactive runtime. The page is 
 	val doubled by derived { count * 2 }
 </script>
 
-<button class="counter" @click={count += step}>{count} × 2 = {doubled}</button>
+<button class="counter" onclick { count += step }>{count} × 2 = {doubled}</button>
 
 @if (count > 10) {
 	<p>That's a lot of clicks. Everything okay at home?</p>

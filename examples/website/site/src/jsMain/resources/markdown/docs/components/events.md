@@ -2,24 +2,25 @@
 
 ## Events
 
-`@event={...}` attaches a listener. The content is one or more Kotlin statements, where `it` is the event. `@event={e -> ...}` names it.
+`onclick { ... }` runs its code on each click, and every other event is written the same way: `on`, then its name. The block is a Kotlin lambda, where `it` is
+the event, and `onclick { e -> ... }` names it.
 
 ```html
-<button @click={count++}>+</button>
-<input @input={name = it.target.value.trim()}>
-<form @submit={it.preventDefault(); save()}>...</form>
+<button onclick { count++ }>+</button>
+<input oninput { name = it.target.value.trim() }>
+<form onsubmit { it.preventDefault(); save() }>...</form>
 ```
 
 Events have no modifiers. You call `preventDefault()`, `stopPropagation()` and the like on the event object, so the handler shows everything it does.
 
-The event object is typed per event and element: `@click` gives a `PointerEvent`, and `@input` on an `<input>` gives an `InputEvent` whose target is an
+The event object is typed per event and element: `onclick` gives a `PointerEvent`, and `oninput` on an `<input>` gives an `InputEvent` whose target is an
 `HTMLInputElement`, so `it.target.value` is a typed `String`. `currentTarget` has the type of the element on every element, and `target` too on `<input>`,
 `<textarea>` and `<select>`, which have no element children. The handler's result is ignored, so a handler can be any expression.
 
 ### Handlers by name
 
-A handler calls what it names. `@click={save()}` calls a function that takes nothing. `@click={::save}` hands the event to a function that takes it, like
-`@click={save(it)}`, and `@click={form::save}` is `form.save(it)`:
+A handler calls what it names. `onclick { save() }` calls a function that takes nothing. `onclick={::save}` hands the event to a function that takes it, like
+`onclick { save(it) }`, and `onclick={form::save}` is `form.save(it)`:
 
 ```html
 <script kotlin>
@@ -32,12 +33,12 @@ A handler calls what it names. `@click={save()}` calls a function that takes not
 	fun pick(event: PointerEvent) { x = event.clientX }
 </script>
 
-<button @click={close()}>Close (it's not a trap)</button>
-<canvas @click={::pick}></canvas>
+<button onclick { close() }>Close (it's not a trap)</button>
+<canvas onclick={::pick}></canvas>
 ```
 
-The compiler writes the call itself, so the page holds no function reference. A bare name, `@click={save}`, is an error, because it would read the function
-without calling it.
+The compiler writes the call itself, so the page holds no function reference. A bare name, `onclick { save }`, is an error, because it would read the function
+without calling it. The `{` of a block goes on the line of its name, like the one of a Kotlin lambda.
 
 ### Custom events
 
@@ -45,31 +46,87 @@ Any event name works, custom events included, like the ones of web components. T
 is a `CustomEvent`, whose `detail` the handler reads:
 
 ```html
-<sl-select @sl-change={size = it.detail.toString()}></sl-select>
-<ul @item-picked={picked++} @focusout={open = false}>...</ul>
+<sl-select onsl-change { size = it.detail.toString() }></sl-select>
+<ul onitem-picked { picked++ } onfocusout { open = false }>...</ul>
 ```
 
-On an element whose tag has no `-`, a name without one that browsers don't send is a warning, because it is usually a typo, like `@onClick`.
+On an element whose tag has no `-`, a name without one that browsers don't send is a warning, because it is usually a typo, like `onClick`.
+
+`dispatch` sends one from an element, with a value the listeners read from `it.detail`:
+
+```html
+<script kotlin>
+	var picked by state("nothing")
+</script>
+
+<div onitem-picked { picked = it.detail.toString() }>
+	<button onclick { it.currentTarget.dispatch("item-picked", "b") }>Pick b</button>
+	<p>Picked: {picked}</p>
+</div>
+```
+
+The elements around the one that sends it hear it too. The value is any Kotlin value, but `it.detail` has no type, and JavaScript only reads text, numbers,
+booleans and JavaScript objects. So between components, a [function prop](#events-of-components) is the better choice: it is typed and shorter. `dispatch` is for
+code that isn't Lithe's, like a web component or a script of the page. An event with other options, such as `cancelable`, goes through `dispatchEvent`.
 
 ### Events of components
 
-A component declares its own events as function props, and `@name={...}` on a component passes the `name` prop:
+A component declares its own events as function props, whose names start with `on`, and calls them when something happens:
 
 ```html
 <script kotlin>
 	prop val id: Int
 	prop val label: String
-	prop val select: (event: SelectEvent) -> Any? = {}
+	prop val onSelect: (id: Int) -> Unit = {}
 </script>
 
-<li @click={select(SelectEvent(id))}>{label}</li>
+<li onclick { onSelect(id) }>{label}</li>
 ```
 
 ```html
-<Item id={1} label="First" @select={selected = it.id} />
+<Item id={1} label="First" onSelect { selected = it } />
 ```
 
-`@select={::pick}` hands the event to `pick`, like on an element, so it needs an event prop that takes one value.
+The parent writes the name of the prop, and `it` is what the component gives. The default, `= {}`, lets a parent leave the event out.
+
+Nothing ties an event to an element: a component calls it from any code, and may have no markup at all.
+
+```html
+<!-- Countdown.lithe -->
+<script kotlin>
+	import web.timers.clearInterval
+	import web.timers.setInterval
+
+	prop val from: Int
+	prop val onTick: (left: Int) -> Unit = {}
+	prop val onDone: () -> Unit = {}
+
+	mount {
+		var left = from
+		val timer = setInterval({
+			left--
+			onTick(left)
+			if (left == 0) onDone()
+		}, 1000)
+		onDispose { clearInterval(timer) }
+	}
+</script>
+```
+
+```html
+<Countdown from={10} onTick { left = it } onDone { finished = true } />
+```
+
+An event is a prop like any other, `onSelect { ... }` is a shorter way to give it a lambda, and the other ways work too:
+
+| Written | What the component calls |
+| --- | --- |
+| `onSelect { selected = it }` | the block, with the value as `it` |
+| `onSelect { id -> selected = id }` | the same, with the value named |
+| `onMove { from, to -> move(from, to) }` | the block, with two values |
+| `onSelect={id -> selected = id}` | the same as without the `=` |
+| `onSelect={::pick}` | the function `pick` |
+| `onSelect={onSelect}` or `{onSelect}` | a function the component got itself, handed on |
 
 ## Element references
 
@@ -118,7 +175,7 @@ The script listens to the window, the document and any element with one function
 	document.body.onmouseleave { showExitOffer() }
 </script>
 
-<button @click={scroll = 0.0}>Back to top, from {scroll} on a {width} px window</button>
+<button onclick { scroll = 0.0 }>Back to top, from {scroll} on a {width} px window</button>
 ```
 
 This component reads the size and the scroll of the window and the last key pressed. Go on, scroll, resize the window or mash a key:

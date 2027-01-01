@@ -8,6 +8,6 @@
 	val shown: @Composable (Int) -> Unit = { value -> widgets.Shown(value) }
 </script>
 
-<button id="lithe" type="button" @click={count++}>Lithe {count}</button>
+<button id="lithe" type="button" onclick { count++ }>Lithe {count}</button>
 <div id="host" @mount={ composeInto(it) { widgets.Clicks() } }></div>
 <shown {count} />

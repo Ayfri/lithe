@@ -9,7 +9,7 @@
 	val left by derived { LIMIT - comment.length }
 </script>
 
-<form class="demo" @submit={it.preventDefault(); sent = true}>
+<form class="demo" onsubmit { it.preventDefault(); sent = true }>
 	<div class="rate">
 		<Rating value={::stars} />
 		<span>{moods.getOrElse(stars - 1) { "Pick a rating" }}</span>

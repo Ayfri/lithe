@@ -7,7 +7,7 @@ import web.html.HTMLInputElement
 import web.html.HTMLSelectElement
 
 /**
- * A binding listens through `addEventListener`, not the `on<type>` property that an `@input` or `@change` of the same element sets. The compiler writes the
+ * A binding listens through `addEventListener`, not the `on<type>` property that an `oninput` or `onchange` of the same element sets. The compiler writes the
  * binding before the handler, so the handler runs with the state already holding the new value.
  */
 

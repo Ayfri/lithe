@@ -7,7 +7,7 @@
 <div class="install">
 	<div class="methods" role="tablist" aria-label="Build tool">
 		@for (entry in INSTALL_METHODS, key = entry.label) {
-			<button type="button" role="tab" aria-selected={entry == method} @click={method = entry}><Brand name={entry.brand} /> {entry.label}</button>
+			<button type="button" role="tab" aria-selected={entry == method} onclick { method = entry }><Brand name={entry.brand} /> {entry.label}</button>
 		}
 	</div>
 	<Code code={method.code} language={method.language} label={method.file} />

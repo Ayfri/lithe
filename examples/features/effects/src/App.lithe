@@ -3,8 +3,8 @@
 	var query by state("a")
 </script>
 
-<button id="toggle" type="button" @click={shown = !shown}>Toggle</button>
-<button id="query" type="button" @click={query += "a"}>Query {query}</button>
+<button id="toggle" type="button" onclick { shown = !shown }>Toggle</button>
+<button id="query" type="button" onclick { query += "a" }>Query {query}</button>
 @if (shown) {
 	<Probe query={query} />
 }

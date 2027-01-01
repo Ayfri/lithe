@@ -50,13 +50,13 @@ internal enum class Block(val word: String, val snippet: String, val usage: Stri
 	Try(
 		"try", "try { \$0 } @catch { error, retry -> }", "@try { } @catch { error, retry -> }",
 		"The content, and what shows in its place when building or updating it throws, nothing without a `@catch`. `retry()` builds the content again.",
-		"@try {\n\t<Chart {data} />\n} @catch { error, retry ->\n\t<p>The chart failed: {error.message}</p>\n\t<button @click={retry()}>Try again</button>\n}",
+		"@try {\n\t<Chart {data} />\n} @catch { error, retry ->\n\t<p>The chart failed: {error.message}</p>\n\t<button onclick { retry() }>Try again</button>\n}",
 		"components/async#error-boundaries",
 	),
 	Catch(
 		"catch", "catch (e) { \$0 }", "@catch (e) { }",
 		"What an `@await` shows when loading throws. After a `@try`, `@catch { error, retry -> }` is what shows when the content throws.",
-		"@try {\n\t<Chart {data} />\n} @catch { error, retry ->\n\t<button @click={retry()}>Try again</button>\n}", "components/async#error-boundaries",
+		"@try {\n\t<Chart {data} />\n} @catch { error, retry ->\n\t<button onclick { retry() }>Try again</button>\n}", "components/async#error-boundaries",
 	),
 	Val(
 		"val", "val \$0 = ", "@val name = value", "A value of the markup, usable after it in the same block and the blocks inside it. It follows what it reads.",

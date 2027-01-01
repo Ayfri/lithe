@@ -13,7 +13,7 @@
 <div class="compiled">
 	<div class="tabs" role="tablist">
 		@for (entry in TABS, key = entry.first) {
-			<button type="button" role="tab" aria-selected={tab == entry.first} @click={tab = entry.first}>{entry.second}</button>
+			<button type="button" role="tab" aria-selected={tab == entry.first} onclick { tab = entry.first }>{entry.second}</button>
 		}
 	</div>
 	@if (tab == "source") {

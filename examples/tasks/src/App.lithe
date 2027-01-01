@@ -173,8 +173,8 @@
 </head>
 
 <div class={"shell", "details" on (current != null)}>
-	<Sidebar {board} {view} {today} {::theme} @select={show(it)} @addList={board = board.addList(it); show(View.Of(board.lists.last().id))}
-		@removeList={removeList(it)} />
+	<Sidebar {board} {view} {today} {::theme} onSelect { show(it) } onAddList { board = board.addList(it); show(View.Of(board.lists.last().id)) }
+		onRemoveList { removeList(it) } />
 
 	<section class="content" aria-labelledby="heading">
 		<header>
@@ -201,17 +201,17 @@
 
 		@if (ready) {
 			<Composer lists={board.lists} list={(view as? View.Of)?.list ?: INBOX}
-				due={when (view) { View.Today -> today; View.Upcoming -> addDays(today, 1); else -> "" }} focus={composerFocus} @add={add(it)} />
+				due={when (view) { View.Today -> today; View.Upcoming -> addDays(today, 1); else -> "" }} focus={composerFocus} onAdd { add(it) } />
 
 			<div class="toolbar">
 				<div class="filters" role="group" aria-label="Filter">
 					@for (choice in Filter.entries, key = choice) {
-						<button type="button" aria-pressed={if (filter == choice) "true" else "false"} @click={filter = choice}>{choice.label}</button>
+						<button type="button" aria-pressed={if (filter == choice) "true" else "false"} onclick { filter = choice }>{choice.label}</button>
 					}
 				</div>
 				<label>
 					<span>Sort by</span>
-					<select id="order" @change={order = Order.valueOf(it.target.value)}>
+					<select id="order" onchange { order = Order.valueOf(it.target.value) }>
 						@for (choice in Order.entries, key = choice) {
 							<option value={choice.name} selected={order == choice}>{choice.label}</option>
 						}
@@ -224,10 +224,10 @@
 					<TaskRow {task} {today} {movable}
 						list={if (view is View.Of) null else board.lists.firstOrNull { it.id == task.list }?.name}
 						selected={selected == task.id} first={shown.first().id == task.id} last={shown.last().id == task.id}
-						@toggle={board = board.update(task.copy(done = !task.done))}
-						@open={selected = if (selected == task.id) null else task.id}
-						@remove={deleteTask(task)} @move={move(task, it)} @grab={dragged = task.id}
-						@drop={dragged?.let { board = board.move(it, task.id) }} />
+						onToggle { board = board.update(task.copy(done = !task.done)) }
+						onOpen { selected = if (selected == task.id) null else task.id }
+						onRemove { deleteTask(task) } onMove { move(task, it) } onGrab { dragged = task.id }
+						onDrop { dragged?.let { board = board.move(it, task.id) } } />
 				} @else {
 					<li class="empty">
 						@if (query.isNotBlank()) {
@@ -246,17 +246,17 @@
 			</ul>
 
 			<footer>
-				<button id="complete" type="button" disabled={shown.none { !it.done }} @click={board = board.complete(shown.map { it.id }.toSet())}>
+				<button id="complete" type="button" disabled={shown.none { !it.done }} onclick { board = board.complete(shown.map { it.id }.toSet()) }>
 					Mark all done
 				</button>
-				<button id="clear" type="button" disabled={done == 0} @click={clearDone()}>Delete done tasks</button>
+				<button id="clear" type="button" disabled={done == 0} onclick { clearDone() }>Delete done tasks</button>
 			</footer>
 		}
 	</section>
 
 	@if (val task = current) {
 		@key (task.id) {
-			<Details {task} lists={board.lists} @change={board = board.update(it)} @remove={deleteTask(task)} @close={selected = null} />
+			<Details {task} lists={board.lists} onChange { board = board.update(it) } onRemove { deleteTask(task) } onClose { selected = null } />
 		}
 	}
 </div>
@@ -264,7 +264,7 @@
 <div class="toasts" role="status">
 	@if (val last = deletion) {
 		@key (last) {
-			<Toast message={last.first} @undo={undo()} @dismiss={deletion = null} />
+			<Toast message={last.first} onUndo { undo() } onDismiss { deletion = null } />
 		}
 	}
 </div>

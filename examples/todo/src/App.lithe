@@ -46,20 +46,20 @@
 </header>
 
 <Card title="Tasks">
-	<form @submit={it.preventDefault(); add()}>
+	<form onsubmit { it.preventDefault(); add() }>
 		<input id="draft" @ref={input} value={::draft} aria-label="New task" placeholder="What next?" autocomplete="off">
 		<button id="add" type="submit" disabled={draft.isBlank()}>Add</button>
 	</form>
 
 	<p>
 		<label><input id="show-done" type="checkbox" checked={::showDone}> Show done</label>
-		<button id="reverse" type="button" @click={todos = todos.reversed()}>Reverse</button>
-		<button id="complete" type="button" @click={todos = todos.map { it.copy(done = true) }}>Complete all</button>
+		<button id="reverse" type="button" onclick { todos = todos.reversed() }>Reverse</button>
+		<button id="complete" type="button" onclick { todos = todos.map { it.copy(done = true) } }>Complete all</button>
 	</p>
 
 	<ul id="todos">
 		@for (todo in visible, key = todo.id) {
-			<TodoItem {todo} @toggle={todos = todos.toggle(todo.id)} @remove={todos = todos - todo} />
+			<TodoItem {todo} onToggle { todos = todos.toggle(todo.id) } onRemove { todos = todos - todo } />
 		}
 	</ul>
 
@@ -78,7 +78,7 @@
 <Stepper value={::step} />
 <p id="step">Step is {step}</p>
 
-<button id="ticker" type="button" aria-pressed={showTicker} @click={showTicker = !showTicker}>Ticker</button>
+<button id="ticker" type="button" aria-pressed={showTicker} onclick { showTicker = !showTicker }>Ticker</button>
 @if (showTicker) {
 	<Ticker />
 }

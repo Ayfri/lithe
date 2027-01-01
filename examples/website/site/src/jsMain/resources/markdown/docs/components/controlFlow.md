@@ -70,7 +70,7 @@ An item that moves keeps its focus, its selection, its animations and its loadin
 	var names by state(listOf("Ada", "Grace", "Barbara", "Margaret", "Radia"))
 </script>
 
-<button type="button" @click={names = names.shuffled()}>Shuffle</button>
+<button type="button" onclick { names = names.shuffled() }>Shuffle</button>
 <ol>
 	@for (name in names, key = name) {
 		<li><span>{name}</span> <input placeholder="Type while it moves"></li>
@@ -140,7 +140,7 @@ longer one goes in parentheses.
 ## The @ sign
 
 - Inside a tag: `@ref={...}` is an element reference, `@mount={...}` runs with the element once it is in the page, `@raw` marks literal content, and any
-  other `@event={...}` is an event.
+  event is written `onclick { ... }`.
 - In content: `@if`, `@else`, `@when`, `@for`, `@key`, `@await`, `@pending`, `@try`, `@catch`, `@html` and `@raw` are blocks, `@val` declares a local value,
   `@fun` local markup, `@name(...)` renders the children prop or the `@fun` called `name`, and `@name { ... }` between a component's tags fills a children
   prop. Any other `@name` is text. A children prop can't be called `key`, `await`, `pending`, `catch`, `html` or `raw`.

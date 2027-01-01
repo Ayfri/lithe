@@ -60,7 +60,7 @@
 		@if (playground != null) {
 			<button class="action play" type="button" disabled title="Coming soon">Open in playground <span class="soon">Soon</span></button>
 		}
-		<button class={"action", "copy", "done" on copied} type="button" @click={copy()}>{if (copied) "Copied" else "Copy"}</button>
+		<button class={"action", "copy", "done" on copied} type="button" onclick { copy() }>{if (copied) "Copied" else "Copy"}</button>
 	</figcaption>
 	<div class="body">
 		@if (count > 1) {
@@ -70,7 +70,7 @@
 				}
 			</span>
 		}
-		<pre class={"numbered" on (count > 1)} @pointermove={hover(it.clientY)} @pointerleave={band = HIDDEN}><code @ref={lines}>@html(html)</code></pre>
+		<pre class={"numbered" on (count > 1)} onpointermove { hover(it.clientY) } onpointerleave { band = HIDDEN }><code @ref={lines}>@html(html)</code></pre>
 	</div>
 </figure>
 

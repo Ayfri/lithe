@@ -85,9 +85,12 @@ These come from reading the Kotlin of the script and of the markup.
 | the attribute value is never closed | A quote has no end. |
 | a braced attribute is a plain name, `::name` or `*expr`, write `name={expr}` for an expression | `{a.b}` is used as an attribute. |
 | expected an attribute name after `@` | `@` is alone in a tag. |
-| `@name` needs a value, write `={...}` | An event or directive has no `={ }`. |
+| `@name` needs a value, write `={...}` | `@ref` or `@mount` has no `={ }`. |
 | expected `{` | The value of an event or directive isn't in braces. |
-| `@event={name}` reads `name` without calling it, write `@event={name()}`, or `@event={::name}` for a function that takes the event | A handler is a name alone, which would never run. |
+| `onevent { name }` reads `name` without calling it, write `onevent { name() }`, or `onevent={::name}` for a function that takes the event | A handler is a name alone, which would never run. |
+| `onevent { ::name }` does nothing with the function, write `onevent={::name}` to call it with the event | A block holds a reference, which would never run. |
+| `onevent={...}` takes a function, `::save` or `event -> save(event)`, write `onevent { ... }` to run code | The value of the event of an element is code instead of a function. |
+| a tag has no `@name`, write `onname { ... }` to listen to an event | Only `@ref`, `@mount` and `@raw` start with `@` in a tag. |
 | `@ref` takes the variable that holds the element, write `@mount={ }` to run code with it | `@ref` is given a lambda with parameters. |
 
 ### Blocks
@@ -249,7 +252,7 @@ The page is rendered on the JVM, which has no browser.
 | `uniqueId()` gives a new id each time the markup reads it, call it in the script or in an `@val` | An expression of the markup calls [`uniqueId`](/docs/components/markup#unique-ids), like `<Field id={uniqueId()} />`. |
 | `uniqueId()` gives a new id each time this `derived` is computed, call it in the script or in an `@val` | `val id by derived { uniqueId() }`. |
 | `name` is only read in a callback that runs later, so the effect doesn't run again when it changes, read it in the effect: `val current = name` | An [effect](/docs/components/state#effects) doesn't follow what a callback reads. |
-| `@name` only runs for a custom event, because browsers send none called `name` | Likely a typo. With `, write @other` when the name looks like `onclick`. |
+| `onname` only runs for a custom event, because browsers send none called `name` | Likely a typo. With `, write onclick` when the name is `onClick`. |
 | `<img>` without `alt` says nothing to screen readers and search engines, `alt=""` marks a decorative image | The image has no `alt`. |
 | `{3}` is the Kotlin value `3`, not text: write the whole value as a Kotlin string to keep its braces | A regex quantifier in an attribute, `pattern="\d{3}"`, which would become `\d3`. |
 | the selector `selector` matches no element of this component, `:global(...)` or a `<style global>` block reaches the elements it doesn't write | The selector of a [style block](/docs/components/styles) never applies, `:root`, `html` and `body` included. |

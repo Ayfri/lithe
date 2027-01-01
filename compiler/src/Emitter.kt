@@ -76,7 +76,10 @@ internal class Emitter(
 		val written = kept.mapTo(HashSet()) { it.code }
 		val generated = imports.map { "import $it" }.filterNot { it in written }
 		return buildString {
-			append("@file:Suppress($SUPPRESSED)\n\n")
+			append("@file:Suppress($SUPPRESSED)\n")
+			/** Kotlin marks `JsAny` and `JsString` experimental for Wasm, in JavaScript too, so `it.detail` would ask every component for an opt-in. */
+			if (platform == Platform.Js) append("@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)\n")
+			append('\n')
 			if (source.packageName.isNotEmpty()) append("package ").append(source.packageName.split('.').joinToString(".", transform = ::identifier)).append("\n\n")
 			for (line in generated + kept.map { writer.origin(it.span.start) + writer.copied(it.code, it.span.start) }) append(line).append('\n')
 			append('\n').append(body)
@@ -971,7 +974,7 @@ internal class Emitter(
 
 	/**
 	 * Bindings come before listeners and element hooks, all after the attributes, so a bound input has its `type`, `min` and `max` first. A binding listens
-	 * before an `@input` of the same element, whose handler then reads the new value.
+	 * before an `oninput` of the same element, whose handler then reads the new value.
 	 */
 	private fun listeners(element: ElementNode) {
 		val type = DomTypes.element(element.tag)
@@ -1103,7 +1106,7 @@ internal class Emitter(
 			is ListAttr -> writer.line("${prefix(attribute.name)}{ ${spaced(attribute.items)} },")
 			is EventAttr -> {
 				val params = attribute.params?.code
-				val head = "${prefix(attribute.event)}{ {${params?.let { " $it ->" }.orEmpty()}"
+				val head = "${prefix(attribute.name)}{ {${params?.let { " $it ->" }.orEmpty()}"
 				withLocals(identifiers(params.orEmpty())) {
 					/** A handler that needs the browser stays a prop of the static output, without its body. */
 					if (platform == Platform.Jvm && browser.cause(attribute.body.span, locals) != null) writer.line("$head} },")

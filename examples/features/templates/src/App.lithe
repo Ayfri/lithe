@@ -16,18 +16,18 @@
 	}
 </script>
 
-<button id="shape" type="button" @click={
+<button id="shape" type="button" onclick {
 	shape = when (shape) {
 		null -> Circle(size)
 		is Circle -> Square(size)
 		else -> null
 	}
 }>Shape</button>
-<button id="size" type="button" @click={
+<button id="size" type="button" onclick {
 	size++
 	if (shape is Circle) shape = Circle(size)
 }>Size</button>
-<button id="add" type="button" @click={names = names + "n${names.size}"}>Add</button>
+<button id="add" type="button" onclick { names = names + "n${names.size}" }>Add</button>
 
 @when (shape) {
 	null -> { <p id="when">none</p> }
@@ -62,7 +62,7 @@
 }
 
 <input id="value" aria-label="Value" {::value}>
-<input id="echo" aria-label="Echo" @input={echo = it.target.value.uppercase()}>
+<input id="echo" aria-label="Echo" oninput { echo = it.target.value.uppercase() }>
 <p id="typed">{value} {echo}</p>
 <p id="runs">{runs}</p>
 

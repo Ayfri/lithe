@@ -11,4 +11,4 @@
 </script>
 
 <p id="risky">{label}</p>
-<button id="clicks" type="button" @click={clicks++}>Clicks {clicks}</button>
+<button id="clicks" type="button" onclick { clicks++ }>Clicks {clicks}</button>

@@ -57,7 +57,7 @@ Svelte and Solid, and for two rows on Lithe:
 </script>
 
 @for (row in rows, key = row.id) {
-	<tr class={"danger" on (selected == row.id)} @click={selected = row.id}>
+	<tr class={"danger" on (selected == row.id)} onclick { selected = row.id }>
 		<td>{row.label}</td>
 	</tr>
 }

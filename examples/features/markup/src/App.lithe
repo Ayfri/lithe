@@ -39,4 +39,4 @@ line {name}</textarea>
 
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "<Lithe>"}</script>
 
-<button id="count" type="button" @click={clicks++}>{clicks}</button>
+<button id="count" type="button" onclick { clicks++ }>{clicks}</button>

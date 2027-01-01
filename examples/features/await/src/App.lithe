@@ -3,8 +3,8 @@
 	var shown by state(false)
 </script>
 
-<button id="next" type="button" @click={id++}>Next</button>
-<button id="show" type="button" @click={shown = !shown}>Show</button>
+<button id="next" type="button" onclick { id++ }>Next</button>
+<button id="show" type="button" onclick { shown = !shown }>Show</button>
 
 <section id="reloading">
 	@await (val name = loadUser(id)) {

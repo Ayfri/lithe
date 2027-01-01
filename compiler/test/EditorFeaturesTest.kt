@@ -44,7 +44,7 @@ private val COMPONENT = """
 <!--
 	The panel.
 -->
-<div class="panel" id="main" @click={ if (title > "") { toggle() } }>
+<div class="panel" id="main" onclick { if (title > "") { toggle() } }>
 	@if (open) {
 		<p>{title}</p>
 	} @else {
@@ -105,7 +105,7 @@ class EditorFeaturesTest {
 				"import web.dom.document -> import web.html.HTMLElement",
 				"fun toggle() { -> open = next",
 				"<!-- -> -->",
-				"<div class=\"panel\" id=\"main\" @click={ if (title > \"\") { toggle() } }> -> }",
+				"<div class=\"panel\" id=\"main\" onclick { if (title > \"\") { toggle() } }> -> }",
 				"@if (open) { -> <p>{title}</p>",
 				"} @else { -> <p>closed</p>",
 				"<style> -> }",
@@ -228,9 +228,9 @@ class EditorFeaturesTest {
 
 	@Test
 	fun aValueUnderAnAnnotationCanFollowWhatItReads() {
-		val text = "<script kotlin>\n\tvar count by state(0)\n\t@Deprecated(message = \"x\")\n\tval twice = count * 2\n</script>\n<p @click={count++}>{twice}</p>"
+		val text = "<script kotlin>\n\tvar count by state(0)\n\t@Deprecated(message = \"x\")\n\tval twice = count * 2\n</script>\n<p onclick { count++ }>{twice}</p>"
 		assertEquals(
-			"<script kotlin>\n\tvar count by state(0)\n\t@Deprecated(message = \"x\")\n\tval twice by derived { count * 2 }\n</script>\n<p @click={count++}>{twice}</p>",
+			"<script kotlin>\n\tvar count by state(0)\n\t@Deprecated(message = \"x\")\n\tval twice by derived { count * 2 }\n</script>\n<p onclick { count++ }>{twice}</p>",
 			fixed(text).single().second,
 		)
 	}
@@ -268,9 +268,9 @@ class EditorFeaturesTest {
 
 	@Test
 	fun eventsAndImagesAreCompleted() {
-		val text = "<button @onClick={}>a</button>\n<img src=\"a.png\">"
+		val text = "<button onClick {}>a</button>\n<img src=\"a.png\">"
 		assertEquals(
-			listOf("<button @click={}>a</button>\n<img src=\"a.png\">", "<button @onClick={}>a</button>\n<img alt=\"\" src=\"a.png\">"),
+			listOf("<button onclick {}>a</button>\n<img src=\"a.png\">", "<button onClick {}>a</button>\n<img alt=\"\" src=\"a.png\">"),
 			fixed(text).map { it.second },
 		)
 	}

@@ -197,9 +197,9 @@ class AnalyzerTest {
 
 	@Test
 	fun componentAttributesAreProps() {
-		val messages = errors("<B {*a} @ref={x} @mount={c()} data-x=\"1\" disabled @click={f()}></B>")
+		val messages = errors("<B {*a} @ref={x} @mount={c()} data-x=\"1\" disabled onclick { f() }></B>")
 		assertEquals(4, messages.size)
-		assertEquals(emptyList(), errors("$STATES<B disabled {x} y=\"{z}\" style={s} class={a, b} v={::a} @select={f(it)} />"))
+		assertEquals(emptyList(), errors("$STATES<B disabled {x} y=\"{z}\" style={s} class={a, b} v={::a} onSelect { f(it) } />"))
 	}
 
 	@Test
@@ -231,7 +231,7 @@ class AnalyzerTest {
 			"<head><title>@if (a) { x }</title></head>",
 			"<head><meta name={a} content=\"x\"></head>",
 			"<head><meta {*attributes}></head>",
-			"<head><title @click={f()}>x</title></head>",
+			"<head><title onclick { f() }>x</title></head>",
 			"<head><link rel=\"preload\" href={a}></head>",
 			"<head><meta content={a}></head>",
 			"<head><meta charset=\"utf-8\"></head>",
@@ -250,8 +250,8 @@ class AnalyzerTest {
 		}
 		assertEquals(1, errors("$STATES<input foo={::a}>").size)
 		/** A handler of the event a binding listens to shares its element, and runs after the binding. */
-		assertEquals(emptyList(), errors("$STATES<input value={::a} @input={b()}>"))
-		assertEquals(emptyList(), errors("$STATES<input type=\"checkbox\" checked={::a} @change={b()}>"))
+		assertEquals(emptyList(), errors("$STATES<input value={::a} oninput { b() }>"))
+		assertEquals(emptyList(), errors("$STATES<input type=\"checkbox\" checked={::a} onchange { b() }>"))
 		assertEquals(1, errors("<div>a @html(x)</div>").size)
 		assertEquals(emptyList(), errors("<div>\n\t@html(x)\n</div>"))
 	}
@@ -270,25 +270,38 @@ class AnalyzerTest {
 
 	@Test
 	fun refMountAndEventParametersOnElementsAreValid() {
-		assertEquals(emptyList(), errors("<canvas @ref={c} @mount={f(it)} @input={e -> f(e)}></canvas>"))
+		assertEquals(emptyList(), errors("<canvas @ref={c} @mount={f(it)} oninput { e -> f(e) }></canvas>"))
 	}
 
 	@Test
 	fun aHandlerThatReadsANameWithoutCallingItIsAnError() {
 		assertEquals(
-			listOf("1:9: `@click={save}` reads `save` without calling it, write `@click={save()}`, or `@click={::save}` for a function that takes the event"),
-			errors("<button @click={save}>x</button>"),
+			listOf("1:9: `onclick { save }` reads `save` without calling it, write `onclick { save() }`, or `onclick={::save}` for a function that takes the event"),
+			errors("<button onclick { save }>x</button>"),
 		)
 		assertEquals(
 			listOf(
-				"1:7: `@select={form.save}` reads `form.save` without calling it, write `@select={form.save()}`, or `@select={form::save}` for a function " +
+				"1:7: `onSelect { form.save }` reads `form.save` without calling it, write `onSelect { form.save() }`, or `onSelect={form::save}` for a function " +
 					"that takes the event",
 			),
-			errors("<Item @select={ form.save } />"),
+			errors("<Item onSelect { form.save } />"),
 		)
-		for (valid in listOf("save()", "::save", " form::save ", "form.save()", "count++", "e -> save", "open = !open")) {
-			assertEquals(emptyList(), errors("<button @click={$valid}>x</button>"), valid)
+		for (valid in listOf(" { save() }", "={::save}", "={ form::save }", " { form.save() }", "{ count++ }", " { e -> save }", "={e -> save(e)}", " { open = !open }")) {
+			assertEquals(emptyList(), errors("<button onclick$valid>x</button>"), valid)
 		}
+	}
+
+	@Test
+	fun aHandlerAfterAnEqualsSignIsAFunction() {
+		assertEquals(
+			listOf("1:9: `onclick { ::save }` does nothing with the function, write `onclick={::save}` to call it with the event"),
+			errors("<button onclick { ::save }>x</button>"),
+		)
+		val message = "`onclick={...}` takes a function, `::save` or `event -> save(event)`, write `onclick { ... }` to run code"
+		assertEquals(listOf("1:9: $message"), errors("<button onclick={save}>x</button>"))
+		assertEquals(listOf("1:9: $message"), errors("<button onclick={count++}>x</button>"))
+		/** The attribute of HTML, and any value of a prop. */
+		assertEquals(emptyList(), errors("<button onclick=\"alert(1)\">x</button><Item onSelect={onSelect} {onRemove} />"))
 	}
 
 	private companion object {

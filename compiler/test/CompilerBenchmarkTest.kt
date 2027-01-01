@@ -40,7 +40,7 @@ class CompilerBenchmarkTest {
 					"""
 					<section id="s$it" class={"card", "on" on (value$it > 0)}>
 						<h2>Section $it: {double$it} of {value$it} &amp; more text to read through, with a few words</h2>
-						<input aria-label="Value $it" @input={value$it++}>
+						<input aria-label="Value $it" oninput { value$it++ }>
 						@if (value$it > 10) {
 							<p>Large</p>
 						} @else {

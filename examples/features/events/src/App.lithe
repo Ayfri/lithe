@@ -28,19 +28,20 @@
 <p id="width">Width: {width}</p>
 <p id="tall">Body height: {tall}</p>
 <p id="hidden">Hidden: {hidden}</p>
-<button id="top" type="button" @click={scroll = 40.0}>Scroll to 40</button>
+<button id="top" type="button" onclick { scroll = 40.0 }>Scroll to 40</button>
 <p id="scroll">Scroll: {scroll}</p>
 <p id="visibility">{visibility}</p>
-<button id="listen" type="button" @click={listening = !listening}>Listen</button>
+<button id="listen" type="button" onclick { listening = !listening }>Listen</button>
 @if (listening) {
-	<Keys @key={::typed} />
+	<Keys onKey={::typed} />
 }
 <p id="keys">Keys: {keys}</p>
-<button id="press" type="button" @click={::press}>Press</button>
+<button id="press" type="button" onclick={::press}>Press</button>
 <p id="pressed">Pressed: {pressed}</p>
 
-<div id="list" @item-picked={picked += it.detail.toString()} @focusin={inside = true} @focusout={inside = false}>
+<div id="list" onitem-picked { picked += it.detail.toString() } onfocusin { inside = true } onfocusout { inside = false }>
 	<input id="field" aria-label="Field">
+	<button id="send" type="button" onclick { it.currentTarget.dispatch("item-picked", "b") }>Pick b</button>
 </div>
 <p id="picked">Picked: {picked}</p>
 <p id="inside">Focus inside: {inside}</p>

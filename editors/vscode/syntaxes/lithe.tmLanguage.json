@@ -43,6 +43,9 @@
 		{ "include": "text.html.derivative" }
 	],
 	"injections": {
+		"L:meta.tag -meta.tag.style.lithe -meta.embedded -comment -string": {
+			"patterns": [{ "include": "#handler" }]
+		},
 		"L:source.lithe -meta.embedded -meta.raw -comment -source.css -source.css.scss -source.js -source.json": {
 			"patterns": [
 				{ "include": "#raw-element" },
@@ -290,8 +293,22 @@
 				"3": { "name": "keyword.operator.lithe" }
 			}
 		},
+		"handler": {
+			"comment": "The code of an event, `onclick { ... }` or `onclick { e -> ... }`.",
+			"begin": "(?<=\\s)(on[A-Za-z][\\w:.-]*)[ \\t]*(\\{)(?:[ \\t]*([\\w \\t,:()<>?.]*?)[ \\t]*(->))?",
+			"beginCaptures": {
+				"1": { "name": "entity.other.attribute-name.html" },
+				"2": { "name": "punctuation.section.embedded.begin.lithe" },
+				"3": { "patterns": [{ "include": "#lambda-parameters" }] },
+				"4": { "name": "keyword.operator.lithe" }
+			},
+			"end": "\\}",
+			"endCaptures": { "0": { "name": "punctuation.section.embedded.end.lithe" } },
+			"contentName": "meta.embedded.expression.lithe",
+			"patterns": [{ "include": "#braces" }, { "include": "source.kotlin" }]
+		},
 		"event-lambda": {
-			"comment": "A handler that names its event, `@click={e -> ...}`.",
+			"comment": "A value that is a lambda with parameters, `onclick={e -> ...}`.",
 			"begin": "(?<==)(\\{)[ \\t]*([\\w \\t,:()<>?.]*?)[ \\t]*(->)",
 			"beginCaptures": {
 				"1": { "name": "punctuation.section.embedded.begin.lithe" },

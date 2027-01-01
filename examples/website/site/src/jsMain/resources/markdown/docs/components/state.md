@@ -123,7 +123,7 @@ This stopwatch starts an interval in an effect that reads `running`. The cleanup
 </script>
 
 <output>{elapsed} ms</output>
-<button type="button" @click={running = !running}>{if (running) "Stop" else "Start"}</button>
+<button type="button" onclick { running = !running }>{if (running) "Stop" else "Start"}</button>
 ```
 
 ## When things run

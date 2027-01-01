@@ -116,7 +116,14 @@ class Analyzer(
 		}
 		/** `{style}` is the attribute with the value of the variable, any other `style={...}` lists declarations. */
 		if (attribute.name == "style" && items.singleOrNull()?.code != "style") return StyleAttr(items.map(::styleEntry), attribute.span)
-		if (attribute !is ExprAttr || !REFERENCE.matches(attribute.expr.code)) return attribute
+		if (attribute !is ExprAttr) return attribute
+		if (HANDLER_NAME.matches(attribute.name)) return EventAttr(attribute.name, null, attribute.expr, attribute.span).also {
+			if (it.call == null) diagnostics.error(
+				attribute.span,
+				"`${attribute.name}={...}` takes a function, `::save` or `event -> save(event)`, write `${attribute.name} { ... }` to run code",
+			)
+		}
+		if (!REFERENCE.matches(attribute.expr.code)) return attribute
 		val target = bindingTarget(attribute.expr.code, place)
 		if (target != null) return BindAttr(attribute.name, Kotlin(target, attribute.expr.span), attribute.span)
 		diagnostics.error(
@@ -256,12 +263,15 @@ class Analyzer(
 				val target = called?.rest
 				val (given, own) = if (called?.rest == null) emptyList<Attribute>() to node.attributes
 				else node.attributes.partition { goesToRest(it, called) }
-				/** The `style` an element receives lists declarations, like one written on it. */
-				val rest = given.map { if (it.name == "style") elementAttribute(it, place) else it }
+				/** The `style` and the handlers an element receives read like those written on it. */
+				val rest = given.map { if (it.name == "style" || HANDLER_NAME.matches(it.name)) elementAttribute(it, place) else it }
 				val attributes = own.map { attribute ->
 					if (attribute !is ExprAttr) return@map attribute
-					val bound = bindingTarget(attribute.expr.code, place) ?: return@map attribute
-					BindAttr(attribute.name, Kotlin(bound, attribute.expr.span), attribute.span)
+					val bound = bindingTarget(attribute.expr.code, place)
+					if (bound != null) return@map BindAttr(attribute.name, Kotlin(bound, attribute.expr.span), attribute.span)
+					/** `onSelect={::pick}` is `onSelect { pick(it) }` when it takes one value, so no function reference reaches the client. */
+					val handler = EventAttr(attribute.name, null, attribute.expr, attribute.span)
+					if (attribute.name in called?.listeners.orEmpty() && handler.call != null) handler else attribute
 				}
 				component(node.copy(attributes = attributes))
 				if (target != null) restArguments(node, target, attributes, rest, place)
@@ -374,8 +384,8 @@ class Analyzer(
 
 	private fun customEventWarning(event: EventAttr) {
 		val name = event.event
-		val meant = name.lowercase().removePrefix("on").takeIf(DomTypes::sends)?.let { ", write `@$it`" }.orEmpty()
-		diagnostics.warning(event.span, "`@$name` only runs for a custom event, because browsers send none called `$name`$meant", DiagnosticCode.UnknownEvent)
+		val meant = name.lowercase().takeIf(DomTypes::sends)?.let { ", write `on$it`" }.orEmpty()
+		diagnostics.warning(event.span, "`on$name` only runs for a custom event, because browsers send none called `$name`$meant", DiagnosticCode.UnknownEvent)
 	}
 
 	/** `@name` without parentheses is text, unless it names markup, whose forgotten parentheses would otherwise show on the page. */
@@ -543,9 +553,7 @@ class Analyzer(
 		checkDuplicates(component.attributes)
 		for (attribute in component.attributes) {
 			val name = when (attribute) {
-				is StaticAttr, is ExprAttr, is InterpolatedAttr, is ListAttr -> attribute.name
-				is EventAttr -> attribute.event
-				is BindAttr -> attribute.property
+				is StaticAttr, is ExprAttr, is InterpolatedAttr, is ListAttr, is EventAttr, is BindAttr -> attribute.name
 				is SpreadAttr, is ThisAttr, is StyleAttr, is RawAttr -> {
 					val described = if (attribute is SpreadAttr) "`{*...}`" else "`${attribute.name}`"
 					diagnostics.error(attribute.span, "$described isn't possible on a component because a component is not an element")
@@ -566,7 +574,6 @@ class Analyzer(
 	}
 
 	private fun propName(attribute: Attribute) = when (attribute) {
-		is EventAttr -> attribute.event
 		is BindAttr -> attribute.property
 		else -> attribute.name
 	}

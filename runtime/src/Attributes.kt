@@ -16,7 +16,7 @@ package io.github.ayfri.lithe
  * <button class="action" {*attributes}>{label}</button>
  * ```
  *
- * The parent is checked against the element, `<Button label="Save" disabled={saving} data-kind="primary" @click={save()} />` is valid and `href` isn't.
+ * The parent is checked against the element, `<Button label="Save" disabled={saving} data-kind="primary" onclick { save() } />` is valid and `href` isn't.
  * Values aren't typed: `true` makes a bare attribute, `false` or `null` leaves it out.
  *
  * See [Rest prop](https://lithe.ayfri.com/docs/components/files#rest-prop).

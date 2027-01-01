@@ -8,4 +8,4 @@
 	}
 </script>
 
-<button class="badge" type="button" @click={clicks++}>Nested Lithe {clicks}</button>
+<button class="badge" type="button" onclick { clicks++ }>Nested Lithe {clicks}</button>

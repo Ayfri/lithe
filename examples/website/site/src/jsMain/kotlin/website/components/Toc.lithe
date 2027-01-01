@@ -74,7 +74,7 @@
 				}
 			</ul>
 		</div>
-		<a class="top" href="#" @click={::toTop}><Icon name="arrow-up" /> Back to top</a>
+		<a class="top" href="#" onclick={::toTop}><Icon name="arrow-up" /> Back to top</a>
 	</nav>
 }
 

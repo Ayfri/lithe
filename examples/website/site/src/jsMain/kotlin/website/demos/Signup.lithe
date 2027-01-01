@@ -18,10 +18,10 @@
 	val emailError by derived { "That isn't an email address.".takeIf { "email" in touched && !emailOk } }
 </script>
 
-<form class="demo" novalidate @submit={it.preventDefault(); sent = true}>
-	<label>Name <input autocomplete="name" value={form::name} @blur={touched = touched + "name"}></label>
+<form class="demo" novalidate onsubmit { it.preventDefault(); sent = true }>
+	<label>Name <input autocomplete="name" value={form::name} onblur { touched = touched + "name" }></label>
 	<small>{nameError}</small>
-	<label>Email <input type="email" autocomplete="email" value={form::email} @blur={touched = touched + "email"}></label>
+	<label>Email <input type="email" autocomplete="email" value={form::email} onblur { touched = touched + "email" }></label>
 	<small>{emailError}</small>
 	<label>Role
 		<select value={form::role}>

@@ -10,7 +10,7 @@
 	prop val due: String
 	/** Each new value focuses the title. */
 	prop val focus: Int
-	prop val add: (task: Task) -> Unit
+	prop val onAdd: (task: Task) -> Unit
 
 	var title by state("")
 	var priority by state(Priority.Normal)
@@ -20,7 +20,7 @@
 
 	fun submit() {
 		if (title.isBlank()) return
-		add(Task(0, title.trim(), target, priority = priority, due = date))
+		onAdd(Task(0, title.trim(), target, priority = priority, due = date))
 		title = ""
 		priority = Priority.Normal
 		input?.focus()
@@ -31,7 +31,7 @@
 	}
 </script>
 
-<form @submit={it.preventDefault(); submit()}>
+<form onsubmit { it.preventDefault(); submit() }>
 	<div class="line">
 		<input id="new-task" class="title" @ref={input} value={::title} placeholder="Add a task" aria-label="New task" autocomplete="off"
 			enterkeyhint="done">
@@ -40,7 +40,7 @@
 	<div class="options">
 		<label>
 			<span>List</span>
-			<select id="new-list" @change={target = it.target.value.toInt()}>
+			<select id="new-list" onchange { target = it.target.value.toInt() }>
 				@for (item in lists, key = item.id) {
 					<option value={item.id} selected={item.id == target}>{item.name}</option>
 				}
@@ -52,7 +52,7 @@
 		</label>
 		<label>
 			<span>Priority</span>
-			<select id="new-priority" @change={priority = Priority.valueOf(it.target.value)}>
+			<select id="new-priority" onchange { priority = Priority.valueOf(it.target.value) }>
 				@for (level in Priority.entries, key = level) {
 					<option value={level.name} selected={level == priority}>{level.label}</option>
 				}

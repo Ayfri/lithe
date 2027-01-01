@@ -9,7 +9,7 @@
 <div class="tabs">
 	<div class="list" role="group">
 		@for (title in titles, key = title) {
-			<button type="button" aria-pressed={current == title} @click={current = title}>{title}</button>
+			<button type="button" aria-pressed={current == title} onclick { current = title }>{title}</button>
 		}
 	</div>
 	<div class="panel">

@@ -18,12 +18,12 @@
 	<title>{heading}</title>
 </head>
 
-<button id="user" type="button" @click={user = if (user == "ada") "grace" else "ada"}>User</button>
-<button id="tab" type="button" @click={tab = (tab + 1) % 3}>Tab</button>
-<button id="rename" type="button" @click={label += "!"}>Rename</button>
-<button id="page" type="button" @click={page = if (page == "a") "b" else "a"}>Page</button>
-<button id="add" type="button" @click={items = items + (items.size + 1)}>Add</button>
-<button id="clear" type="button" @click={items = emptyList()}>Clear</button>
+<button id="user" type="button" onclick { user = if (user == "ada") "grace" else "ada" }>User</button>
+<button id="tab" type="button" onclick { tab = (tab + 1) % 3 }>Tab</button>
+<button id="rename" type="button" onclick { label += "!" }>Rename</button>
+<button id="page" type="button" onclick { page = if (page == "a") "b" else "a" }>Page</button>
+<button id="add" type="button" onclick { items = items + (items.size + 1) }>Add</button>
+<button id="clear" type="button" onclick { items = emptyList() }>Clear</button>
 
 @key (user) {
 	<Counter id="keyed" title="user {user}" />

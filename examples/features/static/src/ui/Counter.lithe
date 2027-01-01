@@ -3,7 +3,7 @@
 	var count by state(0)
 </script>
 
-<button type="button" @click={count++}>{count}</button>
+<button type="button" onclick { count++ }>{count}</button>
 
 <style>
 	button { font-weight: 700; }

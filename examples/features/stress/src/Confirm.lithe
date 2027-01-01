@@ -1,9 +1,9 @@
 <script kotlin>
 	import web.window.window
 
-	prop val confirm: () -> Unit
+	prop val onConfirm: () -> Unit
 
-	window.onkeydown { if (it.key == "Enter") confirm() }
+	window.onkeydown { if (it.key == "Enter") onConfirm() }
 </script>
 
 <p id="asked">Press Enter again to confirm.</p>

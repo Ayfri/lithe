@@ -22,7 +22,7 @@ val PRESETS = listOf("Counter", "Temperature", "Todos", "Swatch").map { Preset(i
 			<div>A block element inside a paragraph</div>
 		</p>
 		<img src="/favicon.svg">
-		<button @onclick={total++}>{total}</button>
+		<button onClick { total++ }>{total}</button>
 
 		<style>
 			.missing { color: red; }

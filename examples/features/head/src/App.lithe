@@ -16,12 +16,12 @@
 </head>
 
 <Section />
-<button id="count" type="button" @click={count++}>Count</button>
-<button id="details" type="button" @click={details = !details}>Details</button>
+<button id="count" type="button" onclick { count++ }>Count</button>
+<button id="details" type="button" onclick { details = !details }>Details</button>
 @if (details) {
 	<Details count={count} />
 }
-<button id="tags" type="button" @click={tags = !tags}>Tags</button>
+<button id="tags" type="button" onclick { tags = !tags }>Tags</button>
 @if (tags) {
 	<Tags label="a" />
 	<Tags label="b" />

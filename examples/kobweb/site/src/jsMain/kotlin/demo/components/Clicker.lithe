@@ -4,4 +4,4 @@
 	var clicks by state(0)
 </script>
 
-<button class="clicker" type="button" @click={clicks++}>{label}: {clicks}</button>
+<button class="clicker" type="button" onclick { clicks++ }>{label}: {clicks}</button>

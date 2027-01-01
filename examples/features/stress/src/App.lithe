@@ -27,34 +27,34 @@
 	<title>Lithe - Stress</title>
 </head>
 
-<button id="reverse"type="button" @click={rows = rows.reversed()}>Reverse</button>
-<button id="drop" type="button" @click={rows = rows.drop(1)}>Drop</button>
-<button id="grow" type="button" @click={rows = rows + ((rows.maxOrNull() ?: 0) + 1)}>Grow</button>
-<button id="churn" type="button" @click={
+<button id="reverse"type="button" onclick { rows = rows.reversed() }>Reverse</button>
+<button id="drop" type="button" onclick { rows = rows.drop(1) }>Drop</button>
+<button id="grow" type="button" onclick { rows = rows + ((rows.maxOrNull() ?: 0) + 1) }>Grow</button>
+<button id="churn" type="button" onclick {
 	rows = rows + 99
 	rows = rows - 99
 	rows = rows.reversed()
 }>Churn</button>
-<button id="flip" type="button" @click={
+<button id="flip" type="button" onclick {
 	shown = !shown
 	shown = !shown
 }>Flip</button>
-<button id="toggle" type="button" @click={shown = !shown}>Toggle</button>
-<button id="rekey" type="button" @click={
+<button id="toggle" type="button" onclick { shown = !shown }>Toggle</button>
+<button id="rekey" type="button" onclick {
 	key++
 	key++
 }>Rekey</button>
-<button id="break" type="button" @click={broken = true}>Break</button>
-<button id="fix" type="button" @click={broken = false}>Fix</button>
-<button id="swap" type="button" @click={loaded = loaded.reversed()}>Swap</button>
-<button id="forget" type="button" @click={loaded = loaded.drop(1)}>Forget</button>
-<button id="rehtml" type="button" @click={html = if (html == "<b>one</b>") "<i>two</i> three" else "<b>one</b>"}>Html</button>
-<button id="pick" type="button" @click={picked = 99}>Pick</button>
-<button id="refill" type="button" @click={rows = rows + listOf(20, 21, 22)}>Refill</button>
-<input id="order" aria-label="Order" @change={ rows = it.currentTarget.value.split(",").map(String::toInt) }>
+<button id="break" type="button" onclick { broken = true }>Break</button>
+<button id="fix" type="button" onclick { broken = false }>Fix</button>
+<button id="swap" type="button" onclick { loaded = loaded.reversed() }>Swap</button>
+<button id="forget" type="button" onclick { loaded = loaded.drop(1) }>Forget</button>
+<button id="rehtml" type="button" onclick { html = if (html == "<b>one</b>") "<i>two</i> three" else "<b>one</b>" }>Html</button>
+<button id="pick" type="button" onclick { picked = 99 }>Pick</button>
+<button id="refill" type="button" onclick { rows = rows + listOf(20, 21, 22) }>Refill</button>
+<input id="order" aria-label="Order" onchange { rows = it.currentTarget.value.split(",").map(String::toInt) }>
 <ul id="rows">
 	@for (row in rows, key = row) {
-		<Row id={row} gone={{ removed++ }} />
+		<Row id={row} onGone { removed++ } />
 	} @else {
 		<li id="empty">empty</li>
 	}
@@ -77,7 +77,7 @@
 	<Fragile {broken} />
 } @catch { error, retry ->
 	<p id="caught">{error.message}</p>
-	<button id="retry" type="button" @click={retry()}>Retry</button>
+	<button id="retry" type="button" onclick { retry() }>Retry</button>
 }
 
 <input id="text" aria-label="Text" value={::text}>
@@ -96,13 +96,13 @@
 </ol>
 
 <!-- What the page renders in answer to an event listens to the window further up the path of that event -->
-<button id="menu-open" type="button" @click={menu = true}>Menu</button>
+<button id="menu-open" type="button" onclick { menu = true }>Menu</button>
 @if (menu) {
-	<Menu close={{ menu = false }} />
+	<Menu onClose { menu = false } />
 }
-<input id="ask" aria-label="Ask" @keydown={ if (it.key == "Enter") asking = true }>
+<input id="ask" aria-label="Ask" onkeydown { if (it.key == "Enter") asking = true }>
 @if (asking) {
-	<Confirm confirm={{ confirmed++ }} />
+	<Confirm onConfirm { confirmed++ } />
 }
 <p id="confirmed">{confirmed}</p>
 <p id="early">{early}</p>
@@ -112,13 +112,13 @@
 	<Follower />
 }
 <Follower />
-<button id="unfollow" type="button" @click={following = false}>Unfollow</button>
+<button id="unfollow" type="button" onclick { following = false }>Unfollow</button>
 <a id="away" href="/away">Away</a>
 
 <!-- Two components listening with the same function -->
-<Heard {hear} />
+<Heard onHear={hear} />
 @if (both) {
-	<Heard {hear} />
+	<Heard onHear={hear} />
 }
-<button id="one" type="button" @click={both = false}>One</button>
+<button id="one" type="button" onclick { both = false }>One</button>
 <p id="heard">{heard}</p>

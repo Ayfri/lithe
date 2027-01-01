@@ -15,7 +15,7 @@ class NewComponentTest {
 	fun theTemplateIsAComponentThatCompilesToAPage() {
 		val template = FileTemplateManager.getDefaultInstance().getInternalTemplate(COMPONENT_TEMPLATE)
 		assertEquals("lithe", template.extension)
-		for (part in listOf("<script kotlin>", "var count by state(start)", "<button @click={count++}>{count}</button>", "<style>")) assertTrue(part in template.text, part)
+		for (part in listOf("<script kotlin>", "var count by state(start)", "<button onclick { count++ }>{count}</button>", "<style>")) assertTrue(part in template.text, part)
 	}
 
 	@Test

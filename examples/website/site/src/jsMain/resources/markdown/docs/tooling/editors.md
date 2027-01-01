@@ -157,7 +157,7 @@ Then pick `build/distributions/lithe-intellij-{{lithe.version}}.zip` in **Settin
 | A declaration or a prop nothing uses | Removes it with its documentation comment. A prop a parent passes stays. |
 | A `state` nothing writes | Makes it a plain `val`. |
 | A value computed once | Reads it `by derived { }`. |
-| A misspelled event, such as `@onClick` | Writes the event it looks like. |
+| A misspelled event, such as `onClick` | Writes the event it looks like. |
 | An `<img>` without `alt` | Adds `alt=""`, which marks a decorative image. |
 | A selector that matches nothing | Removes it, or wraps it in `:global(...)`. |
 | A component, or a top-level declaration of a `.kt` file, that isn't imported | Adds its import. |

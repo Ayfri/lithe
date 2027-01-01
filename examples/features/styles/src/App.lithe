@@ -12,7 +12,7 @@
 <p id="inline" style={color, fontSize, "margin-left" to "${(progress * 40).toInt()}px"}>inline</p>
 <p id="map" style={styles}>map</p>
 <div class="wrap"><Plain /></div>
-<button id="next" type="button" @click={
+<button id="next" type="button" onclick {
 	progress += 0.25
 	color = "rgb(40, 50, 60)"
 	fontSize = null

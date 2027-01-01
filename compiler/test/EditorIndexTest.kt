@@ -44,8 +44,8 @@ class EditorIndexTest {
 				fun reset() { count = start }
 			</script>
 
-			<button @click={reset()}>{count} ${'$'}{doubled}</button>
-			<p title="{doubled} of {start}" @click={count++}></p>
+			<button onclick { reset() }>{count} ${'$'}{doubled}</button>
+			<p title="{doubled} of {start}" onclick { count++ }></p>
 			""",
 		)
 		assertEquals(
@@ -237,7 +237,7 @@ class EditorIndexTest {
 			<ul>@row(text, strong = true)</ul>
 			@if (val found = text.ifEmpty { null }) { {found} }
 			@await (val data = load()) { {data} } @catch (e) { {e} }
-			<input value={::text} @ref={field} @mount={ node -> node.focus() } @input={ event -> text = event.type }>
+			<input value={::text} @ref={field} @mount={ node -> node.focus() } oninput { event -> text = event.type }>
 			<div @mount={ it.focus() } {*mapOf("a" to text)} style={text} class={"x" on (text == "")}></div>
 			""",
 		)
@@ -285,7 +285,7 @@ class EditorIndexTest {
 			</script>
 
 			<Field {::value} {label} />
-			<Field value={shout(value)} label="a" @onValueChange={value = it}>
+			<Field value={shout(value)} label="a" onValueChange { value = it }>
 				@hint { <b></b> }
 			</Field>
 			<Input label={label} value={::value}></Input>
@@ -373,7 +373,7 @@ class EditorIndexTest {
 				val label by state("")
 			</script>
 
-			<p title="{box.propriété}" @click={box.run(label)}>{box.name} {box?.propriété.length}</p>
+			<p title="{box.propriété}" onclick { box.run(label) }>{box.name} {box?.propriété.length}</p>
 			@if (box.ready && box.propriété.isNotEmpty()) {
 				{label.trim()}
 			}

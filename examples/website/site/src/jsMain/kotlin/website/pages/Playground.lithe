@@ -277,7 +277,7 @@
 					<span class="soon" title="The playground will be available soon">Soon</span>
 				}
 				<span class="slash" aria-hidden="true">/</span>
-				<select class="file" title="Example to start from" aria-label="Example to start from" @change={choose(it.target.value)}>
+				<select class="file" title="Example to start from" aria-label="Example to start from" onchange { choose(it.target.value) }>
 					@if (preset.isEmpty()) {
 						<option value="" selected>Shared file</option>
 					}
@@ -287,12 +287,12 @@
 				</select>
 				@if (edited && preset.isNotEmpty()) {
 					<span class="dot" title="Edited"></span>
-					<button type="button" class="tool" title="Go back to the example" @click={choose(preset)}><Icon name="rotate-ccw" /> Reset</button>
+					<button type="button" class="tool" title="Go back to the example" onclick { choose(preset) }><Icon name="rotate-ccw" /> Reset</button>
 				}
 			</div>
 			<fieldset class="lock" disabled={soon}>
 			<div class="group">
-				<button type="button" class="run" title={hint("Run (Ctrl+Enter)")} disabled={building} @click={run()}>
+				<button type="button" class="run" title={hint("Run (Ctrl+Enter)")} disabled={building} onclick { run() }>
 					@if (building) {
 						<span class="spinner" aria-hidden="true"></span> Building
 					} @else {
@@ -300,13 +300,13 @@
 						<kbd>Ctrl+Enter</kbd>
 					}
 				</button>
-				<button type="button" class={"tool", "on" on live} role="switch" aria-checked={live} @click={live = !live}
+				<button type="button" class={"tool", "on" on live} role="switch" aria-checked={live} onclick { live = !live }
 					title={hint(if (live) "Live: the file builds once you stop typing" else "Manual: only Run builds")}>Live</button>
 				<span class="separator" aria-hidden="true"></span>
-				<button type="button" class="tool" title={hint("Copy a link to this file")} @click={share()}><Icon name="share-2" /> {if (shared) "Link copied" else "Share"}</button>
+				<button type="button" class="tool" title={hint("Copy a link to this file")} onclick { share() }><Icon name="share-2" /> {if (shared) "Link copied" else "Share"}</button>
 				<a class="tool" href={download} download="App.lithe" title={hint("Download the file")} tabindex={if (soon) "-1" else "0"} inert={soon}><Icon name="download" /> Download</a>
 				<button type="button" class={"tool", "on" on focus} aria-pressed={focus} title={hint(if (focus) "Leave focus mode (Escape)" else "Focus mode")}
-					@click={focus = !focus}><Icon name={if (focus) "minimize-2" else "maximize-2"} /> {if (focus) "Exit" else "Focus"}</button>
+					onclick { focus = !focus }><Icon name={if (focus) "minimize-2" else "maximize-2"} /> {if (focus) "Exit" else "Focus"}</button>
 				<button type="button" class="tool" popovertarget="about" title={hint("How the playground runs")}><Icon name="info" /> About</button>
 			</div>
 			</fieldset>
@@ -321,19 +321,19 @@
 				</div>
 				<div class="layers">
 					<pre aria-hidden="true"><code>@html(highlighted)</code></pre>
-					<textarea aria-label="App.lithe" spellcheck="false" autocapitalize="off" value={::source} disabled={soon} @ref={editor} @keydown={::key}
-						@keyup={moveCaret()} @pointerup={moveCaret()}></textarea>
+					<textarea aria-label="App.lithe" spellcheck="false" autocapitalize="off" value={::source} disabled={soon} @ref={editor} onkeydown={::key}
+						onkeyup { moveCaret() } onpointerup { moveCaret() }></textarea>
 				</div>
 			</div>
 
 			<div class="divider" role="separator" aria-orientation="vertical" aria-label="Resize the editor" aria-valuenow={(split * 100).toInt()} tabindex="0"
-				@pointerdown={::startDrag} @pointermove={::drag} @pointerup={dragging = false} @lostpointercapture={dragging = false} @keydown={::nudge}></div>
+				onpointerdown={::startDrag} onpointermove={::drag} onpointerup { dragging = false } onlostpointercapture { dragging = false } onkeydown={::nudge}></div>
 
 			<div class={"output", "noted" on noted}>
 				<div class="tabs" role="tablist">
 					@for (entry in TABS, key = entry.first) {
 						<button type="button" role="tab" title={if (entry.first in BUILT_TABS) hint(entry.second) else entry.second} disabled={soon && entry.first in BUILT_TABS}
-							aria-selected={tab == entry.first} @click={tab = entry.first}>{entry.second}</button>
+							aria-selected={tab == entry.first} onclick { tab = entry.first }>{entry.second}</button>
 					}
 				</div>
 				@if (noted) {
@@ -356,7 +356,7 @@
 										<p>The build failed, the problems are listed below.</p>
 									} @else {
 										<p>Run the file to see it here, with its console below.</p>
-										<button type="button" class="run" title={hint("Run (Ctrl+Enter)")} @click={run()}>Run <kbd>Ctrl+Enter</kbd></button>
+										<button type="button" class="run" title={hint("Run (Ctrl+Enter)")} onclick { run() }>Run <kbd>Ctrl+Enter</kbd></button>
 									}
 								</div>
 							}
@@ -385,21 +385,21 @@
 
 		<div class={"panel", "open" on panelOpen}>
 			<div class="tabs" role="tablist">
-				<button type="button" role="tab" title="Problems" aria-selected={panelOpen && panel == "problems"} @click={panel = "problems"; panelOpen = true}>
+				<button type="button" role="tab" title="Problems" aria-selected={panelOpen && panel == "problems"} onclick { panel = "problems"; panelOpen = true }>
 					Problems <span class={"count", "bad" on (errors > 0)}>{problems.size}</span>
 				</button>
-				<button type="button" role="tab" title={hint("Console")} disabled={soon} aria-selected={panelOpen && panel == "console"} @click={panel = "console"; panelOpen = true}>
+				<button type="button" role="tab" title={hint("Console")} disabled={soon} aria-selected={panelOpen && panel == "console"} onclick { panel = "console"; panelOpen = true }>
 					Console <span class={"count", "bad" on logs.any { it.level == "error" }}>{logs.size}</span>
 				</button>
 				<button type="button" class="collapse" aria-expanded={panelOpen} title={if (panelOpen) "Hide the panel" else "Show the panel"}
-					@click={panelOpen = !panelOpen}>{if (panelOpen) "Hide" else "Show"}</button>
+					onclick { panelOpen = !panelOpen }>{if (panelOpen) "Hide" else "Show"}</button>
 			</div>
 			@if (panelOpen) {
 				@if (panel == "problems") {
 					<ul class="list">
 						@for (problem in problems, key = "${problem.start}:${problem.message}") {
 							<li>
-								<button type="button" class={"problem", "warning" on problem.warning} @click={show(problem)}>
+								<button type="button" class={"problem", "warning" on problem.warning} onclick { show(problem) }>
 									<span class="where">{problem.line}:{problem.column}</span>
 									<span>{problem.message}</span>
 								</button>

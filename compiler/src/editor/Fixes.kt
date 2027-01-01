@@ -12,7 +12,6 @@ class Fix(
 
 private val STATE_CALL = Regex("\\bby\\s+state\\s*(\\()")
 private val NAMED_ARGUMENT = Regex("\\s*\\w+\\s*=(?!=)")
-private val EVENT = Regex("@([\\w-]+)")
 
 /**
  * The fixes of the [diagnostics] of a file, and of the names written in [within] that the file doesn't import. [mentioning] gives the files that can name
@@ -89,12 +88,11 @@ private fun fixes(
 		}
 
 		DiagnosticCode.UnknownEvent -> {
-			val event = EVENT.matchAt(content, span.start) ?: return emptyList()
-			val name = event.groupValues[1]
-			val meant = name.lowercase().removePrefix("on").takeIf(DomTypes::sends) ?: return emptyList()
+			val event = HANDLER_NAME.matchAt(content, span.start) ?: return emptyList()
+			val meant = event.value.lowercase().replace(Regex("^(?:on)+"), "").takeIf(DomTypes::sends) ?: return emptyList()
 			fix(
-				"Listen to `@$meant`",
-				listOf(Replacement(Span(span.start + 1, span.start + 1 + name.length), meant)),
+				"Write `on$meant`",
+				listOf(Replacement(Span(span.start, span.start + event.value.length), "on$meant")),
 				preferred = true
 			)
 		}

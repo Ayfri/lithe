@@ -2,16 +2,16 @@
 	import model.Todo
 
 	prop val todo: Todo
-	prop val toggle: () -> Unit = {}
-	prop val remove: () -> Unit = {}
+	prop val onToggle: () -> Unit = {}
+	prop val onRemove: () -> Unit = {}
 </script>
 
 <li class={"item", "done" on todo.done}>
 	<label>
-		<input type="checkbox" checked={todo.done} @change={toggle()}>
+		<input type="checkbox" checked={todo.done} onchange { onToggle() }>
 		<span>{todo.title}</span>
 	</label>
-	<button type="button" aria-label="Remove {todo.title}" @click={remove()}>x</button>
+	<button type="button" aria-label="Remove {todo.title}" onclick { onRemove() }>x</button>
 </li>
 
 <style>

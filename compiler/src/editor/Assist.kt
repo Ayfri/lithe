@@ -236,7 +236,7 @@ private fun attributes(
 
 	fun MutableList<Suggestion>.events(element: String, tag: String?) {
 		for (name in DomTypes.events) {
-			suggest("@$name", SuggestionKind.Event, "@$name={\$0}", DomTypes.event(name)) { event(name, element, tag, web) }
+			suggest("on$name", SuggestionKind.Event, "on$name { \$0 }", DomTypes.event(name)) { event(name, element, tag, web) }
 		}
 	}
 
@@ -250,7 +250,7 @@ private fun attributes(
 				suggest(
 					prop.text,
 					SuggestionKind.Prop,
-					"${prop.text}={\$0}",
+					if (HANDLER_NAME.matches(prop.text) && "->" in declared.type.code) "${prop.text} { \$0 }" else "${prop.text}={\$0}",
 					declared.type.code
 				) { documentation(prop) }
 				if (declared.mutable) suggest(
@@ -543,10 +543,11 @@ fun hover(
 	val open = openTag(content, word.start)?.takeUnless { it.inValue } ?: return null
 	val component = componentOf(source, open.name, project)
 	val rest = component?.props?.firstOrNull { it.rest }?.let(::restProp)
-	if (previous == '@' && name in DomTypes.events) {
+	val heard = name.removePrefix("on")
+	if (heard != name && heard in DomTypes.events) {
 		val element = rest?.element ?: if (component == null) DomTypes.element(open.name) else return null
 		val tag = if (component == null) open.name else rest?.tags?.singleOrNull()
-		return Hover(Span(word.start - 1, word.end), event(name, element, tag, web))
+		return Hover(word, event(heard, element, tag, web))
 	}
 	if (component != null) return rest?.takeIf { it.takes(name) }
 		?.let { Hover(word, restDocumentation(it, name, component, web)) }

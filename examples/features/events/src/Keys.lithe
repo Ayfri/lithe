@@ -1,9 +1,7 @@
 <script kotlin>
 	import web.window.window
 
-	prop val key: (String) -> Unit
+	prop val onKey: (String) -> Unit
 
-	window.onkeydown { key(it.key) }
+	window.onkeydown { onKey(it.key) }
 </script>
-
-<p>Listening to the keyboard.</p>
