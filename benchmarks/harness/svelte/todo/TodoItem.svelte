@@ -2,7 +2,7 @@
 	let { todo, ontoggle, onremove } = $props();
 </script>
 
-<li class="item" class:done={todo.done}>
+<li class={['item', { done: todo.done }]}>
 	<label>
 		<input type="checkbox" checked={todo.done} onchange={ontoggle}>
 		<span>{todo.title}</span>
