@@ -74,14 +74,12 @@ small: the `suspend` one of kotlin-wrappers brings kotlinx.coroutines, **75.5 KB
 	import web.http.RequestInit
 	import web.http.RequestMethod
 	import web.http.fetchAsync
-	import kotlin.js.ExperimentalWasmJsInterop
 
 	prop val slug: String
 	prop val likes: Int
 
 	var count by state(likes)
 
-	@OptIn(ExperimentalWasmJsInterop::class)
 	fun like() {
 		fetchAsync("/api/posts/$slug/like", unsafeJso<RequestInit> { method = RequestMethod.POST })
 			.flatThen { response -> response.textAsync() }
@@ -91,8 +89,6 @@ small: the `suspend` one of kotlin-wrappers brings kotlinx.coroutines, **75.5 KB
 
 <button type="button" onclick { like() }>Like {count}</button>
 ```
-
-The opt-in is for `JsString`, which is experimental in Kotlin 2.5.
 
 ## Error boundaries
 

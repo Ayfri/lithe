@@ -861,7 +861,7 @@ class EmitterTest {
 		assertContains(component.js, "addListener<web.events.CustomEvent<*>>(\"sl-change\") { it ->\n\t\t\t$div\n\t\t\tform.reset(it)")
 		assertContains(component.js, "onSelect = { {\n\t\t\tpick(it)\n\t\t} },")
 		assertContains(component.jvm, "onSelect = { {\n\t\t\t\tpick(it)\n\t\t\t} },")
-		assertFalse("::" in component.js)
+		assertFalse("::" in component.js.substringAfter("fun A("))
 		/** Only a function that takes one value can be called with `it`, any other is passed as it is, like the value of any prop. */
 		val passed = compiled("<Item onMove={::move} onSelect={onSelect} />", CompileOptions(components = item))
 		assertContains(passed.js, "onMove = { ::move },")
@@ -875,6 +875,9 @@ class EmitterTest {
 		assertContains(component.js, "addListener<web.events.CustomEvent<*>>(\"sl-change\") { it ->\n\t\t\tit as web.events.HasTargets<web.html.HTMLDivElement, web.events.EventTarget>")
 		assertContains(component.js, "addListener<web.focus.FocusEvent>(\"focusout\") {\n\t\t\tleave()")
 		assertFalse("addListener" in component.jvm)
+		/** `it.detail` is a `JsAny`, which Kotlin marks experimental. */
+		assertContains(component.js, "@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)\n")
+		assertFalse("OptIn" in component.jvm)
 	}
 
 	/** A Kobweb site also has a composable `Counter` with defaults only, so a call that names nothing would be ambiguous. */

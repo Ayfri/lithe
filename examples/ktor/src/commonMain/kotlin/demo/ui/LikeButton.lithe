@@ -5,7 +5,6 @@
 	import web.http.RequestInit
 	import web.http.RequestMethod
 	import web.http.fetchAsync
-	import kotlin.js.ExperimentalWasmJsInterop
 
 	prop val slug: String
 	prop val likes: Int
@@ -15,10 +14,8 @@
 
 	/**
 	 * Uses the browser, so the server leaves it out, and the button that calls it makes this component an island of the page. The promise API of `fetch`
-	 * keeps kotlinx.coroutines out of the client, which the suspend `fetch` of kotlin-wrappers brings: 75.5 KB minified against 24.5 KB. Its `JsString`
-	 * is experimental in Kotlin 2.5, hence the opt-in.
+	 * keeps kotlinx.coroutines out of the client, which the suspend `fetch` of kotlin-wrappers brings: 75.5 KB minified against 24.5 KB.
 	 */
-	@OptIn(ExperimentalWasmJsInterop::class)
 	fun like() {
 		sending = true
 		fetchAsync("/api/posts/$slug/like", unsafeJso<RequestInit> { method = RequestMethod.POST })
