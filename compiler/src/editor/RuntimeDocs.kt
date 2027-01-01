@@ -1,5 +1,7 @@
 package io.github.ayfri.lithe.compiler.editor
 
+import io.github.ayfri.lithe.compiler.BrowserValues
+
 /**
  * What a hover shows for the functions of the Lithe runtime, which no Kotlin source of an IDE documents: a signature and the sentence the runtime writes
  * above it. A component calls [AUTOMATIC] without an import, the others come from `io.github.ayfri.lithe` or `io.github.ayfri.lithe.dom`.
@@ -23,13 +25,21 @@ internal object RuntimeDocs {
 		"navigate" to ("fun navigate(to: String, replace: Boolean = false, state: Any? = null)" to "Moves to a path, keeping the page loaded where the browser has the Navigation API, and loading it otherwise. The state is kept with the entry of the history and copied by the browser with `structuredClone`. Read it back with `navigationState`."),
 		"navigationState" to ("fun <T> navigationState(): T?" to "The state the current entry of the history was given by `navigate`, a copy of it, or null when it has none: `navigationState<Int>()`."),
 		"route" to ("fun Window.route(source: RouteSource = BrowserRoute): State<String>" to "`var path by window.route()`: the path of the page, which the component follows. Writing it moves to that path. Static rendering takes it as `/`. A router package is the `source`."),
+		"query" to ("fun Window.query(name: String, default: String): State<String>" to "`var search by window.query(\"q\", \"\")`: a value kept in the URL, `?q=text`, which the component follows. Writing it replaces the current entry of the history, and the default leaves the URL clean. A `String`, an `Int`, a `Double`, a `Boolean` or a constant of an enum, and other types with the two functions that write and read their text."),
+		"item" to ("fun Storage?.item(key: String, default: String): State<String>" to "`var theme by localStorage.item(\"theme\", \"dark\")`: a value kept in the browser, which the component follows when another tab or component changes it. `sessionStorage` keeps it for the tab. A `String`, an `Int`, a `Double`, a `Boolean` or a constant of an enum, and other types with the two functions that write and read their text."),
+		"cookie" to ("fun Document.cookie(name: String, default: String, days: Int = 365): State<String>" to "`var theme by document.cookie(\"theme\", \"dark\")`: a value kept in a cookie of the whole site, which a Ktor server renders the page with. A `String`, an `Int`, a `Double`, a `Boolean` or a constant of an enum, and other types with the two functions that write and read their text."),
 	)
 
 	/** The hover of [name] as the file of [imports] sees it, null when it isn't a name of the runtime or the file declares its own. */
 	fun markdown(name: String, imports: List<String>): String? {
 		val (signature, text) = docs[name] ?: return null
-		val visible = name in AUTOMATIC || imports.any { it == "$PACKAGE.$name" || it == "$PACKAGE.dom.$name" || it == "$PACKAGE.*" || it == "$PACKAGE.dom.*" } ||
-			name == "route"
-		return if (visible) "```kotlin\n$signature\n```\n$text" else null
+		val visible = name in AUTOMATIC || imports.any { it == "$PACKAGE.$name" || it == "$PACKAGE.dom.$name" || it == "$PACKAGE.*" || it == "$PACKAGE.dom.*" }
+		return if (visible) markdown(signature, text) else null
 	}
+
+	/** The hover of a value of the page, `window.query`, null for another [path]: `item` alone is a name of any file. */
+	fun pageValue(path: String): String? =
+		if (path == "window.route" || path in BrowserValues.KEPT) docs.getValue(path.substringAfter('.')).let { (signature, text) -> markdown(signature, text) } else null
+
+	private fun markdown(signature: String, text: String) = "```kotlin\n$signature\n```\n$text"
 }

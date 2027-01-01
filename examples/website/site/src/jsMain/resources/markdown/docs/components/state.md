@@ -63,6 +63,53 @@ the same declarations, so a shared state written during static rendering is visi
 There is no context API like Svelte's `setContext`: a value for one part of the page goes down through props, or through the parameters of a
 [markup prop](/docs/components/children).
 
+## Kept values
+
+A value that outlives the component is declared like `state`, with where it is kept, a name and a default:
+
+```html
+<script kotlin>
+	import web.storage.localStorage
+	import web.window.window
+
+	var search by window.query("q", "")
+	var theme by localStorage.item("theme", "dark")
+</script>
+
+<input value={::search} aria-label="Search">
+<button onclick { theme = if (theme == "dark") "light" else "dark" }>Theme: {theme}</button>
+```
+
+| Declaration                         | Where it lives                            | For                                                           |
+|-------------------------------------|-------------------------------------------|---------------------------------------------------------------|
+| `window.query("q", "")`             | The URL, `?q=text`                        | A search, a filter, a page: what a link should share.          |
+| `localStorage.item("theme", "")`    | The browser                               | A preference, a small saved state: 5 MB for the whole site.    |
+| `sessionStorage.item("step", 1)`    | The tab, until it closes                  | A form in progress.                                            |
+| `document.cookie("theme", "dark")`  | The browser, which sends it to the server | A preference that a [Ktor](/docs/sites/ktor#kept-values) page renders. |
+
+- The component follows the value: the back button for the URL, the other components of the page, and other tabs for `localStorage`.
+- The default can be a `String`, an `Int`, a `Double`, a `Boolean` or a constant of an enum, kept by its name. Another type takes two functions, the one
+  that writes its text and the one that reads it back: `window.query("tags", listOf<String>(), { it.joinToString(",") }, { it.split(",") })`.
+- A text that can't be read counts as none, and stays where it is until the value changes.
+- Writing a query value replaces the current entry of the history, and the default takes its parameter out of the URL.
+- A browser that refuses to keep anything, or whose storage is full, keeps the value as long as the page.
+- Static HTML has the default, and the page takes the kept value as it hydrates, before its first paint when the client is there by then.
+- A cookie lasts a year after its last write, `document.cookie("theme", "dark", days = 30)` shortens it. Safari keeps it for 7 days at most, and
+  [clears the other kinds of storage](https://webkit.org/tracking-prevention/) of a site nobody used for 7 days.
+- Names are shared by the whole site: two apps on the same domain need different ones.
+
+A theme of a static site flashes when the client comes after the first paint. A script in the `<head>` of the page, which reads the same text, avoids it:
+
+```js
+try {
+	const theme = localStorage.getItem("theme") ?? "dark"
+	document.documentElement.dataset.theme = theme
+} catch {}
+```
+
+In a `.kt` file of the browser sources they are imported from `io.github.ayfri.lithe.dom`, and a browser that refuses the storage throws as
+`localStorage` is read.
+
 ## Effects
 
 `mount { }` runs once in the browser, after the component is hydrated or created. `effect { }` runs in the browser after the first render, and again each

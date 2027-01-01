@@ -608,7 +608,7 @@ class LanguageServerTest {
 	@Test
 	fun theFunctionsOfTheRuntimeAreDescribedOnHover() {
 		val source = "<script kotlin>\n\timport io.github.ayfri.lithe.matchRoute\n\timport web.window.window\n\n\tvar count by state(0)\n\tval doubled by derived { count * 2 }\n" +
-			"\tvar path by window.route()\n\tval hit = matchRoute(\"/a/:b\", path)\n\tfun effect() {}\n\teffect()\n</script>\n"
+			"\tvar path by window.route()\n\tvar search by window.query(\"q\", \"\")\n\tval item = localStorage.item(\"a\", 1)\n\tval hit = matchRoute(\"/a/:b\", path)\n\tfun effect() {}\n\teffect()\n</script>\n"
 		val file = EditorFile("App", LitheSource("src/App.lithe", source))
 		val project = Project(listOf(Component(file)))
 		val index = index(file, project)
@@ -616,7 +616,9 @@ class LanguageServerTest {
 		for ((expected, word, from) in listOf(
 			Triple("fun <T> derived(compute: () -> T): Derived<T>", "derived", "by derived"), Triple("fun <T> state(initial: T)", "state", "by state"),
 			Triple("matchRoute(pattern: String, path: String)", "matchRoute", "matchRoute(\""), Triple("`var path by window.route()`", "route", "route()"),
+			Triple("fun Window.query(", "query", "query(\""), Triple("fun Storage?.item(", "item", "item(\""),
 		)) assertTrue(expected in at(word, from), "$word: ${at(word, from)}")
+		assertTrue("fun Storage" !in at("item", "item ="))
 		/** The file declares its own `effect`, so the runtime's isn't what is called. */
 		assertTrue("fun effect(block" !in at("effect", "effect()\n"))
 	}
@@ -625,8 +627,8 @@ class LanguageServerTest {
 	@Test
 	fun hoverTellsTheTypeOfWhatTheFileTypes() {
 		val source = "<script kotlin>\n\tvar user by state(\"ada\")\n\tvar age by state(42)\n\tvar names by state(listOf(\"a\", \"b\"))\n\tvar maybe by state<String?>(null)\n" +
-			"\tvar typed: Int by state(1)\n\tval title = \"Lithe\"\n\tvar width by window.innerWidth()\n\tval doubled by derived { age * 2 }\n</script>\n\n" +
-			"<p>{user} {age} {names} {maybe} {typed} {title} {width} {doubled}</p>\n"
+			"\tvar typed: Int by state(1)\n\tval title = \"Lithe\"\n\tvar width by window.innerWidth()\n\tvar page by window.query(\"page\", 1)\n\tval doubled by derived { age * 2 }\n</script>\n\n" +
+			"<p>{user} {age} {names} {maybe} {typed} {title} {width} {page} {doubled}</p>\n"
 		val file = EditorFile("App", LitheSource("src/App.lithe", source))
 		val project = Project(listOf(Component(file)))
 		val index = index(file, project)
@@ -637,6 +639,7 @@ class LanguageServerTest {
 		assertContains(at("maybe"), "Variable of type `String?`, which the page follows")
 		assertContains(at("title"), "Value of type `String`")
 		assertContains(at("width"), "Variable of type `Int`, which the page follows")
+		assertContains(at("page"), "Variable of type `Int`, which the page follows")
 		/** A type the file writes is in the code already, and one Kotlin infers isn't known here. */
 		assertTrue("of type" !in at("typed"), at("typed"))
 		assertTrue("of type" !in at("doubled"), at("doubled"))

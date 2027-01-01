@@ -129,6 +129,29 @@ are served with a name that changes with their content, so the browser keeps the
 The client is linked with the flags of a [site build](/docs/reference/optimizations) and minified by the same esbuild, so it has the same size: the like
 button of `examples/ktor` gives 25,111 bytes, 8,246 with Brotli, against 25,107 and 8,234 for the same island in a site build (2026-12-31).
 
+## Kept values
+
+`window.query` and `document.cookie` start from the values of the request, so the HTML already has the right theme or the results of `?q=kotlin`, with no
+flash and no wait for the client:
+
+```html
+<script kotlin>
+	import web.dom.document
+	import web.window.window
+
+	var theme by document.cookie("theme", "dark")
+	val search by window.query("q", "")
+</script>
+
+<section class={theme}>Results for {search}</section>
+```
+
+Safari forgets a cookie written by the page after 7 days. One that has to last longer is written by a route of the server, with
+`call.response.cookies.append`.
+
+`localStorage` and `sessionStorage` stay in the browser, so the server renders their default. See
+[all of them](/docs/components/state#kept-values).
+
 ## Routes
 
 Ktor owns the routes, so every move loads its page: a link, back and forward, [`navigate(to)`](/docs/sites/routing#moving) and a write of

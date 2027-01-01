@@ -579,7 +579,7 @@ private fun libraryHover(index: FileIndex, offset: Int, web: WebDocumentation, k
 	} else if (!member) {
 		/** A name the build declares is its own, and the runtime documents the others it exports. */
 		(if (declaredByProject(index, name)) null else RuntimeDocs.markdown(name, index.file.source.tree.imports.map { it.path })) ?: web.library(name)
-	} else if (name == "route") RuntimeDocs.markdown(name, emptyList()) else {
+	} else RuntimeDocs.pageValue(before.dropLast(1).takeLastWhile { it.isLetter() } + ".$name") ?: run {
 		val receiver = receiverType(index, code.span.start)
 		/** Without the type of the value, a name the build declares is likely its own. */
 		if (receiver == null && declaredByProject(index, name)) null else web.member(receiver, name)

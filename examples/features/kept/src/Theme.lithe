@@ -1,0 +1,10 @@
+<script kotlin>
+	import web.storage.localStorage
+
+	prop val id: String
+
+	/** Twice in the page: each one follows what the other writes. */
+	var theme by localStorage.item("theme", "dark")
+</script>
+
+<button id={id} type="button" onclick { theme = if (theme == "dark") "light" else "dark" }>Theme: {theme}</button>

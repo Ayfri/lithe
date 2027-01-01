@@ -20,6 +20,7 @@ modules:
   - examples/features/head
   - examples/features/ids
   - examples/features/islands
+  - examples/features/kept
   - examples/features/lists
   - examples/features/markup
   - examples/features/moves

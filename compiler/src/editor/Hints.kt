@@ -28,6 +28,7 @@ private val DOUBLE = Regex("-?\\d[\\d_]*\\.\\d[\\d_]*")
 private val FLOAT = Regex("-?\\d[\\d_]*(?:\\.\\d[\\d_]*)?[fF]")
 private val IT = Regex("(?<![\\w.])it(?!\\w)")
 private val PAGE_VALUE = Regex("\\b(?:val|var)\\s+([A-Za-z_]\\w*)\\s+by\\s+((?:window|document)(?:\\s*\\.\\s*\\w+)+)\\s*\\(\\s*\\)")
+private val KEPT_VALUE = Regex("\\b(?:val|var)\\s+([A-Za-z_]\\w*)\\s+by\\s+(?:window|document|localStorage|sessionStorage)\\s*\\.")
 private val FOLLOWING = setOf("derived", "effect")
 /** The blocks whose reads the surrounding one doesn't follow: they run later, or ask not to be followed. */
 private val UNFOLLOWED = Regex(
@@ -74,6 +75,7 @@ internal fun declaredType(declaration: Declaration): String? {
 	STATE_TYPE.find(text.lineSequence().first())?.groupValues?.get(1)?.trim()?.let { return it }
 	PAGE_VALUE.find(text)?.takeIf { it.groupValues[1] == declaration.text }
 		?.let { BrowserValues.STAND_INS[it.groupValues[2].filterNot(Char::isWhitespace)] }?.let(::literalType)?.let { return it }
+	BrowserValues.keptDefault(text)?.let(::literalType)?.let { return it }
 	return INITIAL.find(text.lineSequence().first())?.let { literalType(it.groupValues[1]) }
 }
 
@@ -166,6 +168,10 @@ fun hints(index: FileIndex, project: Project, within: Span): List<Hint> {
 			val path = match.groupValues[2].filterNot(Char::isWhitespace)
 			val type = BrowserValues.STAND_INS[path]?.let(::literalType) ?: continue
 			found += Hint(code.span.start + match.groups[1]!!.range.last + 1, ": $type", HintKind.Type, "The value of `$path` in the page.")
+		}
+		for (match in KEPT_VALUE.findAll(script)) {
+			val type = BrowserValues.keptDefault(script.substring(match.range.first).lineSequence().first())?.let(::literalType) ?: continue
+			found += Hint(code.span.start + match.groups[1]!!.range.last + 1, ": $type", HintKind.Type)
 		}
 	}
 

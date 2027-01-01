@@ -174,13 +174,13 @@ internal class Emitter(
 			val start = statement.code.span.start
 			val standIn = if (platform == Platform.Jvm) browser.standIns[statement] else null
 			if (standIn != null) {
-				use("state")
+				for (function in STAND_IN_FUNCTIONS) if ("$function<" in standIn || "$function(" in standIn) use(function)
 				writer.from(start) { writer.line(standIn) }
 				continue
 			}
 			/** For its checks, the statement is written below. */
 			code(statement.code)
-			writer.from(start) { writer.line(writer.copied(scriptCode(statement), start)) }
+			writer.from(start) { writer.line(writer.copied(scriptCode(statement).let { if (platform == Platform.Js) BrowserValues.guarded(it) else it }, start)) }
 		}
 		val (heads, markup) = file.markup.partition { it is HeadNode }
 		/** Before the markup, so a block runs before the ones of the components it contains, which then win over it. */
@@ -1224,6 +1224,8 @@ internal class Emitter(
 		val UNRENDERED = setOf("base", "link", "meta", "noscript", "script", "style", "template")
 
 		/** The runtime names a component can write in its own Kotlin. */
+		/** What static rendering calls for the values of the page. */
+		val STAND_IN_FUNCTIONS = BrowserValues.KEPT.values.toSet()
 		val RUNTIME_NAMES = listOf("state", "derived", "ref", "on", "untracked", "onDispose", "uniqueId")
 		val BROWSER_NAMES = listOf("mount", "effect")
 		val NAMED_ARGUMENT = Regex("^\\s*[A-Za-z_]\\w*\\s*=(?!=)")

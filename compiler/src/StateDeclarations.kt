@@ -1,8 +1,8 @@
 package io.github.ayfri.lithe.compiler
 
 /**
- * The variables Kotlin code declares with `by state()`, `by derived { }` or `by window.scrollY()`, which a binding needs since Kotlin types don't show a delegate. [classes] maps
- * the simple name of a class or `object` to such properties, [objects] names the objects and [topLevel] the variables outside every class. [functions]
+ * The variables Kotlin code declares with `by state()`, `by derived { }`, `by window.scrollY()` or a kept value such as `by window.query("q", "")`, which a
+ * binding needs since Kotlin types don't show a delegate. [classes] maps the simple name of a class or `object` to such properties, [objects] names the objects and [topLevel] the variables outside every class. [functions]
  * maps each top-level function to the names its code uses, which tells the [readers] of a state.
  */
 class StateDeclarations(
@@ -80,5 +80,5 @@ internal fun stateDeclarations(text: String, scanner: KotlinScanner, statements:
 private val FUNCTION = Regex("^(?:(?:public|private|internal|inline|suspend|operator|infix|tailrec|external)\\s+)*fun\\s+(?:<[^>]*>\\s*)?(?:[\\w.<>?*, ]+\\.)?([A-Za-z_]\\w*)\\s*\\(")
 
 private val STATE_VARIABLE =
-	Regex("(?:(?:public|private|internal|protected|override|open|final|lateinit)\\s+)*var\\s+([A-Za-z_]\\w*)[^={]*?\\sby\\s+(?:state\\s*[(<]|derived\\s*[({<]|window\\s*\\.\\s*scroll[XY]\\s*\\()")
+	Regex("(?:(?:public|private|internal|protected|override|open|final|lateinit)\\s+)*var\\s+([A-Za-z_]\\w*)[^={]*?\\sby\\s+(?:state\\s*[(<]|derived\\s*[({<]|window\\s*\\.\\s*scroll[XY]\\s*\\(|(?:window\\s*\\.\\s*query|document\\s*\\.\\s*cookie|(?:localStorage|sessionStorage)\\s*\\.\\s*item)\\s*[(<])")
 private val TYPE = Regex("(?:(?:public|private|internal|protected|open|final|abstract|sealed|data|inner|enum)\\s+)*(class|object)\\s+([A-Za-z_]\\w*)")

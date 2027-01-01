@@ -29,6 +29,7 @@ block. What changes is that reactivity is explicit, `state` and `derived` instea
 | `let { label } = $props()` | `prop val label: String` |
 | `let { value = $bindable() } = $props()` | `prop var value: Int = 0` |
 | `let { ...rest } = $props()` and `{...rest}` | `*prop val attributes: Attributes<HTMLButtonElement>` and `{*attributes}` |
+| A persisted store | `var theme by localStorage.item("theme", "dark")`, see [Kept values](/docs/components/state#kept-values) |
 | A shared `.svelte.js` state or a store | `state` in a `.kt` file, at the top level or in an `object` |
 | `untrack(() => x)` | `untracked { x }` |
 | `const id = $props.id()` | `val id = uniqueId()` |

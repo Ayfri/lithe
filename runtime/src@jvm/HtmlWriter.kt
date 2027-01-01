@@ -45,6 +45,7 @@ internal class HtmlUi(
 	private val out: StringBuilder,
 	val pageHead: HtmlHead = HtmlHead(),
 	private val islands: Map<String, (IslandProps) -> Unit> = emptyMap(),
+	val request: PageRequest? = null,
 ) : Ui() {
 	/** Text is not escaped inside `<script>` and `<style>`. */
 	private var inRawText = false

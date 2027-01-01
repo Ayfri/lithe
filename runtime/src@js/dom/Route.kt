@@ -112,7 +112,7 @@ private class RouteMove(private val event: NavigateEvent) : Move {
 }
 
 /** Whether the browser has the Navigation API. `typeof` doesn't throw for a global that doesn't exist. */
-private fun hasNavigation() = jsTypeOf(navigation) != "undefined"
+internal fun hasNavigation() = jsTypeOf(navigation) != "undefined"
 
 /**
  * The routes of the browser: the path of the URL, followed through the Navigation API, which turns the links of the page into moves that keep it loaded.

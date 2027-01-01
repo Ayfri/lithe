@@ -49,16 +49,17 @@ class RenderedPage internal constructor(val body: String, val head: String, priv
  * See [Rendering and hydration](https://lithe.ayfri.com/docs/sites/hydration#at-build-time).
  *
  * @param islands the components a page hydrates alone, by the name written in their marker.
+ * @param request what the browser asked for, which the values kept in the URL and in cookies start from, null at build time.
  * @param content the page to render.
  * @return the body, and the elements of the `<head>` blocks.
  */
-fun renderPage(islands: Map<String, (IslandProps) -> Unit> = emptyMap(), content: context(Ui) () -> Unit): RenderedPage {
+fun renderPage(islands: Map<String, (IslandProps) -> Unit> = emptyMap(), request: PageRequest? = null, content: context(Ui) () -> Unit): RenderedPage {
 	val context = reactive
 	val detached = context.detached
 	context.detached = true
 	try {
 		val body = StringBuilder()
-		val ui = HtmlUi(body, islands = islands)
+		val ui = HtmlUi(body, islands = islands, request = request)
 		content(ui)
 		val (keys, head) = ui.pageHead.result()
 		return RenderedPage(body.toString(), head, keys, ui.hasIslands)

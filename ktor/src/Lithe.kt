@@ -1,12 +1,15 @@
 package io.github.ayfri.lithe.ktor
 
 import io.github.ayfri.lithe.IslandProps
+import io.github.ayfri.lithe.PageRequest
 import io.github.ayfri.lithe.SiteComponents
 import io.github.ayfri.lithe.Ui
 import io.github.ayfri.lithe.renderPage
 import io.ktor.http.ContentType
+import io.ktor.http.CookieEncoding
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.withCharset
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createApplicationPlugin
@@ -89,11 +92,17 @@ val Lithe = createApplicationPlugin("Lithe", ::LitheConfig) {
 suspend fun ApplicationCall.respondLithe(status: HttpStatusCode = HttpStatusCode.OK, content: context(Ui) () -> Unit) {
 	val site = application.attributes.getOrNull(SITE) ?: error("Lithe isn't installed: `install(Lithe)` comes before the routes that answer with a page")
 	/** A render blocks while an `@await` waits for its value, so it runs on a thread made for blocking, not on the ones that serve requests. */
-	val page = withContext(Dispatchers.IO) { renderPage(site.islands, content) }
+	val page = withContext(Dispatchers.IO) { renderPage(site.islands, pageRequest(), content) }
 	val links = site.stylesheet?.let { "<link rel=\"stylesheet\" href=\"${it.url}\">\n" }.orEmpty() +
 		site.client?.takeIf { page.hasIslands }?.let { "<script type=\"module\" src=\"${it.url}\"></script>\n" }.orEmpty() + site.reload
 	respondText(page.document(site.template, links), ContentType.Text.Html.withCharset(Charsets.UTF_8), status)
 }
+
+/** Names and values are encoded in a cookie like `document.cookie` of the runtime writes them. One that holds a stray `%` throws and counts as none. */
+private fun ApplicationCall.pageRequest() = PageRequest(
+	query = { request.queryParameters[it] },
+	cookie = { runCatching { request.cookies[it.encodeURLParameter(), CookieEncoding.URI_ENCODING] }.getOrNull() },
+)
 
 /** The name of a module of the development link, `kotlin-kotlin-stdlib.mjs` for instance. */
 private val MODULE = Regex("[\\w-][\\w.-]*\\.mjs")

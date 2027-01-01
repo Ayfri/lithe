@@ -1,0 +1,27 @@
+<script kotlin>
+	import web.dom.document
+	import web.storage.sessionStorage
+	import web.window.window
+
+	var search by window.query("q", "")
+	var number by window.query("page", 1)
+	var order by window.query("order", Order.Newest)
+	var tags by window.query("tags", emptyList<String>(), { it.joinToString(",") }, { it.split(",") })
+
+	var ratio by sessionStorage.item("ratio", 0.5)
+	var compact by document.cookie("compact mode", false)
+	var name by document.cookie("name", "nobody")
+</script>
+
+<input id="search" aria-label="Search" value={::search}>
+<p id="query">{search} {number} {order} {tags.size}</p>
+<button id="next" type="button" onclick { number++ }>Next</button>
+<button id="first" type="button" onclick { number = 1 }>First</button>
+<button id="order" type="button" onclick { order = Order.Oldest }>Oldest</button>
+<button id="tags" type="button" onclick { tags = tags + "a&b" }>Tag</button>
+
+<Theme id="one" />
+<Theme id="two" />
+<button id="ratio" type="button" onclick { ratio += 0.25 }>{ratio}</button>
+<button id="compact" type="button" onclick { compact = !compact }>{compact}</button>
+<button id="name" type="button" onclick { name = "Zoé; 100%" }>{name}</button>

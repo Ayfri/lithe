@@ -1038,6 +1038,38 @@ class EmitterTest {
 	}
 
 	@Test
+	fun valuesKeptOutsideOfThePageStartFromTheirDefault() {
+		val component = compiled(
+			"""
+			<script kotlin>
+				import web.dom.document
+				import web.storage.localStorage
+				import web.window.window
+
+				var search by window.query("q", "a, (b")
+				var page: Int by window.query("page", default = 1) // the page
+				var theme by document.cookie("theme", "dark", days = 30)
+				/** Kept. */
+				var open by localStorage.item("open", true)
+				var board by localStorage.item<Board>("board", Board(listOf(1, 2)), { it.encode() }, ::decode)
+			</script>
+			<p>{search} {page} {theme} {open} {board}</p>
+			""",
+		)
+		for (line in listOf(
+			"var search by requestQuery(\"q\", \"a, (b\")", "var page: Int by requestQuery(\"page\", default = 1)",
+			"var theme by requestCookie(\"theme\", \"dark\", days = 30)", "var open by state(true)", "var board by state<Board>(Board(listOf(1, 2)))",
+			"import io.github.ayfri.lithe.requestQuery\n", "import io.github.ayfri.lithe.requestCookie\n", "import io.github.ayfri.lithe.state\n",
+		)) assertContains(component.jvm, line)
+		/** Reading a storage the browser refuses throws. */
+		assertContains(component.js, "var open by safeStorage { localStorage }.item(\"open\", true)")
+		assertContains(component.js, "var search by window.query(\"q\", \"a, (b\")")
+		assertTrue(component.client.own)
+		/** Without the import of the browser's, it is a name of the file. */
+		assertFalse("state(" in compiled("<script kotlin>\nval localStorage = Mine()\nvar a by localStorage.item(\"a\", 1)\n</script>").jvm)
+	}
+
+	@Test
 	fun staticRenderingHoldsAStandInForThePageValues() {
 		val component = compiled(
 			"""
@@ -1216,7 +1248,7 @@ class EmitterTest {
 			</script>
 
 			@for (row in rows, key = row.id) {
-				<li class="item" data-id={row.id} onclick { rows = rows - row }><b title="b">{row.label} left</b> and <i class={"a", row.label}>x</i></li>
+				<li class="item" data-id={row.id} ondblclick { rows = rows - row }><b title="b">{row.label} left</b> and <i class={"a", row.label}>x</i></li>
 			}
 			@for (row in rows) { <li><b><Item /></b></li> }
 			@for (row in rows) { <li><b>static</b></li> }
@@ -1233,7 +1265,7 @@ class EmitterTest {
 		assertContains(component.js, "ClonedElement(\"<li class=\\\"item $scope\\\"><b title=\\\"b\\\">\\n</b> and <i>x</i></li>\") {")
 		assertContains(
 			component.js,
-			"bindings {\n\t\t\t\tattr(\"data-id\") { textOrNull(row.id) }\n\t\t\t\ton(\"click\") {\n\t\t\t\t\trows = rows - row\n\t\t\t\t}\n\t\t\t}\n" +
+			"bindings {\n\t\t\t\tattr(\"data-id\") { textOrNull(row.id) }\n\t\t\t\ton(\"dblclick\") {\n\t\t\t\t\trows = rows - row\n\t\t\t\t}\n\t\t\t}\n" +
 				"\t\t\tchildAt(0) {\n\t\t\t\ttextAt(0) { \"\${textOf(row.label)} left\" }\n\t\t\t}\n\t\t\tchildAt(2) {\n\t\t\t\tbindings {",
 		)
 		/** A component builds its own nodes, a static row is already one chunk of HTML, and a lone element, in a head too, gains nothing. */

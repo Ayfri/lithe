@@ -7,7 +7,10 @@ import io.github.ayfri.lithe.IslandProps
 import io.github.ayfri.lithe.SiteComponents
 import io.github.ayfri.lithe.Text
 import io.github.ayfri.lithe.Ui
+import io.github.ayfri.lithe.requestCookie
+import io.github.ayfri.lithe.requestQuery
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -30,6 +33,18 @@ context(_: Ui)
 private fun Counter(start: () -> Int) = Island("Counter", mapOf("start" to start)) {
 	Element("button") { Text { "${start()}" } }
 }
+
+/** What the compiler writes for `window.query` and `document.cookie`. */
+context(_: Ui)
+private fun Kept() {
+	val page by requestQuery("page", 1)
+	val order by requestQuery("order", Order.Newest)
+	val tags by requestQuery("tags", emptyList(), { it.joinToString(",") }, { text -> text.split(",").onEach { require(it.isNotEmpty()) } })
+	val name by requestCookie("full name", "nobody", days = 30)
+	Text { "$page $order $tags $name" }
+}
+
+private enum class Order { Newest, Oldest }
 
 class LitheTest {
 	/** Outside development mode unless [development], which a test application is in by default. */
@@ -107,6 +122,18 @@ class LitheTest {
 		assertTrue("/lithe/instance" !in client.get("/").bodyAsText())
 		assertEquals(HttpStatusCode.NotFound, client.get("/lithe/instance").status)
 		assertEquals(HttpStatusCode.NotFound, client.get("/lithe/dev/main.mjs").status)
+	}
+
+	@Test
+	fun theKeptValuesStartFromTheOnesOfTheRequest() = testApplication {
+		serve()
+		routing { get("/kept") { call.respondLithe { Kept() } } }
+		suspend fun body(query: String, cookie: String = "") =
+			client.get("/kept$query") { header(HttpHeaders.Cookie, cookie) }.bodyAsText().substringAfter("id=\"app\">").substringBefore("</main>")
+		assertEquals("1 Newest [] nobody", body(""))
+		assertEquals("3 Oldest [a b, é] Zoé; 100%", body("?page=3&order=Oldest&tags=a+b,%C3%A9", "a=1; full%20name=Zo%C3%A9%3B%20100%25"))
+		/** What a visitor writes in the URL never breaks the page. */
+		assertEquals("1 Newest [] nobody", body("?page=two&order=newest&tags=,", "full%20name=100%"))
 	}
 
 	@Test

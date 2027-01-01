@@ -27,6 +27,8 @@ matching content. Want one page per route? A [Ktor](/docs/sites/ktor) server ren
 `var path by window.route()` is the path of the page, like a [page value](/docs/components/events#page-values). Writing it moves to that path. Static
 rendering takes it as `/` and the browser gives the real one once the page is hydrated, so a component that reads it needs the browser.
 
+The parameters after the `?` are values of their own: `var search by window.query("q", "")`, see [Kept values](/docs/components/state#kept-values).
+
 ## Matching
 
 `matchRoute(pattern, path)` gives the values of the `:name` segments of a pattern, read by name like `post["slug"]`, or null when the path isn't one
