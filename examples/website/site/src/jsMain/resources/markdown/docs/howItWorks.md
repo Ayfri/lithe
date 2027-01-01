@@ -41,6 +41,8 @@ Every page is complete, semantic HTML before any JavaScript runs, so crawlers an
 - **Its own fine-grained runtime.** Reactive signals in the style of Svelte and Solid, where each dynamic part of the page updates on its own. On the `todo`
   example, a client on a runtime made with Compose is several times larger and hydrates about **4 times slower**, see [Performance](/docs/reference/performance).
   Compose Multiplatform UI draws on a canvas through Skia and Wasm, so its page has no real HTML and its download is several megabytes.
+  [Fast Compose](https://github.com/fast-compose/fast-compose) runs Compose code in a page without compiling it, which suits live snippets and previews. It
+  draws on that same canvas: its counter downloads **5.0 MB** (compose-script 0.4.1, 2027-01-01).
 - **Still compatible with Compose.** The output is plain DOM, so a component and a Compose HTML composable [mount each other](/docs/sites/compose), and only
   the sites that use Compose ship it.
 - **One component model, two platforms.** The runtime targets the JVM (an HTML writer) and JS (the DOM) behind one API. Compose HTML is JS only and renders
