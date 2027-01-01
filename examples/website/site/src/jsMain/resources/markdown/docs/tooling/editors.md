@@ -146,7 +146,7 @@ cd editors/intellij
 ./gradlew buildPlugin   # packages the server and the grammar, then the plugin
 ```
 
-Then pick `build/distributions/lithe-intellij-0.1.0.zip` in **Settings | Plugins | Install Plugin from Disk...**.
+Then pick `build/distributions/lithe-intellij-{{lithe.version}}.zip` in **Settings | Plugins | Install Plugin from Disk...**.
 
 ## Quick fixes
 
