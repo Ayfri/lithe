@@ -45,7 +45,7 @@ the page is rendered to HTML at build time, then hydrated in the browser by Kotl
   hydrates those alone, as islands.
 - **Fine-grained updates.** A component runs once, and each dynamic part of the page follows the state it reads. There is no virtual DOM.
 - **Plain Kotlin.** Props, state and handlers are Kotlin, with the typed DOM of `kotlin-browser`, and a client only carries what its components use.
-- **Small.** The `todo` example is 14.4 KB of JavaScript with Brotli, 20.7 KB for the same page in Svelte 5.60.
+- **Small.** The `todo` example is 14.0 KB of JavaScript with Brotli, 20.7 KB for the same page in Svelte 5.60.
 - **Compose interop.** Components and Compose HTML composables mount each other, and only the sites that use Compose ship it.
 
 ## Features
@@ -131,7 +131,7 @@ The `todo` example against the same page written with Svelte, both pre-rendered 
 
 | `todo` page                | Lithe    | Svelte   |
 |----------------------------|---------:|---------:|
-| JavaScript, Brotli         | 14.4 KB  | 20.7 KB  |
+| JavaScript, Brotli         | 14.0 KB  | 20.7 KB  |
 | Hydration, desktop CPU     | 7.5 ms   | 7.8 ms   |
 | Hydration, CPU slowed 4x   | 42.9 ms  | 43.7 ms  |
 

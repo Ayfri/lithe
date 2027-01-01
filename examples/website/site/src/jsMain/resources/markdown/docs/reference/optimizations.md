@@ -18,7 +18,7 @@ file. A component that asks for none is rendered at build time and never reaches
 - **A static page** gets no `app.mjs`. The `static` example ships **0 B** of JavaScript and 186 B of HTML with Brotli. The browser code isn't even compiled,
   which skips the release link, [most of the time of a build](#build-and-tooling-speed). A static build on its own isn't timed.
 - **A page with islands** gets the code of the islands only. `App` and everything above them is never hydrated.
-- **A page that needs the browser at its root** hydrates whole: **14.4 KB** of JavaScript with Brotli for `todo`.
+- **A page that needs the browser at its root** hydrates whole: **14.0 KB** of JavaScript with Brotli for `todo`.
 
 Hydration adopts the nodes of the server's HTML instead of building them again, and the server writes no marker on them: the client matches the tree by
 walking it, so the HTML stays small (749 bytes with Brotli on `todo`, against 957 for Solid, which adds an inline script). On `todo`, hydration takes about as long
@@ -29,7 +29,7 @@ as on Svelte and Solid, and on a table of 1,000 rows Lithe is behind Svelte ([th
 - An island is the outermost component that needs the browser, so islands don't nest. A function, markup with parameters or a rest prop can't cross to one:
   the component that gives it needs the browser itself, see [Static pages and islands](/docs/sites/islands).
 - Props reach an island as JSON. A `String`, a number, a `Boolean` and lists of those cost nothing. Any other type brings kotlinx.serialization, about
-  **46 KB** more in the client, **13 KB** with Brotli (2026-12-03).
+  **54 KB** more in the client, **15 KB** with Brotli (2027-01-01).
 - A state that an island changes isn't seen by a component rendered at build time. Two islands share one through a variable of a `.kt` file.
 - Hydration needs the HTML to parse back to the tree that was rendered: a `<table>` holds its rows through a `<tbody>`, and code that replaces the first or
   last element of a list item breaks the list.
@@ -106,8 +106,8 @@ and function references like `::dispose`, which bring reflection support. The si
 
 ![JavaScript of each example, compressed with Brotli](/docs/charts/example-sizes.svg)
 
-`effects` ships 5.7 KB, `lists` 15.1 KB, `flow` 17.5 KB and the `tasks` app 32.2 KB, with Brotli. `compose` mounts a composable, which brings the Compose
-runtime: **128.0 KB**.
+`effects` ships 5.4 KB, `lists` 15.0 KB, `flow` 17.4 KB and the `tasks` app 31.5 KB, with Brotli. `compose` mounts a composable, which brings the Compose
+runtime: **127.7 KB**.
 
 **What it costs you**
 
@@ -121,8 +121,8 @@ runtime: **128.0 KB**.
 ![Load and click times of the todo page on a CPU slowed 4 times](/docs/charts/todo-load.svg)
 
 The same `todo` page written with Svelte, Solid and Compose HTML, on a CPU slowed 4 times ([the table](/docs/reference/performance#page-load) has every
-figure). Lithe, Svelte and Solid are close: Lithe's client is the smallest, **14.4 KB** with Brotli against 20.7 KB for Svelte, and the hydration times
-are close. The Compose HTML client is about **9.5 times** larger and its script runs about **5 times** as long, since it can't render on the JVM or adopt existing
+figure). Lithe, Svelte and Solid are close: Lithe's client is the smallest, **14.0 KB** with Brotli against 20.7 KB for Svelte, and the hydration times
+are close. The Compose HTML client is about **9.8 times** larger and its script runs about **5 times** as long, since it can't render on the JVM or adopt existing
 HTML and composes the page again in the browser. The [Limits](/docs/reference/performance#limits) say how fair that match is.
 
 Kotlin/JS rather than Wasm isn't measured, because there is no Wasm build of Lithe to compare with. The choice rests on the reasons in
