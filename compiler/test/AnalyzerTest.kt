@@ -98,7 +98,7 @@ class AnalyzerTest {
 	@Test
 	fun startTagsThatTheBrowserClosesOrMovesAreErrors() {
 		for (markup in listOf(
-			"<li><div><li></li></div></li>", "<dl><dt><dd></dd></dt></dl>", "<h1><h2></h2></h1>", "<button><button></button></button>",
+			"<li><div><li></li></div></li>", "<dl><dt><dd></dd></dt></dl>", "<h1><h2>x</h2></h1>", "<button><button>x</button></button>",
 			"<option><option></option></option>", "<div><tr></tr></div>", "<table><td></td></table>", "<p><li></li></p>",
 			"<tbody>text</tbody>", "<table><tr>{x}</tr></table>", "<tbody>@if (a) { <div></div> }</tbody>", "<textarea><b></b></textarea>",
 		)) assertEquals(1, errors(markup).size, markup)

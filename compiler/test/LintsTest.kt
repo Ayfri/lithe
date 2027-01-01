@@ -103,7 +103,7 @@ class LintsTest {
 		)
 		assertEquals(
 			listOf("1:9: warning: `onClick` only runs for a custom event, because browsers send none called `Click`, write `onclick`"),
-			warnings("<button onClick {}></button>"),
+			warnings("<button onClick {}>a</button>"),
 		)
 		assertEquals(
 			emptyList(),
@@ -166,7 +166,7 @@ class LintsTest {
 
 	@Test
 	fun warningsDontStopTheCompilation() {
-		val result = compile(LitheSource("src/A.lithe", "<img src=\"a.png\">\n<button onclik {}></button>\n<style>\n.gone { a: b }\n</style>"))
+		val result = compile(LitheSource("src/A.lithe", "<img src=\"a.png\">\n<button onclik {}>a</button>\n<style>\n.gone { a: b }\n</style>"))
 		assertEquals(
 			listOf(DiagnosticCode.ImageWithoutAlt, DiagnosticCode.UnknownEvent, DiagnosticCode.UnusedSelector),
 			result.diagnostics.map { it.code },

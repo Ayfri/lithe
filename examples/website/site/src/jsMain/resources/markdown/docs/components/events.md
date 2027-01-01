@@ -80,7 +80,7 @@ A component declares its own events as function props, whose names start with `o
 	prop val onSelect: (id: Int) -> Unit = {}
 </script>
 
-<li onclick { onSelect(id) }>{label}</li>
+<li><button onclick { onSelect(id) }>{label}</button></li>
 ```
 
 ```html
@@ -208,6 +208,7 @@ These values follow the page, as a `val` or, for the scroll position, a `var` th
 | `document.body.clientHeight()` | `Int`      | `0`              |
 | `window.route()`               | `String`   | `"/"`, writable  |
 
+- Values kept in the URL, the browser or a cookie are declared the same way: `var search by window.query("q", "")`, see [Kept values](/docs/components/state#kept-values).
 - With `()` the value follows the page, without it `window.innerWidth` reads it once. `window.route()` is the path of the URL, see
   [Routing](/docs/sites/routing).
 - Static rendering knows them only when a declaration of the script is the call itself, `val width by window.innerWidth()`. The page takes the real value

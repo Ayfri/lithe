@@ -253,9 +253,29 @@ The page is rendered on the JVM, which has no browser.
 | `uniqueId()` gives a new id each time this `derived` is computed, call it in the script or in an `@val` | `val id by derived { uniqueId() }`. |
 | `name` is only read in a callback that runs later, so the effect doesn't run again when it changes, read it in the effect: `val current = name` | An [effect](/docs/components/state#effects) doesn't follow what a callback reads. |
 | `onname` only runs for a custom event, because browsers send none called `name` | Likely a typo. With `, write onclick` when the name is `onClick`. |
-| `<img>` without `alt` says nothing to screen readers and search engines, `alt=""` marks a decorative image | The image has no `alt`. |
 | `{3}` is the Kotlin value `3`, not text: write the whole value as a Kotlin string to keep its braces | A regex quantifier in an attribute, `pattern="\d{3}"`, which would become `\d3`. |
 | the selector `selector` matches no element of this component, `:global(...)` or a `<style global>` block reaches the elements it doesn't write | The selector of a [style block](/docs/components/styles) never applies, `:root`, `html` and `body` included. |
 
 A warning that the name of a prop, a `val`, a `var` or a `fun` is never used reads the whole text of the file, so a name in a comment or a string counts, and
 a destructuring or an `operator fun` is never reported.
+
+### Accessibility
+
+What a screen reader or the keyboard can't use. Only the cases the compiler is sure of are reported, and a value computed while the page runs never is.
+
+| Message | Cause |
+|---------|-------|
+| `<img>` without `alt` says nothing to screen readers and search engines, `alt=""` marks a decorative image | The image has no `alt`. |
+| `<a>` without `href` can't be reached with the keyboard, so its `onclick` needs a mouse, use a `<button>` or give it an `href` | A link used as a button. |
+| `<button>` has nothing to read, so screen readers only say "button", write text in it or `aria-label="..."` | A button that only holds an icon. |
+| `<a>` has nothing to read, so screen readers only say "link" or spell its address, write text in it or `aria-label="..."` | A link that only holds an icon, or an image with `alt=""`. |
+| `<tag>` has no label, so screen readers don't say what it is for, wrap it in a `<label>` or write `aria-label="..."` | An `<input>`, `<select>` or `<textarea>` inside an element, with no `<label>` around it, `id` or `aria-label`. |
+| `<tag>` has no label, and a `placeholder` isn't one because it goes away once something is typed, wrap it in a `<label>` or write `aria-label="..."` | The same field with a `placeholder`. |
+| `<tag onclick>` can't be used with the keyboard, use a `<button>`, or add `role`, `tabindex="0"` and `onkeydown` | A click on a `<div>`, `<span>`, `<p>`, `<li>`, `<section>`, `<article>` or `<img>` that the keyboard can't make. |
+| `tabindex="3"` puts this before every element without one in the keyboard order, write `tabindex="0"` to follow the order of the page | A `tabindex` above 0. |
+| `<h3>` after `<h1>` skips a level, so screen reader users look for a section that isn't there, write `<h2>` | Two headings of the same list, with no component or block between them. |
+| `<iframe>` without `title` is announced as a frame with no name, write `title="..."` to say what it shows | The frame has no `title` or `aria-label`. |
+| `aria-name` isn't an ARIA attribute, so screen readers ignore it, write `aria-other` | A typo, like `aria-labeledby`. Nothing is suggested when no attribute is close. |
+| `role="name"` isn't a WAI-ARIA role, so screen readers ignore it, write one such as `button` or remove it | A `role` with no word that names a role. |
+| `aria-hidden="true"` hides this from screen readers while the keyboard still reaches it, so focus lands on nothing, remove `aria-hidden` or write `tabindex="-1"` | A hidden button, link, field or element with a `tabindex`. |
+| `<h2>` has nothing to read, so screen readers announce an empty heading, write text in it or remove it | A heading without content. |

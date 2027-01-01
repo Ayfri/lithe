@@ -73,7 +73,7 @@ An item that moves keeps its focus, its selection, its animations and its loadin
 <button type="button" onclick { names = names.shuffled() }>Shuffle</button>
 <ol>
 	@for (name in names, key = name) {
-		<li><span>{name}</span> <input placeholder="Type while it moves"></li>
+		<li><span>{name}</span> <input aria-label="Notes" placeholder="Type while it moves"></li>
 	}
 </ol>
 ```

@@ -276,6 +276,15 @@ class EditorFeaturesTest {
 	}
 
 	@Test
+	fun ariaNamesAndTabindexCanBeFixed() {
+		val text = "<p aria-labeledby={\"a\"} aria-foo tabindex={2}>a</p>"
+		assertEquals(
+			listOf("<p aria-labelledby={\"a\"} aria-foo tabindex={2}>a</p>", "<p aria-labeledby={\"a\"} aria-foo tabindex=\"0\">a</p>"),
+			fixed(text).map { it.second },
+		)
+	}
+
+	@Test
 	fun anUnusedSelectorCanBeRemovedOrMadeGlobal() {
 		val text = "<div class=\"a\"></div>\n<style>\n\t.a, .b { color: red }\n\t.c p { color: red }\n</style>"
 		assertEquals(

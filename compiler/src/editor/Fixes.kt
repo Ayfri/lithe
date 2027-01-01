@@ -12,6 +12,7 @@ class Fix(
 
 private val STATE_CALL = Regex("\\bby\\s+state\\s*(\\()")
 private val NAMED_ARGUMENT = Regex("\\s*\\w+\\s*=(?!=)")
+private val ATTRIBUTE_NAME = Regex("[^\\s=>/]+")
 
 /**
  * The fixes of the [diagnostics] of a file, and of the names written in [within] that the file doesn't import. [mentioning] gives the files that can name
@@ -95,6 +96,15 @@ private fun fixes(
 				listOf(Replacement(Span(span.start, span.start + event.value.length), "on$meant")),
 				preferred = true
 			)
+		}
+
+		DiagnosticCode.PositiveTabindex ->
+			fix("Write `tabindex=\"0\"`", listOf(Replacement(span, "tabindex=\"0\"")), preferred = true)
+
+		DiagnosticCode.UnknownAriaAttribute -> {
+			val name = ATTRIBUTE_NAME.matchAt(content, span.start)?.value ?: return emptyList()
+			val meant = Accessibility.meantAria(name) ?: return emptyList()
+			fix("Write `$meant`", listOf(Replacement(Span(span.start, span.start + name.length), meant)), preferred = true)
 		}
 
 		DiagnosticCode.ImageWithoutAlt -> {

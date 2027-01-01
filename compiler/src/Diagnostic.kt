@@ -9,6 +9,8 @@ data class Position(val line: Int, val column: Int)
 enum class DiagnosticCode(val id: String) {
 	ComputedOnce("computed-once"),
 	ImageWithoutAlt("image-without-alt"),
+	PositiveTabindex("positive-tabindex"),
+	UnknownAriaAttribute("unknown-aria-attribute"),
 	UnknownEvent("unknown-event"),
 	UnusedDeclaration("unused-declaration"),
 	UnusedProp("unused-prop"),

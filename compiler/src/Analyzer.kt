@@ -17,7 +17,8 @@ class Analyzer(
 	 * Where a list of nodes ends up: [ancestors] are the enclosing element tags, [parent] is the element that receives the nodes, null at the root and in
 	 * component content since only the component knows where it renders them. [names] are what the file declares, [markup] the ones a tag can render,
 	 * [composables] the ones among them that hold a `@Composable`, [locals] the ones of the markup, [functions] the `@fun` among them, [types] the class
-	 * of a name when it is written down, and [top] is true outside every element and block.
+	 * of a name when it is written down, and [top] is true outside every element and block. [outside] is true in component content and in a `@fun`, which
+	 * may render inside elements [ancestors] doesn't have, and [unread] under an `aria-hidden`.
 	 */
 	private data class Place(
 		val ancestors: List<String> = emptyList(),
@@ -29,6 +30,8 @@ class Analyzer(
 		val functions: Map<String, FunNode> = emptyMap(),
 		val types: Map<String, String> = emptyMap(),
 		val top: Boolean = false,
+		val outside: Boolean = false,
+		val unread: Boolean = false,
 	) {
 		/** [declared] shadow what had their names, and [type] is the class of a single one. */
 		fun declaring(declared: Collection<String>, type: String? = null): Place {
@@ -245,7 +248,7 @@ class Analyzer(
 				val type = node.type?.let { className(it.code) } ?: CONSTRUCTOR_CALL.find(node.value.code)?.groupValues?.get(1)
 				scope = scope.value(node.name, node.type?.code, type)
 			}
-		}
+		}.also { Accessibility(diagnostics).headings(it, place.ancestors, place.unread) }
 	}
 
 	private fun node(source: Node, place: Place): Node {
@@ -275,7 +278,7 @@ class Analyzer(
 				}
 				component(node.copy(attributes = attributes))
 				if (target != null) restArguments(node, target, attributes, rest, place)
-				val content = inside.copy(parent = null)
+				val content = inside.copy(parent = null, outside = true)
 				val fills = node.fills.map { it.copy(children = nodes(it.children, content.declaring(identifiers(it.params?.code.orEmpty())))) }
 				val arguments = target?.takeIf { rest.isNotEmpty() }?.let { RestArguments(it, rest) }
 				/** Named with its default when the tag gives no prop, see [ComponentNode.defaulted]. */
@@ -299,7 +302,7 @@ class Analyzer(
 			is FunNode -> {
 				if (node.name in BLOCK_NAMES) diagnostics.error(node.span, "local markup can't be called `${node.name}` because `@${node.name}` is a block, rename it")
 				/** It renders wherever it is called, so only the names come from around it. */
-				var body = inside.copy(ancestors = emptyList(), parent = null).function(node)
+				var body = inside.copy(ancestors = emptyList(), parent = null, outside = true).function(node)
 				for (param in node.params) body = body.value(param.name, param.type.code, className(param.type.code))
 				return node.copy(children = nodes(node.children, body))
 			}
@@ -473,10 +476,12 @@ class Analyzer(
 
 		val children = if (tag != "table") element.children
 		else insertTbody(element.children, place.functions + element.children.filterIsInstance<FunNode>().associateBy { it.name })
-		val inner = place.copy(ancestors = place.ancestors + tag, parent = tag, top = false)
+		val inner = place.copy(ancestors = place.ancestors + tag, parent = tag, top = false, unread = place.unread || Accessibility.mayHide(element))
 		val content = children.filterNot { it is TextNode && it.value.isBlank() }
 		val html = content.singleOrNull() as? HtmlNode
-		return element.copy(children = if (html != null) listOf(html) else nodes(children, inner))
+		val checked = element.copy(children = if (html != null) listOf(html) else nodes(children, inner))
+		Accessibility(diagnostics).element(checked, place.ancestors, place.outside, place.unread)
+		return checked
 	}
 
 	private fun checkRestSpread(element: ElementNode, place: Place) {
