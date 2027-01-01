@@ -23,6 +23,13 @@ class HydrationTest {
 		"a missing element in a row" to { it.replaceExisting(ROW, "<span>;</span>") },
 		"other texts in a row" to { it.replaceExisting(ROW, "<span><b title=\"value\">9</b>:</span>") },
 		"an empty row" to { it.replaceExisting(ROW, "<span></span>") },
+		"a missing static text in a row" to { it.replaceExisting(ROW, "<span><b title=\"value\">1</b></span>") },
+		"a missing value in a row" to { it.replaceExisting(ROW, "<span><b title=\"value\"></b>;</span>") },
+		"a longer value in a row" to { it.replaceExisting(ROW, "<span><b title=\"value\">1 and more</b>;</span>") },
+		"comments and line breaks in a row" to { it.replaceExisting(ROW, "<span>\n<!-- x --><b title=\"value\">1</b><!-- x -->;</span>") },
+		"two rows that differ in their own way" to {
+			it.replaceExisting(ROW, "<span><b title=\"value\">1</b>:<em>x</em></span>").replaceExisting(ROW.replace("1", "3"), "<span><b title=\"value\">3</b></span>")
+		},
 		"a missing static element" to { it.replaceExisting("<h2>odd</h2>", "") },
 		"another text" to { it.replaceExisting("item 3", "item 9") },
 		"a longer text" to { it.replaceExisting("item 3", "item 3 and more") },
