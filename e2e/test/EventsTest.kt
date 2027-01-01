@@ -49,6 +49,8 @@ class EventsTest : ExampleTest("examples/features/events") {
 		eval("document.querySelector('#field').dispatchEvent(new CustomEvent('item-picked', { bubbles: true, detail: 'a' }))")
 		frame()
 		assertEquals("Picked: a", text("#picked"))
+		click("#send")
+		assertEquals("Picked: ab", text("#picked"))
 
 		/** A tab that isn't in front moves the focus without sending the events. */
 		send("Emulation.setFocusEmulationEnabled", buildJsonObject { put("enabled", true) })

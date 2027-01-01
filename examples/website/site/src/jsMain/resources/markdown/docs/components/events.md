@@ -52,35 +52,22 @@ is a `CustomEvent`, whose `detail` the handler reads:
 
 On an element whose tag has no `-`, a name without one that browsers don't send is a warning, because it is usually a typo, like `onClick`.
 
-To send one, call `dispatchEvent` on an element. Between components, a [function prop](#events-of-components) is shorter and typed, so this is for code that isn't
-Lithe's, like a web component or a script of the page:
+`dispatch` sends one from an element, with a value the listeners read from `it.detail`:
 
 ```html
 <script kotlin>
-	import js.objects.unsafeJso
-	import web.events.CustomEvent
-	import web.events.CustomEventInit
-	import web.events.EventType
-	import web.html.HTMLElement
-
 	var picked by state("nothing")
-
-	@OptIn(ExperimentalWasmJsInterop::class)
-	fun announce(from: HTMLElement, id: String) {
-		from.dispatchEvent(CustomEvent(EventType("item-picked"), unsafeJso<CustomEventInit<JsString>> {
-			bubbles = true
-			detail = id.toJsString()
-		}))
-	}
 </script>
 
 <div onitem-picked { picked = it.detail.toString() }>
-	<button onclick { announce(it.currentTarget, "b") }>Pick b</button>
+	<button onclick { it.currentTarget.dispatch("item-picked", "b") }>Pick b</button>
 	<p>Picked: {picked}</p>
 </div>
 ```
 
-`bubbles` lets the elements around the one that sends it hear the event, which only reaches that element without it.
+The elements around the one that sends it hear it too. The value is any Kotlin value, but `it.detail` has no type, and JavaScript only reads text, numbers,
+booleans and JavaScript objects. So between components, a [function prop](#events-of-components) is the better choice: it is typed and shorter. `dispatch` is for
+code that isn't Lithe's, like a web component or a script of the page. An event with other options, such as `cancelable`, goes through `dispatchEvent`.
 
 ### Events of components
 

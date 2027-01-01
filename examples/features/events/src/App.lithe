@@ -41,6 +41,7 @@
 
 <div id="list" onitem-picked { picked += it.detail.toString() } onfocusin { inside = true } onfocusout { inside = false }>
 	<input id="field" aria-label="Field">
+	<button id="send" type="button" onclick { it.currentTarget.dispatch("item-picked", "b") }>Pick b</button>
 </div>
 <p id="picked">Picked: {picked}</p>
 <p id="inside">Focus inside: {inside}</p>
