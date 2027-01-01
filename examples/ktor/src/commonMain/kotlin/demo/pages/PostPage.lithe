@@ -5,6 +5,8 @@
 
 	prop val post: Post
 	prop val likes: Int
+	/** Slow, so the page leaves with the pending block, and the list follows in the same answer. */
+	prop val related: suspend () -> List<Post>
 </script>
 
 <head>
@@ -20,4 +22,16 @@
 		}
 		<LikeButton slug={post.slug} {likes} />
 	</article>
+	<aside>
+		<h2>Read next</h2>
+		@await (val posts = related()) {
+			<ul>
+				@for (next in posts, key = next.slug) {
+					<li><a href="/posts/{next.slug}">{next.title}</a></li>
+				}
+			</ul>
+		} @pending {
+			<p>Looking for related posts…</p>
+		}
+	</aside>
 </Layout>

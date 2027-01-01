@@ -1,6 +1,6 @@
 package io.github.ayfri.lithe
 
-import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CompletableFuture
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
@@ -42,16 +42,24 @@ private const val SLOT = "lithe-slot"
  * [islands] is written between two comments, the first one holding the props [islands] writes for it.
  */
 internal class HtmlUi(
-	private val out: StringBuilder,
+	private var out: StringBuilder,
 	val pageHead: HtmlHead = HtmlHead(),
 	private val islands: Map<String, (IslandProps) -> Unit> = emptyMap(),
 	val request: PageRequest? = null,
+	/** Takes the contents of `@await` the page is sent without, null for a page that waits for them all. */
+	val later: LaterParts? = null,
 ) : Ui() {
 	/** Text is not escaped inside `<script>` and `<style>`. */
 	private var inRawText = false
 
 	/** Set inside one of [TEXT_ONLY_ELEMENTS]. */
 	private var inTextOnly = false
+
+	/**
+	 * Set where the content of an `@await` has to come with the page: inside a text, in SVG and MathML, whose elements a `<template>` reads as HTML, and in a
+	 * `@try`, whose fallback would be too late.
+	 */
+	private var inPlace = false
 
 	/** Islands don't nest: what an island renders is hydrated with it. */
 	private var inIsland = false
@@ -113,21 +121,36 @@ internal class HtmlUi(
 	/** The comments tell the browser which nodes it replaces once it has the value again, see `DomUi.await`. */
 	override fun <T> await(load: suspend () -> T, pending: (() -> Unit)?, catch: ((() -> Throwable) -> Unit)?, content: (() -> T) -> Unit) {
 		/** The loader may resume on another thread, the page goes on being written on this one. */
-		val done = CountDownLatch(1)
-		var result: Result<T>? = null
-		load.startCoroutine(Continuation(EmptyCoroutineContext) {
-			result = it
-			done.countDown()
-		})
-		done.await()
-		comment("[")
-		replaying(false) {
-			result!!.fold({ value -> content { value } }) { error -> if (catch == null) throw error else catch { error } }
+		val loaded = CompletableFuture<Result<T>>()
+		load.startCoroutine(Continuation(EmptyCoroutineContext, loaded::complete))
+		fun show() = replaying(false) {
+			loaded.get().fold({ value -> content { value } }) { error -> if (catch == null) throw error else catch { error } }
 		}
-		comment("]")
+		/** The markup given to an island has to be written in its turn, see [island]. */
+		val later = later.takeIf { pending != null && !inPlace && slots.isNullOrEmpty() }
+		if (later == null || later.isInTime(loaded)) {
+			comment("[")
+			show()
+			return comment("]")
+		}
+		val outerIsland = inIsland
+		val outerPicked = picked
+		val number = later.add(loaded) {
+			out = StringBuilder()
+			inIsland = outerIsland
+			picked = outerPicked
+			show()
+			out.toString()
+		}
+		comment("[$number")
+		replaying(false) { pending!!() }
+		comment("]$number")
 	}
 
-	override fun head(content: context(Ui) () -> Unit) = pageHead.block(content)
+	override fun head(content: context(Ui) () -> Unit) {
+		if (later?.sent != true) pageHead.block(content)
+		else if (!inIsland) later.fail(failure("A `<head>` in an `@await` with a `@pending` comes after the one of the page is sent, so it is left out: without `@pending` the page waits."))
+	}
 
 	/**
 	 * What the content wrote before it threw is taken back, its `<head>` elements included, so the page holds the fallback alone. Any [Throwable] is taken,
@@ -142,8 +165,10 @@ internal class HtmlUi(
 		val headMark = pageHead.mark()
 		val rawText = inRawText
 		val textOnly = inTextOnly
+		val place = inPlace
 		val islands = hasIslands
 		val slotsWritten = writtenSlots
+		inPlace = true
 		try {
 			content()
 		} catch (error: Throwable) {
@@ -156,6 +181,7 @@ internal class HtmlUi(
 			/** The ids the content drew stay drawn: the browser draws the same ones before it throws, then builds the fallback apart. */
 			replaying(false) { catch({ error }) {} }
 		}
+		inPlace = place
 		if (marked) comment("]")
 	}
 
@@ -262,12 +288,15 @@ internal class HtmlUi(
 		val start = out.length
 		val outer = inRawText
 		val outerTextOnly = inTextOnly
+		val outerPlace = inPlace
 		val endTag = RAW_TEXT_END_TAGS[tag]
 		if (endTag != null) inRawText = true
 		if (tag in TEXT_ONLY_ELEMENTS) inTextOnly = true
+		if (inTextOnly || tag == "svg" || tag == "math") inPlace = true
 		content()
 		inRawText = outer
 		inTextOnly = outerTextOnly
+		inPlace = outerPlace
 		if (tag == "option" && picked != null && "value" !in attributes && "selected" !in attributes) pickByText(start)
 		/** The whole content, since several texts can spell the end tag together. */
 		if (endTag != null && (endTag.find(out, start) != null || tag == "script" && escapesTwice(out.substring(start)))) {

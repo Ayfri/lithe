@@ -1,7 +1,9 @@
 package demo
 
 import demo.model.Post
+import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The posts of the blog and their likes, kept in memory where a real server would use a database. */
 object Posts {
@@ -23,6 +25,12 @@ object Posts {
 	)
 
 	private val likes = ConcurrentHashMap(all.associate { it.slug to 0 })
+
+	/** What to read after the post [slug], as slow as a search in a database can be. */
+	suspend fun related(slug: String): List<Post> {
+		delay(800.milliseconds)
+		return all.filter { it.slug != slug }
+	}
 
 	fun find(slug: String) = all.find { it.slug == slug }
 

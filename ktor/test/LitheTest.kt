@@ -1,5 +1,6 @@
 package io.github.ayfri.lithe.ktor
 
+import io.github.ayfri.lithe.Await
 import io.github.ayfri.lithe.Element
 import io.github.ayfri.lithe.Head
 import io.github.ayfri.lithe.Island
@@ -11,6 +12,8 @@ import io.github.ayfri.lithe.requestCookie
 import io.github.ayfri.lithe.requestQuery
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -18,6 +21,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.serializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -134,6 +139,44 @@ class LitheTest {
 		assertEquals("3 Oldest [a b, é] Zoé; 100%", body("?page=3&order=Oldest&tags=a+b,%C3%A9", "a=1; full%20name=Zo%C3%A9%3B%20100%25"))
 		/** What a visitor writes in the URL never breaks the page. */
 		assertEquals("1 Newest [] nobody", body("?page=two&order=newest&tags=,", "full%20name=100%"))
+	}
+
+	@Test
+	fun anAwaitWithAPendingFollowsThePage() = testApplication {
+		serve()
+		val value = CompletableDeferred<Int>()
+		routing {
+			get("/stream") { call.respondLithe(HttpStatusCode.Accepted) { Await({ value.await() }, pending = { Text("Loading") }) { Counter(start = it) } } }
+			get("/quick") { call.respondLithe { Await({ 1 }, pending = { Text("Loading") }) { Counter(start = it) } } }
+		}
+		client.prepareGet("/stream").execute { response ->
+			assertEquals(HttpStatusCode.Accepted, response.status)
+			assertEquals("no", response.headers["X-Accel-Buffering"])
+			val channel = response.bodyAsChannel()
+			val buffer = ByteArray(10_000)
+			val first = buffer.decodeToString(0, channel.readAvailable(buffer))
+			assertTrue(first.endsWith("<main id=\"app\"><!--[1-->Loading<!--]1--></main>"), first)
+			assertTrue(links(first, "mjs").isEmpty())
+			value.complete(4)
+			var rest = ""
+			while (true) rest += buffer.decodeToString(0, channel.readAvailable(buffer).takeIf { it >= 0 } ?: break)
+			assertTrue(rest.startsWith("<template lithe-for=\"1\"><!--lithe:Counter {\"start\":4}--><button>4</button><!--/lithe--></template><script>"), rest)
+			/** The first island of the page came after its head. */
+			assertEquals(1, links(rest, "mjs").size)
+			assertTrue(rest.endsWith("</script>\n</body></html>\n"), rest)
+		}
+		val quick = client.get("/quick").bodyAsText()
+		assertTrue("<!--[--><!--lithe:Counter {\"start\":1}-->" in quick && "Loading" !in quick)
+	}
+
+	@Test
+	fun theLinksOfAPageAreLoadedAheadWhenAsked() {
+		for (asked in listOf(true, false)) testApplication {
+			serverConfig { developmentMode = false }
+			install(Lithe) { preloadLinks = asked }
+			routing { get("/") { call.respondLithe { Element("a") { Text("Next") } } } }
+			assertEquals(asked, "<script type=\"speculationrules\">{\"prefetch\":" in client.get("/").bodyAsText())
+		}
 	}
 
 	@Test

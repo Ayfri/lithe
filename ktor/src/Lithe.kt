@@ -13,10 +13,14 @@ import io.ktor.http.encodeURLParameter
 import io.ktor.http.withCharset
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.application.log
+import io.ktor.server.http.content.suppressCompression
+import io.ktor.server.request.path
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
+import io.ktor.server.response.respondTextWriter
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.util.AttributeKey
@@ -32,6 +36,13 @@ class LitheConfig {
 
 	/** The path the stylesheet and the client are served under. */
 	var path = "/lithe"
+
+	/**
+	 * Whether the browser loads the page of a link once the pointer rests on it, which makes the click feel instant. The links with `download` or
+	 * `rel="nofollow"` are left out, which one that changes something on a `GET`, like `/logout`, needs. Chrome and Edge do it, without JavaScript, and a
+	 * browser without speculation rules loads the page at the click.
+	 */
+	var preloadLinks = false
 }
 
 /**
@@ -63,7 +74,8 @@ val Lithe = createApplicationPlugin("Lithe", ::LitheConfig) {
 	/** Tells a page which instance of the application served it, so it reloads once Ktor reloads the application. */
 	val instance = "${System.nanoTime()}"
 	val reload = if (development) "<script type=\"module\">${RELOAD.replace("{path}", path).replace("{instance}", instance)}</script>\n" else ""
-	application.attributes.put(SITE, Site(components.islands, template, stylesheet, client, reload))
+	val scripts = (if (pluginConfig.preloadLinks) "<script type=\"speculationrules\">$PRELOAD</script>\n" else "") + reload
+	application.attributes.put(SITE, Site(components.islands, template, stylesheet, client, scripts))
 	application.routing {
 		for (asset in listOfNotNull(stylesheet, client)) get(asset.url) {
 			call.response.header(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
@@ -88,14 +100,38 @@ val Lithe = createApplicationPlugin("Lithe", ::LitheConfig) {
  * client only when it holds an island, a component that needs the browser: a page where nothing can change ships no JavaScript.
  *
  * Server data is plain Kotlin in the route, given to the components as props: `call.respondLithe { Post(post = { post }) }`.
+ *
+ * An `@await` without `@pending` holds the page until its value is there. One with a `@pending` lets it leave, and its content follows in the same answer.
  */
 suspend fun ApplicationCall.respondLithe(status: HttpStatusCode = HttpStatusCode.OK, content: context(Ui) () -> Unit) {
 	val site = application.attributes.getOrNull(SITE) ?: error("Lithe isn't installed: `install(Lithe)` comes before the routes that answer with a page")
 	/** A render blocks while an `@await` waits for its value, so it runs on a thread made for blocking, not on the ones that serve requests. */
-	val page = withContext(Dispatchers.IO) { renderPage(site.islands, pageRequest(), content) }
-	val links = site.stylesheet?.let { "<link rel=\"stylesheet\" href=\"${it.url}\">\n" }.orEmpty() +
-		site.client?.takeIf { page.hasIslands }?.let { "<script type=\"module\" src=\"${it.url}\"></script>\n" }.orEmpty() + site.reload
-	respondText(page.document(site.template, links), ContentType.Text.Html.withCharset(Charsets.UTF_8), status)
+	val page = withContext(Dispatchers.IO) {
+		renderPage(site.islands, pageRequest(), { application.log.error("A part of ${request.path()} failed after the page was sent", it) }, content)
+	}
+	val client = site.client?.let { "<script type=\"module\" src=\"${it.url}\"></script>\n" }.orEmpty()
+	val linked = page.hasIslands
+	val links = site.stylesheet?.let { "<link rel=\"stylesheet\" href=\"${it.url}\">\n" }.orEmpty() + (if (linked) client else "") + site.scripts
+	val html = page.document(site.template, links)
+	val type = ContentType.Text.Html.withCharset(Charsets.UTF_8)
+	if (page.isComplete) return respondText(html, type, status)
+	/** Nginx and the compression of Ktor keep an answer until it is whole otherwise. */
+	response.header("X-Accel-Buffering", "no")
+	suppressCompression()
+	respondTextWriter(type, status) {
+		withContext(Dispatchers.IO) {
+			val end = html.lastIndexOf("</body>").let { if (it < 0) html.length else it }
+			write(html, 0, end)
+			flush()
+			for (part in page.later) {
+				write(part)
+				flush()
+			}
+			/** The first island may come in a part. */
+			if (!linked && page.hasIslands) write(client)
+			write(html, end, html.length - end)
+		}
+	}
 }
 
 /** Names and values are encoded in a cookie like `document.cookie` of the runtime writes them. One that holds a stray `%` throws and counts as none. */
@@ -122,6 +158,10 @@ setInterval(async () => {
 	seen = next;
 }, 500);"""
 
+/** `moderate` waits for the pointer to rest on a link for 200 ms, or for it to be pressed. */
+private const val PRELOAD =
+	"""{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[download],[rel~=nofollow]"}}]},"eagerness":"moderate"}]}"""
+
 private val SITE = AttributeKey<Site>("Lithe")
 
 private class Site(
@@ -129,8 +169,8 @@ private class Site(
 	val template: String,
 	val stylesheet: Asset?,
 	val client: Asset?,
-	/** The [RELOAD] script, empty outside development mode. */
-	val reload: String,
+	/** The [PRELOAD] rules and the [RELOAD] script, the ones that apply. */
+	val scripts: String,
 )
 
 /** A file served at [url], named after a hash of its [bytes]. */

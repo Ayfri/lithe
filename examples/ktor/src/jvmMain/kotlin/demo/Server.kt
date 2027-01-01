@@ -28,7 +28,7 @@ fun main() {
  */
 suspend fun Application.module() {
 	/** `index.html` of the resources is the page every route renders into. */
-	install(Lithe)
+	install(Lithe) { preloadLinks = true }
 	routing {
 		get("/") {
 			val likes = Posts.likes()
@@ -37,7 +37,7 @@ suspend fun Application.module() {
 		get("/posts/{slug}") {
 			val post = Posts.find(call.parameters["slug"]!!)
 			if (post == null) call.respondLithe(HttpStatusCode.NotFound) { NotFound(path = { call.request.path() }) }
-			else call.respondLithe { PostPage(post = { post }, likes = { Posts.likes(post.slug) }) }
+			else call.respondLithe { PostPage(post = { post }, likes = { Posts.likes(post.slug) }, related = { { Posts.related(post.slug) } }) }
 		}
 		post("/api/posts/{slug}/like") {
 			val likes = Posts.like(call.parameters["slug"]!!) ?: return@post call.respond(HttpStatusCode.NotFound)

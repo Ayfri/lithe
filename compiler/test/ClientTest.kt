@@ -89,6 +89,8 @@ class ClientTest {
 			"<Card onSave {} />",
 		)
 		for (text in interactive) assertTrue(compiled(text).client.own, text)
+		/** A server that renders each request just loaded the value, which a build may have loaded long ago. */
+		assertFalse(compiled("@await (load()) { <p>x</p> }", CompileOptions(components = index, perRequest = true)).client.own)
 	}
 
 	@Test

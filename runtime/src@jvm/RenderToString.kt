@@ -2,10 +2,21 @@ package io.github.ayfri.lithe
 
 /**
  * A rendered page, which [renderPage] returns: the [body] that `hydrate` adopts, and the elements of its `<head>` blocks, [head], for the head of the page.
- * [removeReplaced] takes out of a page template the head elements that [head] sets too, so a title is never there twice. [hasIslands] tells whether the
- * body holds an island, without which a page that hydrates islands only needs no script.
+ * [removeReplaced] takes out of a page template the head elements that [head] sets too, so a title is never there twice.
  */
-class RenderedPage internal constructor(val body: String, val head: String, private val keys: Set<String>, val hasIslands: Boolean) {
+class RenderedPage internal constructor(val body: String, val head: String, private val keys: Set<String>, private val ui: HtmlUi) {
+	/** Whether the page holds an island, without which a page that hydrates islands only needs no script. One of [later] may be the first to. */
+	val hasIslands get() = ui.hasIslands
+
+	/** Whether the body has everything, and [later] nothing. */
+	val isComplete get() = ui.later?.isEmpty != false
+
+	/**
+	 * The HTML to send at the end of the `<body>`, one part per `@await` whose `@pending` the [body] shows, which it replaces in the browser. Each one blocks
+	 * until its value is there, so it is read once, after the page is sent.
+	 */
+	val later get() = ui.later?.parts.orEmpty()
+
 	/**
 	 * The page [template] with this page in it: [head] and [links] at the end of its `<head>`, without the elements of the template that [head] replaces,
 	 * and [body] in place of `{{lithe.app}}`, which is only looked for after the head, whose elements can hold any text.
@@ -50,19 +61,31 @@ class RenderedPage internal constructor(val body: String, val head: String, priv
  *
  * @param islands the components a page hydrates alone, by the name written in their marker.
  * @param request what the browser asked for, which the values kept in the URL and in cookies start from, null at build time.
+ * @param onLaterFailure lets the page leave without the `@await`s that have a `@pending`, for [RenderedPage.later] to send, and is told what fails in them.
+ * Null waits for everything.
  * @param content the page to render.
  * @return the body, and the elements of the `<head>` blocks.
  */
-fun renderPage(islands: Map<String, (IslandProps) -> Unit> = emptyMap(), request: PageRequest? = null, content: context(Ui) () -> Unit): RenderedPage {
+fun renderPage(
+	islands: Map<String, (IslandProps) -> Unit> = emptyMap(),
+	request: PageRequest? = null,
+	onLaterFailure: ((Throwable) -> Unit)? = null,
+	content: context(Ui) () -> Unit,
+): RenderedPage = detached {
+	val body = StringBuilder()
+	val ui = HtmlUi(body, islands = islands, request = request, later = onLaterFailure?.let(::LaterParts))
+	content(ui)
+	val (keys, head) = ui.pageHead.result()
+	RenderedPage(body.toString(), head, keys, ui)
+}
+
+/** Runs [block] without anything subscribing to what it reads. */
+internal inline fun <T> detached(block: () -> T): T {
 	val context = reactive
 	val detached = context.detached
 	context.detached = true
 	try {
-		val body = StringBuilder()
-		val ui = HtmlUi(body, islands = islands, request = request)
-		content(ui)
-		val (keys, head) = ui.pageHead.result()
-		return RenderedPage(body.toString(), head, keys, ui.hasIslands)
+		return block()
 	} finally {
 		context.detached = detached
 	}

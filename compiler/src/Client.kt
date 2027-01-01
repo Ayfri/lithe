@@ -5,7 +5,7 @@ package io.github.ayfri.lithe.compiler
  * a component and gives it more than plain data, runs in the browser together with everything it renders.
  *
  * - [own] is true when the component reacts to something that happens in the browser: it listens, binds, takes a reference, mounts, waits for a value
- *   (`@await`), keeps a statement that uses a browser API, or reads a state a `.kt` file declares.
+ *   (`@await`) in a page rendered at build time, keeps a statement that uses a browser API, or reads a state a `.kt` file declares.
  * - [unknown] is true when it renders a name that isn't a component of the build, a Kotlin function that can hold any state.
  * - [uses] holds the qualified names of the components it renders, and [rich] those it gives a function, attributes for a rest prop or markup that takes
  *   parameters to, which can't be written in the page as data.
@@ -108,7 +108,7 @@ internal fun clientUse(
 			}
 			if (attributes.any { it is EventAttr || it is BindAttr || it is ThisAttr }) own = true
 			when (node) {
-				is AwaitNode -> own = true
+				is AwaitNode -> if (!options.perRequest) own = true
 				is VariableNode -> if (node.composable) own = true
 				is ComponentNode -> {
 					val name = resolveComponent(node.name, file.imports, source.packageName, index)

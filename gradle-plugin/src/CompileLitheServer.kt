@@ -84,6 +84,7 @@ abstract class CompileLitheServer : DefaultTask() {
 			module = module.get(),
 			states = kotlinSources.files.fold(StateDeclarations()) { found, file -> found + stateDeclarations(file.readText()) },
 			components = componentIndex(files),
+			perRequest = true,
 		)
 		val results = files.parallelStream().map { it to compile(it, options) }.toList()
 		for ((_, result) in results) for (diagnostic in result.diagnostics) logger.warn("$diagnostic")

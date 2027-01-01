@@ -52,11 +52,14 @@ During static rendering, the build waits for the value and writes the first bloc
 page for crawlers. Without `@catch`, **the build fails**. The expression runs on the JVM there, so it can't use a browser API: a loader that differs between
 the two platforms is an `expect suspend fun` in `src`, with its `actual` in `src@jvm` and in `src@js`.
 
+On a [Ktor](/docs/sites/ktor#slow-data) server, the page waits for it on each request, or leaves with the `@pending` block and receives the content in the same
+answer. The browser doesn't run the expression again there, unless the component has another reason to run in it.
+
 ### In the browser
 
 A page that was rendered statically keeps what the build wrote while the expression runs again, then builds the block with the new value in its place.
 Until then that part of the page is plain HTML: it has no events and no bindings, and the focus or the scroll position inside it don't survive the
-replacement. An `@await` inside another one starts again once the outer one has built its block. `@pending` only shows for content the browser creates.
+replacement. An `@await` inside another one starts again once the outer one has built its block. `@pending` only shows for content the browser creates, and while a Ktor page is on its way.
 When the expression throws and there is no `@catch`, what shows stays and the error is reported in the console.
 
 `@await` isn't possible inside `<textarea>`, `<title>` and `<head>`.

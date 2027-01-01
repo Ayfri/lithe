@@ -5,7 +5,8 @@ package io.github.ayfri.lithe.compiler
  * apart when their components have the same path. [states] is the variables of the `.kt` files that bindings can write. Without [comments] the HTML
  * comments of the markup are left out of the page. [sourceMaps] tells where the generated Kotlin comes from, which slows the compilation. [components]
  * is the [componentIndex] of the build, without which no component receives other attributes than its props. With [devLiterals] the Kotlin reads the
- * texts and attribute values of the markup and the CSS of its style block from tables given at runtime, so an edit of them alone leaves it as it was.
+ * texts and attribute values of the markup and the CSS of its style block from tables given at runtime, so an edit of them alone leaves it as it was. With
+ * [perRequest] a server renders the page each time it is asked for, so what an `@await` shows is fresh and the browser doesn't load it again.
  */
 class CompileOptions(
 	val constants: Set<String> = emptySet(),
@@ -15,6 +16,7 @@ class CompileOptions(
 	val sourceMaps: Boolean = false,
 	val components: Map<String, ComponentProps?> = emptyMap(),
 	val devLiterals: Boolean = false,
+	val perRequest: Boolean = false,
 )
 
 /** The tables of the Kotlin of a component compiled with [CompileOptions.devLiterals]: [component] names them, each platform numbers its own. */
