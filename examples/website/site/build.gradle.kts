@@ -167,8 +167,6 @@ kobweb {
 			 */
 			val siteUrl = "https://lithe.ayfri.com"
 			head.add {
-				/** The script sits at the end of the body, after the whole exported page: the preload starts its download with the head. */
-				link("/website.js", "preload", htmlAs = LinkAs.script)
 				/** The text font loads with the stylesheet instead of after it, so the first paint already uses it. */
 				link("/fonts/geist.woff2", "preload", type = "font/woff2", htmlAs = LinkAs.font) { attributes["crossorigin"] = "" }
 				link(rel = "stylesheet", href = "/site.css")
@@ -317,6 +315,24 @@ tasks.named("jvmJar") {
 if (!providers.environmentVariable("CI").isPresent) {
 	tasks.withType<KotlinCompilationTask<*>>().configureEach {
 		outputs.cacheIf("CI only") { false }
+	}
+}
+
+/**
+ * The exported HTML is complete and its links work alone, so the script, 2.4 MB, loads once the page is painted. Loaded with it, it delays the largest
+ * paint of a slow phone from 0.9 to 6.1 s (Lighthouse, mobile). The server of Kobweb keeps the plain tag, which the export runs to render the pages.
+ */
+tasks.named("kobwebExport") {
+	val pages = layout.projectDirectory.dir(".kobweb/site").asFileTree.matching { include("**/*.html") }
+	doLast {
+		val tag = """<script defer src="/website.js"></script>"""
+		val late = """<script>new PerformanceObserver((_, paint) => { paint.disconnect(); const script = document.createElement("script"); """ +
+			"""script.src = "/website.js"; document.body.append(script) }).observe({ type: "paint", buffered: true })</script>"""
+		for (page in pages) {
+			val html = page.readText()
+			check(tag in html) { "$page has no $tag" }
+			page.writeText(html.replace(tag, late))
+		}
 	}
 }
 
