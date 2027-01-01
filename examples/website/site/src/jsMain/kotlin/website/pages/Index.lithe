@@ -39,7 +39,7 @@
 				<a class="chip" href="https://marketplace.visualstudio.com/items?itemName=Ayfri.lithe"><Brand name="vscode-color" /> VS Code extension</a>
 				<a class="chip" href="https://plugins.jetbrains.com/plugin/36669-lithe"><Brand name="intellij-color" /> IntelliJ plugin</a>
 			</p>
-			<p class="note">Still experimental, and on Maven Central since <b>{LITHE_VERSION}</b>.</p>
+			<p class="note">Still experimental, and on Maven Central since <b>0.1.0</b>.</p>
 		</div>
 		<div class="sample">
 			<Compiled source={demoSources.getValue("Counter")} name="Counter" />

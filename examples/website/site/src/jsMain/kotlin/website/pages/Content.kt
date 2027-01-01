@@ -60,9 +60,6 @@ val QUICK_START = """
 	./kotlin run -m cli -- examples/todo
 """.trimIndent()
 
-/** The version the install section shows, the first one published to Maven Central. */
-const val LITHE_VERSION = "0.1.0"
-
 /** A way to add Lithe to a project, for the install section of the home page: the [file] it goes in, its [code] and the name of its mark in `Brands.kt`. */
 class InstallMethod(val label: String, val brand: String, val file: String, val language: String, val code: String)
 

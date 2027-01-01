@@ -44,6 +44,17 @@ val demoSources = tasks.register("demoSources") {
 	}
 }
 
+/** `LITHE_VERSION`, which the home page shows: the version the documentation gives, see [docsSource]. */
+val versionSource = tasks.register("versionSource") {
+	val output = layout.buildDirectory.dir("generated/versionSource/kotlin")
+	val version = lithe.versions.lithe.get()
+	inputs.property("version", version)
+	outputs.dir(output)
+	doLast {
+		output.get().file("website/pages/Version.kt").asFile.apply { parentFile.mkdirs() }.writeText("package website.pages\n\nconst val LITHE_VERSION = \"$version\"\n")
+	}
+}
+
 /**
  * The documentation with `{{lithe.version}}` replaced by the version of Lithe the site builds with, the one `kotlin.module-template.yaml` publishes, so a
  * release changes no page. Kobweb, the raw Markdown of each page and the server all read this copy, which holds `docs/`.
@@ -269,6 +280,7 @@ kotlin {
 			}
 		}
 		jsMain {
+			kotlin.srcDir(versionSource)
 			resources.srcDir(docsMarkdown)
 			resources.srcDir(docsIndex)
 			dependencies {
