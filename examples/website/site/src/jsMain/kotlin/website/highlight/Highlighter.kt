@@ -65,7 +65,7 @@ private val TWO_SPACE_LINE = Regex("^ {2}\\S", RegexOption.MULTILINE)
 private class Highlighter(val code: String, val links: Boolean) {
 	private val out = StringBuilder()
 	private var at = 0
-	/** The functions the code declares with `fun` or `@fun`, whose references (`@click={::pick}`) read like calls, unlike `{::name}` on a state. */
+	/** The functions the code declares with `fun` or `@fun`, whose references (`onclick={::pick}`) read like calls, unlike `{::name}` on a state. */
 	private val functions = FUNCTION.findAll(code).map { it.groupValues[1] }.toSet()
 
 	fun render(language: String): String {
@@ -135,7 +135,7 @@ private class Highlighter(val code: String, val links: Boolean) {
 		val end = closing(at + prefix)
 		val lambda = LAMBDA_PARAMETERS.matchAt(code, at + prefix) != null
 		take('p', at + prefix + 1)
-		/** A handler that names its event, `@click={e -> ...}`. */
+		/** A handler that names its event, `onclick { e -> ... }`. */
 		if (lambda) {
 			val arrow = code.indexOf("->", at)
 			parameters(arrow)
@@ -423,7 +423,7 @@ private class Highlighter(val code: String, val links: Boolean) {
 				else -> {
 					val name = match(ATTRIBUTE) ?: char.toString()
 					names += name
-					take(if (name.startsWith('@')) 'b' else 'a', at + name.length)
+					take(if (name.startsWith('@') || HANDLER.matchAt(code, at) != null) 'b' else 'a', at + name.length)
 				}
 			}
 		}
@@ -657,6 +657,8 @@ private class Highlighter(val code: String, val links: Boolean) {
 		val CHAR = Regex("""'(\\.[^']*|[^'\\])'""")
 		val TAG = Regex("""[A-Za-z][A-Za-z0-9.:-]*""")
 		val ATTRIBUTE = Regex("""[@*]?[A-Za-z_:][A-Za-z0-9_:.\-]*""")
+		/** The name of a handler and the `{` of its code: `onclick {`, `onclick={`. */
+		val HANDLER = Regex("""on[A-Za-z][\w:.\-]*(?:[ \t]*|=)\{""")
 		val ELSE_IF = Regex("""\s+if\b""")
 		/** The name a `fun` or `@fun` declares, after its type parameters and its receiver: `fun <T> List<T>.pick(`. */
 		val FUNCTION = Regex("""(?:@fun|\bfun)\s+(?:<[^>]*>\s*)?(?:[\w.<>?]+\.)?([A-Za-z_]\w*)\s*\(""")
