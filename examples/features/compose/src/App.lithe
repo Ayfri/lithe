@@ -10,7 +10,7 @@
 	val parity: @Composable () -> Unit by derived { if (count % 2 == 0) even else odd }
 </script>
 
-<button id="lithe" type="button" @click={count++}>Lithe {count}</button>
+<button id="lithe" type="button" onclick { count++ }>Lithe {count}</button>
 <div id="island" @mount={ composeInto(it) { widgets.Counter { Badge() } } }></div>
 <total {count} label="Total" />
 <Slot view={parity} />

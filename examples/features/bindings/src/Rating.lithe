@@ -2,7 +2,7 @@
 	prop var value: Int = 0
 </script>
 
-<button id="star" type="button" @click={
+<button id="star" type="button" onclick {
 	value++
 	value++
 }>{value} stars</button>

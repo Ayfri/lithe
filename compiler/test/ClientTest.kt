@@ -77,7 +77,7 @@ class ClientTest {
 	@Test
 	fun whatReactsToTheBrowserIsClientCode() {
 		val interactive = listOf(
-			"<button @click={ }>x</button>",
+			"<button onclick {}>x</button>",
 			"<script kotlin>\nvar text by state(\"\")\n</script>\n<input value={::text}>",
 			"<script kotlin>\nvar box: HTMLDivElement? = null\n</script>\n<div @ref={box}></div>",
 			"<p @mount={ }>x</p>",
@@ -86,7 +86,7 @@ class ClientTest {
 			"<script kotlin>\nimport web.window.window\nval width by window.innerWidth()\n</script>",
 			"<script kotlin>\nimport web.dom.document\nval title = document.title\n</script>",
 			"@await (load()) { <p>x</p> }",
-			"<Card @save={ } />",
+			"<Card onSave {} />",
 		)
 		for (text in interactive) assertTrue(compiled(text).client.own, text)
 	}
@@ -105,7 +105,7 @@ class ClientTest {
 		val states = CompileOptions(components = index, states = stateDeclarations("var theme by state(\"light\")\nobject Cart { var count by state(0) }"))
 		val read = listOf(
 			"<p class={theme}>x</p>",
-			"<button @click={Cart.count++}>Add</button>",
+			"<button onclick { Cart.count++ }>Add</button>",
 			"<p title=\"Theme {theme}\">x</p>",
 			"@if (Cart.count > 0) { <p>x</p> }",
 			"<script kotlin>\n\tval upper by derived { theme.uppercase() }\n</script>\n<p>{upper}</p>",
@@ -186,7 +186,7 @@ class ClientTest {
 				prop val onSave: () -> Unit
 				*prop val attributes: Attributes<HTMLButtonElement>
 			</script>
-			<button {*attributes} @click={ count++ }>{item.name}</button>
+			<button {*attributes} onclick { count++ }>{item.name}</button>
 			""",
 		)
 		assertContains(component.jvm, "Island(\"A\", mapOf(\"item\" to item, \"count\" to count, \"onSave\" to onSave, \"attributes\" to attributes)) {")
@@ -200,11 +200,11 @@ class ClientTest {
 		/** A type JSON holds as it is is read without a serializer. */
 		assertContains(island.js, "count = props.plain<Int>(\"count\")")
 		assertFalse("serializer<Int>" in island.js)
-		val lists = compiled("<script kotlin>\nprop val tags: List<String>\nprop val maybe: List<Int>? = null\n</script>\n<button @click={ }>x</button>").island!!
+		val lists = compiled("<script kotlin>\nprop val tags: List<String>\nprop val maybe: List<Int>? = null\n</script>\n<button onclick {}>x</button>").island!!
 		assertContains(lists.js, "tags = props.plainListRequired<String>(\"tags\")")
 		assertContains(lists.js, "maybe = props.prop(\"maybe\", ListSerializer(Int.serializer()).nullable)")
 		/** `NaN` and the infinities cross as text, so what can hold them is read as a number. */
-		val numbers = compiled("<script kotlin>\nprop val ratio: Double\nprop val points: List<Float?>\n</script>\n<button @click={ }>x</button>").island!!
+		val numbers = compiled("<script kotlin>\nprop val ratio: Double\nprop val points: List<Float?>\n</script>\n<button onclick {}>x</button>").island!!
 		assertContains(numbers.js, "ratio = props.numberRequired<Double>(\"ratio\")")
 		assertContains(numbers.js, "points = props.numberListRequired<Float?>(\"points\")")
 		/** The browser gets the serializers written out, since `serializer<T>()` looks one up when the page runs, which brings the whole library in. */
@@ -227,7 +227,7 @@ class ClientTest {
 				prop val footer: (@Markup () -> Unit)? = null
 				prop val row: @Markup (String) -> Unit
 			</script>
-			<button @click={ }>@children()</button>
+			<button onclick {}>@children()</button>
 			""",
 		)
 		assertEquals(setOf("children", "footer"), component.client.slotProps)

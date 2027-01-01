@@ -47,13 +47,13 @@
 <div class="search" role="search">
 	<Icon name="search" />
 	<input type="search" placeholder="Search the docs" aria-label="Search the documentation" autocomplete="off" spellcheck="false"
-		value={::query} @ref={input} @focus={open = true} @blur={open = false} @keydown={::navigate}>
+		value={::query} @ref={input} onfocus { open = true } onblur { open = false } onkeydown={::navigate}>
 	<kbd aria-hidden="true">Ctrl K</kbd>
 	@if (open && query.isNotBlank()) {
-		<div class="results" @mousedown={it.preventDefault()}>
+		<div class="results" onmousedown { it.preventDefault() }>
 			@await (val hits = searchDocs(query) { query }) {
 				@for ((index, hit) in hits.withIndex(), key = hit.href) {
-					<a class={"search-hit", "active" on (index == active)} href={hit.href} @click={close()} @mouseenter={active = index}>
+					<a class={"search-hit", "active" on (index == active)} href={hit.href} onclick { close() } onmouseenter { active = index }>
 						<span class="where">{hit.page} <span aria-hidden="true">/</span> {hit.section}</span>
 						<span class="excerpt">{hit.excerpt}</span>
 					</a>

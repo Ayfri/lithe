@@ -72,7 +72,7 @@
 </script>
 
 <!-- A handler of the event a binding listens to reads the value it wrote -->
-<input id="name" aria-label="Name" value={::name} @input={typed = name}>
+<input id="name" aria-label="Name" value={::name} oninput { typed = name }>
 <p id="typed">{typed}</p>
 <textarea id="bio" aria-label="Bio" value={::bio}></textarea>
 <label><input id="accept" type="checkbox" checked={::accepted}> Accept</label>
@@ -81,7 +81,7 @@
 
 <input id="plain" aria-label="Plain" value={plain}>
 <input id="mirror" type="checkbox" aria-label="Mirror" checked={accepted}>
-<button id="reset" type="button" @click={
+<button id="reset" type="button" onclick {
 	name = "Grace"
 	accepted = false
 	plain = "reset"
@@ -93,7 +93,7 @@
 		<option value={option} selected={size == option}>{option}</option>
 	}
 </select>
-<button id="medium" type="button" @click={size = "m"}>Medium</button>
+<button id="medium" type="button" onclick { size = "m" }>Medium</button>
 
 <!-- A bound select shows its state again when its options change, or arrive after it: an option without a value holds its text -->
 <select id="country" aria-label="Country" value={::country}>
@@ -106,9 +106,9 @@
 		<option value={option}>{option}</option>
 	}
 </select>
-<button id="some-countries" type="button" @click={countries = listOf("be", "fr")}>Some</button>
-<button id="all-countries" type="button" @click={countries = listOf("be", "fr", "ca")}>All</button>
-<button id="turn-countries" type="button" @click={countries = listOf("ca", "be", "fr")}>Turn</button>
+<button id="some-countries" type="button" onclick { countries = listOf("be", "fr") }>Some</button>
+<button id="all-countries" type="button" onclick { countries = listOf("be", "fr", "ca") }>All</button>
+<button id="turn-countries" type="button" onclick { countries = listOf("ca", "be", "fr") }>Turn</button>
 <p id="country-state">{country}|{visited.joinToString(",")}</p>
 
 <!-- A spread gives a textarea its text and a select its pick, as it gives an input its value -->
@@ -120,7 +120,7 @@
 
 <!-- The value of a spread is written whatever else it gives, and a null one leaves what the server wrote -->
 <textarea id="draft" aria-label="Draft" {*mapOf("value" to draft, "data-length" to "$measured")}></textarea>
-<button id="rewrite" type="button" @click={draft = "three"}>Rewrite</button>
+<button id="rewrite" type="button" onclick { draft = "three" }>Rewrite</button>
 <textarea id="kept-default" aria-label="Kept default" {*mapOf<String, String?>("value" to null)}>Server default</textarea>
 <select id="kept-pick" aria-label="Kept pick" {*mapOf<String, String?>("value" to null)}>
 	<option>a</option>
@@ -128,12 +128,12 @@
 </select>
 
 <!-- The handler of a pick changes the options, which the pick survives -->
-<select id="step" aria-label="Step" value={::step} @input={steps = steps + "c${steps.size}"}>
+<select id="step" aria-label="Step" value={::step} oninput { steps = steps + "c${steps.size}" }>
 	@for (option in steps, key = option) {
 		<option>{option}</option>
 	}
 </select>
-<select id="walked" aria-label="Walked" multiple value={::walked} @input={steps = steps + "d${steps.size}"}>
+<select id="walked" aria-label="Walked" multiple value={::walked} oninput { steps = steps + "d${steps.size}" }>
 	@for (option in steps, key = option) {
 		<option value={option}>{option}</option>
 	}
@@ -141,11 +141,11 @@
 <p id="stepped">{step}|{walked.joinToString(",")}</p>
 
 <!-- An input method composes text in its control, which is only written once it is done -->
-<input id="caps" aria-label="Capitals" value={::caps} @input={caps = caps.uppercase()}>
+<input id="caps" aria-label="Capitals" value={::caps} oninput { caps = caps.uppercase() }>
 <p id="caps-state">{caps}</p>
 
 <!-- Controls the browser creates show the state, not the default of their type -->
-<button id="more" type="button" @click={more = !more}>More</button>
+<button id="more" type="button" onclick { more = !more }>More</button>
 @if (more) {
 	<input id="late-volume" aria-label="Late volume" value={::volume} type="range" min="0" max="100" step="5">
 	<input id="tint" aria-label="Tint" value={::tint} type="color">
@@ -159,7 +159,7 @@
 		<option>paris</option>
 		<option>nice</option>
 	</select>
-	<button id="longer" type="button" @click={
+	<button id="longer" type="button" onclick {
 		position = 250
 		length = 300
 	}>Longer</button>
@@ -174,7 +174,7 @@
 }
 
 <Rating value={::rating} />
-<button id="max" type="button" @click={rating = 5}>Max</button>
+<button id="max" type="button" onclick { rating = 5 }>Max</button>
 <p id="rating">Rating {rating}</p>
 
 <!-- Radios and checkboxes bind to a group: a value, or the list of the checked ones -->
@@ -183,7 +183,7 @@
 		<label><input id="plan-{option}" type="radio" name="plan" value={option} group={::plan}> {option}</label>
 	}
 </fieldset>
-<button id="to-free" type="button" @click={plan = "free"}>Free</button>
+<button id="to-free" type="button" onclick { plan = "free" }>Free</button>
 <fieldset>
 	@for (tag in listOf("a", "b", "c"), key = tag) {
 		<label><input id="tag-{tag}" type="checkbox" value={tag} group={::tags}> {tag}</label>
@@ -226,10 +226,10 @@
 <!-- A group follows the value of its control, which a list without keys changes under it -->
 <input id="own-check" type="checkbox" aria-label="Own value checkbox" value={code} group={::picked}>
 <input id="own-radio" type="radio" name="own" aria-label="Own value radio" value={code} group={::mode}>
-<button id="swap" type="button" @click={code = "y"}>Swap</button>
+<button id="swap" type="button" onclick { code = "y" }>Swap</button>
 
 <!-- A reset fires no `input` or `change`, so each bound control is read once its form was reset, a control named like a property of forms included -->
-<form @reset={if (locked) it.preventDefault()}>
+<form onreset { if (locked) it.preventDefault() }>
 	<input id="note" name="elements" aria-label="Note" value={::note}>
 	<input id="agreed" type="checkbox" aria-label="Agreed" checked={::agreed}>
 	<input id="red" type="checkbox" aria-label="Red" value="red" group={::colors}>
@@ -241,13 +241,13 @@
 		<option>Dog</option>
 	</select>
 	<input id="amount" type="number" aria-label="Amount" valueAsNumber={::amount}>
-	<button id="lock" type="button" @click={locked = !locked}>Lock</button>
+	<button id="lock" type="button" onclick { locked = !locked }>Lock</button>
 	<button id="clear" type="reset">Clear</button>
 </form>
 <p id="order">{note} | {agreed} | {colors.joinToString(",")} | {shape} | {pet} | {amount}</p>
 
 <!-- What the handler of the form writes wins over the defaults the reset gives the controls, which comes after it -->
-<form @reset={
+<form onreset {
 	keptText = "saved"
 	keptBox = true
 	keptList = listOf("two")
@@ -274,13 +274,13 @@
 <input id="own-name" aria-label="Own name" value={account.first}>
 <input id="own-spread" aria-label="Own spread" value="draft" {*mapOf("data-revision" to "${account.second}")}>
 <input id="own-box" type="checkbox" aria-label="Own box" checked {*mapOf("data-revision" to "${account.second}")}>
-<button id="revise" type="button" @click={account = account.first to account.second + 1}>Revise</button>
+<button id="revise" type="button" onclick { account = account.first to account.second + 1 }>Revise</button>
 
 <!-- A range clamps to the bounds it has, and gets its value again with new ones, unless a binding holds what it shows -->
 <input id="short-spread" type="range" aria-label="Short spread" {*mapOf("value" to "150", "max" to "$reach")}>
 <input id="short-scrub" type="range" aria-label="Short scrub" value={clip.first} max={clip.second}>
 <input id="bound-scrub" type="range" aria-label="Bound scrub" valueAsNumber={::chosen} max={reach}>
-<button id="extend" type="button" @click={
+<button id="extend" type="button" onclick {
 	reach = 200
 	clip = clip.first to 200
 }>Extend</button>
@@ -288,11 +288,11 @@
 <!-- A name a spread stops giving takes what it set with it, the property of a control included -->
 <input id="gone-text" aria-label="Gone text" {*if (full) mapOf("value" to "draft") else emptyMap<String, String>()}>
 <input id="gone-box" type="checkbox" aria-label="Gone box" {*if (full) mapOf("value" to "yes", "checked" to "") else emptyMap<String, String>()}>
-<button id="drop" type="button" @click={full = false}>Drop</button>
+<button id="drop" type="button" onclick { full = false }>Drop</button>
 
 <!-- The `muted` attribute only mutes a video the parser builds, so the property is written too -->
 <video id="clip" aria-label="Clip" muted={quiet}></video>
-<button id="sound" type="button" @click={quiet = !quiet}>Sound</button>
+<button id="sound" type="button" onclick { quiet = !quiet }>Sound</button>
 
 <!-- Two elements share a reference: the one that leaves only clears it while it still holds that one -->
 @if (wide) {
@@ -301,8 +301,8 @@
 @if (!wide) {
 	<input id="narrow-field" aria-label="Narrow field" @ref={field}>
 }
-<button id="widen" type="button" @click={wide = !wide}>Widen</button>
-<button id="hold" type="button" @click={holder = field?.getAttribute("id") ?: "none"}>Hold</button>
+<button id="widen" type="button" onclick { wide = !wide }>Widen</button>
+<button id="hold" type="button" onclick { holder = field?.getAttribute("id") ?: "none" }>Hold</button>
 <p id="holder">{holder}</p>
 @if (more) {
 	<video id="late-clip" aria-label="Late clip" muted={quiet}></video>

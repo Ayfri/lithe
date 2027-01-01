@@ -5,4 +5,4 @@
 	var clicks by state(0)
 </script>
 
-<button {id} type="button" @click={clicks++}>{title}: {clicks}</button>
+<button {id} type="button" onclick { clicks++ }>{title}: {clicks}</button>

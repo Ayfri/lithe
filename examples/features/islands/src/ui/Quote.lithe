@@ -15,7 +15,7 @@
 </script>
 
 <section id="quote">
-	<button type="button" @click={index = (index + 1) % reviews.size}>Next</button>
+	<button type="button" onclick { index = (index + 1) % reviews.size }>Next</button>
 	<p class="review">{current.author} gave {current.stars}</p>
 	<p class="detail">{current.level} {current.id} {current.tags.joinToString("+")}</p>
 	<p class="counts">{counts.entries.joinToString(",") { "${it.key}=${it.value}" }}</p>

@@ -11,5 +11,5 @@
 		<p>Caught</p>
 	}
 	<p>after</p>
-	<button type="button" @click={count++}>{count}</button>
+	<button type="button" onclick { count++ }>{count}</button>
 </div>

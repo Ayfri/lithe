@@ -1,9 +1,9 @@
 <script kotlin>
 	import web.window.window
 
-	prop val close: () -> Unit
+	prop val onClose: () -> Unit
 
-	window.onclick { close() }
+	window.onclick { onClose() }
 </script>
 
 <p id="menu">Menu shown, a click anywhere closes it.</p>

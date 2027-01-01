@@ -19,7 +19,7 @@
 	}
 </script>
 
-<fieldset class="theme" @change={save()}>
+<fieldset class="theme" onchange { save() }>
 	<legend class="visually-hidden">Color theme</legend>
 	@for (option in THEMES, key = option.value) {
 		<label title={option.label}>

@@ -82,7 +82,7 @@ A lowercase tag that names markup renders it. Markup is a [`@fun`](/docs/compone
 
 @val view: @Markup (User) -> Unit = if (editing) ::editor else ::profile
 
-<button @click={editing = !editing}>Edit (or stop editing, I won't judge)</button>
+<button onclick { editing = !editing }>Edit (or stop editing, I won't judge)</button>
 <view {user} />
 ```
 
@@ -109,7 +109,7 @@ takes plain values, and it keeps its composition while they change.
 	val total: @Composable (Int, String) -> Unit = { value, label -> widgets.Total(value, label) }
 </script>
 
-<button @click={count++}>Add</button>
+<button onclick { count++ }>Add</button>
 <total {count} label="Total" />
 ```
 

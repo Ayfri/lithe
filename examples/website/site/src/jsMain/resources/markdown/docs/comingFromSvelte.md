@@ -11,7 +11,7 @@ block. What changes is that reactivity is explicit, `state` and `derived` instea
 	val doubled by derived { count * 2 }
 </script>
 
-<button type="button" @click={count++}>{label}: {count}, doubled {doubled}</button>
+<button type="button" onclick { count++ }>{label}: {count}, doubled {doubled}</button>
 
 <style>
 	button { font-weight: bold; }
@@ -45,7 +45,7 @@ block. What changes is that reactivity is explicit, `state` and `derived` instea
 | `{@const total = a * b}` | `@val total = a * b` |
 | `{#snippet row(user)}...{/snippet}` and `{@render row(user)}` | `@fun row(user: User) { }` and `@row(user)` |
 | `{@render children()}` | `@children()`, with `prop val children: @Markup () -> Unit` |
-| `onclick={save}` | `@click={save()}`, or `@click={::save}` to hand it the event |
+| `onclick={save}` | `onclick { save() }`, or `onclick={::save}` to hand it the event |
 | `bind:value={name}`, `bind:group`, `bind:checked` | `value={::name}`, `group={::plan}`, `checked={::done}` |
 | `bind:this={canvas}` | `@ref={canvas}`, with `var canvas by ref<HTMLCanvasElement>()` |
 | `use:action` or `{@attach}` | `@mount={ element -> }` |

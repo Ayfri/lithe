@@ -6,7 +6,7 @@
 </script>
 
 <div class="demo">
-	<button class="counter" type="button" @click={count += step}>{count} × 2 = {doubled}</button>
+	<button class="counter" type="button" onclick { count += step }>{count} × 2 = {doubled}</button>
 	@if (count > 10) {
 		<p>That's a lot of clicks.</p>
 	}

@@ -10,18 +10,18 @@
 
 <div class="demo">
 	<svg viewBox="0 0 200 100" role="img" aria-label="A line through {points.size} points"
-		@click={
+		onclick {
 			val box = it.currentTarget.getBoundingClientRect()
 			points = points + Point(nextId++, (it.clientX - box.left) / box.width * 200, (it.clientY - box.top) / box.height * 100)
 		}>
 		<polyline points={line} />
 		@for (point in points, key = point.id) {
-			<circle cx={point.x} cy={point.y} r="4" @click={it.stopPropagation(); points = points - point} />
+			<circle cx={point.x} cy={point.y} r="4" onclick { it.stopPropagation(); points = points - point } />
 		}
 	</svg>
 	<p>
 		<span>{points.size} points, click the plane to add one and a point to remove it.</span>
-		<button type="button" @click={points = emptyList()}>Clear</button>
+		<button type="button" onclick { points = emptyList() }>Clear</button>
 	</p>
 </div>
 

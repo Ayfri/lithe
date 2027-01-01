@@ -14,15 +14,15 @@
 	}
 </script>
 
-<button id="break" type="button" @click={broken = true}>Break</button>
-<button id="fix" type="button" @click={broken = false}>Fix</button>
-<button id="later" type="button" @click={kept?.invoke()}>Retry later</button>
+<button id="break" type="button" onclick { broken = true }>Break</button>
+<button id="fix" type="button" onclick { broken = false }>Fix</button>
+<button id="later" type="button" onclick { kept?.invoke() }>Retry later</button>
 
 @try {
 	<Risky {broken} />
 } @catch { error, retry ->
 	<p id="error">Failed: {error.message}</p>
-	<button id="retry" type="button" @click={
+	<button id="retry" type="button" onclick {
 		tries++
 		kept = retry
 		retry()
@@ -85,9 +85,9 @@
 		}
 	}
 </div>
-<button id="reverse" type="button" @click={rows = rows.reversed()}>Reverse</button>
+<button id="reverse" type="button" onclick { rows = rows.reversed() }>Reverse</button>
 
 <div id="html">@html(if (likes > 1) "<b>popular</b>" else "<b>post</b>")</div>
-<button id="like" type="button" @click={likes++}>Like</button>
+<button id="like" type="button" onclick { likes++ }>Like</button>
 <div id="late">@html(late(ready))</div>
-<button id="ready" type="button" @click={ready = true}>Ready</button>
+<button id="ready" type="button" onclick { ready = true }>Ready</button>

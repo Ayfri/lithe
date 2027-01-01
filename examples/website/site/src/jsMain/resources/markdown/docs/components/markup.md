@@ -176,7 +176,7 @@ then its videos go on playing and its focused field stays focused.
 ```html
 <svg viewBox="0 0 100 20">
 	@for (point in points, key = point.id) {
-		<circle cx={point.x} cy="10" r="4" @click={selected = point.id} />
+		<circle cx={point.x} cy="10" r="4" onclick { selected = point.id } />
 	}
 	<Marker x={position} />
 </svg>
@@ -192,7 +192,7 @@ documentation, like the one of [State and effects](/docs/components/state), are 
 
 ```html
 <{"h$level"} class="title">{title}</>
-<{if (href == null) "button" else "a"} {href} @click={select()}>{label}</>
+<{if (href == null) "button" else "a"} {href} onclick { select() }>{label}</>
 ```
 
 - It takes the attributes, events and content of an element, and its events are typed for an `HTMLElement`. Bindings and `@raw` aren't possible on it.

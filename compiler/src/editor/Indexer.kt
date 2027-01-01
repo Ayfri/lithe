@@ -416,11 +416,9 @@ private class Indexer(private val file: EditorFile, private val project: Project
 			}
 		}
 		if (component == null) return
-		val given = if (attribute is EventAttr) attribute.event else attribute.name
-		if (attribute is EventAttr) name = Span(attribute.span.start + 1, attribute.span.start + 1 + attribute.event.length)
-		if (!content.startsWith(given, name.start)) return
-		val prop = component.prop(given)
-		val bound = component.props.firstOrNull { it.mutable && changeCallback(it.name) == given }
+		if (!content.startsWith(attribute.name, name.start)) return
+		val prop = component.prop(attribute.name)
+		val bound = component.props.firstOrNull { it.mutable && changeCallback(it.name) == attribute.name }
 		val form = if (value != null) Form.Shorthand(attribute.span, attribute.name, value, namesAttribute = true) else Form.Plain
 		if (prop != null) builder.occurrences += Occurrence(name, SymbolId.OfProp(component.file.key, prop.name), form)
 		else if (bound != null) builder.occurrences += Occurrence(name, SymbolId.OfProp(component.file.key, bound.name), Form.ChangeCallback)

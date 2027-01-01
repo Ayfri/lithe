@@ -8,4 +8,4 @@
 	<meta name="author" content={name}>
 </head>
 
-<button class="like" type="button" @click={likes++}>{name}: {likes}</button>
+<button class="like" type="button" onclick { likes++ }>{name}: {likes}</button>

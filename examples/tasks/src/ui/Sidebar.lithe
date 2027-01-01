@@ -7,9 +7,9 @@
 	prop val board: Board
 	prop val view: View
 	prop val today: String
-	prop val select: (view: View) -> Unit
-	prop val addList: (name: String) -> Unit
-	prop val removeList: (list: TaskList) -> Unit
+	prop val onSelect: (view: View) -> Unit
+	prop val onAddList: (name: String) -> Unit
+	prop val onRemoveList: (list: TaskList) -> Unit
 	/** `light`, `dark`, or empty to follow the system. */
 	prop var theme: String
 
@@ -17,14 +17,14 @@
 
 	fun submit() {
 		if (name.isBlank()) return
-		addList(name.trim())
+		onAddList(name.trim())
 		name = ""
 	}
 </script>
 
 @fun entry(target: View) {
 	@val open = board.open(target, today)
-	<button class="entry" type="button" aria-current={if (view == target) "page" else null} @click={select(target)}>
+	<button class="entry" type="button" aria-current={if (view == target) "page" else null} onclick { onSelect(target) }>
 		<span>{board.name(target)}</span>
 		<span class="count">{if (open > 0) "$open" else ""}</span>
 	</button>
@@ -45,20 +45,20 @@
 			<li>
 				@entry(View.Of(list.id))
 				@if (list.id != INBOX) {
-					<IconButton label="Delete the list {list.name}" icon="M4 4l8 8M12 4l-8 8" class="drop" @click={removeList(list)} />
+					<IconButton label="Delete the list {list.name}" icon="M4 4l8 8M12 4l-8 8" class="drop" onclick { onRemoveList(list) } />
 				}
 			</li>
 		}
 	</ul>
 
-	<form @submit={it.preventDefault(); submit()}>
+	<form onsubmit { it.preventDefault(); submit() }>
 		<input id="new-list-name" value={::name} placeholder="New list" aria-label="New list" autocomplete="off" maxlength="40">
 	</form>
 
 	<div class="footer">
 		<label>
 			<span>Theme</span>
-			<select id="theme" @change={theme = it.target.value}>
+			<select id="theme" onchange { theme = it.target.value }>
 				<option value="" selected={theme == ""}>System</option>
 				<option value="light" selected={theme == "light"}>Light</option>
 				<option value="dark" selected={theme == "dark"}>Dark</option>

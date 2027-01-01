@@ -1,6 +1,6 @@
 <script kotlin>
 	prop val title: String
-	prop val select: (name: String) -> Any? = {}
+	prop val onSelect: (name: String) -> Unit = {}
 	prop val children: (@Markup () -> Unit)? = null
 	prop val footer: (@Markup () -> Unit)? = null
 </script>
@@ -8,6 +8,6 @@
 <section>
 	<h2>{title}</h2>
 	@children()
-	<button id="pick" type="button" @click={select(title)}>Pick {title}</button>
+	<button id="pick" type="button" onclick { onSelect(title) }>Pick {title}</button>
 	@footer()
 </section>

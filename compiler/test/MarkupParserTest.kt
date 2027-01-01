@@ -93,8 +93,8 @@ class MarkupParserTest {
 	@Test
 	fun directivesSplitEventParametersFromTheBody() {
 		assertEquals(
-			"<input @input(e){x = 1} @click(){n++} @ref(){name} @mount(el){f(el)} @mount(it){g(it)}></input>",
-			markup("<input @input={e -> x = 1} @click={n++} @ref={name} @mount={ el -> f(el) } @mount={ g(it) }>"),
+			"<input oninput(e){x = 1} onclick(){n++} @ref(){name} @mount(el){f(el)} @mount(it){g(it)}></input>",
+			markup("<input oninput { e -> x = 1 } onclick { n++ } @ref={name} @mount={ el -> f(el) } @mount={ g(it) }>"),
 		)
 		assertEquals(1, Parsed("<input @ref={e -> f(e)}>").errors.size)
 	}
@@ -158,7 +158,11 @@ class MarkupParserTest {
 		assertEquals("<List items={u}>' '' '@children(user){' '<li>{user.name}</li>' '}</List>", markup("<List items={u}> { user -> <li>{user.name}</li> } </List>"))
 		assertEquals("<Card>{user.name}</Card>", markup("<Card>{user.name}</Card>"))
 		assertEquals("<T>@row(u){<td>{u}</td>}</T>", markup("<T>@row {u -><td>{u}</td>}</T>"))
-		assertEquals("<Item @select(){selected = it.id}></Item>", markup("<Item @select={selected = it.id} />"))
+		assertEquals("<Item onSelect(){selected = it.id}></Item>", markup("<Item onSelect { selected = it.id } />"))
+		assertEquals("<Item onSelect(_){Unit}></Item>", markup("<Item onSelect={_ -> Unit} />"))
+		assertEquals("<Item onSelect(){} onDone(){x = { 1 }} {*rest}></Item>", markup("<Item onSelect{} onDone {\n\tx = { 1 }\n} {*rest} />"))
+		/** A brace on the next line is an attribute of its own, and `on` alone names no event. */
+		assertEquals("<Item online data={data} on={on}></Item>", markup("<Item online\n\t{data} on={on} />"))
 		assertEquals(listOf("1:6: `@row { }` fills a children prop of a component, it only works between the tags of a component"), Parsed("<div>@row { x }</div>").errors)
 	}
 

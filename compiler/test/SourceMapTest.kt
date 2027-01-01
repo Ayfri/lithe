@@ -18,7 +18,7 @@ class SourceMapTest {
 		</script>
 
 		<p class={"row", tone}>{count} of {limit}</p>
-		<button @click={count = nope}>x</button>
+		<button onclick { count = nope }>x</button>
 		@if (count > max) { <b></b> }
 		<Table items={rows} sortt="name">
 			@row { user -> <td>{user.nme}</td> }

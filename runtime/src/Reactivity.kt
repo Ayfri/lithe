@@ -173,7 +173,7 @@ sealed class Signal<T> {
  * 	var count by state(0)
  * </script>
  *
- * <button @click={count++}>Clicked {count} times</button>
+ * <button onclick { count++ }>Clicked {count} times</button>
  * ```
  *
  * See [State](https://lithe.ayfri.com/docs/components/state#state) and [when things run](https://lithe.ayfri.com/docs/components/state#when-things-run).

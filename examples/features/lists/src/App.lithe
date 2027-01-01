@@ -54,7 +54,7 @@
 </ul>
 
 <!-- A list built once the page is up, whose first rows fail when a key repeats -->
-<button id="late" type="button" @click={late = !late}>Late</button>
+<button id="late" type="button" onclick { late = !late }>Late</button>
 @if (late) {
 	<ul id="late-rows">
 		@for (id in ids, key = id) {

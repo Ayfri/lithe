@@ -16,7 +16,7 @@ like in Kotlin (`src/ui/Counter.lithe` is `ui.Counter`). The file holds three pa
 	val doubled by derived { count * 2 }
 </script>
 
-<button @click={count += step}>{count} × 2 = {doubled}</button>
+<button onclick { count += step }>{count} × 2 = {doubled}</button>
 
 <style>
 	button { padding: .5rem 1rem; }
@@ -77,7 +77,7 @@ A default can read the props declared before its own.
 ```kotlin
 prop val label: String
 prop val size: Size = Size.Md
-prop val select: (event: SelectEvent) -> Any? = {}
+prop val onSelect: (id: Int) -> Unit = {}
 ```
 
 A default value that continues on the next line goes in parentheses, since the declaration ends with its line. A component can't have type parameters, so a
@@ -130,7 +130,7 @@ A `*prop` receives the attributes and events a parent gives that no other prop t
 	}
 </script>
 
-<Button label="Save" disabled={saving} data-kind="primary" @click={save(it.clientX)} />
+<Button label="Save" disabled={saving} data-kind="primary" onclick { save(it.clientX) } />
 ```
 
 - The parent is checked against the element: `href` on this `<Button>` is a compile error, because `<button>` has no such attribute. The allowed names are

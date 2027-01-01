@@ -7,4 +7,4 @@
 	var presses by state(0)
 </script>
 
-<button class="action" type="button" {*attributes} @click={presses++}>{label} {presses}</button>
+<button class="action" type="button" {*attributes} onclick { presses++ }>{label} {presses}</button>

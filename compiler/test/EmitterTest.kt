@@ -422,7 +422,7 @@ class EmitterTest {
 
 	@Test
 	fun tryGivesTheContentAndACatchWithTheErrorAndTheRetry() {
-		val component = compiled("@try { <Risky /> } @catch { error, retry -> <p>{error.message}</p><button @click={retry()}>again</button> }\n@try { <p>x</p> } @catch { <p>y</p> }")
+		val component = compiled("@try { <Risky /> } @catch { error, retry -> <p>{error.message}</p><button onclick { retry() }>again</button> }\n@try { <p>x</p> } @catch { <p>y</p> }")
 		for (code in listOf(component.js, component.jvm)) {
 			assertContains(code, "Try(\n")
 			assertContains(code, ") { __error, __retry ->\n")
@@ -514,7 +514,7 @@ class EmitterTest {
 
 			<banner title="a" />
 			<view label={"b"} />
-			<first {on} @pick={on = it}></first>
+			<first {on} onpick { on = it }></first>
 			<footer></footer>
 			<table><tbody><first /></tbody></table>
 			@fun wrap(row: @Markup () -> Unit) { <row /> }
@@ -585,7 +585,7 @@ class EmitterTest {
 				onDispose { println("gone") }
 			</script>
 
-			<input @ref={input} value={::draft} @keydown={saveAll()}>
+			<input @ref={input} value={::draft} onkeydown { saveAll() }>
 			<div @mount={ it.remove() }></div>
 			""",
 		)
@@ -613,7 +613,7 @@ class EmitterTest {
 				var saved by state("")
 			</script>
 
-			<input value={::name} @input={saved = name}>
+			<input value={::name} oninput { saved = name }>
 			<p>{saved}</p>
 			""",
 		).js
@@ -838,7 +838,7 @@ class EmitterTest {
 	@Test
 	fun eventsAreTypedByEventAndElement() {
 		val js = compiled(
-			"<input @input={e -> a = e.target.value}>\n<button @click={_ -> b()}>x</button>\n<textarea @input={a = it.target.value}></textarea>\n<i @click={c()}></i>",
+			"<input oninput { e -> a = e.target.value }>\n<button onclick { _ -> b() }>x</button>\n<textarea oninput { a = it.target.value }></textarea>\n<i onclick { c() }></i>",
 		).js
 		assertContains(js, "onEvent<web.input.InputEvent>(\"input\") { e ->")
 		assertContains(js, "e as web.events.HasTargets<web.html.HTMLInputElement, web.html.HTMLInputElement>")
@@ -850,19 +850,27 @@ class EmitterTest {
 
 	@Test
 	fun aHandlerWrittenAsAReferenceCallsTheFunction() {
-		val component = compiled("<button @click={::save}>x</button>\n<div @sl-change={ form::reset }></div>\n<Item @select={::pick} />")
+		val item = componentIndex(listOf(LitheSource("src/ui/Item.lithe", "<script kotlin>\nprop val onSelect: (id: Int) -> Any? = {}\nprop val onMove: (Int, Int) -> Unit\n</script>")))
+		val component = compiled(
+			"<button onclick={::save}>x</button>\n<div onsl-change={ form::reset }></div>\n<Item onSelect={::pick} onMove { a, b -> move(a, b) } />",
+			CompileOptions(components = item),
+		)
 		val button = "it as web.events.HasTargets<web.html.HTMLButtonElement, web.events.EventTarget>"
 		assertContains(component.js, "onEvent<web.pointer.PointerEvent>(\"click\") { it ->\n\t\t\t$button\n\t\t\tsave(it)")
 		val div = "it as web.events.HasTargets<web.html.HTMLDivElement, web.events.EventTarget>"
 		assertContains(component.js, "addListener<web.events.CustomEvent<*>>(\"sl-change\") { it ->\n\t\t\t$div\n\t\t\tform.reset(it)")
-		assertContains(component.js, "select = { {\n\t\t\tpick(it)\n\t\t} },")
-		assertContains(component.jvm, "select = { {\n\t\t\t\tpick(it)\n\t\t\t} },")
+		assertContains(component.js, "onSelect = { {\n\t\t\tpick(it)\n\t\t} },")
+		assertContains(component.jvm, "onSelect = { {\n\t\t\t\tpick(it)\n\t\t\t} },")
 		assertFalse("::" in component.js)
+		/** Only a function that takes one value can be called with `it`, any other is passed as it is, like the value of any prop. */
+		val passed = compiled("<Item onMove={::move} onSelect={onSelect} />", CompileOptions(components = item))
+		assertContains(passed.js, "onMove = { ::move },")
+		assertContains(passed.js, "onSelect = { onSelect },")
 	}
 
 	@Test
 	fun eventsWithoutAPropertyAreAddedAsListeners() {
-		val component = compiled("<div @sl-change={log(it.detail)} @focusout={leave()}></div>")
+		val component = compiled("<div onsl-change { log(it.detail) } onfocusout { leave() }></div>")
 		assertContains(component.js, "import io.github.ayfri.lithe.addListener\n")
 		assertContains(component.js, "addListener<web.events.CustomEvent<*>>(\"sl-change\") { it ->\n\t\t\tit as web.events.HasTargets<web.html.HTMLDivElement, web.events.EventTarget>")
 		assertContains(component.js, "addListener<web.focus.FocusEvent>(\"focusout\") {\n\t\t\tleave()")
@@ -891,7 +899,7 @@ class EmitterTest {
 		val child = compiled(mark.content, options)
 		assertContains(child.js, "attributes: (() -> Attributes<web.svg.SVGRectElement>)? = null,")
 		val parent = compile(
-			LitheSource("src/App.lithe", "<script kotlin>\nimport ui.Mark\n</script>\n<svg><Mark fill=\"red\" stroke-width={2} @click={hit()} /></svg>"), options,
+			LitheSource("src/App.lithe", "<script kotlin>\nimport ui.Mark\n</script>\n<svg><Mark fill=\"red\" stroke-width={2} onclick { hit() } /></svg>"), options,
 		).component!!
 		for (expected in listOf(
 			"RestAttribute(\"fill\") { \"red\" },", "RestAttribute(\"stroke-width\") { attributeValue(2) },", "addListener<web.pointer.PointerEvent>(\"click\") {",
@@ -923,7 +931,7 @@ class EmitterTest {
 		assertFalse(child.client.own)
 
 		fun parent(markup: String) = compile(LitheSource("src/App.lithe", "<script kotlin>\nimport ui.Button\n</script>\n$markup"), options)
-		val given = parent("<Button label=\"a\" disabled class={\"b\", \"c\"} data-x={1} style={\"color\" to \"red\"} @click={log(it.clientX)} />").component!!
+		val given = parent("<Button label=\"a\" disabled class={\"b\", \"c\"} data-x={1} style={\"color\" to \"red\"} onclick { log(it.clientX) } />").component!!
 		for (expected in listOf(
 			"label = { \"a\" },", "RestAttribute(\"disabled\") { \"\" },", "RestAttribute(\"class\") { spaced(\"b\", \"c\") },",
 			"RestAttribute(\"data-x\") { textOrNull(1) },", "RestAttribute(\"style\") { joinStyles(","addListener<web.pointer.PointerEvent>(\"click\") { it ->",
@@ -1103,7 +1111,7 @@ class EmitterTest {
 				prop val level: Int
 			</script>
 
-			<{"h${'$'}level"} class="title" @click={pick()}>Level {level}</>
+			<{"h${'$'}level"} class="title" onclick { pick() }>Level {level}</>
 			<{kind} />
 
 			<style>h2 { color: red; }</style>
@@ -1169,7 +1177,7 @@ class EmitterTest {
 			</script>
 
 			@for (row in rows, key = row.id) {
-				<tr class={"row", "danger" on (selected == row.id)} aria-current={row.id == selected && other > 0} @click={if (selected == row.id) pick(row.id)}>
+				<tr class={"row", "danger" on (selected == row.id)} aria-current={row.id == selected && other > 0} onclick { if (selected == row.id) pick(row.id) }>
 					<td data-a={other + selected == row.id} data-b={listOf(1).any { selected -> selected == row.id }}>{selected == row.id}</td>
 					<td>{"(selected == row.id)"}</td>
 				</tr>
@@ -1205,7 +1213,7 @@ class EmitterTest {
 			</script>
 
 			@for (row in rows, key = row.id) {
-				<li class="item" data-id={row.id} @click={rows = rows - row}><b title="b">{row.label} left</b> and <i class={"a", row.label}>x</i></li>
+				<li class="item" data-id={row.id} onclick { rows = rows - row }><b title="b">{row.label} left</b> and <i class={"a", row.label}>x</i></li>
 			}
 			@for (row in rows) { <li><b><Item /></b></li> }
 			@for (row in rows) { <li><b>static</b></li> }
@@ -1272,7 +1280,7 @@ class EmitterTest {
 				var v by state(0)
 			</script>
 
-			<Item {id} label="a {b}" flag value={::v} @select={window.alert(it)}>
+			<Item {id} label="a {b}" flag value={::v} onSelect { window.alert(it) }>
 				@row { x -> <li>{x}</li> }
 				loose
 			</Item>
@@ -1285,7 +1293,7 @@ class EmitterTest {
 		)) {
 			assertContains(component.js, expected)
 		}
-		assertContains(component.jvm, "select = { {} },")
+		assertContains(component.jvm, "onSelect = { {} },")
 		assertContains(component.js, "window.alert(it)")
 	}
 

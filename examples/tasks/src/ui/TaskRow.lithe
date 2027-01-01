@@ -12,26 +12,26 @@
 	prop val movable: Boolean
 	prop val first: Boolean
 	prop val last: Boolean
-	prop val toggle: () -> Unit
-	prop val open: () -> Unit
-	prop val remove: () -> Unit
-	prop val move: (offset: Int) -> Unit
-	prop val grab: () -> Unit
-	prop val drop: () -> Unit
+	prop val onToggle: () -> Unit
+	prop val onOpen: () -> Unit
+	prop val onRemove: () -> Unit
+	prop val onMove: (offset: Int) -> Unit
+	prop val onGrab: () -> Unit
+	prop val onDrop: () -> Unit
 </script>
 
 <li class={"task", "done" on task.done, "selected" on selected} data-id={task.id} draggable={if (movable) "true" else null}
-	@dragstart={it.dataTransfer?.setData("text/plain", task.title); grab()}
-	@dragover={if (movable) it.preventDefault()}
-	@drop={it.preventDefault(); drop()}
-	@keydown={
+	ondragstart { it.dataTransfer?.setData("text/plain", task.title); onGrab() }
+	ondragover { if (movable) it.preventDefault() }
+	ondrop { it.preventDefault(); onDrop() }
+	onkeydown {
 		if (movable && it.altKey && (it.key == "ArrowUp" || it.key == "ArrowDown")) {
 			it.preventDefault()
-			move(if (it.key == "ArrowUp") -1 else 1)
+			onMove(if (it.key == "ArrowUp") -1 else 1)
 		}
 	}>
-	<input class="check" type="checkbox" checked={task.done} aria-label="Done: {task.title}" @change={toggle()}>
-	<button class="body" type="button" aria-expanded={if (selected) "true" else "false"} @click={open()}>
+	<input class="check" type="checkbox" checked={task.done} aria-label="Done: {task.title}" onchange { onToggle() }>
+	<button class="body" type="button" aria-expanded={if (selected) "true" else "false"} onclick { onOpen() }>
 		<span class="title">{task.title}</span>
 		<span class="meta">
 			@if (task.priority != Priority.Normal) {
@@ -50,10 +50,10 @@
 	</button>
 	<div class="actions">
 		@if (movable) {
-			<IconButton label="Move up" icon="M8 13V3M4 7l4-4 4 4" class="icon up" disabled={first} @click={move(-1)} />
-			<IconButton label="Move down" icon="M8 3v10M4 9l4 4 4-4" class="icon down" disabled={last} @click={move(1)} />
+			<IconButton label="Move up" icon="M8 13V3M4 7l4-4 4 4" class="icon up" disabled={first} onclick { onMove(-1) } />
+			<IconButton label="Move down" icon="M8 3v10M4 9l4 4 4-4" class="icon down" disabled={last} onclick { onMove(1) } />
 		}
-		<IconButton label="Delete" icon="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5 5 13h6l.5-8.5" class="icon remove" @click={remove()} />
+		<IconButton label="Delete" icon="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5 5 13h6l.5-8.5" class="icon remove" onclick { onRemove() } />
 	</div>
 </li>
 

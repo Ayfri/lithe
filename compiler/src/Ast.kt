@@ -13,6 +13,9 @@ internal fun Kotlin.from(offset: Int) = Kotlin(code.substring(offset), Span(span
 
 internal val IDENTIFIER = Regex("[A-Za-z_]\\w*")
 
+/** An attribute that can hold a handler: `onclick`, `onSelect`, `onitem-picked`. */
+internal val HANDLER_NAME = Regex("on[A-Za-z][\\w:.-]*")
+
 /** The names a pattern like `item`, `a, b` or `(a, _)` declares. */
 internal fun identifiers(pattern: String) = IDENTIFIER.findAll(pattern).map { it.value }.filterNot { it == "_" }.toList()
 
@@ -165,8 +168,10 @@ data class SpreadAttr(val expr: Kotlin, override val span: Span) : Attribute {
 	override val name get() = "*"
 }
 
-data class EventAttr(val event: String, val params: Kotlin?, val body: Kotlin, override val span: Span) : Attribute {
-	override val name get() = "@$event"
+/** `onclick { }`, `onclick={event -> }` or `onclick={::save}`. On a component, [name] is the one of a prop. */
+data class EventAttr(override val name: String, val params: Kotlin?, val body: Kotlin, override val span: Span) : Attribute {
+	/** What an element listens to: `click`. */
+	val event get() = name.removePrefix("on")
 
 	/**
 	 * What a handler written as a reference runs, with the event as `it`: `::save` is `save(it)` and `form::save` is `form.save(it)`, null for any other

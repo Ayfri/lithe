@@ -224,7 +224,7 @@ class LanguageServerTest {
 
 	@Test
 	fun completionHoverAndColorsKnowTheComponents() {
-		val typing = "<script kotlin>\n</script>\n\n<But\n<Button \n<div @cli"
+		val typing = "<script kotlin>\n</script>\n\n<But\n<Button \n<div oncl"
 		val sent = session(
 			open(app, typing),
 			at(1, "textDocument/completion", app, 3, 4),
@@ -237,7 +237,8 @@ class LanguageServerTest {
 		assertEquals("\timport ui.Button\n", component.getValue("additionalTextEdits").jsonArray.single().jsonObject.getValue("newText").jsonPrimitive.content)
 		/** Without the import, the tag names nothing the file knows. */
 		assertTrue(items(2).none { it.label() == "label" })
-		assertTrue(items(3).any { it.label() == "@click" })
+		val click = items(3).single { it.label() == "onclick" }
+		assertEquals("onclick { \$0 }", click.getValue("textEdit").jsonObject.getValue("newText").jsonPrimitive.content)
 
 		val imported = session(
 			open(app, APP.replace("<Button label=\"Save\" data-kind=\"primary\" />", "<Button ")),
@@ -247,7 +248,7 @@ class LanguageServerTest {
 			request(3, "textDocument/semanticTokens/full") { putJsonObject("textDocument") { put("uri", app.toUri().toString()) } },
 		)
 		val labels = (imported.result(1) as JsonArray).map { it.jsonObject.label() }
-		assertTrue(labels.containsAll(listOf("label", "disabled", "@click", "class")), "$labels")
+		assertTrue(labels.containsAll(listOf("label", "disabled", "onclick", "class")), "$labels")
 		assertTrue("href" !in labels)
 		val hovered = imported.result(2).toString()
 		assertTrue("prop val label: String\\n*prop val attributes: Attributes<HTMLButtonElement>" in hovered, hovered)
@@ -405,7 +406,7 @@ class LanguageServerTest {
 	@Test
 	fun hintsAndSignaturesNameWhatTheCodeLeavesOut() {
 		val text = "<script kotlin>\n\tvar count by state(0)\n</script>\n\n@fun row(name: String, size: Int) {\n\t<li>{name}</li>\n}\n\n" +
-			"<button @click={ println(it); count++ }>{count}</button>\n<ul>@row(\"a\", 2)</ul>\n<p>@row(\"b\", </p>"
+			"<button onclick { println(it); count++ }>{count}</button>\n<ul>@row(\"a\", 2)</ul>\n<p>@row(\"b\", </p>"
 		val sent = session(
 			open(app, text),
 			request(1, "textDocument/inlayHint") {
@@ -451,7 +452,7 @@ class LanguageServerTest {
 	@Test
 	fun membersAreLookedUpOnTheTypeTheFileTells() {
 		val source = "<script kotlin>\n\timport web.dom.document\n\n\tval name: String = load()\n\tvar items by state(listOf(\"a\"))\n" +
-			"\tname.isBlank()\n\titems.first()\n\tdocument.title\n\tload().size\n</script>\n\n<button @click={it.clientX}></button>"
+			"\tname.isBlank()\n\titems.first()\n\tdocument.title\n\tload().size\n</script>\n\n<button onclick { it.clientX }></button>"
 		val file = EditorFile("App", LitheSource("src/App.lithe", source))
 		val project = Project(listOf(Component(file)))
 		val web = object : WebDocumentation {
@@ -904,7 +905,7 @@ class LanguageServerTest {
 	@Test
 	fun theKotlinOfAComponentOfAServerIsTheOneOfTheBrowser() {
 		write("server/build.gradle.kts", "plugins { id(\"io.github.ayfri.lithe\") }\n")
-		val text = "<script kotlin>\n\tvar count by state(0)\n</script>\n\n<button @click={count++}>{count}</button>\n"
+		val text = "<script kotlin>\n\tvar count by state(0)\n</script>\n\n<button onclick { count++ }>{count}</button>\n"
 		val counter = write("server/src/commonMain/kotlin/demo/ui/Counter.lithe", text)
 		val answer = session(open(counter), at(1, "lithe/kotlinPosition", counter, 1, 6)).result(1).jsonObject
 		val generated = root.resolve("server/build/generated/lithe/server/js/demo/ui/Counter.lithe.kt")

@@ -42,10 +42,10 @@ class LintsTest {
 	fun aStateNothingWritesWarns() {
 		val written = listOf(
 			"x = 1", "x += 1", "x -= 1", "x++", "++x", "--x",
-		).map { "<script kotlin>\nvar x by state(0)\n</script>\n<button @click={$it}>{x}</button>" } + listOf(
+		).map { "<script kotlin>\nvar x by state(0)\n</script>\n<button onclick { $it }>{x}</button>" } + listOf(
 			"<script kotlin>\nvar x by state(\"\")\n</script>\n<input value={::x}>",
 			"<script kotlin>\nvar x by state(\"\")\n</script>\n<input {::value}>\n<input value={::x}>",
-			"<script kotlin>\nvar x: Int by state(0)\nfun add() {\n\tx = x + 1\n}\n</script>\n<button @click={add()}>{x}</button>",
+			"<script kotlin>\nvar x: Int by state(0)\nfun add() {\n\tx = x + 1\n}\n</script>\n<button onclick { add() }>{x}</button>",
 		)
 		for (text in written) assertEquals(emptyList(), warnings(text).filter { "never assigned" in it }, text)
 		for (reads in listOf("x", "x == 1", "x != 1", "x <= 1", "x.toString()")) {
@@ -81,7 +81,7 @@ class LintsTest {
 				@val row = uniqueId()
 				<input id={row} title="{item} uniqueId() {id} {given} {last}">
 			}
-			<button @click={last = uniqueId()} @mount={ last = uniqueId() }>a</button>
+			<button onclick { last = uniqueId() } @mount={ last = uniqueId() }>a</button>
 			<Field save={ { last = uniqueId() } } />
 		"""
 		assertEquals(emptyList(), warnings(once))
@@ -98,16 +98,16 @@ class LintsTest {
 	@Test
 	fun listenersOfEventsBrowsersDontSendWarn() {
 		assertEquals(
-			listOf("1:6: warning: `@clik` only runs for a custom event, because browsers send none called `clik`"),
-			warnings("<div @clik={}></div>"),
+			listOf("1:6: warning: `onclik` only runs for a custom event, because browsers send none called `clik`"),
+			warnings("<div onclik {}></div>"),
 		)
 		assertEquals(
-			listOf("1:9: warning: `@onClick` only runs for a custom event, because browsers send none called `onClick`, write `@click`"),
-			warnings("<button @onClick={}></button>"),
+			listOf("1:9: warning: `onClick` only runs for a custom event, because browsers send none called `Click`, write `onclick`"),
+			warnings("<button onClick {}></button>"),
 		)
 		assertEquals(
 			emptyList(),
-			warnings("<video @encrypted={} @play={} @keypress={}></video>\n<div @focusout={} @sl-change={}></div>\n<my-element @ready={}></my-element>"),
+			warnings("<video onencrypted {} onplay {} onkeypress {}></video>\n<div onfocusout {} onsl-change {}></div>\n<my-element onready {}></my-element>"),
 		)
 	}
 
@@ -166,7 +166,7 @@ class LintsTest {
 
 	@Test
 	fun warningsDontStopTheCompilation() {
-		val result = compile(LitheSource("src/A.lithe", "<img src=\"a.png\">\n<button @clik={}></button>\n<style>\n.gone { a: b }\n</style>"))
+		val result = compile(LitheSource("src/A.lithe", "<img src=\"a.png\">\n<button onclik {}></button>\n<style>\n.gone { a: b }\n</style>"))
 		assertEquals(
 			listOf(DiagnosticCode.ImageWithoutAlt, DiagnosticCode.UnknownEvent, DiagnosticCode.UnusedSelector),
 			result.diagnostics.map { it.code },

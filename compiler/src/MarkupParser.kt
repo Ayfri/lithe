@@ -320,7 +320,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		}
 	}
 
-	/** `@raw`, `@ref={}`, `@mount={}` and `@event={}`. */
+	/** `@raw`, `@ref={}` and `@mount={}`. */
 	private fun directive(): Attribute? {
 		val start = pos
 		pos++
@@ -329,7 +329,15 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		val name = text.substring(nameStart, pos)
 		when {
 			name.isEmpty() -> return error(Span(start, pos), "expected an attribute name after `@`").let { null }
-			name == "raw" && peek() != '=' -> return RawAttr(Span(start, pos))
+			name == "raw" -> return RawAttr(Span(start, pos))
+			name != "ref" && name != "mount" -> {
+				val span = Span(start, pos)
+				/** The value is skipped, or its code would be read as attributes. */
+				if (peek() == '=') pos++
+				skipWhitespace()
+				if (peek() == '{') pos = scanner.closing(pos).takeIf { it >= 0 }?.plus(1) ?: return abort().let { null }
+				return error(span, "a tag has no `@$name`, write `on$name { ... }` to listen to an event").let { null }
+			}
 			peek() != '=' -> return error(Span(start, pos), "`${text.substring(start, pos)}` needs a value, write `={...}`").let { null }
 		}
 		pos++
@@ -341,20 +349,34 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		pos = end + 1
 		val inner = Span(open + 1, end)
 		val span = Span(start, pos)
+		val (params, body) = lambda(inner)
+		/** The element is `it` unless the block names it. */
+		if (name == "mount") return ThisAttr(params ?: Kotlin("it", body.span), body, span)
+		if (params == null) return ThisAttr(null, body, span)
+		return error(span, "`@ref` takes the variable that holds the element, write `@mount={ }` to run code with it").let { null }
+	}
+
+	/** The parameters and the body of the lambda whose braces hold [inner]. */
+	private fun lambda(inner: Span): Pair<Kotlin?, Kotlin> {
 		val head = scanner.lambdaParams(inner)
-		val params = head?.let { kotlin(Span(it.start, it.end - 2)) }
-		val body = kotlin(Span(head?.end ?: inner.start, inner.end))
-		return when (name) {
-			"ref" -> if (params == null) ThisAttr(null, body, span)
-			else error(span, "`@ref` takes the variable that holds the element, write `@mount={ }` to run code with it").let { null }
-			/** The element is `it` unless the block names it. */
-			"mount" -> ThisAttr(params ?: Kotlin("it", body.span), body, span)
-			else -> EventAttr(name, params, body, span).also { event ->
-				val read = event.uncalled ?: return@also
-				val reference = if ('.' in read) "${read.substringBeforeLast('.').trim()}::${read.substringAfterLast('.').trim()}" else "::$read"
-				error(span, "`@$name={$read}` reads `$read` without calling it, write `@$name={$read()}`, or `@$name={$reference}` for a function that takes the event")
-			}
+		return head?.let { kotlin(Span(it.start, it.end - 2)) } to kotlin(Span(head?.end ?: inner.start, inner.end))
+	}
+
+	/** The `{ }` of the handler [name], whose tag attribute starts at [start]. */
+	private fun handler(name: String, start: Int): EventAttr? {
+		val open = pos
+		val end = scanner.closing(open)
+		if (end < 0) return abort().let { null }
+		pos = end + 1
+		val (params, body) = lambda(Span(open + 1, end))
+		val event = EventAttr(name, params, body, Span(start, pos))
+		val read = event.uncalled
+		if (event.call != null) error(event.span, "`$name { ${body.code} }` does nothing with the function, write `$name={${body.code}}` to call it with the event")
+		else if (read != null) {
+			val reference = if ('.' in read) "${read.substringBeforeLast('.').trim()}::${read.substringAfterLast('.').trim()}" else "::$read"
+			error(event.span, "`$name { $read }` reads `$read` without calling it, write `$name { $read() }`, or `$name={$reference}` for a function that takes the event")
 		}
+		return event
 	}
 
 	private fun plainAttribute(): Attribute? {
@@ -367,6 +389,12 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 		}
 		val name = text.substring(start, pos)
 		val afterName = pos
+		val handles = HANDLER_NAME.matches(name)
+		if (handles) {
+			/** On the same line only, like a trailing lambda: on the next one, `{name}` is an attribute of its own. */
+			while (peek() == ' ' || peek() == '\t') pos++
+			if (peek() == '{') return handler(name, start)
+		}
 		skipWhitespace()
 		if (peek() != '=') {
 			pos = afterName
@@ -378,6 +406,7 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			val end = scanner.closing(pos)
 			if (end < 0) return abort().let { null }
 			val inner = Span(pos + 1, end)
+			if (handles && scanner.lambdaParams(inner) != null) return handler(name, start)
 			val items = scanner.listItems(inner).map { kotlin(it) }
 			pos = end + 1
 			return if (items.size > 1) ListAttr(name, items, Span(start, pos)) else ExprAttr(name, items.singleOrNull() ?: kotlin(inner), Span(start, pos))

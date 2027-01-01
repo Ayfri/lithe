@@ -47,7 +47,7 @@ class SiteBuildTest {
 			"product:\n  type: kmp/lib\n  platforms: [jvm, js]\n\napply:\n  - ../kotlin.module-template.yaml\n\ndependencies:\n  - ../runtime\n",
 		)
 		write("site/resources/index.html", "<!doctype html><html><head></head><body><main id=\"app\">{{lithe.app}}</main></body></html>")
-		write("site/src/App.lithe", "<script kotlin>\n\tvar count by state(0)\n</script>\n\n<button @click={count++}>First {count}</button>\n")
+		write("site/src/App.lithe", "<script kotlin>\n\tvar count by state(0)\n</script>\n\n<button onclick { count++ }>First {count}</button>\n")
 		return open(renderTimeout)
 	}
 
@@ -70,7 +70,7 @@ class SiteBuildTest {
 		write("site/src/App.lithe", "<h1>Static text</h1>\n<Counter start={2} />\n")
 		write(
 			"site/src/Counter.lithe",
-			"<script kotlin>\n\tprop val start: Int = 0\n\tvar count by state(start)\n</script>\n\n<button @click={count++}>Count {count}</button>\n",
+			"<script kotlin>\n\tprop val start: Int = 0\n\tvar count by state(start)\n</script>\n\n<button onclick { count++ }>Count {count}</button>\n",
 		)
 		val counter = project.resolve("site/src/Counter.lithe")
 		val page = build.dist.resolve("index.html")

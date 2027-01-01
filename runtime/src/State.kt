@@ -13,7 +13,7 @@ import kotlin.reflect.KProperty
  * </script>
  *
  * <input value={::name}>
- * <button @click={items = items + name}>Add</button>
+ * <button onclick { items = items + name }>Add</button>
  * ```
  *
  * See [State](https://lithe.ayfri.com/docs/components/state#state) and [Shared state](https://lithe.ayfri.com/docs/components/state#shared-state).

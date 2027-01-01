@@ -39,7 +39,7 @@ fun dump(attribute: Attribute): String = when (attribute) {
 	} + "\""
 	is ListAttr -> "${attribute.name}=" + attribute.items.joinToString("|", "{", "}") { it.code }
 	is SpreadAttr -> "{*${attribute.expr.code}}"
-	is EventAttr -> "@${attribute.event}(${attribute.params?.code.orEmpty()}){${attribute.body.code}}"
+	is EventAttr -> "${attribute.name}(${attribute.params?.code.orEmpty()}){${attribute.body.code}}"
 	is BindAttr -> "${attribute.property}<->${attribute.target.code}"
 	is ThisAttr -> "${attribute.name}(${attribute.params?.code.orEmpty()}){${attribute.body.code}}"
 	is StyleAttr -> "style[" + attribute.entries.joinToString("|") {

@@ -6,5 +6,5 @@
 	var count by state(start)
 </script>
 
-<button {id} type="button" @click={count++}>{label}: {count}</button>
+<button {id} type="button" onclick { count++ }>{label}: {count}</button>
 <Field {label} />

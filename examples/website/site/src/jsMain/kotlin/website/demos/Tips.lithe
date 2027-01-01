@@ -18,7 +18,7 @@
 	} @catch (error) {
 		<p class="failed">No tip this time: {error.message}</p>
 	}
-	<button type="button" @click={round++}>Another one</button>
+	<button type="button" onclick { round++ }>Another one</button>
 </div>
 
 <style>

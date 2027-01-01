@@ -18,9 +18,12 @@ class RestProp(val name: String, val element: String, val tags: Set<String>) {
 
 /**
  * What the parents of a component with props need to know about it: its prop [names] in the order they are declared, and its [rest] prop, which takes an
- * attribute named like none of them. The [functions] are the props of a function type, markup without parameters aside, which only a browser can be given.
+ * attribute named like none of them. The [functions] are the props of a function type, markup without parameters aside, which only a browser can be given,
+ * and the [listeners] those that take one value.
  */
-class ComponentProps(val names: Set<String>, val rest: RestProp?, val functions: Set<String>)
+class ComponentProps(val names: Set<String>, val rest: RestProp?, val functions: Set<String>, val listeners: Set<String>)
+
+private val LISTENER_TYPE = Regex("^\\(?\\([^(),]+\\)\\s*->")
 
 /**
  * Every component of a build by qualified name, with its props and null when it has none, so that a parent resolves a name to the component Kotlin calls.
@@ -32,6 +35,7 @@ fun componentIndex(sources: Iterable<LitheSource>): Map<String, ComponentProps?>
 		props.mapTo(LinkedHashSet()) { it.name },
 		props.firstOrNull { it.rest }?.let { restProp(it) },
 		props.filter { "->" in it.type.code && !isSlotProp(it) }.mapTo(HashSet()) { it.name },
+		props.filter { LISTENER_TYPE.containsMatchIn(it.type.code) }.mapTo(HashSet()) { it.name },
 	)
 	qualified(source.packageName, source.componentName) to info
 }

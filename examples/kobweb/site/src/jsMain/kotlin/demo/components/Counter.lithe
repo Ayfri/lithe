@@ -9,9 +9,9 @@
 </script>
 
 <div class="counter">
-	<button id="less" type="button" @click={count--}>-</button>
+	<button id="less" type="button" onclick { count-- }>-</button>
 	<output class={parity}>{count}</output>
-	<button id="more" type="button" @click={count++}>+</button>
+	<button id="more" type="button" onclick { count++ }>+</button>
 	<badge {count} />
 </div>
 

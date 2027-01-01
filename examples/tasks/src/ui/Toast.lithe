@@ -3,8 +3,8 @@
 	import web.timers.setTimeout
 
 	prop val message: String
-	prop val undo: () -> Unit
-	prop val dismiss: () -> Unit
+	prop val onUndo: () -> Unit
+	prop val onDismiss: () -> Unit
 
 	var held by state(false)
 
@@ -13,7 +13,7 @@
 	 * to the client.
 	 */
 	effect {
-		val leave = dismiss
+		val leave = onDismiss
 		if (!held) {
 			val timer = setTimeout({ leave() }, 8_000)
 			onDispose { clearTimeout(timer) }
@@ -21,10 +21,10 @@
 	}
 </script>
 
-<div class="toast" @pointerenter={held = true} @pointerleave={held = false} @focusin={held = true} @focusout={held = false}>
+<div class="toast" onpointerenter { held = true } onpointerleave { held = false } onfocusin { held = true } onfocusout { held = false }>
 	<span>{message}</span>
-	<button id="undo" type="button" @click={undo()}>Undo</button>
-	<IconButton label="Dismiss" icon="M4 4l8 8M12 4l-8 8" class="close" @click={dismiss()} />
+	<button id="undo" type="button" onclick { onUndo() }>Undo</button>
+	<IconButton label="Dismiss" icon="M4 4l8 8M12 4l-8 8" class="close" onclick { onDismiss() } />
 </div>
 
 <style>

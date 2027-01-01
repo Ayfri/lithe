@@ -42,7 +42,7 @@ fun Window.innerHeight(): Signal<Int> = followed(0, "resize") { innerHeight }
  * 	var scroll by window.scrollY()
  * </script>
  *
- * <button @click={scroll = 0.0}>Back to top, from {scroll}</button>
+ * <button onclick { scroll = 0.0 }>Back to top, from {scroll}</button>
  * ```
  *
  * See [Page values](https://lithe.ayfri.com/docs/components/events#page-values).

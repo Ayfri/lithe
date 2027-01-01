@@ -31,7 +31,7 @@
 	}
 </script>
 
-<button class="like" type="button" disabled={sending} @click={like()}>Like {count}</button>
+<button class="like" type="button" disabled={sending} onclick { like() }>Like {count}</button>
 
 <style>
 	.like {

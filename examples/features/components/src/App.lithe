@@ -15,7 +15,7 @@
 <Badge label="custom {tone}" tone={tone} strong />
 <Badge label="object" tone="warn" count={users.size} />
 
-<Panel title="Users" @select={name -> selected = name}>
+<Panel title="Users" onSelect { name -> selected = name }>
 	<p id="intro">Pick one of {users.size}</p>
 </Panel>
 
@@ -25,7 +25,7 @@
 		<th>Length</th>
 	}
 	@row { user ->
-		<td @click={selected = user}>{user}</td>
+		<td onclick { selected = user }>{user}</td>
 		<td>{user.length}</td>
 	}
 </DataTable>
@@ -34,13 +34,13 @@
 	<li>{user.uppercase()}</li>
 } </Listing>
 
-<button id="grow" type="button" @click={
+<button id="grow" type="button" onclick {
 	users = users + "Linus"
 	tone = "ok"
 }>Grow</button>
 <p id="selected">Selected: {selected}</p>
 
-<Button label="Save" id="save" title="Save {selected}" data-tone={tone} @click={saves++} />
+<Button label="Save" id="save" title="Save {selected}" data-tone={tone} onclick { saves++ } />
 <Button label="Send" id="send" class="primary" disabled={users.size < 3} />
-<Submit id="submit" style={"--tone" to tone} @click={saves++} />
+<Submit id="submit" style={"--tone" to tone} onclick { saves++ } />
 <p id="saves">Saves: {saves}</p>

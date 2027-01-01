@@ -3,9 +3,9 @@
 	import web.window.window
 
 	/** Listened to as it is given: a lambda around it would be another listener. */
-	prop val hear: () -> Unit
+	prop val onHear: () -> Unit
 
-	mount { window.onkeyup(hear.unsafeCast<(KeyboardEvent) -> Unit>()) }
+	mount { window.onkeyup(onHear.unsafeCast<(KeyboardEvent) -> Unit>()) }
 </script>
 
 <p class="heard">listening</p>

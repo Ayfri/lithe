@@ -2,7 +2,7 @@
 	import web.dom.document
 
 	prop val id: Int
-	prop val gone: () -> Unit = {}
+	prop val onGone: () -> Unit = {}
 
 	var renders by state(0)
 
@@ -15,7 +15,7 @@
 		log("mount $id")
 		onDispose {
 			log("unmount $id")
-			gone()
+			onGone()
 		}
 	}
 

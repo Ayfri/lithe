@@ -36,7 +36,7 @@ This one asks an API route of this site for its sections of the documentation, a
 } @catch (error) {
 	<p>No tip this time: {error.message}</p>
 }
-<button type="button" @click={round++}>Another one</button>
+<button type="button" onclick { round++ }>Another one</button>
 ```
 
 ### When it runs again
@@ -89,7 +89,7 @@ small: the `suspend` one of kotlin-wrappers brings kotlinx.coroutines, **75.5 KB
 	}
 </script>
 
-<button type="button" @click={like()}>Like {count}</button>
+<button type="button" onclick { like() }>Like {count}</button>
 ```
 
 The opt-in is for `JsString`, which is experimental in Kotlin 2.5.
@@ -105,7 +105,7 @@ content again, both optional:
 	<Chart {data} />
 } @catch { error, retry ->
 	<p>The chart failed: {error.message}</p>
-	<button @click={retry()}>Try again</button>
+	<button onclick { retry() }>Try again</button>
 }
 ```
 
@@ -138,7 +138,7 @@ The gauge below throws past 100. Drag the slider past it and break it on purpose
 	<Gauge value={level.toInt()} />
 } @catch { error, retry ->
 	<p>The gauge failed: {error.message}</p>
-	<button type="button" @click={level = 100.0; retry()}>Set it to 100 and retry</button>
+	<button type="button" onclick { level = 100.0; retry() }>Set it to 100 and retry</button>
 }
 ```
 

@@ -10,9 +10,9 @@
 	element.setAttribute("data-ready", element.localName)
 	onDispose { element.setAttribute("data-ready", "gone") }
 }>
-	<button class="less" type="button" @click={value -= step; clicks++}>-</button>
+	<button class="less" type="button" onclick { value -= step; clicks++ }>-</button>
 	<output>{label}</output>
-	<button class="more" type="button" @click={value += step; clicks++}>+</button>
+	<button class="more" type="button" onclick { value += step; clicks++ }>+</button>
 </div>
 
 <style>

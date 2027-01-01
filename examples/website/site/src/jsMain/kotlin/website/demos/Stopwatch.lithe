@@ -26,9 +26,9 @@
 <div class="demo stopwatch">
 	<output>{clock(elapsed)}</output>
 	<div class="buttons">
-		<button type="button" @click={running = !running}>{if (running) "Stop" else "Start"}</button>
-		<button type="button" disabled={!running} @click={laps = listOf(Lap(laps.size + 1, elapsed)) + laps}>Lap</button>
-		<button type="button" disabled={running || elapsed == 0} @click={reset()}>Reset</button>
+		<button type="button" onclick { running = !running }>{if (running) "Stop" else "Start"}</button>
+		<button type="button" disabled={!running} onclick { laps = listOf(Lap(laps.size + 1, elapsed)) + laps }>Lap</button>
+		<button type="button" disabled={running || elapsed == 0} onclick { reset() }>Reset</button>
 	</div>
 	<ol>
 		@for (lap in laps, key = lap.number) {

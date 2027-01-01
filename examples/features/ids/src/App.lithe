@@ -18,14 +18,14 @@
 }
 <Field label="After" />
 
-<button type="button" id="show" @click={shown = true}>Show</button>
+<button type="button" id="show" onclick { shown = true }>Show</button>
 @if (shown) {
 	<Field label="Shown" />
 	<!-- A root of its own, which the server didn't render, next to the hydrated one. -->
 	<div @mount={ io.github.ayfri.lithe.hydrate(it) { Field({ "Other root" }) } }></div>
 }
 
-<button type="button" id="add" @click={rows = rows + "Third row"}>Add</button>
+<button type="button" id="add" onclick { rows = rows + "Third row" }>Add</button>
 <ul>
 	@for (row in rows, key = row) {
 		@val id = uniqueId()

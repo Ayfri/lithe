@@ -6,9 +6,9 @@
 
 	prop val task: Task
 	prop val lists: List<TaskList>
-	prop val change: (task: Task) -> Unit
-	prop val remove: () -> Unit
-	prop val close: () -> Unit
+	prop val onChange: (task: Task) -> Unit
+	prop val onRemove: () -> Unit
+	prop val onClose: () -> Unit
 
 	var panel by ref<HTMLElement>()
 	/** Bound, because a `<textarea>` has no `value` attribute to follow the task with. */
@@ -20,20 +20,20 @@
 	}
 
 	effect {
-		if (notes != task.notes) change(task.copy(notes = notes))
+		if (notes != task.notes) onChange(task.copy(notes = notes))
 	}
 </script>
 
 <aside aria-labelledby="details-heading" tabindex="-1" @ref={panel}>
 	<header>
 		<h2 id="details-heading">Details</h2>
-		<IconButton label="Close details" icon="M4 4l8 8M12 4l-8 8" class="icon close" @click={close()} />
+		<IconButton label="Close details" icon="M4 4l8 8M12 4l-8 8" class="icon close" onclick { onClose() } />
 	</header>
 
 	<label>
 		<span>Title</span>
-		<input id="edit-title" value={task.title} @input={if (it.target.value.isNotBlank()) change(task.copy(title = it.target.value))}
-			@blur={it.target.value = task.title} autocomplete="off">
+		<input id="edit-title" value={task.title} oninput { if (it.target.value.isNotBlank()) onChange(task.copy(title = it.target.value)) }
+			onblur { it.target.value = task.title } autocomplete="off">
 	</label>
 	<label>
 		<span>Notes</span>
@@ -41,7 +41,7 @@
 	</label>
 	<label>
 		<span>List</span>
-		<select id="edit-list" @change={change(task.copy(list = it.target.value.toInt()))}>
+		<select id="edit-list" onchange { onChange(task.copy(list = it.target.value.toInt())) }>
 			@for (item in lists, key = item.id) {
 				<option value={item.id} selected={item.id == task.list}>{item.name}</option>
 			}
@@ -49,19 +49,19 @@
 	</label>
 	<label>
 		<span>Due date</span>
-		<input id="edit-due" type="date" value={task.due} @input={change(task.copy(due = it.target.value))}>
+		<input id="edit-due" type="date" value={task.due} oninput { onChange(task.copy(due = it.target.value)) }>
 	</label>
 	<fieldset>
 		<legend>Priority</legend>
 		<div class="choices">
 			@for (level in Priority.entries, key = level) {
 				<button type="button" aria-pressed={if (level == task.priority) "true" else "false"}
-					@click={change(task.copy(priority = level))}>{level.label}</button>
+					onclick { onChange(task.copy(priority = level)) }>{level.label}</button>
 			}
 		</div>
 	</fieldset>
 
-	<button class="delete" type="button" @click={remove()}>Delete task</button>
+	<button class="delete" type="button" onclick { onRemove() }>Delete task</button>
 </aside>
 
 <style>

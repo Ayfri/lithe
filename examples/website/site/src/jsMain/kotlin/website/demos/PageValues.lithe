@@ -13,7 +13,7 @@
 	<dt>Window</dt>
 	<dd>{width} × {height} px</dd>
 	<dt>Scrolled</dt>
-	<dd>{scroll.toInt()} px <button type="button" @click={scroll = 0.0}>Back to top</button></dd>
+	<dd>{scroll.toInt()} px <button type="button" onclick { scroll = 0.0 }>Back to top</button></dd>
 	<dt>Last key</dt>
 	<dd><kbd>{lastKey}</kbd></dd>
 </dl>
