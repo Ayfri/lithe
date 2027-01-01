@@ -2,6 +2,7 @@
 	import website.model.FigureTable
 
 	prop val table: FigureTable
+	prop val id: String? = null
 	/** False when the page already has the title of the section above the table. */
 	prop val titled: Boolean = true
 	/** Bars under the figures of a comparison. They stop reading once one build is a hundred times the others, as Compose is in the table operations. */
@@ -11,10 +12,10 @@
 	val litheColumn by derived { table.columns.indexOf("Lithe") }
 </script>
 
-<figure>
+<figure id={id}>
 	<figcaption>
 		@if (titled) {
-			<span>{table.section}</span>
+			<span><BenchmarkLink section={table.section} column={table.columns.first()} /></span>
 		}
 		@if (litheColumn > 0) {
 			<small>lower is better</small>

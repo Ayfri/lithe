@@ -1,7 +1,9 @@
 <script kotlin>
 	import io.github.ayfri.lithe.kobweb.apiData
 	import website.components.Bars
+	import website.components.BenchmarkLink
 	import website.components.FigureTableView
+	import website.components.anchor
 	import website.components.clientSize
 	import website.components.pageLoad
 	import website.components.table
@@ -30,11 +32,28 @@
 	</header>
 
 	@await (val figures = apiData<Figures>("figures")) {
-		<p class="setup">{figures.setup}</p>
+		<div class="setup">
+			<p>{figures.note}</p>
+			<details>
+				<summary>Machines and versions</summary>
+				<dl>
+					@for (setup in figures.setups, key = setup.sections) {
+						<dt>{setup.sections}</dt>
+						<dd>{setup.text}</dd>
+					}
+				</dl>
+			</details>
+		</div>
 
-		<section class="block">
+		<nav aria-label="Categories">
+			@for (section in figures.tables.map { it.section }.distinct(), key = section) {
+				<a href="#{anchor(section)}">{section}</a>
+			}
+		</nav>
+
+		<section id="client-size" class="block">
 			<div class="text">
-				<h2>Client size</h2>
+				<h2><BenchmarkLink section="Client size" /></h2>
 				<p>
 					The JavaScript of the <code>todo</code> page: Lithe, the same page written with Svelte, with Solid and with Compose HTML, and a reference build on a
 					runtime made with Compose.
@@ -48,9 +67,9 @@
 			<Bars bars={clientSize(figures, compression)} caption="app.mjs of todo, {compression}" />
 		</section>
 
-		<section class="block">
+		<section id="page-load" class="block">
 			<div class="text">
-				<h2>Page load</h2>
+				<h2><BenchmarkLink section="Page load" /></h2>
 				<p>
 					<b>Hydrate</b> is the time the client runs, <b>Ready</b> goes from the start of the navigation to the hydrated page, and <b>Click</b> from a click
 					that reverses the list to the change of the page.
@@ -70,9 +89,9 @@
 		</section>
 
 		@if (val operations = figures.table("Table operations")) {
-			<section class="block wide">
+			<section id="table-operations" class="block wide">
 				<div class="text">
-					<h2>Table operations</h2>
+					<h2><BenchmarkLink section="Table operations" /></h2>
 					<p>
 						The operations of js-framework-benchmark on a table pre-rendered with 1,000 rows, against the same page written with Svelte, Solid and Compose HTML. Less is
 						better on every row, time or memory for the heap, and the best value of each row has a dot.
@@ -91,9 +110,12 @@
 				</p>
 			</div>
 			<div class="tables">
-				@for (entry in figures.tables.filter { it.section !in setOf("Client size", "Page load", "Table operations") }.withIndex(), key = entry.index) {
+				@val others = figures.tables.filter { it.section !in setOf("Client size", "Page load", "Table operations") }
+				@for (entry in others.withIndex(), key = entry.index) {
+					@val section = entry.value.section
+					@val first = others.indexOfFirst { it.section == section } == entry.index
 					<!-- Compose HTML takes up to 2,000 times the others on the reactivity graphs, which would leave their bars at a pixel. -->
-					<FigureTableView table={entry.value} bars={"Compose HTML" !in entry.value.columns} />
+					<FigureTableView id={if (first) anchor(section) else null} table={entry.value} bars={"Compose HTML" !in entry.value.columns} />
 				}
 			</div>
 		</section>
@@ -111,6 +133,44 @@
 		background: var(--paper-raised);
 		font-size: 0.92rem;
 		color: var(--ink-muted);
+	}
+
+	.setup p {
+		margin: 0;
+	}
+
+	summary {
+		margin-top: 0.5rem;
+		font: 0.82rem var(--mono);
+		cursor: pointer;
+	}
+
+	summary:hover {
+		color: var(--accent);
+	}
+
+	dl {
+		margin: 0.8rem 0 0;
+	}
+
+	dt {
+		font-weight: 500;
+		color: var(--ink);
+	}
+
+	dd {
+		margin: 0.1rem 0 0.8rem;
+	}
+
+	nav {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem 1.2rem;
+		margin-top: 1.5rem;
+	}
+
+	nav a {
+		font: 0.82rem var(--mono);
 	}
 
 	.block {

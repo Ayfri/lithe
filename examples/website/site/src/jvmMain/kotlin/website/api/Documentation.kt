@@ -4,6 +4,7 @@ import website.model.DocPage
 import website.model.DocSection
 import website.model.FigureTable
 import website.model.Figures
+import website.model.Setup
 import website.model.Tip
 import website.model.docPages
 
@@ -82,7 +83,12 @@ object Documentation {
 
 	private fun figuresOf(markdown: String): Figures {
 		val lines = markdown.lines()
-		val setup = lines.drop(1).dropWhile { it.isBlank() }.takeWhile { it.isNotBlank() }.joinToString(" ")
+		val paragraphs = lines.drop(1).joinToString("\n").trim().split("\n\n")
+		/** The list under the first paragraph, one `- **sections**: machine and versions` for each group of figures. */
+		val setups = paragraphs[1].split("\n- ").map { item ->
+			val (sections, text) = plain(item.replace('\n', ' ').removePrefix("- ")).split(": ", limit = 2)
+			Setup(sections, text)
+		}
 		val tables = ArrayList<FigureTable>()
 		var section = ""
 		var index = 0
@@ -95,7 +101,7 @@ object Documentation {
 				index += rows.size + 2
 			} else index++
 		}
-		return Figures(plain(setup), tables)
+		return Figures(plain(paragraphs[0].replace('\n', ' ')), setups, tables)
 	}
 
 	private fun cells(row: String) = row.trim().removePrefix("|").removeSuffix("|").split('|').map { plain(it.trim()) }

@@ -1,11 +1,11 @@
 # Performance
 
-The [client sizes](#client-size), the [page load](#page-load), the [table operations](#table-operations) and the [reactivity](#reactivity) come from one
-machine: an AMD Ryzen 5 3600 6-Core Processor (12 threads, 32 GB RAM) on Windows, with **Kotlin 2.5.0 and Svelte 5.60.0**, Solid 2.0.4, Compose HTML
-1.13.0, esbuild 0.28.2, Bun 1.4.5 and headless Chrome 158, on 2026-12-03 for the sizes and 2026-12-04 for the times. The other figures come from an AMD
-Ryzen 5 3600 (6 cores, 12 threads, 32 GB RAM) on Windows 11: the minification of 2026-12-03 and the [rendering on each request](#rendering-on-each-request)
-of 2026-12-04, with Kotlin 2.5.0, and the site builds, the dev server, the language server and the JVM of 2026-11-27 and 2026-11-28, with Kotlin 2.4.21.
 Times are medians. They move by **10 to 20%** from one run to the next, so only times of the same table compare.
+
+- **Client size, page load, table operations, reactivity**: AMD Ryzen 5 3600 6-Core Processor (12 threads, 32 GB RAM), Windows, Kotlin 2.5.0, Svelte
+  5.60.0, Solid 2.0.4, Compose HTML 1.13.0, esbuild 0.28.2, Bun 1.4.5, Chrome 158, on 2026-12-03 for the sizes and 2026-12-04 for the times.
+- **Minification, rendering on each request**: AMD Ryzen 5 3600 (12 threads, 32 GB RAM), Windows 11, Kotlin 2.5.0, on 2026-12-03 and 2026-12-04.
+- **Site builds, dev server, language server, JVM**: AMD Ryzen 5 3600 (12 threads, 32 GB RAM), Windows 11, Kotlin 2.4.21, on 2026-11-27 and 2026-11-28.
 
 The [performance page](/performance) of this site draws these tables as charts you can switch. [Optimizations](/docs/reference/optimizations) explains the
 choices behind them.

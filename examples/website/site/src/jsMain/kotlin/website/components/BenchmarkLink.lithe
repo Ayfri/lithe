@@ -1,0 +1,37 @@
+<script kotlin>
+	prop val section: String
+	/** The first column of the table, which tells two tables of a section apart. */
+	prop val column: String = ""
+
+	val source by derived { benchmark(section, column) }
+</script>
+
+@if (val file = source) {
+	<a href="https://github.com/Ayfri/lithe/blob/main/{file}" title="The code of this benchmark, {file}">{section} <Icon name="file-code" /></a>
+} @else {
+	<a href="/docs/reference/performance#{anchor(section)}" title="The method, in the documentation">{section}</a>
+}
+
+<style>
+	a {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4em;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	a:hover {
+		color: var(--accent);
+	}
+
+	a :global(svg) {
+		width: 0.8em;
+		height: 0.8em;
+		color: var(--ink-muted);
+	}
+
+	a:hover :global(svg) {
+		color: inherit;
+	}
+</style>

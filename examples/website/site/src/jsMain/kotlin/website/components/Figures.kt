@@ -12,6 +12,26 @@ fun List<Bar>.frameworks() = filterNot { it.label.endsWith(", a reference") }
 /** The number a cell of the figures starts with: `16,885` is 16885, `48.7 ms` is 48.7. */
 fun number(cell: String): Double = cell.replace(",", "").takeWhile { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
 
+/** The id of the heading [section] on the performance page of the documentation, and of its figures on the one of the site. */
+fun anchor(section: String): String = section.lowercase().replace(' ', '-')
+
+/**
+ * The file of the repository that measures the table of [section] whose first column is [column], null for the minification, which no script of the
+ * repository measures.
+ */
+fun benchmark(section: String, column: String): String? = when (section) {
+	"Client size" -> "benchmarks/harness/sizes.ts"
+	"Page load" -> "benchmarks/harness/load.ts"
+	"Table operations" -> "benchmarks/harness/table.ts"
+	"Reactivity" -> "benchmarks/table/src@js/bench/graphs.kt"
+	"Rendering on each request" -> "benchmarks/harness/render.ts"
+	"Site builds" -> if (column == "Phase") "builder/test/BuildBenchmarkTest.kt" else "benchmarks/harness/rebuild.ts"
+	"Dev server" -> "benchmarks/harness/rebuild.ts"
+	"Language server" -> "benchmarks/harness/editor.ts"
+	"On the JVM" -> "compiler/test/CompilerBenchmarkTest.kt"
+	else -> null
+}
+
 /** The [index]-th table under the heading [section] of the performance page. */
 fun Figures.table(section: String, index: Int = 0): FigureTable? = tables.filter { it.section == section }.getOrNull(index)
 

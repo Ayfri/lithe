@@ -81,9 +81,13 @@ data class SearchHit(val page: String, val section: String, val href: String, va
 @Serializable
 data class FigureTable(val section: String, val columns: List<String>, val rows: List<List<String>>)
 
-/** The figures of `docs/benchmarks.md`: where they come from ([setup]) and every table. */
+/** The figures of `docs/benchmarks.md`: how to read them ([note]), the machine and the versions behind each group ([setups]), and every table. */
 @Serializable
-data class Figures(val setup: String, val tables: List<FigureTable>)
+data class Figures(val note: String, val setups: List<Setup>, val tables: List<FigureTable>)
+
+/** What the figures of [sections] were measured on. */
+@Serializable
+data class Setup(val sections: String, val text: String)
 
 /** A section of the documentation worth a quote, for the demo of `@await`: `/api/tips` lists them. */
 @Serializable

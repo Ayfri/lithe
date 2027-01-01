@@ -160,21 +160,19 @@ for (const { section, rows, paragraph } of edits.reverse()) {
 	lines.splice(at.start, at.end - at.start + 1, ...rows);
 }
 
-/** The setup paragraph, which the website shows above its charts: its first part is written here, the rest from "The other figures" is the page's own. */
+/** The first item of the list on top of the page, which the website shows too: what this run measured on. The items after it are the page's own. */
 const version = (name: string) => (JSON.parse(readFileSync(join(import.meta.dirname, "node_modules", name, "package.json"), "utf8")) as { version: string }).version;
 const kotlin = /kotlin:\s*\n\s*version: (\S+)/.exec(readFileSync(join(REPOSITORY, "kotlin.module-template.yaml"), "utf8"))![1];
 const composeHtml = /html-core:([\d.]+)/.exec(readFileSync(join(REPOSITORY, "benchmarks", "todo-compose-html", "build.gradle.kts"), "utf8"))![1];
 const commit = localhost.commit ?? execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: REPOSITORY, encoding: "utf8" }).trim();
-const where = process.env.GITHUB_ACTIONS ? "are measured again before a deployment of this site when the code they measure changed, on a GitHub Actions runner" : "come from one machine";
 const system = process.platform === "win32" ? "Windows" : process.platform === "darwin" ? "macOS" : "Linux";
-const setup = `The [client sizes](#client-size), the [page load](#page-load), the [table operations](#table-operations) and the [reactivity](#reactivity) ${where}: an ${localhost.cpu} (${localhost.threads} threads, ${localhost.memory} RAM) on ${system}, with **Kotlin ${kotlin} and Svelte ${version("svelte")}**, Solid ${version("solid-js")}, Compose HTML ${composeHtml}, esbuild ${version("esbuild")}, Bun ${Bun.version} and headless Chrome ${localhost.browser.split("/")[1]!.split(".")[0]}, at commit \`${commit}\` on ${localhost.date}.`;
-const first = lines.findIndex((line, index) => index > 0 && line.trim() !== "");
+const runner = process.env.GITHUB_ACTIONS ? "a GitHub Actions runner, " : "";
+const setup = `- **Client size, page load, table operations, reactivity**: ${runner}${localhost.cpu} (${localhost.threads} threads, ${localhost.memory} RAM), ${system}, Kotlin ${kotlin}, Svelte ${version("svelte")}, Solid ${version("solid-js")}, Compose HTML ${composeHtml}, esbuild ${version("esbuild")}, Bun ${Bun.version}, Chrome ${localhost.browser.split("/")[1]!.split(".")[0]}, at commit \`${commit}\` on ${localhost.date}.`;
+const first = lines.findIndex((line) => line.startsWith("- **Client size"));
+if (first < 0) throw new Error(`${PAGE} has no list item "Client size"`);
 let last = first;
-while (lines[last + 1]?.trim()) last++;
-const paragraph = lines.slice(first, last + 1).join(" ");
-const own = paragraph.indexOf("The other figures");
-if (own < 0) throw new Error(`the first paragraph of ${PAGE} has no "The other figures"`);
-lines.splice(first, last - first + 1, ...wrap(`${setup} ${paragraph.slice(own)}`));
+while (lines[last + 1]?.startsWith("  ")) last++;
+lines.splice(first, last - first + 1, ...wrap(setup).map((line, index) => (index === 0 ? line : `  ${line}`)));
 
 await Bun.write(PAGE, lines.join("\n"));
 console.log(`${PAGE} written from the results of ${localhost.date}`);
