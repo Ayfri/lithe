@@ -75,7 +75,7 @@ private class Highlighter(val code: String, val links: Boolean) {
 			"css", "scss" -> css(code.length)
 			"shell", "sh", "bash", "powershell", "ps1", "console" -> lines(::shellLine)
 			"yaml", "yml" -> lines(::yamlLine)
-			"toml" -> lines(::tomlLine)
+			"ini", "toml" -> lines(::tomlLine)
 			"json" -> json()
 			else -> span(null, code)
 		}
@@ -176,7 +176,7 @@ private class Highlighter(val code: String, val links: Boolean) {
 				/** A label right after a word, `return@effect` or `this@Outer`, names the call of its lambda or a class, an annotation stands alone. */
 				char == '@' && code.getOrNull(at + 1)?.isLetter() == true -> {
 					val label = code.getOrNull(at - 1)?.isLetter() == true
-					take(if (!label) 'm' else if (code[at + 1].isUpperCase()) 'y' else 'l', at + match(WORD_AT)!!.length)
+					take(if (!label) 'm' else if (code[at + 1].isUpperCase()) 'y' else 'l', at + match(if (label) WORD_AT else ANNOTATION)!!.length)
 				}
 				char.isLetter() || char == '_' || char == '`' -> {
 					val word = match(IDENTIFIER)!!
@@ -365,8 +365,9 @@ private class Highlighter(val code: String, val links: Boolean) {
 
 	/** An `@` block or directive of the markup, its name when a `{` that opens markup follows it. Its parentheses read like those of a Kotlin call. */
 	private fun block(): String? {
-		val word = match(WORD_AT)!!
-		take('b', at + word.length)
+		val suppress = match(ANNOTATION)?.takeIf { it.endsWith("Suppress") }
+		val word = suppress ?: match(WORD_AT)!!
+		take(if (suppress == null) 'b' else 'm', at + word.length)
 		when (word) {
 			"@val" -> {
 				kotlin(endOf(code.indexOf('\n', at), code.length))
@@ -652,6 +653,8 @@ private class Highlighter(val code: String, val links: Boolean) {
 		val CONSTANT = Regex("""[A-Z][A-Z0-9_]+""")
 		const val OPERATORS = "(){}[].,:;=+-*/%<>!?&|^~"
 		val SPACED_IDENTIFIER = Regex("""\s*[A-Za-z_][A-Za-z0-9_]*""")
+		/** With its target, `@file:Suppress`. */
+		val ANNOTATION = Regex("""@(?:[a-z]+:)?[A-Za-z_]\w*""")
 		val WORD_AT = Regex("""@[A-Za-z_][A-Za-z0-9_-]*""")
 		val NUMBER = Regex("""-?(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d[\d_]*)?([eE][+-]?\d+)?)[fFLuU]*""")
 		val CHAR = Regex("""'(\\.[^']*|[^'\\])'""")

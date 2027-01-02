@@ -181,7 +181,7 @@ class EditorFeaturesTest {
 		val index = indexOf(text, *others)
 		val warnings = compile(index.file.source).diagnostics.filter { it.code != null }
 		return warnings.flatMap { warning ->
-			fixes(index, listOf(warning), warning.span) { sequenceOf(index) }.map { fix ->
+			fixes(index, listOf(warning), warning.span) { sequenceOf(index) }.filterNot { it.title.startsWith("Silence") }.map { fix ->
 				val result = apply(text, fix)
 				val after = compile(LitheSource("src/App.lithe", result)).diagnostics
 				assertTrue(after.none { !it.warning }, "$result\n$after")

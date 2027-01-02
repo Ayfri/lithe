@@ -466,6 +466,7 @@ class Analyzer(
 				part.expr.span,
 				"`{${part.expr.code.trim()}}` is the Kotlin value `${part.expr.code.trim()}`, not text: write the whole value as a Kotlin string to keep its braces, " +
 					"`${attribute.name}={\"\"\"...\"\"\"}`",
+				DiagnosticCode.BracesInValue,
 			)
 		}
 		if (tag == "img" && element.attributes.none { it.name == "alt" || it is SpreadAttr }) diagnostics.warning(
@@ -710,7 +711,7 @@ class Analyzer(
  */
 internal val RESERVED_NAMES = setOf(
 	"Text", "Element", "ClonedElement", "StaticHtml", "Comment", "RawElement", "Choose", "Each", "Key", "Await", "Head", "Try", "Island", "IslandSlot",
-	"Attributes", "RestAttribute", "Ui", "Markup",
+	"Attributes", "RestAttribute", "ServerPage", "Ui", "Markup",
 )
 
 /** The `@` words of the markup that aren't Kotlin keywords, which neither `@fun` nor a children prop can take. */

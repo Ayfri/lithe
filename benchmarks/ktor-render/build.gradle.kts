@@ -6,7 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
  */
 plugins {
 	kotlin("multiplatform") version "2.5.0"
-	alias(lithe.plugins.lithe)
+	alias(litheLibs.plugins.lithe)
 }
 
 kotlin {
@@ -22,7 +22,7 @@ kotlin {
 		commonMain {
 			kotlin.srcDir("../table/src")
 			dependencies {
-				implementation(lithe.runtime)
+				implementation(litheLibs.runtime)
 			}
 		}
 		jsMain {
@@ -31,7 +31,7 @@ kotlin {
 		jvmMain {
 			resources.srcDir("../table/resources")
 			dependencies {
-				implementation(lithe.ktor)
+				implementation(litheLibs.ktor)
 				implementation("io.ktor:ktor-server-cio:3.6.2")
 				implementation("org.slf4j:slf4j-nop:2.0.20")
 			}

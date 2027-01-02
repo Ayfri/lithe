@@ -280,6 +280,17 @@
 						"2": { "name": "entity.name.function.lithe" }
 					}
 				},
+				{
+					"comment": "What silences a warning, `@Suppress(\"unused-prop\")`.",
+					"begin": "(?<!\\w)(@(?:file:)?Suppress)[ \\t]*(\\()",
+					"beginCaptures": {
+						"1": { "name": "storage.type.annotation.lithe" },
+						"2": { "name": "punctuation.section.parens.begin.lithe" }
+					},
+					"end": "\\)",
+					"endCaptures": { "0": { "name": "punctuation.section.parens.end.lithe" } },
+					"patterns": [{ "match": "\"[^\"]*\"?", "name": "string.quoted.double.lithe" }]
+				},
 				{ "match": "(?<!\\w)@(?:if|else|for|when|key|await|pending|try|catch|html|raw|val|fun)\\b", "name": "keyword.control.lithe" },
 				{ "match": "(?<!\\w)@[A-Za-z_]\\w*(?=\\s*[({])", "name": "entity.name.function.lithe" }
 			]

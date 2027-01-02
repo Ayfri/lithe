@@ -2,12 +2,26 @@ package io.github.ayfri.lithe.compiler
 
 /** Reads the content of `<script kotlin>`: imports, props, and the rest as verbatim Kotlin chunks, brackets and strings never split a line. */
 class ScriptParser(private val text: String, private val scanner: KotlinScanner, private val diagnostics: Diagnostics) {
-	class Script(val imports: List<Import>, val props: List<Prop>, val chunks: List<Kotlin>)
+	/** [suppressions] are the ones of `@file:Suppress`, whose names of Kotlin are [kotlinSuppressed], and of the props: a statement keeps its own. */
+	class Script(
+		val imports: List<Import>,
+		val props: List<Prop>,
+		val chunks: List<Kotlin>,
+		val suppressions: List<Suppression>,
+		val kotlinSuppressed: List<String>,
+		val annotations: List<Span>,
+	)
 
 	fun parse(span: Span): Script {
 		val imports = ArrayList<Import>()
 		val props = ArrayList<Prop>()
 		val chunks = ArrayList<Kotlin>()
+		val suppressions = ArrayList<Suppression>()
+		val kotlinSuppressed = ArrayList<String>()
+		val annotations = ArrayList<Span>()
+		val reader = SuppressReader(text, scanner, diagnostics)
+		/** The `@Suppress` of the next prop. */
+		var suppressed = emptyList<SuppressReader.Annotation>()
 		var run: Span? = null
 		var seenCode = false
 		fun flush() {
@@ -16,7 +30,27 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 		}
 
 		val lines = scanner.splitTopLevel(span, '\n').filter { it.start < it.end }
-		for ((index, line) in lines.withIndex()) {
+		for ((index, written) in lines.withIndex()) {
+			var line = written
+			if (text.startsWith("@file:Suppress", line.start)) {
+				val annotation = reader.read(line.start) ?: continue
+				flush()
+				if (seenCode) diagnostics.error(line, "`@file:Suppress` goes at the top of `<script kotlin>`")
+				annotations += annotation.span
+				suppressions += Suppression(annotation.rules, null)
+				kotlinSuppressed += annotation.others
+				line = scanner.trim(Span(annotation.span.end, line.end))
+				if (line.start >= line.end) continue
+			} else if (text.startsWith("@Suppress", line.start) && beforeProp(lines, index)) {
+				flush()
+				while (text.startsWith("@Suppress", line.start)) {
+					val annotation = reader.read(line.start) ?: break
+					annotations += annotation.span
+					suppressed += annotation
+					line = scanner.trim(Span(annotation.span.end, line.end))
+				}
+				if (line.start >= line.end) continue
+			}
 			val head = PROP.matchAt(text, line.start)
 			when {
 				IMPORT.matchAt(text, line.start) != null -> {
@@ -30,6 +64,8 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 				head != null -> {
 					flush()
 					seenCode = true
+					for (annotation in suppressed) suppressions += Suppression(annotation.rules, Span(annotation.span.start, line.end))
+					suppressed = emptyList()
 					props += parseProp(line, head) ?: continue
 					lines.getOrNull(index + 1)?.let { next ->
 						if (CONTINUATION.matchAt(text, next.start) != null) {
@@ -49,7 +85,16 @@ class ScriptParser(private val text: String, private val scanner: KotlinScanner,
 			}
 		}
 		flush()
-		return Script(imports, props, chunks)
+		return Script(imports, props, chunks, suppressions, kotlinSuppressed, annotations)
+	}
+
+	/** Whether the annotations of the line at [index] are those of a prop, on that line or under it, after other annotations and comments. */
+	private fun beforeProp(lines: List<Span>, index: Int): Boolean {
+		for (line in lines.drop(index)) {
+			val rest = stripPrefix(text.at(line))
+			if (rest.isNotEmpty()) return PROP_START.matchesAt(rest, 0)
+		}
+		return false
 	}
 
 	private fun import(line: Span): Import {

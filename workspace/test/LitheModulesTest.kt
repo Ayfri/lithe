@@ -25,14 +25,14 @@ class LitheModulesTest {
 		val first = LitheModules(modules, files = files)
 		val second = LitheModules(modules, files = files)
 		assertSame(first.sources.single().source, second.sources.single().source)
-		assertEquals(setOf("GAP"), second.options(modules.single()).constants)
+		assertEquals(setOf("GAP"), second.options(second.sources.single()).constants)
 
 		/** The same size, so only the time tells the edit. */
 		val time = theme.getLastModifiedTime().toMillis()
 		theme.writeText("const val GOP = 1\n")
 		Files.setLastModifiedTime(theme, FileTime.fromMillis(time + 1000))
 		val edited = LitheModules(modules, files = files)
-		assertEquals(setOf("GOP"), edited.options(modules.single()).constants)
+		assertEquals(setOf("GOP"), edited.options(edited.sources.single()).constants)
 		assertSame(first.sources.single().source, edited.sources.single().source)
 
 		assertNotSame(first.sources.single().source, LitheModules(modules).sources.single().source)

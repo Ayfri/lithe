@@ -75,6 +75,10 @@ internal enum class Block(val word: String, val snippet: String, val usage: Stri
 		"raw", "raw { \$0 }", "@raw { }", "Text written as it is, where `{` and `@` mean nothing. On an element, the `@raw` attribute does the same for its content.",
 		"@raw {\n\tfun greet() { println(\"@hello\") }\n}\n\n<pre @raw>val map = mapOf(\"a\" to 1).filter { it.value > 0 }</pre>", "components/markup#literal-text",
 	),
+	Suppress(
+		"Suppress", "Suppress(\"\$0\")", "@Suppress(\"name\")", "Silences the warnings of that name in the element, the component or the block that follows. Each warning ends with its name.",
+		"@Suppress(\"click-without-keyboard\")\n<div onclick { close() }>...</div>", "reference/errors#silencing-a-warning",
+	),
 	;
 
 	val markdown = documented(example, description, page)

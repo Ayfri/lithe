@@ -150,7 +150,7 @@ Then pick `build/distributions/lithe-intellij-{{lithe.version}}.zip` in **Settin
 
 ## Quick fixes
 
-![The quick fix menu of VS Code on an img tag without alt, offering to add alt="" for a decorative image](/docs/editors/fix.webp)
+![The quick fix menu of VS Code on an img tag without alt, offering to add alt="" for a decorative image or to silence the warning](/docs/editors/fix.webp)
 
 | Warning or name | Fix |
 |-----------------|-----|
@@ -161,6 +161,7 @@ Then pick `build/distributions/lithe-intellij-{{lithe.version}}.zip` in **Settin
 | An `<img>` without `alt` | Adds `alt=""`, which marks a decorative image. |
 | A selector that matches nothing | Removes it, or wraps it in `:global(...)`. |
 | A component, or a top-level declaration of a `.kt` file, that isn't imported | Adds its import. |
+| Any warning | [Silences it](/docs/reference/errors#silencing-a-warning) where it is, with `@Suppress`. |
 
 A fix of a declaration isn't offered when another one shares its line, such as `val a = 1; val b = 2`.
 

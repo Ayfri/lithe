@@ -3,6 +3,7 @@ package io.github.ayfri.lithe.compiler
 import io.github.ayfri.lithe.compiler.KotlinScanner.Companion.isIdentifierPart
 import io.github.ayfri.lithe.compiler.KotlinScanner.Companion.isIdentifierStart
 
+private val SUPPRESS = Regex("@(?:file:)?Suppress[ \\t]*\\(")
 private val SCRIPT_START = Regex("<script[\\t\\n\\u000C\\r />]", RegexOption.IGNORE_CASE)
 
 /**
@@ -27,12 +28,19 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 	private val styles = ArrayList<StyleBlock>()
 	private var script: ScriptParser.Script? = null
 	private var page: PageOptions? = null
+	private val suppress = SuppressReader(text, scanner, diagnostics)
+	private val suppressions = ArrayList<Suppression>()
+	private val kotlinSuppressed = ArrayList<String>()
+	private val annotations = ArrayList<Span>()
 	private var nesting = 0
 	private var aborted = false
 
 	fun parse(): LitheFile {
 		val nodes = content(closesOnBrace = false)
-		return LitheFile(script?.imports.orEmpty(), script?.props.orEmpty(), script?.chunks.orEmpty(), nodes, styles, page)
+		return LitheFile(
+			script?.imports.orEmpty(), script?.props.orEmpty(), script?.chunks.orEmpty(), nodes, styles, page, suppressions + script?.suppressions.orEmpty(),
+			kotlinSuppressed + script?.kotlinSuppressed.orEmpty(), annotations + script?.annotations.orEmpty(),
+		)
 	}
 
 	private fun abort() {
@@ -55,12 +63,30 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 			if (value.isEmpty()) valueStart = pos
 		}
 
+		/** The `@Suppress` that wait for what follows them. */
+		var suppressed = emptyList<SuppressReader.Annotation>()
+		fun misplaced() {
+			for (annotation in suppressed) error(annotation.span, "`@Suppress` goes before an element, a component, a block or an expression")
+			suppressed = emptyList()
+		}
+
 		while (!atEnd) {
 			val char = peek()
+			if (char == '@' && SUPPRESS.matchesAt(text, pos)) {
+				flush()
+				suppressed += annotation() ?: continue
+				continue
+			}
+			val silenced = suppressed
+			if (silenced.isNotEmpty() && !startsWith("<!--") && !char.isWhitespace()) {
+				val silenceable = char == '<' && (peek(1).isLetter() || peek(1) == '{') || char == '{' || char == '@' && isIdentifierStart(peek(1))
+				if (!silenceable) misplaced()
+			}
 			when {
 				startsWith("<!--") -> {
 					flush()
 					nodes += comment()
+					continue
 				}
 				char == '<' && peek(1) == '/' && (peek(2).isLetter() || peek(2) == '>') -> {
 					val name = END_TAG.matchAt(text, pos)!!.groupValues[1]
@@ -100,9 +126,30 @@ class MarkupParser(source: LitheSource, diagnostics: Diagnostics) : Cursor(sourc
 					pos++
 				}
 			}
+			if (silenced.isNotEmpty() && suppressed === silenced && !char.isWhitespace()) {
+				for (annotation in silenced) suppressions += Suppression(annotation.rules, Span(annotation.span.start, pos))
+				suppressed = emptyList()
+			}
 		}
+		misplaced()
 		flush()
 		return nodes
+	}
+
+	/** Reads the `@Suppress` or `@file:Suppress` at the cursor and what separates it from the next line. Only the former is returned, it waits for a node. */
+	private fun annotation(): SuppressReader.Annotation? {
+		val annotation = suppress.read(pos) ?: return abort().let { null }
+		pos = annotation.span.end
+		skipWhitespace()
+		annotations += annotation.span
+		if (!annotation.file) {
+			for (name in annotation.others) if (name == name.uppercase()) error(annotation.span, "`$name` is a warning of Kotlin, silence it in the script or with `@file:Suppress`")
+			return annotation
+		}
+		if (nesting > 0) error(annotation.span, "`@file:Suppress` goes at the top level of the file")
+		suppressions += Suppression(annotation.rules, null)
+		kotlinSuppressed += annotation.others
+		return null
 	}
 
 	private fun comment(): Node {

@@ -33,7 +33,7 @@ import java.nio.file.Path
 import kotlin.io.path.extension
 import kotlin.io.path.name
 
-private val WATCHED = listOf("**/*.lithe", "**/*.kt", "**/module.yaml", "**/build.gradle.kts", "**/build.gradle")
+private val WATCHED = listOf("**/*.lithe", "**/*.kt", "**/module.yaml", "**/build.gradle.kts", "**/build.gradle", "**/.editorconfig", "**/generated/lithe/**/suppressed.txt")
 /** The `MessageType` of the protocol for information. */
 private const val INFO = 3
 

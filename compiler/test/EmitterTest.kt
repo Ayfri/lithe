@@ -758,8 +758,8 @@ class EmitterTest {
 		)
 		assertEquals(
 			listOf(
-				"src/A.lithe:5:2: warning: `doubled` is computed once and doesn't follow `count`, write `val doubled by derived { ... }`",
-				"src/A.lithe:6:2: warning: `title` is computed once and doesn't follow `describe`, write `val title by derived { ... }`",
+				"src/A.lithe:5:2: warning: `doubled` is computed once and doesn't follow `count`, write `val doubled by derived { ... }` [computed-once]",
+				"src/A.lithe:6:2: warning: `title` is computed once and doesn't follow `describe`, write `val title by derived { ... }` [computed-once]",
 			),
 			result.checked.map { it.toString() },
 		)
@@ -801,8 +801,8 @@ class EmitterTest {
 		)
 		assertEquals(
 			listOf(
-				"src/A.lithe:4:2: warning: `doubled` is computed once and doesn't follow `count`, write `val doubled by derived { ... }`",
-				"src/A.lithe:8:2: warning: `title` is computed once and doesn't follow `describe`, write `val title by derived { ... }`",
+				"src/A.lithe:4:2: warning: `doubled` is computed once and doesn't follow `count`, write `val doubled by derived { ... }` [computed-once]",
+				"src/A.lithe:8:2: warning: `title` is computed once and doesn't follow `describe`, write `val title by derived { ... }` [computed-once]",
 			),
 			result.checked.map { it.toString() },
 		)

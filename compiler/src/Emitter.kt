@@ -78,7 +78,7 @@ internal class Emitter(
 		val written = kept.mapTo(HashSet()) { it.code }
 		val generated = imports.map { "import $it" }.filterNot { it in written }
 		return buildString {
-			append("@file:Suppress($SUPPRESSED)\n")
+			append("@file:Suppress($SUPPRESSED${file.kotlinSuppressed.joinToString("") { ", ${literal(it)}" }})\n")
 			/** Kotlin marks `JsAny` and `JsString` experimental for Wasm, in JavaScript too, so `it.detail` would ask every component for an opt-in. */
 			if (platform == Platform.Js) append("@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)\n")
 			append('\n')

@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class AccessibilityTest {
-	private fun warnings(text: String) = compile(LitheSource("src/A.lithe", text)).diagnostics.map { it.toString().removePrefix("src/A.lithe:") }
+	private fun warnings(text: String) = compile(LitheSource("src/A.lithe", text)).diagnostics.map { it.toString().removePrefix("src/A.lithe:").substringBeforeLast(" [") }
 
 	private fun silent(vararg markups: String) {
 		for (markup in markups) assertEquals(emptyList(), warnings(markup), markup)

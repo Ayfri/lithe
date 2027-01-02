@@ -154,6 +154,14 @@ test("a soft keyword is one only where it acts as one", () => {
 	expect(scopesOf("<script kotlin>\n\tval b = a.get(0) + c.in\n</script>", "get")).toContain("entity.name.function.call.lithe");
 });
 
+test("what silences a warning is an annotation", () => {
+	for (const source of ["@Suppress(\"unused-prop\")\n<p>a</p>", "@file:Suppress(\"unused-prop\")\n<p>a</p>"]) {
+		expect(scopesOf(source, "Suppress")).toContain("storage.type.annotation.lithe");
+		expect(scopesOf(source, "unused-prop")).toContain("string.quoted.double.lithe");
+		expect(scopesOf(source, "a</p>")).not.toContain("string");
+	}
+});
+
 test("suspend is a keyword before a type and a lambda too", () => {
 	const script = "<script kotlin>\n\tprop val load: suspend () -> String\n\tval again = suspend { load() }\n\tfun run(block: suspend () -> Unit, wait: (suspend () -> Unit)?) = 1\n\tprivate suspend fun save() = 1\n</script>";
 	const scopes = everyScopes(script, "suspend");

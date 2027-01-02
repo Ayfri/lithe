@@ -13,6 +13,7 @@ import io.github.ayfri.lithe.compiler.editor.SymbolId
 import io.github.ayfri.lithe.lsp.features.generatedKotlin
 import io.github.ayfri.lithe.compiler.editor.index
 import io.github.ayfri.lithe.compiler.editor.scriptDeclarations
+import io.github.ayfri.lithe.workspace.EditorConfigs
 import io.github.ayfri.lithe.workspace.KotlinModule
 import io.github.ayfri.lithe.workspace.LitheModules
 import io.github.ayfri.lithe.workspace.isModule
@@ -119,11 +120,11 @@ class Workspace(private val documents: Documents) {
 		val entry = modules?.sources?.firstOrNull { it.file == file }
 		if (modules == null || entry == null) {
 			val alone = EditorFile(file.pathString, LitheSource("src/${file.name}", read(file)))
-			Analyzed(alone, CompileOptions(), Project(listOf(Component(alone))))
+			Analyzed(alone, CompileOptions(suppressed = EditorConfigs().suppressed(file)), Project(listOf(Component(alone))))
 		} else {
 			val project = project(modules)
 			/** The module spells its files its own way: Windows paths match whatever their case, the keys of the project are texts. */
-			Analyzed(project.componentOf(entry.file.pathString)!!.file, modules.options(entry.module), project, entry.module)
+			Analyzed(project.componentOf(entry.file.pathString)!!.file, modules.options(entry), project, entry.module)
 		}
 	}
 

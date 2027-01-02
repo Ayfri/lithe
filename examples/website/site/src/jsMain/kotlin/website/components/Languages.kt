@@ -5,6 +5,7 @@ val LANGUAGES = mapOf(
 	"css" to "CSS",
 	"dockerfile" to "Dockerfile",
 	"html" to "Lithe",
+	"ini" to "INI",
 	"js" to "JavaScript",
 	"json" to "JSON",
 	"kotlin" to "Kotlin",

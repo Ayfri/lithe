@@ -16,7 +16,7 @@ plugins {
 	alias(libs.plugins.kobweb.application)
 	alias(libs.plugins.kobwebx.markdown)
 	/** Compiles the `.lithe` files of `jsMain`: a file of the package `website.pages` is a page, and a component without required props a composable. */
-	alias(lithe.plugins.lithe)
+	alias(litheLibs.plugins.lithe)
 }
 
 /** Kobweb reads the pages of the package `<group>.pages`. */
@@ -47,7 +47,7 @@ val demoSources = tasks.register("demoSources") {
 /** `LITHE_VERSION`, which the home page shows: the version the documentation gives, see [docsSource]. */
 val versionSource = tasks.register("versionSource") {
 	val output = layout.buildDirectory.dir("generated/versionSource/kotlin")
-	val version = lithe.versions.lithe.get()
+	val version = litheLibs.versions.lithe.get()
 	inputs.property("version", version)
 	outputs.dir(output)
 	doLast {
@@ -62,7 +62,7 @@ val versionSource = tasks.register("versionSource") {
 val docsSource = tasks.register("docsSource") {
 	val sources = layout.projectDirectory.dir("src/jsMain/resources/markdown").asFileTree
 	val output = layout.buildDirectory.dir("generated/docsSource")
-	val version = lithe.versions.lithe.get()
+	val version = litheLibs.versions.lithe.get()
 	inputs.files(sources)
 	inputs.property("version", version)
 	outputs.dir(output)
@@ -137,7 +137,7 @@ val playgroundKlibs = configurations.create("playgroundKlibs") {
 
 dependencies {
 	playgroundCompiler(libs.kotlin.build.tools.impl)
-	playgroundKlibs(lithe.runtime)
+	playgroundKlibs(litheLibs.runtime)
 }
 
 /** `build/playground`, which the server reads from its working directory, the site folder under `kobweb run`. */
@@ -286,8 +286,8 @@ kotlin {
 				implementation(libs.compose.html.core)
 				implementation(libs.kobweb.core)
 				implementation(libs.kobwebx.markdown)
-				implementation(lithe.kobweb)
-				implementation(lithe.runtimeCompose)
+				implementation(litheLibs.kobweb)
+				implementation(litheLibs.runtimeCompose)
 				/** esbuild bundles the site script in place of webpack, at build time only. */
 				npmDev("esbuild", libs.versions.esbuild.get())
 			}
@@ -298,7 +298,7 @@ kotlin {
 			dependencies {
 				implementation(libs.kobweb.api)
 				implementation(libs.kotlin.build.tools.api)
-				implementation(lithe.compiler)
+				implementation(litheLibs.compiler)
 			}
 		}
 	}

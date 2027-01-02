@@ -1,7 +1,7 @@
 package io.github.ayfri.lithe.compiler
 
 /**
- * Warnings for what a screen reader or the keyboard can't use. No syntax silences them, so a rule only speaks when it can't be wrong: a spread, a computed
+ * Warnings for what a screen reader or the keyboard can't use. A rule only speaks when it can't be wrong: a spread, a computed
  * attribute, markup only the page knows or a dynamic tag keeps it quiet. SVG, MathML, `<template>` and `@raw` only get the checks of `aria-*` and `role`.
  */
 internal class Accessibility(private val diagnostics: Diagnostics) {
@@ -20,6 +20,7 @@ internal class Accessibility(private val diagnostics: Diagnostics) {
 		if (element.tag == "iframe" && !element.spread && !element.named() && !element.mayBeHidden()) warn(
 			element.span,
 			"`<iframe>` without `title` is announced as a frame with no name, write `title=\"...\"` to say what it shows",
+			DiagnosticCode.IframeWithoutTitle,
 		)
 	}
 
@@ -36,13 +37,13 @@ internal class Accessibility(private val diagnostics: Diagnostics) {
 				continue
 			}
 			if (above != null && level > above + 1) {
-				warn(node.span, "`<h$level>` after `<h$above>` skips a level, so screen reader users look for a section that isn't there, write `<h${above + 1}>`")
+				warn(node.span, "`<h$level>` after `<h$above>` skips a level, so screen reader users look for a section that isn't there, write `<h${above + 1}>`", DiagnosticCode.SkippedHeading)
 			}
 			above = level
 		}
 	}
 
-	private fun warn(span: Span, message: String, code: DiagnosticCode? = null) = diagnostics.warning(span, message, code)
+	private fun warn(span: Span, message: String, code: DiagnosticCode) = diagnostics.warning(span, message, code)
 
 	private fun checkAria(element: ElementNode) {
 		for (attribute in element.attributes) {
@@ -58,7 +59,7 @@ internal class Accessibility(private val diagnostics: Diagnostics) {
 		val role = element.attribute("role") as? StaticAttr ?: return
 		val words = role.value.orEmpty().split(' ', '\t', '\n', '\r').filter { it.isNotBlank() }
 		if (words.isEmpty() || words.any { it.lowercase() in ROLES || it.startsWith("doc-") || it.startsWith("graphics-") }) return
-		warn(role.span, "`role=\"${role.value}\"` isn't a WAI-ARIA role, so screen readers ignore it, write one such as `button` or remove it")
+		warn(role.span, "`role=\"${role.value}\"` isn't a WAI-ARIA role, so screen readers ignore it, write one such as `button` or remove it", DiagnosticCode.UnknownRole)
 	}
 
 	private fun checkTabindex(element: ElementNode) {
@@ -83,6 +84,7 @@ internal class Accessibility(private val diagnostics: Diagnostics) {
 			hidden.span,
 			"`aria-hidden=\"true\"` hides this from screen readers while the keyboard still reaches it, so focus lands on nothing, remove `aria-hidden` or " +
 				"write `tabindex=\"-1\"`",
+			DiagnosticCode.HiddenButFocusable,
 		)
 	}
 
@@ -97,7 +99,7 @@ internal class Accessibility(private val diagnostics: Diagnostics) {
 			tag in HEADINGS -> "`<$tag>` has nothing to read, so screen readers announce an empty heading, write text in it or remove it"
 			else -> return
 		}
-		if (!element.mayBeHidden() && !mayBeRead(element)) warn(element.span, message)
+		if (!element.mayBeHidden() && !mayBeRead(element)) warn(element.span, message, DiagnosticCode.NothingToRead)
 	}
 
 	private fun checkLabel(element: ElementNode, ancestors: List<String>, outside: Boolean) {
@@ -111,7 +113,7 @@ internal class Accessibility(private val diagnostics: Diagnostics) {
 		if (element.spread || element.named() || element.attribute("id")?.filled() == true || element.mayBeHidden()) return
 		val why = if (element.attribute("placeholder") == null) "so screen readers don't say what it is for"
 		else "and a `placeholder` isn't one because it goes away once something is typed"
-		warn(element.span, "`<$tag>` has no label, $why, wrap it in a `<label>` or write `aria-label=\"...\"`")
+		warn(element.span, "`<$tag>` has no label, $why, wrap it in a `<label>` or write `aria-label=\"...\"`", DiagnosticCode.FieldWithoutLabel)
 	}
 
 	private fun checkClick(element: ElementNode) {
@@ -122,13 +124,21 @@ internal class Accessibility(private val diagnostics: Diagnostics) {
 		if (element.children.any(::mayHoldControl)) return
 		val tag = element.tag
 		if (tag == "a" && element.attribute("href") == null) {
-			warn(element.span, "`<a>` without `href` can't be reached with the keyboard, so its `onclick` needs a mouse, use a `<button>` or give it an `href`")
+			warn(
+				element.span,
+				"`<a>` without `href` can't be reached with the keyboard, so its `onclick` needs a mouse, use a `<button>` or give it an `href`",
+				DiagnosticCode.ClickWithoutKeyboard,
+			)
 			return
 		}
 		if (tag !in CLICKED || element.attribute("role") != null || element.attributes.any { it.name.startsWith("onkey", ignoreCase = true) }) return
 		/** An empty element is a backdrop. */
 		if (tag != "img" && element.children.none { it !is CommentNode && it !is ValNode && it !is FunNode && !(it is TextNode && it.value.isBlank()) }) return
-		warn(element.span, "`<$tag onclick>` can't be used with the keyboard, use a `<button>`, or add `role`, `tabindex=\"0\"` and `onkeydown`")
+		warn(
+			element.span,
+			"`<$tag onclick>` can't be used with the keyboard, use a `<button>`, or add `role`, `tabindex=\"0\"` and `onkeydown`",
+			DiagnosticCode.ClickWithoutKeyboard,
+		)
 	}
 
 	/** Whether a screen reader finds something to name [node] with, or may once the page runs. */
@@ -213,22 +223,7 @@ internal class Accessibility(private val diagnostics: Diagnostics) {
 			element.attributes.any { it.name.equals("aria-hidden", ignoreCase = true) && (it !is StaticAttr || it.value == "true") }
 
 		/** The one ARIA attribute close enough to [name] to be what was meant. */
-		fun meantAria(name: String): String? {
-			val written = name.lowercase()
-			val (first, second) = ARIA.map { it to distance(written, it) }.sortedBy { it.second }
-			return first.first.takeIf { first.second <= 2 && second.second > first.second }
-		}
-
-		/** How many letters to add, remove, change or swap to turn [a] into [b]. */
-		private fun distance(a: String, b: String): Int {
-			val table = Array(a.length + 1) { i -> IntArray(b.length + 1) { j -> if (i == 0) j else if (j == 0) i else 0 } }
-			for (i in 1..a.length) for (j in 1..b.length) {
-				val changed = table[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1
-				table[i][j] = minOf(table[i - 1][j] + 1, table[i][j - 1] + 1, changed)
-				if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) table[i][j] = minOf(table[i][j], table[i - 2][j - 2] + 1)
-			}
-			return table[a.length][b.length]
-		}
+		fun meantAria(name: String) = closest(name.lowercase(), ARIA)
 
 		/** The states and properties of WAI-ARIA 1.2, with those 1.3 adds that browsers already read. */
 		private val ARIA = (

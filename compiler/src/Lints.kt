@@ -37,7 +37,7 @@ internal fun lintUniqueIds(text: String, scanner: KotlinScanner, file: LitheFile
 	fun warn(code: Span, message: String) {
 		for (reference in scanner.references(code)) {
 			if (text.at(reference) == UNIQUE_ID && text.substring(reference.end, code.end).trimStart().startsWith('(')) {
-				diagnostics.warning(reference, message)
+				diagnostics.warning(reference, message, DiagnosticCode.NewUniqueId)
 			}
 		}
 	}

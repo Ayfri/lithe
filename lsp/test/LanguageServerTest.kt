@@ -179,7 +179,7 @@ class LanguageServerTest {
 		val project = LitheModules(loadModules(root.resolve("app")))
 		val entry = project.sources.single { it.file == app }
 		assertEquals(
-			compile(entry.source, project.options(entry.module)).diagnostics.map { it.message },
+			compile(entry.source, project.options(entry)).diagnostics.map { it.message },
 			found.map { it.substringAfter(' ').substringAfter(' ') },
 		)
 	}
@@ -732,7 +732,8 @@ class LanguageServerTest {
 			}
 		}
 		val sent = session(open(app), actions(1), actions(2, "refactor"))
-		val fix = sent.result(1).jsonArray.single().jsonObject
+		val (fix, silence) = sent.result(1).jsonArray.map { it.jsonObject }
+		assertEquals("Silence `image-without-alt` here with `@Suppress`", silence.getValue("title").jsonPrimitive.content)
 		assertEquals("Add `alt=\"\"`, for a decorative image", fix.getValue("title").jsonPrimitive.content)
 		assertEquals("quickfix", fix.getValue("kind").jsonPrimitive.content)
 		assertEquals("image-without-alt", fix.getValue("diagnostics").jsonArray.single().jsonObject.getValue("code").jsonPrimitive.content)

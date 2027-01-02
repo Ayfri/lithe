@@ -19,7 +19,7 @@ import kotlin.io.path.relativeTo
 class ModuleSource(val module: KotlinModule, val file: Path, val source: LitheSource)
 
 /**
- * The files of [modules] and the options each module compiles its components with, which see the constants, states and component props every file declares.
+ * The files of [modules] and the options each component compiles with, which see the constants, states and component props every file declares.
  * Site builds and the language server both make it, so they report the same diagnostics. [read] gives the text of a file, and [unsaved] are `.lithe`
  * files that exist in an editor only. [files] keeps what was read for the next one, which then reads only the files that changed on the disk.
  */
@@ -65,8 +65,10 @@ class LitheModules(
 		modules.filter(::seesComponents).flatMap { it.sources("jvm") + it.sources("js") }.distinct().flatMapTo(HashSet()) { kotlinFiles.getValue(it).names }
 	}
 
-	fun options(module: KotlinModule, comments: Boolean = true, sourceMaps: Boolean = false, devLiterals: Boolean = false) =
-		CompileOptions(constants, module.name, states, comments, sourceMaps, components, devLiterals)
+	private val editorConfigs = EditorConfigs()
+
+	fun options(source: ModuleSource, comments: Boolean = true, sourceMaps: Boolean = false, devLiterals: Boolean = false) =
+		CompileOptions(constants, source.module.name, states, comments, sourceMaps, components, devLiterals, suppressed = source.module.suppressed + editorConfigs.suppressed(source.file))
 }
 
 /**

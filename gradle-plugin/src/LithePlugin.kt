@@ -18,10 +18,14 @@ import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTarget
  */
 class LithePlugin : Plugin<Project> {
 	override fun apply(project: Project) {
+		val extension = project.extensions.create("lithe", LitheExtension::class.java)
 		val sources = project.layout.projectDirectory.dir("src/jsMain/kotlin")
 		val compile = project.tasks.register("compileLithe", CompileLithe::class.java) { task ->
 			task.description = "Compiles the .lithe files of jsMain to Kotlin."
 			task.root.set(sources)
+			task.suppressed.set(extension.suppressed)
+			task.suppressedFile.set(project.layout.buildDirectory.file("generated/lithe/suppressed.txt"))
+			task.editorConfigs.from(generateSequence(project.projectDir) { it.parentFile }.map { it.resolve(".editorconfig") }.toList())
 			task.sources.from(project.fileTree(sources) { it.include("**/*.lithe") })
 			task.kotlinSources.from(listOf("jsMain", "commonMain").map { set -> project.fileTree("src/$set/kotlin") { it.include("**/*.kt") } })
 			task.siteGroup.set(project.provider { project.group.toString() })
@@ -62,6 +66,9 @@ class LithePlugin : Plugin<Project> {
 		val compile = project.tasks.register("compileLitheServer", CompileLitheServer::class.java) { task ->
 			task.description = "Compiles the .lithe files of commonMain to the Kotlin of the server and of the browser."
 			task.roots.from(folders("commonMain"))
+			task.suppressed.set(project.extensions.getByType(LitheExtension::class.java).suppressed)
+			task.suppressedFile.set(generated.map { it.file("suppressed.txt") })
+			task.editorConfigs.from(generateSequence(project.projectDir) { it.parentFile }.map { it.resolve(".editorconfig") }.toList())
 			task.sources.from(files("**/*.lithe", "commonMain"))
 			task.kotlinSources.from(files("**/*.kt", "commonMain", "jvmMain", "jsMain"))
 			task.jvmKotlinSources.from(files("**/*.kt", "commonMain", "jvmMain"))

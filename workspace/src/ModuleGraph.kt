@@ -22,6 +22,12 @@ class KotlinModule(val dir: Path, val dependencies: List<KotlinModule>) {
 		Files.isDirectory(common) && Files.walk(common).use { files -> files.anyMatch { it.extension == "lithe" } }
 	}
 
+	/** The warnings that `lithe { suppress(...) }` leaves out in a Gradle project, which its last build wrote. */
+	val suppressed: Set<String> by lazy {
+		val file = dir.resolve("build/generated/lithe").resolve(if (server) "server/suppressed.txt" else "suppressed.txt")
+		if (gradle && Files.isRegularFile(file)) Files.readAllLines(file).toSet() else emptySet()
+	}
+
 	/** Where the `.lithe` files are, whose path below gives their package: `src`, or in a Gradle project `src/jsMain/kotlin`, `src/commonMain/kotlin` for a [server]. */
 	val litheRoot: Path = dir.resolve(if (!gradle) "src" else if (server) "src/commonMain/kotlin" else "src/jsMain/kotlin")
 

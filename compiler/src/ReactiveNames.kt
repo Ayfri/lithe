@@ -64,6 +64,7 @@ internal class ReactiveNames(
 			diagnostics.warning(
 				read,
 				"`$name` is only read in a callback that runs later, so the effect doesn't run again when it changes, read it in the effect: `val current = $name`",
+				DiagnosticCode.EffectReadsLater,
 			)
 		}
 	}

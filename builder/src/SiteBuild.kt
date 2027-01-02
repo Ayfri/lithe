@@ -216,7 +216,7 @@ class SiteBuild(
 	context(log: StringBuilder)
 	private fun components(project: LitheModules): List<Component>? {
 		val results = project.sources.parallelStream().map {
-			it to compile(it.source, project.options(it.module, comments, sourceMaps, devLiterals = !release))
+			it to compile(it.source, project.options(it, comments, sourceMaps, devLiterals = !release))
 		}.toList()
 		for ((entry, result) in results) for (diagnostic in result.diagnostics) log.appendLine(logPath(entry.module, "$diagnostic"))
 		/** The options of a page are the ones Kobweb reads, a site of Lithe has a single page. */

@@ -11,16 +11,20 @@ import io.github.ayfri.lithe.compiler.kotlinNames
 import io.github.ayfri.lithe.compiler.qualifiedCode
 import io.github.ayfri.lithe.compiler.renderedComponents
 import io.github.ayfri.lithe.compiler.stateDeclarations
+import io.github.ayfri.lithe.workspace.EditorConfigs
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
@@ -64,6 +68,18 @@ abstract class CompileLitheServer : DefaultTask() {
 	@get:Input
 	abstract val entry: Property<Boolean>
 
+	/** The `.editorconfig` files of the project and of the folders above, whose `lithe_suppress` leaves warnings out. */
+	@get:InputFiles
+	@get:PathSensitive(PathSensitivity.NONE)
+	abstract val editorConfigs: ConfigurableFileCollection
+
+	/** What `lithe { suppress(...) }` names, and the file that tells it to the editors. */
+	@get:Input
+	abstract val suppressed: SetProperty<String>
+
+	@get:OutputFile
+	abstract val suppressedFile: RegularFileProperty
+
 	@get:OutputDirectory
 	abstract val jvm: DirectoryProperty
 
@@ -76,7 +92,8 @@ abstract class CompileLitheServer : DefaultTask() {
 	@TaskAction
 	fun compile() {
 		val roots = roots.files
-		val files = sources.files.sorted().map { file ->
+		val written = sources.files.sorted()
+		val files = written.map { file ->
 			LitheSource("src/${file.relativeTo(roots.first { file.startsWith(it) }).invariantSeparatorsPath}", file.readText())
 		}
 		val options = CompileOptions(
@@ -85,8 +102,12 @@ abstract class CompileLitheServer : DefaultTask() {
 			states = kotlinSources.files.fold(StateDeclarations()) { found, file -> found + stateDeclarations(file.readText()) },
 			components = componentIndex(files),
 			perRequest = true,
+			suppressed = suppressed.get(),
 		)
-		val results = files.parallelStream().map { it to compile(it, options) }.toList()
+		suppressedFile.get().asFile.writeText(suppressed.get().sorted().joinToString("\n"))
+		val editorConfigs = EditorConfigs()
+		val results = files.zip(written).parallelStream()
+			.map { (source, file) -> source to compile(source, options.suppressing(editorConfigs.suppressed(file.toPath()))) }.toList()
 		for ((_, result) in results) for (diagnostic in result.diagnostics) logger.warn("$diagnostic")
 		val pages = files.filter { it.page != null }
 		for (source in pages) {

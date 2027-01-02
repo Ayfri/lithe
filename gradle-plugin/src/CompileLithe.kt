@@ -6,6 +6,7 @@ import io.github.ayfri.lithe.compiler.StateDeclarations
 import io.github.ayfri.lithe.compiler.compile
 import io.github.ayfri.lithe.compiler.componentIndex
 import io.github.ayfri.lithe.compiler.stateDeclarations
+import io.github.ayfri.lithe.workspace.EditorConfigs
 import io.github.ayfri.lithe.compiler.isKobwebPage
 import io.github.ayfri.lithe.compiler.kobwebComposable
 import io.github.ayfri.lithe.compiler.kobwebPage
@@ -13,12 +14,15 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
@@ -54,6 +58,18 @@ abstract class CompileLithe : DefaultTask() {
 	@get:Input
 	abstract val module: Property<String>
 
+	/** The `.editorconfig` files of the project and of the folders above, whose `lithe_suppress` leaves warnings out. */
+	@get:InputFiles
+	@get:PathSensitive(PathSensitivity.NONE)
+	abstract val editorConfigs: ConfigurableFileCollection
+
+	/** What `lithe { suppress(...) }` names, and the file that tells it to the editors. */
+	@get:Input
+	abstract val suppressed: SetProperty<String>
+
+	@get:OutputFile
+	abstract val suppressedFile: RegularFileProperty
+
 	@get:OutputDirectory
 	abstract val kotlin: DirectoryProperty
 
@@ -63,7 +79,8 @@ abstract class CompileLithe : DefaultTask() {
 	@TaskAction
 	fun compile() {
 		val root = root.get().asFile
-		val files = sources.files.sorted().map { LitheSource("src/${it.relativeTo(root).invariantSeparatorsPath}", it.readText()) }
+		val written = sources.files.sorted()
+		val files = written.map { LitheSource("src/${it.relativeTo(root).invariantSeparatorsPath}", it.readText()) }
 		/**
 		 * No `const val` names: the stylesheet of a constant holds `${NAME}` for the Kotlin compiler to inline, which a site build reads back from the JVM
 		 * output, and this task writes the CSS as it is. A constant is then a value like any other.
@@ -72,8 +89,11 @@ abstract class CompileLithe : DefaultTask() {
 			module = module.get(),
 			states = kotlinSources.files.fold(StateDeclarations()) { found, file -> found + stateDeclarations(file.readText()) },
 			components = componentIndex(files),
+			suppressed = suppressed.get(),
 		)
-		val results = files.map { it to compile(it, options) }
+		suppressedFile.get().asFile.writeText(suppressed.get().sorted().joinToString("\n"))
+		val editorConfigs = EditorConfigs()
+		val results = files.zip(written) { source, file -> source to compile(source, options.suppressing(editorConfigs.suppressed(file.toPath()))) }
 		val kobweb = kobweb.get()
 		val group = siteGroup.get()
 		val misplaced = files.filter { it.page != null && !(kobweb && isKobwebPage(it, group)) }

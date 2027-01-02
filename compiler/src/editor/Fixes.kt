@@ -24,7 +24,7 @@ fun fixes(
 	within: Span,
 	mentioning: (Declaration) -> Sequence<FileIndex>
 ): List<Fix> =
-	diagnostics.flatMap { fixes(index, it, mentioning) } + imports(index, within)
+	diagnostics.flatMap { fixes(index, it, mentioning) + listOfNotNull(silencing(index, it)) } + imports(index, within)
 
 private fun fixes(
 	index: FileIndex,
@@ -114,8 +114,31 @@ private fun fixes(
 		}
 
 		DiagnosticCode.UnusedSelector -> selectorFixes(index, diagnostic)
-		null -> emptyList()
+		else -> emptyList()
 	}
+}
+
+/** Writes a `@Suppress` in front of what the warning is about: the prop, the statement, the `<style>` block or the closest element around it. */
+private fun silencing(index: FileIndex, diagnostic: Diagnostic): Fix? {
+	val name = diagnostic.code?.takeIf { it != DiagnosticCode.UnknownWarning }?.id ?: return null
+	val content = index.file.content
+	val at = diagnostic.span.start
+	fun holds(span: Span) = at in span.start..<span.end
+	fun closest(nodes: List<Node>): Node? {
+		val node = nodes.firstOrNull { it !is TextNode && it !is CommentNode && holds(it.span) } ?: return null
+		val children = ArrayList<Node>()
+		node.withChildren { list -> list.also(children::addAll) }
+		return closest(children) ?: node
+	}
+
+	val tree = index.file.source.tree
+	val statements = Statements(content, KotlinScanner(content, Diagnostics(index.file.source)))
+	val start = (tree.props.map { it.span } + tree.styles.map { it.span }).firstOrNull(::holds)?.start
+		?: tree.script.firstOrNull { holds(it.span) }?.let(statements::split)?.firstOrNull { holds(it.code.span) }?.code?.span?.start
+		?: closest(tree.markup)?.span?.start ?: return null
+	val before = content.substring(content.lastIndexOf('\n', start - 1) + 1, start)
+	val separator = if (before.isBlank()) "\n$before" else " "
+	return Fix("Silence `$name` here with `@Suppress`", listOf(Replacement(Span(start, start), "@Suppress(\"$name\")$separator")), diagnostic)
 }
 
 /** [span] with its line when nothing else is on it, and with the documentation comment above it. */

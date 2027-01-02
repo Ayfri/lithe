@@ -7,7 +7,7 @@ plugins {
 	alias(libs.plugins.kobweb.application)
 	alias(libs.plugins.kobwebx.markdown)
 	/** Compiles the `.lithe` files of `jsMain`: a file of the package `<group>.pages` is a page, and a component without required props a composable. */
-	alias(lithe.plugins.lithe)
+	alias(litheLibs.plugins.lithe)
 }
 
 /** Kobweb reads the pages of the package `<group>.pages`. */
@@ -33,8 +33,8 @@ kotlin {
 			implementation(libs.compose.html.core)
 			implementation(libs.kobweb.core)
 			implementation(libs.kobwebx.markdown)
-			implementation(lithe.kobweb)
-			implementation(lithe.runtimeCompose)
+			implementation(litheLibs.kobweb)
+			implementation(litheLibs.runtimeCompose)
 		}
 		jvmMain.dependencies {
 			implementation(libs.kobweb.api)

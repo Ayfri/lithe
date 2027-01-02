@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 class LintsTest {
-	private fun warnings(text: String) = compile(LitheSource("src/A.lithe", text.trimIndent())).diagnostics.map { it.toString().removePrefix("src/A.lithe:") }
+	private fun warnings(text: String) = compile(LitheSource("src/A.lithe", text.trimIndent())).diagnostics.map { it.toString().removePrefix("src/A.lithe:").substringBeforeLast(" [") }
 
 	@Test
 	fun unusedPropsAndDeclarationsWarn() {

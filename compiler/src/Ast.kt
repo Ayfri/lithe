@@ -26,6 +26,11 @@ data class LitheFile(
 	val markup: List<Node>,
 	val styles: List<StyleBlock>,
 	val page: PageOptions? = null,
+	val suppressions: List<Suppression> = emptyList(),
+	/** The warnings of Kotlin that `@file:Suppress` names, which the generated file silences. */
+	val kotlinSuppressed: List<String> = emptyList(),
+	/** The `@Suppress` and `@file:Suppress` that no Kotlin of [script] holds. */
+	val annotations: List<Span> = emptyList(),
 )
 
 /**

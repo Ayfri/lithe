@@ -124,6 +124,7 @@ private class Indexer(private val file: EditorFile, private val project: Project
 			kotlin(Span(written.name.end, prop.span.end), top)
 		}
 		for (chunk in tree.script) kotlin(chunk.span, top)
+		for (annotation in tree.annotations) kotlin(annotation, top)
 
 		styles(top)
 		val markup = builder.scope(whole, top)
