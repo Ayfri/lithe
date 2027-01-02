@@ -262,7 +262,8 @@ internal class KotlinResolver(private val builder: IndexBuilder, span: Span) {
 			if (called) group(scope, Callee(null, token.span))
 			return
 		}
-		if (text in MODIFIERS && adjacent != null && (adjacent.text in DECLARING || adjacent.text in MODIFIERS)) {
+		/** `suspend` also stands before a function type and a lambda. */
+		if (token.text == "suspend" || text in MODIFIERS && adjacent != null && (adjacent.text in DECLARING || adjacent.text in MODIFIERS)) {
 			builder.token(token.span, TokenType.Keyword)
 			return
 		}

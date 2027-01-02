@@ -181,6 +181,23 @@ class EditorIndexTest {
 	}
 
 	@Test
+	fun suspendIsAKeywordBeforeATypeAndALambdaToo() {
+		val found = indexOf(
+			"""
+			<script kotlin>
+				prop val load: suspend () -> String
+				val again = suspend { load() }
+				val loads = listOf<suspend () -> Unit>()
+				fun run(block: suspend () -> Unit, wait: (suspend () -> Unit)? = null) = job.suspend(block)
+				private suspend fun save() = load()
+			</script>
+			""",
+		)
+		val colors = found.tokens.filter { found.file.content.substring(it.span.start, it.span.end) == "suspend" }.sortedBy { it.span.start }.map { it.type }
+		assertEquals(List(5) { TokenType.Keyword } + TokenType.Method + TokenType.Keyword, colors)
+	}
+
+	@Test
 	fun aComparisonIsNoListOfTypeArguments() {
 		val found = indexOf(
 			"""

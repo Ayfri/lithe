@@ -154,6 +154,14 @@ test("a soft keyword is one only where it acts as one", () => {
 	expect(scopesOf("<script kotlin>\n\tval b = a.get(0) + c.in\n</script>", "get")).toContain("entity.name.function.call.lithe");
 });
 
+test("suspend is a keyword before a type and a lambda too", () => {
+	const script = "<script kotlin>\n\tprop val load: suspend () -> String\n\tval again = suspend { load() }\n\tfun run(block: suspend () -> Unit, wait: (suspend () -> Unit)?) = 1\n\tprivate suspend fun save() = 1\n</script>";
+	const scopes = everyScopes(script, "suspend");
+	expect(scopes).toHaveLength(5);
+	expect(scopes.every((scope) => scope.includes("storage.modifier.lithe") && !scope.includes("entity.name.function"))).toBe(true);
+	expect(scopesOf("<script kotlin>\n\tval a = job.suspend()\n</script>", "suspend")).toContain("entity.name.function.call.lithe");
+});
+
 test("calls, infix functions, labels, constants, types and the it of a lambda have a scope of their own", () => {
 	const script = "<script kotlin>\n\tval s = \"a\" to \"b\"\n\tconst val MAX_ITEMS = 1\n\teffect { list.map { it.id }; return@effect }\n\tfun <T> List<T>.pick(i: Int) = i\n</script>";
 	expect(scopesOf(script, "to \"b")).toContain("entity.name.function.infix.lithe");
