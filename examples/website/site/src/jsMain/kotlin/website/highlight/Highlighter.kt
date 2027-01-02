@@ -678,11 +678,13 @@ private class Highlighter(val code: String, val links: Boolean) {
 		val KEYWORDS = setOf(
 			"package", "import", "class", "interface", "object", "fun", "val", "var", "if", "else", "when", "for", "while", "do", "return", "break", "continue",
 			"in", "is", "as", "typealias", "this", "super", "null", "true", "false", "try", "catch", "finally", "throw",
+			/** Also stands before a type or a lambda: `suspend () -> Unit`, `suspend { }`. */
+			"suspend",
 		)
 		/** Modifiers, keywords only before another keyword or modifier (`open class`, `private val`), so a variable can be named `open` or `value`. */
 		val MODIFIERS = setOf(
 			"data", "sealed", "enum", "annotation", "inline", "value", "open", "override", "private", "public", "protected", "internal", "abstract", "final",
-			"lateinit", "const", "suspend", "operator", "infix", "tailrec", "external", "companion", "inner", "expect", "actual", "prop",
+			"lateinit", "const", "operator", "infix", "tailrec", "external", "companion", "inner", "expect", "actual", "prop",
 		)
 		/** Infix functions, colored like calls between two values: `"active" on active`, `"color" to "red"`, `0 until n`, `id("plugin") version "1.0"`. */
 		val INFIX = setOf("on", "to", "version", "until", "downTo", "step", "and", "or", "xor", "shl", "shr", "ushr", "zip", "union", "intersect", "subtract")
