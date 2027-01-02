@@ -68,3 +68,14 @@ private fun topLevel(code: String, found: (char: Char, depth: Int) -> Boolean): 
 	}
 	return -1
 }
+
+/** Whether [type] is one of functions: an arrow outside of every bracket, where `(() -> Unit)?` and `List<() -> Unit>` have theirs inside. */
+internal fun isFunctionType(type: String): Boolean {
+	var depth = 0
+	for ((index, char) in type.withIndex()) when (char) {
+		'(', '<' -> depth++
+		')' -> depth--
+		'>' -> if (type.getOrNull(index - 1) != '-') depth-- else if (depth == 0) return true
+	}
+	return false
+}

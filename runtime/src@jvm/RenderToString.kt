@@ -70,11 +70,11 @@ fun renderPage(
 	islands: Map<String, (IslandProps) -> Unit> = emptyMap(),
 	request: PageRequest? = null,
 	onLaterFailure: ((Throwable) -> Unit)? = null,
-	content: context(Ui) () -> Unit,
+	content: context(Ui) ServerPage.() -> Unit,
 ): RenderedPage = detached {
 	val body = StringBuilder()
 	val ui = HtmlUi(body, islands = islands, request = request, later = onLaterFailure?.let(::LaterParts))
-	content(ui)
+	content(ui, ServerPage)
 	val (keys, head) = ui.pageHead.result()
 	RenderedPage(body.toString(), head, keys, ui)
 }
@@ -92,7 +92,7 @@ internal inline fun <T> detached(block: () -> T): T {
 }
 
 /** The [RenderedPage.body] of [renderPage], for content without a `<head>` block: `renderToString { Counter() }`. */
-fun renderToString(content: context(Ui) () -> Unit): String = renderPage(content = content).body
+fun renderToString(content: context(Ui) ServerPage.() -> Unit): String = renderPage(content = content).body
 
 /** An element with its indentation and line break, which leave with it. */
 private val TEMPLATE_ELEMENT = Regex(

@@ -6,7 +6,8 @@ package io.github.ayfri.lithe.compiler
  * comments of the markup are left out of the page. [sourceMaps] tells where the generated Kotlin comes from, which slows the compilation. [components]
  * is the [componentIndex] of the build, without which no component receives other attributes than its props. With [devLiterals] the Kotlin reads the
  * texts and attribute values of the markup and the CSS of its style block from tables given at runtime, so an edit of them alone leaves it as it was. With
- * [perRequest] a server renders the page each time it is asked for, so what an `@await` shows is fresh and the browser doesn't load it again.
+ * [perRequest] a server renders the page each time it is asked for, so what an `@await` shows is fresh and the browser doesn't load it again,
+ * and the Kotlin of its routes gives the components plain values.
  */
 class CompileOptions(
 	val constants: Set<String> = emptySet(),
@@ -72,7 +73,7 @@ fun compile(source: LitheSource, options: CompileOptions = CompileOptions()): Co
 	val client = clientUse(source, file, script, scanner, browser, stylesheet, options)
 	val island = qualified(source.packageName, source.componentName).takeIf { client.candidate }
 	val (js, jvm) = listOf(Platform.Js, Platform.Jvm).map {
-		val emitter = Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics, options.sourceMaps, component, island)
+		val emitter = Emitter(it, source, file, script, scanner, browser, names, stylesheet, diagnostics, options.sourceMaps, component, island, options.perRequest)
 		val code = emitter.emit()
 		(if (options.sourceMaps) mapped(code, source) else code to null) to emitter.literals
 	}

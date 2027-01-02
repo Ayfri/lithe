@@ -32,12 +32,12 @@ suspend fun Application.module() {
 	routing {
 		get("/") {
 			val likes = Posts.likes()
-			call.respondLithe { Home(posts = { Posts.all }, likes = { likes }) }
+			call.respondLithe { Home(posts = Posts.all, likes = likes) }
 		}
 		get("/posts/{slug}") {
 			val post = Posts.find(call.parameters["slug"]!!)
-			if (post == null) call.respondLithe(HttpStatusCode.NotFound) { NotFound(path = { call.request.path() }) }
-			else call.respondLithe { PostPage(post = { post }, likes = { Posts.likes(post.slug) }, related = { { Posts.related(post.slug) } }) }
+			if (post == null) call.respondLithe(HttpStatusCode.NotFound) { NotFound(path = call.request.path()) }
+			else call.respondLithe { PostPage(post = post, likes = Posts.likes(post.slug), related = { Posts.related(post.slug) }) }
 		}
 		post("/api/posts/{slug}/like") {
 			val likes = Posts.like(call.parameters["slug"]!!) ?: return@post call.respond(HttpStatusCode.NotFound)

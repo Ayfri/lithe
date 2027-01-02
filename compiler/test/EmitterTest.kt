@@ -880,6 +880,55 @@ class EmitterTest {
 		assertFalse("OptIn" in component.jvm)
 	}
 
+	/** `A(post = post, load = { find() })` in a route, while the components keep calling each other with accessors. */
+	@Test
+	fun theKotlinOfAServerGivesValues() {
+		val text = """
+			<script kotlin>
+				prop val post: Post
+				prop val load: suspend () -> List<Post>
+				prop val step: Int = uniqueStep()
+				prop val title: String? = null
+				prop val label: String? = "none"
+				prop val onPick: (Int) -> Unit = {}
+				prop val children: @Markup () -> Unit
+				prop var count: Int = 0
+			</script>
+			<p>{post} {step} {title} {label} {count}</p>
+			<children />
+			"""
+		val jvm = compiled(text, CompileOptions(perRequest = true)).jvm
+		assertContains(jvm, "import io.github.ayfri.lithe.ServerPage\n")
+		assertContains(
+			jvm,
+			"""
+			context(_: Ui)
+			fun ServerPage.A(
+				post: Post,
+				load: suspend () -> List<Post>,
+				step: Int? = null,
+				title: String? = null,
+				label: String? = "none",
+				onPick: ((Int) -> Unit)? = null,
+				children: () -> Unit,
+				count: Int? = null,
+			) = AOfValues(
+				{ post },
+				{ load },
+				step?.let { { it } },
+				title?.let { { it } },
+				{ label },
+				onPick?.let { { it } },
+				{ children },
+				count?.let { { it } },
+			)
+			""".trimIndent(),
+		)
+		assertContains(jvm, "private fun AOfValues(\n\tpost: () -> Post,")
+		assertFalse("ServerPage" in compiled(text).jvm)
+		assertFalse("ServerPage" in compiled("<p>x</p>", CompileOptions(perRequest = true)).jvm)
+	}
+
 	/** A Kobweb site also has a composable `Counter` with defaults only, so a call that names nothing would be ambiguous. */
 	@Test
 	fun aTagThatGivesNoPropNamesOneWithItsDefault() {

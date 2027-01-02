@@ -71,12 +71,12 @@ suspend fun Application.module() {
 	install(Lithe)
 	routing {
 		get("/") {
-			call.respondLithe { Home(posts = { Posts.all }) }
+			call.respondLithe { Home(posts = Posts.all) }
 		}
 		get("/posts/{slug}") {
 			val post = Posts.find(call.parameters["slug"]!!)
 			if (post == null) call.respondLithe(HttpStatusCode.NotFound) { NotFound() }
-			else call.respondLithe { PostPage(post = { post }) }
+			else call.respondLithe { PostPage(post = post) }
 		}
 	}
 }
@@ -96,6 +96,11 @@ suspend fun Application.module() {
 The data of a page is plain Kotlin in its route, the database, a session or the request itself, given to the component as props: there is no loader to
 write and no API route to call while rendering. A component of the server calls another like in any `.lithe` file, so a layout is a component whose
 [children](/docs/components/children) are the page.
+
+- A prop left out, or given `null` when it can't hold it, takes its default: `Home(theme = call.request.cookies["theme"])`.
+- A `@Markup` prop takes a block: `Layout(children = { PostPage(post = post) })`.
+- Inside a Kotlin function of your own, declare it `context(_: Ui) fun ServerPage.feed() { }`, or the components take functions there,
+  `PostPage(post = { post })`, as they do in the browser.
 
 > **Warning:** a `state` declared at the top level of a `.kt` file lives as long as the server and is **shared by every visitor**, so nothing personal goes
 > there: what one request writes in it shows in the pages of the others. Give the data of a request to the page as props from its route, and keep the state of
@@ -131,13 +136,11 @@ waits too. With one, the page is sent at once with the pending block in place, a
 ```kotlin
 call.respondLithe {
 	PostPage(
-		post = { post },
-		related = { { Posts.related(post.slug) } },
+		post = post,
+		related = { Posts.related(post.slug) },
 	)
 }
 ```
-
-`related` has two pairs of braces: the outer one gives the prop, as for `post`, and the inner one is the function that `@await` calls.
 
 With a list that takes 800 ms, the post of `examples/ktor` shows after **76 ms** instead of 805 ms (medians of 12 loads, Chrome 159, 2027-01-01).
 

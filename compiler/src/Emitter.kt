@@ -24,6 +24,8 @@ internal class Emitter(
 	private val literalTable: String?,
 	/** The qualified name the server render marks the component with when it can be an island, see [ClientUse.candidate], null for any other. */
 	private val island: String?,
+	/** Whether the Kotlin of a server renders the component, see [CompileOptions.perRequest]. */
+	private val perRequest: Boolean,
 ) {
 	/** The texts of the markup the code reads from its table, in the order it numbers them. */
 	val literals = ArrayList<String>()
@@ -110,6 +112,45 @@ internal class Emitter(
 			}
 			writer.indented { framed() }
 			writer.line("}")
+			if (platform == Platform.Jvm && perRequest) valued(name)
+		}
+	}
+
+	/**
+	 * The function the routes of a server call, which takes values: nothing changes once the page left. Its receiver is the one of `respondLithe { }`, which
+	 * Kotlin looks at before the functions without one, and the call goes through a function without that receiver, which would find this one again. Null
+	 * stands for the default of a prop, which only the component knows how to compute, and an island then leaves it out of the page.
+	 */
+	private fun valued(name: String) {
+		val props = file.props.map { it to platformValue(it) }
+		writer.line()
+		writer.line("context(_: Ui)")
+		writer.block("fun ${use("ServerPage")}.$name(", ") = ${name}OfValues(") {
+			for ((prop, value) in props) writer.line("${identifier(prop.name)}: ${value.type}${value.default?.let { " = $it" }.orEmpty()},")
+		}
+		writer.indented { for ((_, value) in props) writer.line("${value.accessor},") }
+		writer.line(")")
+		writer.line()
+		writer.line("context(_: Ui)")
+		writer.block("private fun ${name}OfValues(", ") = $name(") { for (prop in file.props) accessor(prop, plainType(prop)) }
+		writer.indented { for (prop in file.props) identifier(prop.name).let { writer.line("$it = $it,") } }
+		writer.line(")")
+	}
+
+	/** A prop as a parameter that takes its value: [type], [default] and the [accessor] the component takes. */
+	private class ValueParameter(val type: String, val default: String?, val accessor: String)
+
+	private fun platformValue(prop: Prop): ValueParameter {
+		val name = identifier(prop.name)
+		val type = plainType(prop)
+		if (prop.default == null && !prop.rest) return ValueParameter(type, null, "{ $name }")
+		val default = prop.default?.code?.trim().takeUnless { isComposableType(prop.type.code) } ?: "null"
+		val function = isFunctionType(type)
+		return when {
+			function || !type.endsWith('?') -> ValueParameter(if (function) "($type)?" else "$type?", "null", "$name?.let { { it } }")
+			/** Null is a value of its own here, so the default has to be one too. */
+			default != "null" -> ValueParameter(type, default, "{ $name }")
+			else -> ValueParameter(type, "null", "$name?.let { { it } }")
 		}
 	}
 
@@ -125,11 +166,18 @@ internal class Emitter(
 
 	/** Every prop is an accessor, so a parent passes `{ value }` and the component follows it. */
 	private fun parameters(prop: Prop) {
-		val name = identifier(prop.name)
 		val type = propType(prop)
+		accessor(prop, type)
+		if (prop.mutable) writer.line("${changeCallback(prop.name)}: (() -> ($type) -> Unit)? = null,")
+	}
+
+	/** The type of [prop] without the marks of a source map. */
+	private fun plainType(prop: Prop) = if (prop.rest) propType(prop) else platformType(prop.type.code).trim()
+
+	private fun accessor(prop: Prop, type: String) {
+		val name = identifier(prop.name)
 		if (prop.default == null && !prop.rest) writer.line("$name: () -> $type,")
 		else writer.line("$name: (() -> $type)? = null,")
-		if (prop.mutable) writer.line("${changeCallback(prop.name)}: (() -> ($type) -> Unit)? = null,")
 	}
 
 	/** The element type of a rest prop only exists in the browser, so static rendering writes `Nothing` for it. */

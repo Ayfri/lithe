@@ -21,7 +21,7 @@ class LaterPartsTest {
 		fun fail(error: Throwable) = waiting.resumeWithException(error)
 	}
 
-	private fun page(islands: Map<String, (IslandProps) -> Unit> = emptyMap(), content: context(Ui) () -> Unit) =
+	private fun page(islands: Map<String, (IslandProps) -> Unit> = emptyMap(), content: context(Ui) ServerPage.() -> Unit) =
 		renderPage(islands, onLaterFailure = failures::add, content = content)
 
 	/** A part without the script that places it. */

@@ -2,6 +2,7 @@ package io.github.ayfri.lithe.ktor
 
 import io.github.ayfri.lithe.IslandProps
 import io.github.ayfri.lithe.PageRequest
+import io.github.ayfri.lithe.ServerPage
 import io.github.ayfri.lithe.SiteComponents
 import io.github.ayfri.lithe.Ui
 import io.github.ayfri.lithe.renderPage
@@ -99,11 +100,11 @@ val Lithe = createApplicationPlugin("Lithe", ::LitheConfig) {
  * Answers with the page [content] renders into the template of [Lithe], rendered on each request. The page links the stylesheet of the components, and the
  * client only when it holds an island, a component that needs the browser: a page where nothing can change ships no JavaScript.
  *
- * Server data is plain Kotlin in the route, given to the components as props: `call.respondLithe { Post(post = { post }) }`.
+ * Server data is plain Kotlin in the route, given to the components as props: `call.respondLithe { Post(post = post) }`.
  *
  * An `@await` without `@pending` holds the page until its value is there. One with a `@pending` lets it leave, and its content follows in the same answer.
  */
-suspend fun ApplicationCall.respondLithe(status: HttpStatusCode = HttpStatusCode.OK, content: context(Ui) () -> Unit) {
+suspend fun ApplicationCall.respondLithe(status: HttpStatusCode = HttpStatusCode.OK, content: context(Ui) ServerPage.() -> Unit) {
 	val site = application.attributes.getOrNull(SITE) ?: error("Lithe isn't installed: `install(Lithe)` comes before the routes that answer with a page")
 	/** A render blocks while an `@await` waits for its value, so it runs on a thread made for blocking, not on the ones that serve requests. */
 	val page = withContext(Dispatchers.IO) {
